@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import sys
+import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -39,7 +40,7 @@ class FakeOpenAlex:
 
     def _get(self, path, query):
         self.requests.append((path, dict(query)))  # the exact path and query that would be sent
-        doi = path.removeprefix("/works/doi:").replace("%2F", "/")
+        doi = urllib.parse.unquote(path.removeprefix("/works/doi:"))
         self.calls.append(doi)
         value = self.table.get(doi, {})
         if isinstance(value, Exception):
@@ -53,7 +54,7 @@ class FakeCrossref:
 
     def _get(self, path, query):
         self.requests.append((path, dict(query)))
-        doi = path.removeprefix("/works/").replace("%2F", "/")
+        doi = urllib.parse.unquote(path.removeprefix("/works/"))
         self.calls.append(doi)
         value = self.table.get(doi)
         if isinstance(value, Exception):
@@ -209,7 +210,7 @@ def test_existing_output_is_never_opened_for_writing(tmp_path, monkeypatch):
     monkeypatch.setattr(cmr.os, "open", lambda path, flags, mode=0o777: (opens.append((flags, mode)), real_os_open(path, flags, mode))[1])
     with pytest.raises(cmr.Stop):
         cmr.run_list(tmp_path / "m.md", out)
-    assert len(opens) == 1 and opens[0][0] & os.O_EXCL and not opens[0][0] & os.O_TRUNC
+    assert len(opens) == 1 and opens[0][0] & os.O_EXCL and not opens[0][0] & os.O_TRUNC and opens[0][1] == 0o600
     assert out.read_text(encoding="utf-8") == "keep me"
 
 
@@ -558,10 +559,16 @@ def test_a_bom_list_file_is_checked_from_the_first_line(tmp_path):
 
 def test_manuscript_and_output_may_not_be_the_same_path(tmp_path, capsys):
     same = tmp_path / "same.md"
-    assert cmr.main(["list", "--manuscript", str(same), "--out", str(same)]) == 2
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    alt = f"{sub}/../same.md"
+    assert str(Path(alt)) != str(same)
+    assert cmr.main(["list", "--manuscript", str(same), "--out", alt]) == 2
     assert "same path" in capsys.readouterr().err and not same.exists()
     same.write_text("10.1000/a\n", encoding="utf-8")
-    assert cmr.main(["list", "--manuscript", str(same), "--out", str(tmp_path / "." / "same.md")]) == 2
+    assert cmr.main(["list", "--manuscript", str(same), "--out", alt]) == 2
+    err = capsys.readouterr().err
+    assert "same path" in err and "already exists" not in err
     assert same.read_text(encoding="utf-8") == "10.1000/a\n"
 
 
@@ -605,7 +612,9 @@ def test_invalid_lines_are_reported_by_number_only(tmp_path):
     report, _ = report_for(tmp_path, f"{CLEAN}\n{note}\n``` injected\n")
     text = cmr.render(report)
     assert report["invalid"] == [2, 3]
-    assert "list line 2" in text and "list line 3" in text
+    assert "- list line 2 (does not start with a valid DOI)" in text
+    assert "- list line 3 (does not start with a valid DOI)" in text
+    assert "（開頭不是有效的 DOI）" in cmr.render(report, "zh-TW")
     assert "supervisor" not in text and "injected" not in text
 
 
@@ -620,7 +629,12 @@ def test_decode_errors_give_the_position_and_never_the_bytes(tmp_path, capsys):
     out = tmp_path / "list.txt"
     assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 2
     err = capsys.readouterr().err
-    assert "not valid UTF-8 (error at byte 11)" in err and "secretword" not in err and not out.exists()
+    assert (
+        "not valid UTF-8 (error at byte 11)" in err
+        and "secretword" not in err
+        and "0xff" not in err.lower()
+        and not out.exists()
+    )
 
 
 def test_disputed_covers_a_conflict_inside_one_index(tmp_path):
@@ -661,3 +675,194 @@ def test_docs_say_a_failed_removal_leaves_the_file_and_names_it():
     changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     for text in (skill, changelog):
         assert "names the path that remains" in text
+
+
+# --- maintainer review of d5c666df (items 1-10) ----------------------------
+
+
+def test_resolver_url_in_list_strips_query_and_fragment_while_keeping_bare_hash(tmp_path):
+    bare_hash = "10.1000/g#keep"
+    oa_table = {**OA, bare_hash: {"id": "W10", "is_retracted": False}}
+    cr_table = {**CR, bare_hash: {"DOI": bare_hash}}
+    body = (
+        "https://doi.org/10.1000/clean?access_token=private123#frag\tlines 2\n"
+        "http://dx.doi.org/10.1000/clean?session=secret456\tlines 5\n"
+        f"{bare_hash}\tlines 8\n"
+    )
+    report, (oa, cr) = report_for(tmp_path, body, oa=oa_table, cr=cr_table)
+    select = {"select": cmr._OA_FIELDS}
+    assert oa.requests == [
+        ("/works/doi:10.1000%2Fclean", select),
+        ("/works/doi:10.1000%2Fg%23keep", select),
+    ]
+    assert cr.requests == [
+        ("/works/10.1000%2Fclean", {}),
+        ("/works/10.1000%2Fg%23keep", {}),
+    ]
+    rendered = cmr.render(report)
+    for secret in ("private123", "secret456", "access_token", "session", "#frag"):
+        assert secret not in repr(oa.requests) and secret not in repr(cr.requests) and secret not in rendered
+    assert [(i["doi"], i["locations"]) for i in report["items"]] == [
+        (CLEAN, ["lines 2", "lines 5"]),
+        (bare_hash, ["lines 8"]),
+    ]
+
+
+def test_percent_encoded_resolver_url_is_decoded_once_across_list_and_check(tmp_path):
+    paren_doi = "10.1000/a(b)"
+    oa_table = {paren_doi: {"id": "W11", "is_retracted": False}}
+    cr_table = {paren_doi: {"DOI": paren_doi}}
+    manuscript = tmp_path / "m.md"
+    manuscript.write_text(
+        "See (https://doi.org/10.1000/a%28b%29).\nAlso (https://doi.org/10.1000/a%28b%29?utm=1).\n",
+        encoding="utf-8",
+    )
+    listed = tmp_path / "listed.txt"
+    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(listed)]) == 0
+    assert f"{paren_doi}\tlines 1, 2\n" in listed.read_text(encoding="utf-8")
+
+    select = {"select": cmr._OA_FIELDS}
+    for list_path in (listed, write_list(tmp_path, "https://doi.org/10.1000/a%28b%29\tlines 1\n")):
+        (oa, cr), factory = make_clients(oa_table, cr_table)
+        report = cmr.build_report(list_path, factory)
+        assert report["state"] == "checked" and [i["doi"] for i in report["items"]] == [paren_doi]
+        assert oa.requests == [("/works/doi:10.1000%2Fa%28b%29", select)]
+        assert cr.requests == [("/works/10.1000%2Fa%28b%29", {})]
+
+
+def test_cjk_doi_suffix_in_url_and_list_and_curly_quotes_in_prose():
+    text = (
+        "https://doi.org/10.1000/a\u7814\u7a76\n"
+        "\u898b\u201c10.1000/b\u201d\u53e6\u898b\n"
+        "\uff08https://doi.org/10.1000/c\u7814\u7a76\uff09\u3002\n"
+        "\u898b https://doi.org/10.1000/d\u7814\u7a76\uff0c\u53e6\u898b\n"
+    )
+    assert cmr.extract_dois(text) == [
+        ("10.1000/a\u7814\u7a76", [1]),
+        ("10.1000/b", [2]),
+        ("10.1000/c\u7814\u7a76", [3]),
+        ("10.1000/d\u7814\u7a76", [4]),
+    ]
+    entries, invalid = cmr.parse_list("10.1000/a\u7814\u7a76\tlines 1\nhttps://doi.org/10.1000/c\u7814\u7a76#sec\n")
+    assert invalid == []
+    assert [e["doi"] for e in entries] == ["10.1000/a\u7814\u7a76", "10.1000/c\u7814\u7a76"]
+
+
+def test_empty_doi_suffix_is_ignored_in_list_and_rejected_in_parse_list(tmp_path):
+    manuscript = tmp_path / "m.md"
+    manuscript.write_text(
+        "https://doi.org/10.1000/#abstract\n"
+        "http://dx.doi.org/10.1000/?q=1\n"
+        "10.1000/.\n"
+        "https://doi.org/10.1000/valid#sec\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "list.txt"
+    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 0
+    entries, invalid = cmr.parse_list(out.read_text(encoding="utf-8"))
+    assert invalid == [] and [e["doi"] for e in entries] == ["10.1000/valid"]
+    assert cmr.parse_list("https://doi.org/10.1000/#abstract\n10.1000/\n") == ([], [1, 2])
+
+
+def test_same_file_under_another_spelling_is_caught_by_samestat_and_removed(tmp_path, monkeypatch, capsys):
+    manuscript = tmp_path / "Paper.md"
+    out = tmp_path / "paper.md"
+    real_open = open
+
+    def fake_case_insensitive_open(file, mode="r", *args, **kwargs):
+        if Path(file) == manuscript and "r" in mode and out.exists():
+            return real_open(out, mode, *args, **kwargs)
+        return real_open(file, mode, *args, **kwargs)
+
+    # Simulate macOS APFS: normcase leaves Paper.md != paper.md, then opening Paper.md hits paper.md's inode.
+    monkeypatch.setattr(cmr, "_same_path", lambda a, b: False)
+    monkeypatch.setattr("builtins.open", fake_case_insensitive_open)
+    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 2
+    err = capsys.readouterr().err
+    assert "same path" in err and "the new output file was removed" in err
+    assert not out.exists() and not manuscript.exists()
+
+
+def test_read_utf8_refuses_matching_open_file_descriptor(tmp_path):
+    target = tmp_path / "target.md"
+    target.write_text("10.1000/a\n", encoding="utf-8")
+    with open(target, "rb") as probe:
+        with pytest.raises(cmr.Stop, match="same path"):
+            cmr._read_utf8(target, "manuscript", forbid_same_fd=probe.fileno(), out_path=target)
+
+
+@pytest.mark.parametrize("message", [{"unexpected": True}, {"DOI": "10.9999/other"}])
+def test_nonempty_crossref_message_without_matching_doi_is_degraded_and_partial(tmp_path, message):
+    class BadCrossref:
+        def _get(self, path, query):
+            return {"message": message}
+
+    assert cmr._crossref(BadCrossref(), CLEAN) == ({"status": "degraded"}, "degraded")
+    pair = (FakeOpenAlex(OA), BadCrossref())
+    report = cmr.build_report(write_list(tmp_path, f"{CLEAN}\tlines 3\n"), lambda: pair)
+    text = cmr.render(report)
+    assert report["state"] == "partial"
+    assert "(partial)" in text and "(complete)" not in text
+    assert "One index could not be read (not retracted in the readable index; 1 DOI(s)):" in text
+    assert f"`{CLEAN}` (lines 3): OpenAlex not retracted; Crossref unknown (unavailable or unreadable)." in text
+
+
+def test_list_with_only_invalid_lines_reports_zero_checked_partial_not_empty(tmp_path):
+    report, _ = report_for(tmp_path, "broken line\nanother bad line\n")
+    assert report["state"] == "partial" and report["items"] == [] and report["invalid"] == [1, 2]
+    en = cmr.render(report, "en")
+    zh = cmr.render(report, "zh-TW")
+    assert "DOIs checked: 0 (partial)." in en and "No DOIs were listed to check." not in en
+    assert "- list line 1 (does not start with a valid DOI)" in en
+    assert "已查 DOI：0 筆（部分）。" in zh and "清單中沒有待查的 DOI。" not in zh
+    assert "- 清單第 1 行（開頭不是有效的 DOI）" in zh
+
+
+def test_degraded_reinstated_and_retracted_rows_appear_once_and_count_matches(tmp_path):
+    reinstated_oadown = "10.1000/reinstated-oadown"
+    retracted_crdown = "10.1000/retracted-crdown"
+    oa_table = {
+        **OA,
+        reinstated_oadown: cmr.OpenAlexUnavailable("down"),
+        retracted_crdown: {"id": "W12", "is_retracted": True},
+    }
+    cr_table = {
+        **CR,
+        reinstated_oadown: {
+            "DOI": reinstated_oadown,
+            "updated-by": [
+                {"DOI": "10.1000/n1", "type": "retraction", "updated": {"date-time": "2025-01-01T00:00:00Z"}},
+                {"DOI": "10.1000/n2", "type": "reinstatement", "updated": {"date-time": "2026-01-01T00:00:00Z"}},
+            ],
+        },
+        retracted_crdown: cmr.CrossrefUnavailable("down"),
+    }
+    body = f"{reinstated_oadown}\tlines 1\n{retracted_crdown}\tlines 2\n{CRDOWN}\tlines 3\n"
+    report, _ = report_for(tmp_path, body, oa=oa_table, cr=cr_table)
+    assert report["state"] == "partial"
+    en = cmr.render(report, "en")
+    zh = cmr.render(report, "zh-TW")
+    for doi in (reinstated_oadown, retracted_crdown, CRDOWN):
+        assert en.count(f"`{doi}`") == 1
+        assert zh.count(f"`{doi}`") == 1
+    assert "One index could not be read (not retracted in the readable index; 1 DOI(s)):" in en
+    assert "有一個索引無法讀取（可讀取之索引未見撤稿；共 1 筆）：" in zh
+
+    # Without a not-retracted degraded DOI, the degraded section is omitted while both settled rows show the failure.
+    only_settled, _ = report_for(
+        tmp_path, f"{reinstated_oadown}\tlines 1\n{retracted_crdown}\tlines 2\n", oa=oa_table, cr=cr_table
+    )
+    settled_en = cmr.render(only_settled, "en")
+    assert only_settled["state"] == "partial"
+    assert "One index could not be read" not in settled_en
+    assert settled_en.count(f"`{reinstated_oadown}`") == 1 and settled_en.count(f"`{retracted_crdown}`") == 1
+
+
+def test_skill_notes_posix_0600_and_windows_private_folder_and_source_uses_ascii_escapes():
+    root = SCRIPT.parents[1]
+    skill = (root / "academic-paper-reviewer" / "SKILL.md").read_text(encoding="utf-8")
+    assert "macOS and Linux only" in skill and "Windows" in skill and "private folder" in skill
+    source = SCRIPT.read_text(encoding="utf-8")
+    before_zh, rest = source.split('"zh-TW": {', 1)
+    _, after_zh = rest.split("\n}\n", 1)
+    assert all(ord(ch) < 128 for ch in before_zh + after_zh)

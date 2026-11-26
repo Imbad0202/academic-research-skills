@@ -6,13 +6,14 @@ the user has seen and edited what would be sent:
 
   list   Read ``--manuscript`` (no network), find its DOIs, and write each one
          with its manuscript lines to a NEW file named by ``--out``. The
-         output file is created exclusively (``O_CREAT | O_EXCL``, mode 0600)
-         BEFORE the manuscript is read, which is the destination check; an
-         existing path is never touched, and ``--manuscript`` and ``--out``
-         may not be the same path. If anything fails after the file is
-         created (reading the manuscript or writing), the script removes that
-         new file, and if the removal fails it says so and names the path
-         that remains.
+         output file is created exclusively (``O_CREAT | O_EXCL``, mode 0600,
+         owner-only on macOS and Linux) BEFORE the manuscript is read, which
+         is the destination check; an existing path is never touched, and
+         ``--manuscript`` and ``--out`` may not be the same path or resolve to
+         the same file. If anything fails after the file is created (reading
+         the manuscript, matching file identity, or writing), the script
+         removes that new file, and if the removal fails it says so and names
+         the path that remains.
   check  Read the edited ``--list`` file and look up ONLY the DOIs left in it
          with OpenAlex (``openalex_client.py``) and Crossref
          (``crossref_client.py``), through ``retraction_status.py``. Lookups
@@ -21,8 +22,10 @@ the user has seen and edited what would be sent:
 List file: blank lines and lines starting with ``#`` are ignored (a leading
 byte order mark is dropped). Every other line is ``<doi>`` or
 ``<doi><whitespace><location note>``: the DOI is the first whitespace-free
-field, and only that field is sent. A line whose first field is not a DOI is
-reported by its line number only; its text is never copied into the report.
+field (a ``doi.org`` resolver URL has its query and fragment removed and its
+path percent-decoded once), and only that DOI is sent. A line whose first field
+is not a valid DOI is reported by its line number and a fixed reason only; its
+text is never copied into the report.
 
 Rules the report keeps:
 - Unknown stays unknown. A missing ``is_retracted`` flag, an unavailable or
@@ -63,14 +66,23 @@ except ImportError:  # pragma: no cover - namespace import
     )
 
 LANGS = ("en", "zh-TW")
-# A DOI body stops at whitespace, markup characters, and CJK punctuation, full-width forms, kana,
-# ideographs and hangul, so prose that follows a DOI in running CJK text is not read into it.
-_DOI_BODY = r"[^\s<>\"{}|\\^`\[\]　-〿぀-ヿ㐀-䶿一-鿿가-힯＀-￯]+"
+# Explicit URLs and list fields allow non-ASCII characters such as CJK ideographs in a DOI suffix.
+# In running prose without a doi.org URL prefix, a DOI stops at curly quotation marks, CJK
+# punctuation, full-width forms, kana, ideographs, and hangul so surrounding prose is not read in.
+_FIELD_BODY = r"[^\s\x00-\x1f\x7f<>\"{}|\\^`\[\]]+"
+_URL_STOP = r"\u2018-\u201d\u3000-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65"
+_PROSE_STOP = (
+    r"\u2018-\u201d\u3000-\u303f\u3040-\u30ff"
+    r"\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uff00-\uffef"
+)
+_PROSE_BODY = r"[^\s\x00-\x1f\x7f<>\"{}|\\^`\[\]" + _PROSE_STOP + r"]+"
+_RESOLVER_RE = re.compile(r"^https?://(?:dx\.)?doi\.org/", re.IGNORECASE)
 _DOI_RE = re.compile(
-    r"(?P<url>https?://(?:dx\.)?doi\.org/)?(?:doi:\s*)?(?P<doi>10\.[0-9]{4,9}/" + _DOI_BODY + ")",
+    r"https?://(?:dx\.)?doi\.org/(?P<url_doi>[^\s\x00-\x1f\x7f<>\"{}|\\^`\[\]" + _URL_STOP + r"]*)"
+    r"|(?:doi:\s*)?(?P<prose_doi>10\.[0-9]{4,9}/" + _PROSE_BODY + r")",
     re.IGNORECASE,
 )
-_DOI_FIELD = re.compile(r"10\.[0-9]{4,9}/" + _DOI_BODY)
+_DOI_FIELD = re.compile(r"10\.[0-9]{4,9}/" + _FIELD_BODY)
 _MD_SPECIAL = re.compile(r"([\\`*_\[\]|~])")
 _STATUSES = ("retracted", "disputed", "reinstated", "not_retracted", "unknown")
 
@@ -85,14 +97,14 @@ _TEXT: dict[str, dict[str, Any]] = {
         "coverage": "DOIs checked: {n} ({state}). Retracted: {retracted}; disputed: {disputed}; reinstated: {reinstated}; not retracted: {not_retracted}; unknown: {unknown}.",
         "state": {"checked": "complete", "partial": "partial"},
         "invalid": "Not read (these list lines are not blank, not `#` comments, and do not start with a DOI; their text is not repeated here):",
-        "invalid_row": "- list line {line}",
+        "invalid_row": "- list line {line} (does not start with a valid DOI)",
         "none": "No DOIs were listed to check.",
         "retracted": "Retracted (check how the manuscript relies on each work):",
         "disputed": "Disputed (OpenAlex and Crossref disagree, or one index reports conflicting retraction events):",
         "reinstated": "Reinstated (retracted earlier, reinstated later):",
         "oa_only": "OpenAlex-only verdicts (Crossref has no record, as for many DataCite DOIs; {n} DOI(s)):",
         "unknown_head": "Unknown status (no index settled it; this is not \"not retracted\"; {n} DOI(s)):",
-        "degraded_head": "One index could not be read (the DOI was settled by the other index only; {n} DOI(s)):",
+        "degraded_head": "One index could not be read (not retracted in the readable index; {n} DOI(s)):",
         "verdict": {"retracted": "retracted", "disputed": "disputed", "reinstated": "reinstated",
                     "not_retracted": "not retracted", "unknown": "unknown"},
         "detail": {"degraded": "unavailable or unreadable", "no_record": "no record", "missing_flag": "flag missing"},
@@ -109,14 +121,14 @@ _TEXT: dict[str, dict[str, Any]] = {
         "coverage": "已查 DOI：{n} 筆（{state}）。已撤稿：{retracted}；索引分歧：{disputed}；已恢復：{reinstated}；未見撤稿：{not_retracted}；狀態不明：{unknown}。",
         "state": {"checked": "完整", "partial": "部分"},
         "invalid": "未讀取（這些清單行非空白、非 `#` 註解，且不以 DOI 開頭；報告不重複其內容）：",
-        "invalid_row": "- 清單第 {line} 行",
+        "invalid_row": "- 清單第 {line} 行（開頭不是有效的 DOI）",
         "none": "清單中沒有待查的 DOI。",
         "retracted": "已撤稿（請確認稿件如何依賴這些文獻）：",
         "disputed": "索引分歧（OpenAlex 與 Crossref 結果不一致，或單一索引內的撤稿事件互相矛盾）：",
         "reinstated": "已恢復（曾撤稿，後來恢復）：",
         "oa_only": "僅依 OpenAlex 判定（Crossref 查無紀錄，DataCite DOI 常見此情形；共 {n} 筆）：",
         "unknown_head": "狀態不明（兩個索引都未給出判定；這不等於「未撤稿」；共 {n} 筆）：",
-        "degraded_head": "有一個索引無法讀取（僅依另一個索引判定；共 {n} 筆）：",
+        "degraded_head": "有一個索引無法讀取（可讀取之索引未見撤稿；共 {n} 筆）：",
         "verdict": {"retracted": "已撤稿", "disputed": "分歧", "reinstated": "已恢復",
                     "not_retracted": "未見撤稿", "unknown": "不明"},
         "detail": {"degraded": "無法使用或無法讀取", "no_record": "查無紀錄", "missing_flag": "缺少旗標"},
@@ -138,14 +150,42 @@ _TEXT: dict[str, dict[str, Any]] = {
 
 def _trim(raw: str) -> str:
     """Drop trailing prose punctuation, keeping brackets that are balanced."""
-    pairs = {")": "(", "]": "[", "}": "{"}
+    pairs = {
+        ")": "(",
+        "]": "[",
+        "}": "{",
+        "\uff09": "\uff08",
+        "\u300d": "\u300c",
+        "\u300f": "\u300e",
+        "\u3011": "\u3010",
+    }
+    trailing = ".,;:'\"!?\u2018\u2019\u201c\u201d\u3001\u3002\uff0c\uff0e\uff1a\uff1b\uff1f\uff01"
     while raw:
         last = raw[-1]
-        if last in ".,;:'\"!?" or (last in pairs and raw.count(last) > raw.count(pairs[last])):
+        if last in trailing or (last in pairs and raw.count(last) > raw.count(pairs[last])):
             raw = raw[:-1]
         else:
             break
     return raw
+
+
+def _parse_doi_field(token: str, *, trim_prose: bool = False) -> str | None:
+    """Normalize and validate a DOI token or doi.org resolver URL."""
+    resolver = _RESOLVER_RE.match(token)
+    if resolver:
+        body = re.split(r"[#?]", token[resolver.end():], maxsplit=1)[0]
+        if trim_prose:
+            body = _trim(body)
+        body = urllib.parse.unquote(body)
+        if not body.lower().startswith("10."):
+            return None
+        doi = normalize_doi(body)
+    else:
+        body = _trim(token) if trim_prose else token
+        doi = normalize_doi(body)
+    if doi is None or not _DOI_FIELD.fullmatch(doi):
+        return None
+    return doi
 
 
 def extract_dois(text: str) -> list[tuple[str, list[int]]]:
@@ -153,10 +193,7 @@ def extract_dois(text: str) -> list[tuple[str, list[int]]]:
     found: dict[str, list[int]] = {}
     for lineno, line in enumerate(text.splitlines(), start=1):
         for match in _DOI_RE.finditer(line):
-            raw = match.group("doi")
-            if match.group("url"):  # in a doi.org URL, a fragment or query is not part of the DOI
-                raw = re.split(r"[#?]", raw, maxsplit=1)[0]
-            doi = normalize_doi(_trim(raw))
+            doi = _parse_doi_field(match.group(0), trim_prose=True)
             if doi and lineno not in found.setdefault(doi, []):
                 found[doi].append(lineno)
     return list(found.items())
@@ -192,10 +229,23 @@ def _open_new(out: Path) -> Any:
         raise
 
 
-def _read_utf8(path: Path, what: str) -> str:
+def _read_utf8(
+    path: Path,
+    what: str,
+    *,
+    forbid_same_fd: int | None = None,
+    out_path: Path | None = None,
+) -> str:
     """Read a UTF-8 file. Errors name the path and the failure, never the file's content."""
     try:
-        raw = path.read_bytes()
+        with open(path, "rb") as src:
+            if forbid_same_fd is not None and os.path.samestat(
+                os.fstat(src.fileno()), os.fstat(forbid_same_fd)
+            ):
+                raise Stop(f"--manuscript and --out are the same path: {out_path}")
+            raw = src.read()
+    except Stop:
+        raise
     except OSError as exc:
         raise Stop(f"cannot read {what} {path}: {exc.strerror or type(exc).__name__}") from None
     try:
@@ -220,7 +270,7 @@ def run_list(manuscript: Path, out: Path) -> int:
         raise Stop(f"cannot create output file {out}: {exc}") from exc
     try:
         with handle:
-            text = _read_utf8(manuscript, "manuscript")
+            text = _read_utf8(manuscript, "manuscript", forbid_same_fd=handle.fileno(), out_path=out)
             entries = extract_dois(text)
             handle.write(format_list(entries))
     except BaseException as exc:
@@ -255,18 +305,19 @@ def run_list(manuscript: Path, out: Path) -> int:
 def parse_list(text: str) -> tuple[list[dict[str, Any]], list[int]]:
     """Return ``(entries, invalid)``: distinct DOIs with their notes, and the numbers of unreadable lines.
 
-    The DOI is the first whitespace-free field of a line and must be a whole DOI. The rest of the
-    line is a note: it is shown in the report and never sent.
+    The DOI is the first whitespace-free field of a line and must be a whole DOI (a ``doi.org`` URL
+    has its query and fragment stripped and its path decoded once). The rest of the line is a note:
+    it is shown in the report and never sent.
     """
     entries: dict[str, dict[str, Any]] = {}
     invalid: list[int] = []
-    for lineno, raw in enumerate(text.removeprefix("﻿").splitlines(), start=1):
+    for lineno, raw in enumerate(text.removeprefix("\ufeff").splitlines(), start=1):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
         fields = line.split(None, 1)
-        doi = normalize_doi(fields[0])
-        if doi is None or not _DOI_FIELD.fullmatch(doi):
+        doi = _parse_doi_field(fields[0], trim_prose=False)
+        if doi is None:
             invalid.append(lineno)
             continue
         entry = entries.setdefault(doi, {"doi": doi, "locations": []})
@@ -300,7 +351,7 @@ def _crossref(client: Any, doi: str) -> tuple[dict[str, Any], str]:
     if not data:  # the client returns {} for a 404
         return {"status": "checked", "records": []}, "no_record"
     message = data.get("message")
-    if not isinstance(message, dict) or not message:
+    if not isinstance(message, dict) or normalize_doi(message.get("DOI")) != doi:
         return {"status": "degraded"}, "degraded"
     return {"status": "checked", "records": [message]}, "ok"
 
@@ -379,7 +430,7 @@ def render(report: dict[str, Any], lang: str = "en") -> str:
     t = _TEXT[lang]
     items, invalid = report["items"], report["invalid"]
     lines = [t["title"]]
-    if items:
+    if items or invalid:
         counts = {k: sum(1 for i in items if i["status"] == k) for k in _STATUSES}
         lines.append(t["coverage"].format(n=len(items), state=t["state"][report["state"]], **counts))
     else:
@@ -393,10 +444,10 @@ def render(report: dict[str, Any], lang: str = "en") -> str:
     ]
     oa_only = [i for i in items if i["openalex_only"]]
     unknown = [i for i in items if i["status"] == "unknown"]
-    # A degraded source is shown in the row of a retracted, disputed, or unknown DOI; for the rest it needs its own group.
+    # Retracted, disputed, reinstated, and unknown rows already show an unreadable index; list not-retracted ones here.
     degraded = [
         i for i in items
-        if i["status"] in ("not_retracted", "reinstated")
+        if i["status"] == "not_retracted"
         and "degraded" in (i["openalex"]["detail"], i["crossref"]["detail"])
     ]
     groups.append((t["oa_only"].format(n=len(oa_only)), oa_only))
