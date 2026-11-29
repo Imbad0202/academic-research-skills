@@ -96,7 +96,7 @@ def test_unverifiable_and_fabricated_outcomes_do_not_overlap() -> None:
     other_verdicts = set(lines) - {"FABRICATED"}
     assert not any(other in conditions["FABRICATED"] for other in other_verdicts)
     assert not any(phrase in conditions["FABRICATED"].lower() for phrase in ("classify as", "mark as", "instead"))
-    assert "Positive evidence establishes that the cited work itself was invented" in conditions["FABRICATED"]
+    assert conditions["FABRICATED"] == "Positive evidence establishes that the cited work itself was invented."
     assert "DOI_MISMATCH" not in lines["FABRICATED"]
     assert (
         "Existence remains unconfirmed and there is no positive evidence of invention, "
@@ -107,6 +107,21 @@ def test_unverifiable_and_fabricated_outcomes_do_not_overlap() -> None:
     assert "missing or does not resolve" in conditions["PLAUSIBLE"]
     assert "DOI result" in actions["PLAUSIBLE"]
     assert "Journal indexing flags do not change this verdict" in conditions["VERIFIED"]
+
+
+def test_field_conflict_is_unverifiable_only_when_no_lookup_finds_the_work() -> None:
+    # A DOI lookup can match title, authors, and year while the page range differs
+    # and the title-and-author search finds nothing. The work was still found.
+    text = AGENT_DOC.read_text(encoding="utf-8")
+    outcomes = _section(text, "#### Verification Outcome")
+
+    conflict = [line for line in outcomes.splitlines() if line.startswith("- When a citation field conflicts")]
+    assert len(conflict) == 1
+    fallbacks = [s for s in conflict[0].split(". ") if "classify it as `UNVERIFIABLE`" in s]
+    assert fallbacks == [
+        "If no lookup finds the work, classify it as `UNVERIFIABLE` unless "
+        "independent positive evidence meets the `FABRICATED` condition."
+    ]
 
 
 def test_red_flags_do_not_equate_missing_index_with_nonexistent_journal() -> None:

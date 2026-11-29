@@ -200,7 +200,7 @@ These are screening flags for further scrutiny, not standalone proof of fabricat
 - [ ] The source is suspiciously perfect (exactly supports the claim with no caveats)
 
 #### Verification Outcome
-- When a citation field conflicts, look up the work by title and authors and check the publisher record. If the work is found, record and correct the wrong field, then assess the corrected record below. If the search does not find the work, classify it as `UNVERIFIABLE` unless independent positive evidence meets the `FABRICATED` condition.
+- When a citation field conflicts, look up the work by title and authors and check the publisher record. If the work is found, record and correct the wrong field, then assess the corrected record below. If no lookup finds the work, classify it as `UNVERIFIABLE` unless independent positive evidence meets the `FABRICATED` condition.
 - `S2_VERIFIED`: Tier 0 pass (exact normalized title + case-insensitive first-author family name, per Tier 0). Strongest programmatic evidence. → Record the match.
 - `VERIFIED`: DOI resolves and title and authors match (Tier 1). Journal indexing flags do not change this verdict. → Record the verified source.
 - `PLAUSIBLE`: Publisher record or WebSearch confirms existence when the DOI is missing or does not resolve (Tier 2). → Record the supporting source and the DOI result.
