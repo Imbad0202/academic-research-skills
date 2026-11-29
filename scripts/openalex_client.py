@@ -28,6 +28,7 @@ try:
         _BACKOFF_SECONDS,
         _MAX_RETRIES,
         _TITLE_SIMILARITY_THRESHOLD,
+        _normalize_title,
         _similarity,
         exact_normalized_title,
         generic_title,
@@ -37,6 +38,7 @@ except ImportError:
         _BACKOFF_SECONDS,
         _MAX_RETRIES,
         _TITLE_SIMILARITY_THRESHOLD,
+        _normalize_title,
         _similarity,
         exact_normalized_title,
         generic_title,
@@ -148,7 +150,7 @@ class OpenAlexClient:
                     # not abort the whole backfill).
                     try:
                         body = resp.read()
-                        return json.loads(body.decode("utf-8"))
+                        data = json.loads(body.decode("utf-8"))
                     except (
                         OSError,
                         http.client.HTTPException,
@@ -162,6 +164,14 @@ class OpenAlexClient:
                         raise OpenAlexUnavailable(
                             f"OpenAlex response read/parse failed: {e}"
                         ) from e
+                    # Callers read the body as an object (#1184 item 3). A 200
+                    # is never an empty one, and `{}` is what a 404 returns.
+                    if not isinstance(data, dict) or not data:
+                        kind = "an empty JSON object" if data == {} else f"a JSON {type(data).__name__}"
+                        raise OpenAlexUnavailable(
+                            f"OpenAlex response is {kind}, not a usable object"
+                        )
+                    return data
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     return {}
@@ -182,23 +192,29 @@ class OpenAlexClient:
                         self._last_request_at = time.monotonic()
                         continue
                 raise OpenAlexUnavailable(f"OpenAlex HTTP {e.code}: {e.reason}") from e
-            except (urllib.error.URLError, TimeoutError) as e:
+            except (OSError, http.client.HTTPException) as e:
                 raise OpenAlexUnavailable(f"OpenAlex network error: {e}") from e
 
         raise OpenAlexUnavailable("OpenAlex rate limit exhausted after retries")
 
     def doi_lookup_with_title_check(
-        self, doi: str, expected_title: str,
+        self, doi: str, expected_title: str | None,
     ) -> dict[str, Any] | None:
         """DOI lookup with mandatory Levenshtein 0.70 title cross-check."""
         quoted_doi = urllib.parse.quote(doi, safe="")
         data = self._get(f"/works/doi:{quoted_doi}", {"select": _FIELDS})
         title = data.get("title") or ""
-        if _similarity(title, expected_title) >= _TITLE_SIMILARITY_THRESHOLD:
+        # A blank title on either side was not cross-checked. Two empty
+        # strings score 1.0, so require text before scoring (#1163).
+        # A null reference title is that same empty text (#1171).
+        reference_title = expected_title or ""
+        if not _normalize_title(title) or not _normalize_title(reference_title):
+            return None
+        if _similarity(title, reference_title) >= _TITLE_SIMILARITY_THRESHOLD:
             return data
         return None  # DOI_MISMATCH
 
-    def title_search(self, title: str, year: int | None = None) -> dict[str, Any] | None:
+    def title_search(self, title: str | None, year: int | None = None) -> dict[str, Any] | None:
         """Title search under the #431 exact-title-or-bust gate.
 
         A candidate matches iff it clears the 0.70 ratio AND is an exact
@@ -207,6 +223,10 @@ class OpenAlexClient:
         corroborate, so an exact-but-generic title (§0.12.2) is not promoted.
         Returns the best exact candidate, or None → resolver reduces the
         title-keyed miss to `unresolvable`. See crossref_client.title_search."""
+        # A null or empty-normalized title matches a missing or punctuation-only
+        # hit at similarity 1.0. Do not send that search (#1177).
+        if title is None or not _normalize_title(title):
+            return None
         if generic_title(title):
             return None
         data = self._get("/works", {
@@ -214,6 +234,10 @@ class OpenAlexClient:
             "per-page": "5",
             "select": _FIELDS,
         })
+        # A 404 comes back as {} and is a miss. A 200 without a results list,
+        # such as {"error": "maintenance"}, is not (#1184 item 4).
+        if data and not isinstance(data.get("results"), list):
+            raise OpenAlexUnavailable("OpenAlex search response has no results list")
         candidates = data.get("results", [])
         scored = []
         for cand in candidates:

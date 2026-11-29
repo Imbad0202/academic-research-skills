@@ -209,6 +209,14 @@ id = "v3.10-182-arxiv-client"
 path = "scripts/test_arxiv_client.py"
 
 [[pytest]]
+id = "1163-openalex-client"
+path = "scripts/test_openalex_client.py"
+
+[[pytest]]
+id = "1163-crossref-client"
+path = "scripts/test_crossref_client.py"
+
+[[pytest]]
 id = "511-transport-fixture-citation-gate"
 path = "scripts/test_transport_fixture_citation_gate.py"
 
@@ -327,6 +335,10 @@ path = "scripts/test_render_claim_standing_view.py"
 [[pytest]]
 id = "250-title-fuzzy-false-positive-pin"
 path = "scripts/test_title_fuzzy_false_positive.py"
+
+[[pytest]]
+id = "1146-tier0-prompt-title-gate"
+path = "scripts/test_tier0_title_gate_prompt_sync.py"
 
 [[pytest]]
 id = "396-rubric-weight-consistency"
@@ -779,3 +791,19 @@ path = "scripts/test_dispatch_panel_claim_audit.py"
 [[pytest]]
 id = "1078-author-letter"
 path = "scripts/test_check_author_letter.py"
+
+[[pytest]]
+id = "1198-formatter"
+path = "tests/test_formatter_1198.py"
+
+[[pytest]]
+id = "1187-formatter"
+path = "tests/test_formatter_1187.py"
+
+[[pytest]]
+id = "1192-1194-formatter"
+path = "tests/test_formatter_1192_1194.py"
+
+[[pytest]]
+id = "1184-pipeline-pdf-cjk"
+path = "tests/test_pipeline_pdf_cjk_1184.py"

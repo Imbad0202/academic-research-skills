@@ -29,6 +29,7 @@ try:
         _BACKOFF_SECONDS,
         _MAX_RETRIES,
         _TITLE_SIMILARITY_THRESHOLD,
+        _normalize_title,
         _similarity,
         exact_normalized_title,
         generic_title,
@@ -38,6 +39,7 @@ except ImportError:
         _BACKOFF_SECONDS,
         _MAX_RETRIES,
         _TITLE_SIMILARITY_THRESHOLD,
+        _normalize_title,
         _similarity,
         exact_normalized_title,
         generic_title,
@@ -67,9 +69,15 @@ def _require_api_url(url: str) -> None:
 
 
 def _extract_title(message_or_item: Mapping[str, Any]) -> str:
-    """Crossref returns `title` as a list of language variants. Take first or empty."""
+    """Crossref returns `title` as a list of language variants. Take first or empty.
+
+    A null first variant is a missing title. A later variant is not used in
+    its place (#1171).
+    """
     titles = message_or_item.get("title") or []
-    return titles[0] if titles else ""
+    if not titles or titles[0] is None:
+        return ""
+    return titles[0]
 
 
 def _extract_year(item: Mapping[str, Any]) -> int | None:
@@ -141,7 +149,7 @@ class CrossrefClient:
                     # not abort the whole backfill). Mirrors openalex_client.
                     try:
                         body = resp.read()
-                        return json.loads(body.decode("utf-8"))
+                        data = json.loads(body.decode("utf-8"))
                     except (
                         OSError,
                         http.client.HTTPException,
@@ -155,6 +163,14 @@ class CrossrefClient:
                         raise CrossrefUnavailable(
                             f"Crossref response read/parse failed: {e}"
                         ) from e
+                    # Callers read the body as an object (#1184 item 3). A 200
+                    # is never an empty one, and `{}` is what a 404 returns.
+                    if not isinstance(data, dict) or not data:
+                        kind = "an empty JSON object" if data == {} else f"a JSON {type(data).__name__}"
+                        raise CrossrefUnavailable(
+                            f"Crossref response is {kind}, not a usable object"
+                        )
+                    return data
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     return {}
@@ -166,13 +182,13 @@ class CrossrefClient:
                     self._last_request_at = time.monotonic()
                     continue
                 raise CrossrefUnavailable(f"Crossref HTTP {e.code}: {e.reason}") from e
-            except (urllib.error.URLError, TimeoutError) as e:
+            except (OSError, http.client.HTTPException) as e:
                 raise CrossrefUnavailable(f"Crossref network error: {e}") from e
 
         raise CrossrefUnavailable("Crossref rate limit exhausted after retries")
 
     def doi_lookup_with_title_check(
-        self, doi: str, expected_title: str,
+        self, doi: str, expected_title: str | None,
     ) -> dict[str, Any] | None:
         """DOI lookup with mandatory Levenshtein 0.70 title cross-check.
 
@@ -184,12 +200,18 @@ class CrossrefClient:
             return None
         message = data.get("message", {})
         title = _extract_title(message)
-        if _similarity(title, expected_title) >= _TITLE_SIMILARITY_THRESHOLD:
+        # A blank title on either side was not cross-checked. Two empty
+        # strings score 1.0, so require text before scoring (#1163).
+        # A null reference title is that same empty text (#1171).
+        reference_title = expected_title or ""
+        if not _normalize_title(title) or not _normalize_title(reference_title):
+            return None
+        if _similarity(title, reference_title) >= _TITLE_SIMILARITY_THRESHOLD:
             return message
         return None  # DOI_MISMATCH
 
     def title_search(
-        self, title: str, year: int | None = None,
+        self, title: str | None, year: int | None = None,
     ) -> dict[str, Any] | None:
         """Title search under the #431 exact-title-or-bust gate.
 
@@ -204,9 +226,18 @@ class CrossrefClient:
         exact-but-generic title (§0.12.2) is NOT promoted either. The loop
         returns the best exact candidate, or None → the resolver reduces a
         title-keyed miss to `unresolvable` (never a false `matched`)."""
+        # A null or empty-normalized title matches a missing or punctuation-only
+        # hit at similarity 1.0. Do not send that search (#1177).
+        if title is None or not _normalize_title(title):
+            return None
         if generic_title(title):
             return None
         data = self._get("/works", {"query.title": title, "rows": "5"})
+        # A 404 comes back as {} and is a miss. A 200 without message.items,
+        # such as {"status": "error"}, is not (#1184 item 4).
+        message = data.get("message")
+        if data and not (isinstance(message, dict) and isinstance(message.get("items"), list)):
+            raise CrossrefUnavailable("Crossref search response has no message.items list")
         candidates = data.get("message", {}).get("items", [])
         scored = []
         for cand in candidates:
