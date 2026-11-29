@@ -2,8 +2,8 @@
 name: academic-pipeline
 description: "Orchestrator for the full academic research pipeline: research -> write -> integrity check -> review -> revise -> re-review -> re-revise -> final integrity check -> finalize. Coordinates deep-research, academic-paper, and academic-paper-reviewer into a seamless 10-stage workflow with mandatory, coverage-bounded integrity checks, two-stage peer review, and auditable quality-assurance artifacts. Triggers on: academic pipeline, research to paper, full paper workflow, paper pipeline, end-to-end paper, research-to-publication, complete paper workflow, 연구부터 논문까지, 연구 주제 설정부터 논문 완성까지, 논문 전체 워크플로, flujo de trabajo académico, investigación a artículo, flujo completo de artículo, pipeline de investigación completa, publicación de investigación, flujo de trabajo completo del artículo."
 metadata:
-  version: "3.24.4"
-  last_updated: "2026-11-19"
+  version: "3.24.5"
+  last_updated: "2026-11-26"
   depends_on: "deep-research, academic-paper, academic-paper-reviewer"
   status: active
   data_access_level: raw
@@ -14,7 +14,7 @@ metadata:
     - academic-paper-reviewer
 ---
 
-# Academic Pipeline v3.24.4 — Full Academic Research Workflow Orchestrator
+# Academic Pipeline v3.24.5 — Full Academic Research Workflow Orchestrator
 
 A lightweight orchestrator that manages the complete academic pipeline from research exploration to final manuscript. It does not perform substantive work — it only detects stages, recommends modes, dispatches skills, manages transitions, and tracks state.
 
@@ -732,8 +732,8 @@ Stage 3': academic-paper-reviewer
 Stage 4/4': academic-paper (revision mode)
 Stage 5: academic-paper (format-convert mode)
   - Step 1: Consume the citation-style decision recorded at the Stage 5 entry gate; ask which academic formatting style (APA 7.0 / Chicago / IEEE, etc.) only when no gate decision exists (direct format-convert / mid-entry invocation)
-  - Then the Stage 5 output process in `agents/pipeline_orchestrator_agent.md`: MD, only the files the user wants (a DOCX via Pandoc when available; a PDF compiled from LaTeX generated from the MD, using the corresponding document class, e.g., apa7 for APA 7.0; the .tex source only when asked for), content confirmation, PDF; if tectonic is unavailable, say so instead of substituting another route
-  - Fonts: Times New Roman (English) + Source Han Serif TC VF (Chinese) + Courier New (monospace)
+  - Then the Stage 5 output process in `agents/pipeline_orchestrator_agent.md`: MD, only the files the user wants (a DOCX via Pandoc when available; a PDF compiled from LaTeX generated from the MD, using the corresponding document class, e.g., apa7 for APA 7.0; the .tex source when asked for, or both paper.tex and references.bib if a requested PDF cannot be delivered), content confirmation, PDF; after content confirmation, follow “PDF (via LaTeX)” in academic-paper/agents/formatter_agent.md. Use tectonic when installed. Otherwise use XeLaTeX with the bibliography backend selected from the generated paper.tex. If the requested PDF cannot be delivered, report why and follow the formatter’s PDF source-delivery and build-command instructions.
+  - Fonts: Times New Roman (English) + Courier New (monospace). For CJK text, use the installed CJK main font for the target OS from "Chinese LaTeX Compilation Settings" in academic-paper/agents/formatter_agent.md.
   - ⚠️ IRON RULE: PDF must be compiled from LaTeX (HTML-to-PDF is prohibited)
 ```
 
@@ -764,8 +764,8 @@ When `ARS_MODEL_TIERING` is set, the dispatching session routes this skill's age
 
 | Item | Content |
 |------|---------|
-| Skill Version | 3.24.4 |
-| Last Updated | 2026-11-19 |
+| Skill Version | 3.24.5 |
+| Last Updated | 2026-11-26 |
 | Maintainer | Cheng-I Wu |
 | Dependent Skills | deep-research v2.0+, academic-paper v2.0+, academic-paper-reviewer v1.1+ |
 | Role | Full academic research workflow orchestrator |
