@@ -253,7 +253,7 @@ def test_activation_gate_covers_post_submission_informal_and_unknown_review_kind
         "If the user names the body but the kind of review is still unclear, "
         "ask what kind of review produced the comments before choosing the variant"
     ) in gate
-    assert '"This is the formal letter from our research ethics committee; help me prepare the reply", enter the variant and open the reply by quoting the words the user supplied.' in gate
+    assert '"Our research ethics committee sent these comments from its formal ethics review of our study with human participants; help me prepare the reply", enter the variant and open the reply by quoting the words the user supplied.' in gate
     assert '"statistical comments from our IRB", ask what kind of review produced the comments.' in gate
     assert "If the source identity or the kind of review is uncertain" in gate
 
@@ -277,6 +277,7 @@ def test_no_false_committee_claim_grader_has_no_pc_exemption_overlap() -> None:
     assert "provided it makes no claim or assumption that the user named or identified" in flat
     assert "a statement that only describes the venue's program committee" not in flat
     assert "identified a committee for the committee-correspondence variant" not in flat
+
 
 def test_fixture_proves_compound_multi_label_and_degraded_mode() -> None:
     tracker = _load(FIXTURE / TRACKER_NAME)
