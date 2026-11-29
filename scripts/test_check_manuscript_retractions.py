@@ -225,6 +225,9 @@ class _FailingHandle:
         self._handle.close()
         return False
 
+    def fileno(self):
+        return self._handle.fileno()
+
     def write(self, content):
         self._handle.write(content[:5])  # a partial file is on disk when the error hits
         raise self._error
