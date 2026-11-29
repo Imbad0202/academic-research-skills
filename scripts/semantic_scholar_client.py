@@ -203,9 +203,10 @@ class SemanticScholarClient:
                         raise SemanticScholarUnavailable(
                             f"S2 API response parse failed: {e}"
                         ) from e
-                    if not isinstance(data, dict):
+                    if not isinstance(data, dict) or not data:
+                        kind = "an empty JSON object" if data == {} else f"a JSON {type(data).__name__}"
                         raise SemanticScholarUnavailable(
-                            f"S2 API response is a JSON {type(data).__name__}, not an object"
+                            f"S2 API response is {kind}, not a usable object"
                         )
                     return data
             except urllib.error.HTTPError as e:
