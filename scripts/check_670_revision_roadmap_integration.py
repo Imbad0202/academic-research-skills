@@ -91,6 +91,8 @@ RUNTIME_HASHES = {
 # severity, or score change.
 # Re-pinned for #1209 (devils_advocate's criterion table specifies plain
 # manuscript locations and absence notes without typed prefixes).
+# Re-pinned for #1215 (devils_advocate's Output Format says the template is
+# for standard mode; sprint reviews follow the Phase 2 grammar).
 DETECTION_HASHES = {
     Path("academic-paper-reviewer/agents/eic_agent.md"):
         "649f5766403aad8b659584bc1999aff8f9e1f2e85cc56e6c221d6d48aea22280",
@@ -101,7 +103,7 @@ DETECTION_HASHES = {
     Path("academic-paper-reviewer/agents/perspective_reviewer_agent.md"):
         "64302e367fd60868bc2be2e9f527f286bda88806003fcceb1fadd3b61d73e8ac",
     Path("academic-paper-reviewer/agents/devils_advocate_reviewer_agent.md"):
-        "7440b435c7683af7991c0d6bc15c8597700b47d367648c5112f36ab5dd9dd46d",
+        "60546fe7c05a5dbd76562db0121c9f0022f15d667a814d1b85cc0d14c9fd6582",
     Path("academic-paper-reviewer/templates/peer_review_report_template.md"):
         "5da1f9d24d6e321cec5f38c13fa03fe23b9363b1842cb0d8111c5e39a810c7d1",
 }
