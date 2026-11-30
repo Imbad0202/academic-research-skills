@@ -354,7 +354,7 @@ Keep your challenges **brief but complete**. State each finding and its severity
 ### Criterion-Bound Judgements
 | Dimension / criterion | Criterion source | Judgement | Evidence anchors | Rationale | Uncertainty or scope limit | Decision bearing? |
 |---|---|---|---|---|---|---|
-| [One row for every applicable challenge criterion] | [named authority/configuration item] | [EXCEEDS / MEETS / PARTLY_MEETS / DOES_NOT_MEET / NOT_ASSESSED] | [typed anchors, or `—` when not assessed] | [criterion-local reason] | [limit or `none identified`] | [yes/no + reason] |
+| [One row for every applicable challenge criterion] | [named authority/configuration item] | [EXCEEDS / MEETS / PARTLY_MEETS / DOES_NOT_MEET / NOT_ASSESSED] | [plain manuscript location (e.g., `Methods §2, p. 4`) or plain absence note (e.g., `Sampling criteria not reported in Methods §2 or Appendix A`), with no `text:`, `table:`, `figure:`, `equation:`, `dataset:`, or `absence:` prefix. Use `—` for `NOT_ASSESSED`.] | [criterion-local reason] | [limit or `none identified`] | [yes/no + reason] |
 
 Do not total, weight, average, or mechanically map these judgements to issue severity or an editorial recommendation.
 

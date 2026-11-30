@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **The Devil’s Advocate criterion table requests plain evidence references (#1209).** Use a manuscript location such as `Methods §2, p. 4` or a bounded absence description in `Evidence anchors`, and use `—` for `NOT_ASSESSED`. Prompt-level change.
 - **The author-letter checker recognizes roadmap items in packages built from the editorial decision template (#1210).**
 
 - **Pipeline Stage 5 follows the formatter’s XeLaTeX fallback, and the process record and non-APA Chinese LaTeX examples use the formatter’s per-OS font guidance (#1184 items 16–18).** When tectonic is unavailable, Stage 5 uses XeLaTeX with the bibliography backend selected from the generated `paper.tex`. The process record uses tectonic when installed and otherwise runs `xelatex` twice on the same generated record `.tex` file so the table of contents resolves. The process-record protocol and the article, XeLaTeX, and Pandoc examples direct authors to an installed CJK main font for the target OS. The Basic Article and XeLaTeX examples also direct authors to an installed CJK sans font. Prompt and template change, unmeasured.
