@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **The author-letter checker recognizes roadmap items in packages built from the editorial decision template (#1210).**
+
 - **Pipeline Stage 5 follows the formatter’s XeLaTeX fallback, and the process record and non-APA Chinese LaTeX examples use the formatter’s per-OS font guidance (#1184 items 16–18).** When tectonic is unavailable, Stage 5 uses XeLaTeX with the bibliography backend selected from the generated `paper.tex`. The process record uses tectonic when installed and otherwise runs `xelatex` twice on the same generated record `.tex` file so the table of contents resolves. The process-record protocol and the article, XeLaTeX, and Pandoc examples direct authors to an installed CJK main font for the target OS. The Basic Article and XeLaTeX examples also direct authors to an installed CJK sans font. Prompt and template change, unmeasured.
 
 - **`ARS_PROBE_BOUND=0` no longer removes the write-scope guard launcher's time limit (#1184 item 5).** `hooks/run_guard.sh` accepted any bare integer, but GNU `timeout 0s` means no limit, so a hanging candidate interpreter held the hook until it exited, and on the watchdog path `sleep 0` killed every run at once, so the guard never ran and its decision was lost to pass-through. A zero bound (or one too large for the shell's `-gt`) now falls back to the default 3 seconds, like a non-integer already did.

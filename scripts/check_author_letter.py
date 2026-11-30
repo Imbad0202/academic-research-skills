@@ -68,7 +68,7 @@ _LEVEL2 = re.compile(r"^[ \t]{0,3}##(?!#)[ \t]+\S", re.MULTILINE)
 _LEVEL3 = re.compile(r"^[ \t]{0,3}###(?!#)[ \t]+\S", re.MULTILINE)
 _ITEM = re.compile(r"^[1-9][0-9]*$")
 _REF = re.compile(r"^[RS][0-9]+$")
-_ROADMAP_HEADING = re.compile(r"^[ \t]{0,3}###[ \t]+(?:Required|Suggested) Revisions\b")
+_ROADMAP_HEADING = re.compile(r"^[ \t]{0,3}#{2,3}[ \t]+(?:Required|Suggested) Revisions\b")
 _HEADING = re.compile(r"^[ \t]{0,3}#{1,6}[ \t]")
 # Machine lines and internal ids of the package that belong only in the audit
 # record (#1078 Rule 3 of the template).
