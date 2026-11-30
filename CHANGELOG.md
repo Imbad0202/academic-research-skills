@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **A Windows checkout with `core.autocrlf=true` no longer reads the pinned `reviewer_full` contract as drifted (#1211).** `CONTRACT_SHA256` was computed over the bytes as written on disk, so every LF in `shared/contracts/reviewer/full.json` became CRLF and an unmodified contract reported `raw-byte digest drifted`; `review_panel_provenance.py build` failed on those checkouts and 24 of the 41 tests in `scripts/test_review_panel_provenance.py` failed while 17 passed. `_contract_sha256` now folds CRLF back to LF before hashing, so the pin still names the contract's content and a real edit still raises, and a `.gitattributes` rule pins `shared/contracts/reviewer/*.json` to `eol=lf` so new checkouts keep the on-disk bytes stable. The fold is what makes an already-installed CRLF copy work; the rule only prevents new ones. Code and test change; measured only through the script's own suite.
+
 - **The Devil’s Advocate criterion table requests plain evidence references (#1209).** Use a manuscript location such as `Methods §2, p. 4` or a bounded absence description in `Evidence anchors`, and use `—` for `NOT_ASSESSED`. Prompt-level change.
 - **The author-letter checker recognizes roadmap items in packages built from the editorial decision template (#1210).**
 
