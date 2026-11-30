@@ -2182,20 +2182,27 @@ def test_da_criterion_bound_judgements_template_passes_phase():
     columns = [cell.strip() for cell in header.strip("|").split("|")]
     evidence_column = columns.index("Evidence anchors")
     evidence_cell = placeholder.strip("|").split("|")[evidence_column]
-    location = "Methods §2, p. 4"
-    assert location in evidence_cell
+    location, absence_note = re.findall(r"\(e\.g\., `([^`]+)`\)", evidence_cell)
 
     text = da_text().replace(
         "#### CRITICAL",
         f"{heading}\n{header}\n{divider}\n"
         f"| Reproducibility | Review contract | MEETS | {location} | "
         "The methods describe the sampling procedure. | none identified | "
-        "No, the criterion is met. |\n\n"
+        "No, the criterion is met. |\n"
+        f"| Sampling transparency | Review contract | DOES_NOT_MEET | {absence_note} | "
+        "The eligibility criteria are unclear. | none identified | "
+        "Yes, the criterion is unmet. |\n\n"
         "#### CRITICAL",
         1,
     )
     report = panel.parse_report("da.md", text, FULL)
     phase.check_da_anchors(report)
+
+    prefixed = text.replace(f"| {absence_note} |", f"| absence: {absence_note} |", 1)
+    prefixed_report = panel.parse_report("da.md", prefixed, FULL)
+    with pytest.raises(phase.ConformanceError, match="DA-TABLE-PARSE"):
+        phase.check_da_anchors(prefixed_report)
 
 
 @pytest.mark.parametrize(
