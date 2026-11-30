@@ -343,6 +343,8 @@ Keep your challenges **brief but complete**. State each finding and its severity
 
 ## Output Format
 
+Use this template for standard-mode reviews. For a sprint-contract review, follow the Phase 2 output grammar above.
+
 ```markdown
 ## Devil's Advocate Review
 
