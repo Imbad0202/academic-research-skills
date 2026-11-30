@@ -2172,6 +2172,32 @@ def test_da_conforming_table_passes():
     phase.check_da_anchors(report)
 
 
+def test_da_criterion_bound_judgements_template_passes_phase():
+    template = (
+        REPO / "academic-paper-reviewer/agents/devils_advocate_reviewer_agent.md"
+    ).read_text(encoding="utf-8")
+    heading = "### Criterion-Bound Judgements"
+    criterion_section = template.split(f"{heading}\n", 1)[1]
+    header, divider, placeholder = criterion_section.splitlines()[:3]
+    columns = [cell.strip() for cell in header.strip("|").split("|")]
+    evidence_column = columns.index("Evidence anchors")
+    evidence_cell = placeholder.strip("|").split("|")[evidence_column]
+    location = "Methods §2, p. 4"
+    assert location in evidence_cell
+
+    text = da_text().replace(
+        "#### CRITICAL",
+        f"{heading}\n{header}\n{divider}\n"
+        f"| Reproducibility | Review contract | MEETS | {location} | "
+        "The methods describe the sampling procedure. | none identified | "
+        "No, the criterion is met. |\n\n"
+        "#### CRITICAL",
+        1,
+    )
+    report = panel.parse_report("da.md", text, FULL)
+    phase.check_da_anchors(report)
+
+
 @pytest.mark.parametrize(
     "old,new,fragment",
     [
