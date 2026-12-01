@@ -1,0 +1,54 @@
+{
+  "name": "academic-research-skills",
+  "version": "3.24.5",
+  "description": "Contract-audited academic research pipeline: research → write → review → revise → finalize. Five skills (deep-research, academic-paper, academic-paper-reviewer, academic-pipeline, sr-screener) with human-in-the-loop checkpoints.",
+  "author": {
+    "name": "Cheng-I Wu",
+    "url": "https://github.com/Imbad0202"
+  },
+  "homepage": "https://github.com/Imbad0202/academic-research-skills",
+  "repository": "https://github.com/Imbad0202/academic-research-skills",
+  "license": "CC-BY-NC-4.0",
+  "keywords": [
+    "academic",
+    "research",
+    "writing",
+    "review",
+    "deep-research",
+    "literature-review",
+    "systematic-review",
+    "peer-review",
+    "scholarly-publishing",
+    "agent-skills"
+  ],
+  "skills": [
+    "./academic-paper",
+    "./academic-paper-reviewer",
+    "./academic-pipeline",
+    "./deep-research",
+    "./sr-screener"
+  ],
+  "interface": {
+    "displayName": "Academic Research Skills",
+    "shortDescription": "Research to publication suite",
+    "longDescription": "Academic Research Skills (ARS) is a contract-audited, human-in-the-loop suite for academic research workflows. It packages five top-level skills already in this repository (no copies): deep-research (13-agent research team with Socratic, lit-review, and systematic-review modes), academic-paper (12-agent writing with plan, outline, revision, citation-check, and disclosure modes), academic-paper-reviewer (multi-perspective peer review with full, re-review, guided, and calibration modes), academic-pipeline (orchestrator that chains research → write → review → revise → finalize with integrity gates), and sr-screener (protocol-driven title/abstract and full-text screening with two blinded AI reviewers plus an adjudicator).\n\nUse it when you need literature search and synthesis, manuscript drafting or revision, simulated peer review, end-to-end pipeline orchestration, or systematic-review screening. Decisions stay with the human author at every stage; the suite is assistive, not a detection-evasion or fully autonomous paper generator. Claude Code slash commands such as /ars-plan, /ars-lit-review, and /ars-reviewer map onto these skills when that host is available. Capability ceilings and integrity boundaries are documented in docs/STAGE_CAPABILITY_MATRIX.md and POSITIONING.md. This plugin does not bundle an MCP server.",
+    "developerName": "Cheng-I Wu",
+    "category": "Productivity",
+    "capabilities": [
+      "Deep literature research",
+      "Academic paper writing",
+      "Multi-perspective peer review",
+      "Pipeline orchestration",
+      "Systematic review screening"
+    ],
+    "websiteURL": "https://github.com/Imbad0202/academic-research-skills",
+    "supportURL": "https://github.com/Imbad0202/academic-research-skills/issues",
+    "defaultPrompt": [
+      "Plan my paper chapter structure with the academic-paper plan mode",
+      "Run a literature review on this research topic",
+      "Peer-review this manuscript with academic-paper-reviewer"
+    ],
+    "logo": "./.codex-plugin/logo.png",
+    "composerIcon": "./.codex-plugin/logo.png"
+  }
+}

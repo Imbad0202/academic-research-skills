@@ -25,6 +25,8 @@
     "literature-review",
     "systematic-review",
     "peer-review",
-    "scholarly-publishing"
-  ]
+    "scholarly-publishing",
+    "agent-skills"
+  ],
+  "icon": "./.codex-plugin/logo.png"
 }

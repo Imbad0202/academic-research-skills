@@ -1,0 +1,20 @@
+{
+  "name": "academic-research-skills",
+  "interface": {
+    "displayName": "Academic Research Skills"
+  },
+  "plugins": [
+    {
+      "name": "academic-research-skills",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

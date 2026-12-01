@@ -8,10 +8,24 @@
   "plugins": [
     {
       "name": "academic-research-skills",
+      "displayName": "Academic Research Skills",
       "source": "./",
       "description": "5 skills + 35 modes + Material Passport pipeline. Includes v3.6.7 cross-model audit gate and v3.6.8 generator-evaluator contract.",
       "version": "3.24.5",
       "license": "CC-BY-NC-4.0",
+      "category": "productivity",
+      "keywords": [
+        "academic",
+        "research",
+        "writing",
+        "review",
+        "deep-research",
+        "literature-review",
+        "systematic-review",
+        "peer-review",
+        "scholarly-publishing",
+        "agent-skills"
+      ],
       "skills": [
         "./academic-paper",
         "./academic-paper-reviewer",
