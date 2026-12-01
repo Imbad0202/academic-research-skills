@@ -10,6 +10,10 @@ All notable changes to this project will be documented in this file.
 
 - **`top_journals_by_field.md` §6 Medicine & Health Sciences adds NEJM and JAMA and a Clinical Pharmacology & Epidemiology subsection (4 journals).** Impact Factor ranges bracket each journal's 2025 JIF (Clarivate JCR 2026) as published by the journal or its distributor.
 
+### Changed
+
+- **The panel-claim audit's Google judge is Gemini 4 Neon (plan version 11).** `scripts/dispatch_panel_claim_audit.py` calls `gemini-4-neon` at medium thinking and prices calls at 3 and 15 USD per million input and output tokens. Google's pricing page states no end date for these rates, so the script no longer stops a paid call after a fixed date; the maintainer reads the page again before each paid run. The version 8 outputs and scores, judged by Gemini 4 Argon, are unchanged and are not compared with Neon scores. No Neon run has been scored.
+
 ### Fixed
 
 - **The Devil’s Advocate criterion table requests plain evidence references (#1209).** Use a manuscript location such as `Methods §2, p. 4` or a bounded absence description in `Evidence anchors`, and use `—` for `NOT_ASSESSED`. Prompt-level change.
