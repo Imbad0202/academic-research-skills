@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import time
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,16 @@ FIXTURES = tuple(d.FIXTURE_FILES)
 CHECKED = {q: True for q in d.PAIR_QUESTIONS}
 MECH = {"one_sentence_each": True, "word_counts_8_to_50": True, "changed_tokens_1_to_4": True,
         "evidence_quote_in_manuscript": True}
+# A clock time on the last day the Gemini price table holds, and one on the day after.
+# Tests run on this clock, not the real date, so they do not start failing once the
+# table's date has passed; the price-date tests move the clock to AFTER_PRICE_DATE.
+ON_PRICE_DATE = f"{d.GEMINI_PRICE_UNTIL}T12:00:00+00:00"
+AFTER_PRICE_DATE = (date.fromisoformat(d.GEMINI_PRICE_UNTIL) + timedelta(days=1)).isoformat() + "T00:00:00+00:00"
+
+
+@pytest.fixture(autouse=True)
+def _clock_within_the_price_table(monkeypatch):
+    monkeypatch.setattr(d, "_now", lambda: ON_PRICE_DATE)
 
 
 # ---------- helpers ----------
@@ -954,7 +965,7 @@ def test_the_price_date_is_checked_before_each_new_paid_call_only(tmp_path, smal
     capsys.readouterr()
     judge = FakeJudge(honest)
     d.run_judge("gemini", 1, work / "batches", work / "runs", runner=judge, cap_usd=50, limit=1)
-    monkeypatch.setattr(d, "_now", lambda: "2026-12-01T00:00:00+00:00")
+    monkeypatch.setattr(d, "_now", lambda: AFTER_PRICE_DATE)
     d.run_judge("gemini", 1, work / "batches", work / "runs", runner=judge, cap_usd=50, limit=1)  # reuse only
     with pytest.raises(d.Stop, match="price table"):
         d.run_judge("gemini", 1, work / "batches", work / "runs", runner=judge, cap_usd=50, limit=2)
@@ -982,7 +993,7 @@ def test_the_price_date_is_checked_inside_a_run(tmp_path, small_plan, capsys, mo
     judge = FakeJudge(honest)
 
     def runner(cmd, **kw):  # the date passes the price table after the first call
-        monkeypatch.setattr(d, "_now", lambda: "2026-12-01T00:00:00+00:00")
+        monkeypatch.setattr(d, "_now", lambda: AFTER_PRICE_DATE)
         return judge(cmd, **kw)
     with pytest.raises(d.Stop, match="price table"):
         d.run_judge("gemini", 1, work / "batches", work / "runs", runner=runner, cap_usd=50, limit=2)
@@ -1241,7 +1252,7 @@ def test_the_helper_refuses_an_oversized_body(monkeypatch, capsys):
 
 
 def test_the_helper_checks_the_price_date(monkeypatch, capsys):
-    monkeypatch.setattr(d, "_now", lambda: "2026-12-01T00:00:00+00:00")
+    monkeypatch.setattr(d, "_now", lambda: AFTER_PRICE_DATE)
     opener = _Opener(_Response(b"{}"))
     rc, _out = _helper(monkeypatch, opener)
     assert rc == 3 and opener.requests == [] and "price table" in capsys.readouterr().err
