@@ -694,6 +694,7 @@ def test_pairs_verified_through_another_transport_stop_the_build(tmp_path, small
 def test_the_plan_names_the_models_the_script_calls():
     plan = d.load_plan()
     assert plan["judge_models"]["gemini"]["api_model"] == d.GEMINI_API_MODEL
+    assert plan["amendments"][-1]["version"] == plan["plan_version"] == "11"
     assert "gemini-api-call" in d.TRANSPORTS["gemini"]("P")[0]
     generator = d.TRANSPORTS[plan["contrast_pairs"]["generator"]["transport"]]("P")[0]
     assert f"--model={plan['contrast_pairs']['generator']['agy_model']}" in generator
@@ -1639,4 +1640,3 @@ def test_the_plan_names_the_claude_contrast_judges():
     named = plan["contrast_only_judges"]
     assert {j: named[j]["model_id"] for j in d.CLAUDE_JUDGES} == d.CLAUDE_JUDGES
     assert "claude-opus-5-5" in next(a for a in plan["amendments"] if a["version"] == "10")["change"]
-    assert plan["amendments"][-1]["version"] == plan["plan_version"] == "11"

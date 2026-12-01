@@ -248,7 +248,7 @@
         "PREREGISTRATION.md",
         "README.md"
       ],
-      "change": "the Google judge is gemini-4-neon at medium thinking (judge label gemini-4-neon-medium); the price table is Neon's (3 and 15 USD per MTok, no stated end date), and the date stop on a new paid call is removed; the maintainer reads the pricing page again before approving a cap",
+      "change": "the Google judge is gemini-4-neon at medium thinking (judge label gemini-4-neon-medium); the price table is Neon's (3 and 15 USD per MTok, no stated end date), and the date stop on a new paid call is removed; the maintainer reads the pricing page again before each paid run, the pilot included",
       "reason": "the maintainer moved the Google judge to Gemini 4 Neon; Gemini 4 Argon's rates doubled on 2026-12-01",
       "v8_outputs": "unchanged; the Argon outputs and scores stay as the record and are not compared with Neon scores; Neon's verdicts count only after it passes the contrast gate",
       "check": "one unscored gemini-api-call on 2026-12-01 returned modelVersion gemini-4-neon, finishReason STOP, one text part; gemini_api_answer accepts it"

@@ -92,8 +92,9 @@ AGY_FLAGS = ("--disable-slash-commands", "--output-format", "stream-json")
 AGY_ANSWER_STEPS = frozenset({"user_input", "agent_response", "unknown"})
 CODEX_ANSWER_ITEMS = frozenset({"agent_message", "reasoning"})
 # Gemini API judge (plan v4): no tools, no system instruction, medium thinking
-# (plan v7), and 32,768 output tokens, which count thinking: the most one
-# non-streaming request returns, so a cut-off reply ends with MAX_TOKENS. The key comes from
+# (plan v7), and 32,768 output tokens, which count thinking: the plan's output
+# limit (Gemini 4 Neon's synchronous limit is 65,536), so a cut-off reply ends
+# with MAX_TOKENS. The key comes from
 # the environment and goes only into the request header.
 GEMINI_API_MODEL = "gemini-4-neon"
 GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -103,7 +104,7 @@ GEMINI_API_CONFIG = {"thinkingConfig": {"thinkingLevel": "medium"}, "maxOutputTo
 GEMINI_ANSWER_PART_KEYS = frozenset({"text", "thought", "thoughtSignature"})
 # USD per token, in and out (thinking counts as out), from Google's pricing page
 # for Gemini 4 Neon, read on 2026-12-01 (plan v11). The page states no end date,
-# so the maintainer reads it again before approving a paid run's cap.
+# so the maintainer reads it again before each paid run.
 GEMINI_PRICE_IN, GEMINI_PRICE_OUT = 3.0e-6, 15.0e-6
 # The plan's ceiling on any Gemini cap (PREREGISTRATION, Stop rules).
 GEMINI_CAP_MAX_USD = 100.0
