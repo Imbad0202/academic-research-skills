@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **The Devil’s Advocate output template says which mode it is for (#1215).** Its `#### MINOR` table belongs to standard-mode reviews; for a sprint-contract review, the prompt points to the Phase 2 grammar, which allows only CRITICAL and MAJOR issue tables. Prompt-level change, unmeasured.
 - **The Devil’s Advocate criterion table requests plain evidence references (#1209).** Use a manuscript location such as `Methods §2, p. 4` or a bounded absence description in `Evidence anchors`, and use `—` for `NOT_ASSESSED`. Prompt-level change.
 - **The author-letter checker recognizes roadmap items in packages built from the editorial decision template (#1210).**
 
