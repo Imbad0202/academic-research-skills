@@ -58,9 +58,10 @@ repository. Raw outputs are written once and never overwritten.
    entry stops the run (`PREREGISTRATION.md`, Arms).
 5. Pilot: three batches per judge, replicate 1, with
    `run --judge <codex|gemini> --replicate 1 --batches $W/batches --out $W/runs --limit 3`.
-   The Gemini judge is paid. Before the pilot, and again before approving the
-   full run, read Google's pricing page; a changed rate updates the price table
-   in the script as a plan amendment. Set `GEMINI_API_KEY` and give `--cap-usd`;
+   The Gemini judge is paid. Before each paid Gemini run, the pilot and each
+   full-run replicate included, read Google's pricing page again, and also
+   before approving the full-run cap; a changed rate updates the price table in
+   the script as a plan amendment. Set `GEMINI_API_KEY` and give `--cap-usd`;
    the cap covers every Gemini call logged under `--out`. A rebuild after a plan change
    that keeps the prompts takes `--match-manifest <earlier build_manifest.json>`.
    A run stops at the first transport failure (a Gemini call that ends with
