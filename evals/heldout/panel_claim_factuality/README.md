@@ -18,7 +18,8 @@ Suite class: `llm_judged` (`../suite_registry.json`). Status: run once (plan ver
 - **Verdicts**: `true`, `false`, or `not_verifiable` per `rubric.md`. Only a
   claim that the manuscript text positively contradicts is `false`.
 - **Judges**: two model families (`gpt-6-astra` through codex,
-  `gemini-4-argon` at medium thinking through the Gemini API), each reading every batch twice.
+  `gemini-4-neon` at medium thinking through the Gemini API from plan version 11;
+  `gemini-4-argon` in the version 8 run), each reading every batch twice.
 - **Contrast gate**: before a judge's claim verdicts count, it must find at
   least 95% of the false contrast sentences and call at most 5% of the
   accurate ones false (`PREREGISTRATION.md`, Decoys).
