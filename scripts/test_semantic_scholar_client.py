@@ -755,7 +755,7 @@ class UnusableRecordTest(unittest.TestCase):
                 self.assertEqual(result, {"matched": True, "paperId": "doi-hit"})
 
     def test_doi_200_empty_object_raises_unavailable(self) -> None:
-        """A 200 `{}` is not a paper record; only a 404 is a miss."""
+        """A 200 `{}` raises before any title-search fallback."""
         client = ssc.SemanticScholarClient(sleep=MagicMock())
         urlopen = _mock_urlopen_returning({})
         with patch("urllib.request.urlopen", urlopen):
