@@ -30,29 +30,31 @@ from pathlib import Path
 # Drift guard regex: catches direct pytest invocations on `scripts/test_*.py`
 # files outside the manifest runner. Built to tolerate the bypass paths
 # observed in dual-track review (gemini P1 + codex empirical probe):
-#   - dash-prefixed tokens may follow a newline for folded YAML blocks
-#   - bare, escaped, or quoted values must start and end on the same line
-#     as the preceding token, as in `pytest -k 'a or b' scripts/test_x.py`
+#   - dash-prefixed tokens between `pytest` and the path (`-v`, `--tb=short`);
+#     these may follow a newline for folded YAML blocks
+#   - one separate value after the common pytest options that take one
+#     (`-k`, `-m`, `-o`, `--deselect`, ...), as in
+#     `pytest -k 'a or b' scripts/test_x.py`. Values are skipped only after the
+#     listed options, must sit on the same line as the option, and must not
+#     start with `-` (so the two branches never match the same token). Values
+#     of options outside the list (e.g. a plugin's `-n 4`) are not skipped.
 #   - quoted paths: `pytest "scripts/test_x.py"`, `pytest 'scripts/...'`
 #   - explicit relative prefix: `pytest ./scripts/test_x.py`
 #   - alt invocation: `python -m pytest scripts/...`, `python3 -m pytest scripts/...`,
 #     `py.test scripts/...`, `uv run pytest scripts/...`
-# Small widening: because bare values are skipped, `pytest tests/ --ignore
-# scripts/test_x.py` is now reported too (the old dash-only rule already
-# reported `pytest --ignore scripts/test_x.py`).
 # Line continuations (`pytest \<newline>scripts/...`) are handled by collapsing
 # backslash-newline sequences before scanning (see `_validate_workflow`).
 DIRECT_PYTEST_RE = re.compile(
     r"""
     \b(?:py\.test|pytest)\b
     (?:
-        \s+-\S+                    # dash-prefixed token
-        | [ \t]+(?:                # same-line value
-            [^\s;&|<>'"\\]         # bare character
-            | \\[^\r\n]            # escaped character
-            | '[^'\r\n]*'          # single-quoted text
-            | "[^"\r\n]*"          # double-quoted text
-        )+
+        \s+(?:-[kmopcWr]|--deselect|--ignore|--ignore-glob|--rootdir|--confcutdir|--junitxml|--junit-xml|--maxfail|--tb|--durations|--basetemp|--override-ini|--import-mode|--pyargs)
+        [ \t]+(?:                          # one same-line value, not starting with -
+            '[^'\r\n]*'                     # single-quoted text
+            | "(?:[^"\\\r\n]|\\.)*"           # double-quoted text, escapes allowed
+            | (?:[^\s;&|<>'"\\-]|\\[^\r\n])(?:[^\s;&|<>'"\\]|\\[^\r\n])*  # bare word
+        )
+        | \s+-\S+                          # dash-prefixed token
     )*
     \s+['"]?(?:\./)?scripts/test_[A-Za-z0-9_]+\.py['"]?
     """,
