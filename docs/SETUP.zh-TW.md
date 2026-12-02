@@ -73,6 +73,9 @@ brew install pandoc
 # Linux (Debian/Ubuntu)
 sudo apt-get install pandoc
 
+# Linux (openSUSE)
+sudo zypper install pandoc-cli
+
 # Windows — download from https://pandoc.org/installing.html
 ```
 
