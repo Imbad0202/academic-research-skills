@@ -312,8 +312,11 @@ def test_unknown_entry_key_fails(workdir: Path) -> None:
         "          - run: pytest -k manifest scripts/test_real_a.py",
         "          - run: pytest -m slow scripts/test_real_a.py",
         "          - run: pytest -k 'a or b' scripts/test_real_a.py",
+        '          - run: pytest -k "a or b" scripts/test_real_a.py',
         "          - run: pytest --deselect foo scripts/test_real_a.py",
         "          - run: pytest -o 'filterwarnings=ignore:foo|bar' scripts/test_real_a.py",
+        "          - run: pytest -q>/dev/null scripts/test_real_a.py",
+        r"          - run: pytest --ignore=build\|old scripts/test_real_a.py",
         # quoted paths
         '          - run: pytest "scripts/test_real_a.py"',
         "          - run: pytest 'scripts/test_real_a.py'",
@@ -340,8 +343,11 @@ def test_unknown_entry_key_fails(workdir: Path) -> None:
         "keyword-option-value",
         "marker-option-value",
         "quoted-keyword-option-value",
+        "double-quoted-keyword-option-value",
         "deselect-option-value",
         "quoted-pipe-in-option-value",
+        "redirect-attached-to-flag",
+        "escaped-pipe-in-option-value",
         "double-quoted-path",
         "single-quoted-path",
         "relative-path-prefix",
@@ -425,8 +431,20 @@ def test_line_continuation_bypass_fails(workdir: Path) -> None:
         "pytest -k manifest || cat scripts/test_real_a.py",
         "pytest -k manifest | cat scripts/test_real_a.py",
         "pytest -q < scripts/test_real_a.py",
+        "pytest -k manifest > scripts/test_real_a.py",
+        "pytest -k manifest & cat scripts/test_real_a.py",
+        "pytest tests/\ncat scripts/test_real_a.py",
     ],
-    ids=["semicolon", "and", "or", "pipe", "stdin-redirect"],
+    ids=[
+        "semicolon",
+        "and",
+        "or",
+        "pipe",
+        "stdin-redirect",
+        "redirect-out",
+        "background",
+        "literal-block-next-line",
+    ],
 )
 def test_pytest_path_outside_arguments_passes(workdir: Path, command: str) -> None:
     manifest = workdir / "scripts" / "_ci_pytest_manifest.toml"
@@ -446,6 +464,29 @@ def test_pytest_path_outside_arguments_passes(workdir: Path, command: str) -> No
         + "\n",
         encoding="utf-8",
     )
+
+    result = _run(manifest, workflow, root=workdir)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_pytest_install_before_separate_step_passes(workdir: Path) -> None:
+    manifest = workdir / "scripts" / "_ci_pytest_manifest.toml"
+    _write(manifest, """
+    [[pytest]]
+    id = "real-a"
+    path = "scripts/test_real_a.py"
+    """)
+    workflow = workdir / ".github" / "workflows" / "spec-consistency.yml"
+    _write(workflow, """
+    jobs:
+      spec:
+        runs-on: ubuntu-latest
+        steps:
+          - run: python scripts/run_ci_pytest_manifest.py
+          - run: pip install -r requirements-dev.txt pytest
+          - run: python3 scripts/check_x.py scripts/test_real_a.py
+    """)
 
     result = _run(manifest, workflow, root=workdir)
 
