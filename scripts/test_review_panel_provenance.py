@@ -328,7 +328,7 @@ def test_model_identity_requires_canonical_lower_case_dispatch_id() -> None:
         provenance.build_artifact(manifest)
 
 
-def test_manifest_binds_exact_mode_contract_and_raw_contract_bytes() -> None:
+def test_manifest_binds_exact_mode_contract_and_crlf_normalized_contract_bytes() -> None:
     assert (
         provenance._contract_sha256(provenance.FULL_CONTRACT_PATH.read_bytes())
         == provenance.CONTRACT_SHA256
