@@ -309,6 +309,11 @@ def test_unknown_entry_key_fails(workdir: Path) -> None:
         "          - run: pytest -v scripts/test_real_a.py",
         "          - run: pytest --tb=short scripts/test_real_a.py",
         "          - run: pytest -xvs --tb=short scripts/test_real_a.py",
+        "          - run: pytest -k manifest scripts/test_real_a.py",
+        "          - run: pytest -m slow scripts/test_real_a.py",
+        "          - run: pytest -k 'a or b' scripts/test_real_a.py",
+        "          - run: pytest --deselect foo scripts/test_real_a.py",
+        "          - run: pytest -o 'filterwarnings=ignore:foo|bar' scripts/test_real_a.py",
         # quoted paths
         '          - run: pytest "scripts/test_real_a.py"',
         "          - run: pytest 'scripts/test_real_a.py'",
@@ -318,24 +323,37 @@ def test_unknown_entry_key_fails(workdir: Path) -> None:
         "          - run: python -m pytest scripts/test_real_a.py",
         "          - run: python3 -m pytest scripts/test_real_a.py",
         "          - run: python -m pytest -q scripts/test_real_a.py",
+        "          - run: python -m pytest -k manifest scripts/test_real_a.py",
         "          - run: py.test scripts/test_real_a.py",
         "          - run: uv run pytest scripts/test_real_a.py",
         # quoted + flag combo
         '          - run: pytest -v "scripts/test_real_a.py"',
+        "          - run: >-\n"
+        "              pytest -q\n"
+        "              scripts/test_real_a.py",
+        "          - run: (pytest scripts/test_real_a.py)",
     ],
     ids=[
         "flag-first-short",
         "flag-first-long",
         "multiple-flags",
+        "keyword-option-value",
+        "marker-option-value",
+        "quoted-keyword-option-value",
+        "deselect-option-value",
+        "quoted-pipe-in-option-value",
         "double-quoted-path",
         "single-quoted-path",
         "relative-path-prefix",
         "python-m-pytest",
         "python3-m-pytest",
         "python-m-pytest-with-flag",
+        "python-m-pytest-with-option-value",
         "py.test-shorthand",
         "uv-run-pytest",
         "flag-and-quote-combo",
+        "folded-block",
+        "subshell-parens",
     ],
 )
 def test_direct_pytest_bypass_variants_fail(workdir: Path, bypass_invocation: str) -> None:
@@ -397,6 +415,41 @@ def test_line_continuation_bypass_fails(workdir: Path) -> None:
     assert result.returncode != 0
     combined = result.stdout + result.stderr
     assert "test_real_a.py" in combined
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pytest -k manifest ; cat scripts/test_real_a.py",
+        "pytest -k manifest && cat scripts/test_real_a.py",
+        "pytest -k manifest || cat scripts/test_real_a.py",
+        "pytest -k manifest | cat scripts/test_real_a.py",
+        "pytest -q < scripts/test_real_a.py",
+    ],
+    ids=["semicolon", "and", "or", "pipe", "stdin-redirect"],
+)
+def test_pytest_path_outside_arguments_passes(workdir: Path, command: str) -> None:
+    manifest = workdir / "scripts" / "_ci_pytest_manifest.toml"
+    _write(manifest, """
+    [[pytest]]
+    id = "real-a"
+    path = "scripts/test_real_a.py"
+    """)
+    workflow = workdir / ".github" / "workflows" / "spec-consistency.yml"
+    workflow.write_text(
+        "jobs:\n"
+        "  spec:\n"
+        "    runs-on: ubuntu-latest\n"
+        "    steps:\n"
+        "      - run: |\n"
+        + textwrap.indent(command, "          ")
+        + "\n",
+        encoding="utf-8",
+    )
+
+    result = _run(manifest, workflow, root=workdir)
+
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_pytest_path_substring_in_comment_does_not_match(workdir: Path) -> None:
