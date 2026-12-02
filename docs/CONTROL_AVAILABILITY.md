@@ -46,7 +46,7 @@ applying your channel's channel-wide limitation above.
 | Python-backed opt-in features (repo `scripts/`) | Conditional ⁽⁵⁾ | Conditional ⁽⁵⁾ ⁽¹¹⁾ | Conditional ⁽⁵⁾ ⁽¹¹⁾ | Conditional ⁽⁵⁾ | Conditional ⁽⁵⁾ | Absent | Absent | Absent | Conditional ⁽⁵⁾ |
 | Cross-model verification (consent-gated second model) | Conditional ⁽⁶⁾ | Untested ⁽¹¹⁾ | Untested ⁽¹¹⁾ | Conditional ⁽⁶⁾ | Conditional ⁽⁶⁾ | Absent | Absent | Absent | Absent |
 | Prompt-level checkpoints and integrity gates | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Conditional | Absent | Conditional | Conditional |
-| sr-screener dual blinded screening (two reviewer subagents + adjudicator) | Active ⁽¹⁰⁾ | Untested ⁽¹⁰⁾ | Untested ⁽¹⁰⁾ | Conditional ⁽¹⁰⁾ | Conditional ⁽¹⁰⁾ | Untested ⁽¹⁰⁾ | Absent | Absent ⁽¹⁰⁾ | Absent ⁽¹⁰⁾ |
+| sr-screener dual blinded screening (two reviewer subagents + adjudicator) | Active ⁽¹⁰⁾ | Untested ⁽¹⁰⁾ | Untested ⁽¹⁰⁾ | Conditional ⁽¹⁰⁾ | Conditional ⁽¹⁰⁾ | Untested ⁽¹⁰⁾ | Absent | Absent ⁽¹⁰⁾ | Conditional ⁽¹⁰⁾ |
 
 CI-side checks (mutation-tested lints, content locks, changelog gates) are deliberately
 not a matrix row: they run in this repository's GitHub Actions, protecting the
@@ -150,8 +150,18 @@ runtime graceful-degradation mechanisms is
    reviewers). **claude.ai plugin:** plain chat
    does not list the plugin's reviewer agent; whether the reviewers run on a general
    subagent there, and whether the dual review runs in project or folder work, has not
-   been tested. **Pi port:** the community-maintained wrapper does
-   not yet package this skill.
+   been tested. **Pi port:** the wrapper packages this skill. With a Pi subagent
+   capability available, Reviewer A, Reviewer B and the adjudicator each run as a
+   separate subagent call, which is the "Agent tool" path in
+   `sr-screener/references/orchestration.md` §2; without one, `quick` mode runs as
+   single-reviewer triage. The reviewer prompt's `StructuredOutput` tool is absent in
+   Pi and falls back to the JSON reply that prompt already specifies, and the `Read`
+   and `Grep` tools it names map to Pi's `read` and `grep`. Its scripts stay inside
+   `sr-screener/scripts/`, so `${repoRoot}/scripts/` does not apply to this skill.
+   Verified end to end on one 6-record synthetic batch: 12 reviewer decisions, one
+   adjudication, kappa 0.667, official PRISMA counts, three RIS groups, an Excel log
+   and a two-entry `literature_corpus`. The QC recheck of the four joint exclusions
+   was queued, not run.
 11. The two claude.ai plugin columns rest on Anthropic's
    [Use plugins in Claude](https://support.claude.com/en/articles/13837440-use-plugins-in-claude)
    (skills and commands work in chat; hooks and sub-agents run in Cowork and Claude Code,
