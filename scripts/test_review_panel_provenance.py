@@ -554,6 +554,73 @@ def test_carrier_rejects_unsafe_or_escaping_artifact_reference(tmp_path: Path) -
         assert errors
 
 
+@pytest.mark.parametrize(
+    "dotted",
+    [".", "./", "./panel.json", "nested/./panel.json", "panel.json/", "nested/"],
+)
+def test_carrier_rejects_dot_segment_and_trailing_slash_references(
+    tmp_path: Path, dotted: str
+) -> None:
+    # #1184 item 23: pathlib drops "." segments and a trailing slash, so
+    # these must be rejected from the raw reference, not from Path.parts.
+    artifact_path, _artifact, carrier = _write_artifact(tmp_path)
+    mutated = copy.deepcopy(carrier)
+    mutated["artifact_path"] = dotted
+    state, errors = provenance.verify_carrier(mutated, tmp_path)
+    assert state == "schema_invalid"
+    assert any("canonical relative path" in error for error in errors)
+    with pytest.raises(provenance.ProvenanceError):
+        provenance.build_carrier(artifact_path, artifact_ref=dotted)
+
+
+def _make_symlink_loop(link: Path) -> None:
+    try:
+        link.symlink_to(link.name)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"cannot create a symlink here: {exc}")
+
+
+@pytest.mark.parametrize("ref", ["loop", "loop/panel.json"])
+def test_carrier_symlink_loop_is_unreachable_not_a_crash(
+    tmp_path: Path, ref: str
+) -> None:
+    # #1184 item 24: Path.resolve(strict=False) raises RuntimeError on a
+    # symlink loop before Python 3.13; verify_carrier must return a reason.
+    _artifact_path, _artifact, carrier = _write_artifact(tmp_path)
+    _make_symlink_loop(tmp_path / "loop")
+    mutated = copy.deepcopy(carrier)
+    mutated["artifact_path"] = ref
+    state, errors = provenance.verify_carrier(mutated, tmp_path)
+    assert state == "unreachable"
+    assert errors
+
+
+def test_cli_validate_carrier_reports_symlink_loop_without_traceback(
+    tmp_path: Path,
+) -> None:
+    _artifact_path, _artifact, carrier = _write_artifact(tmp_path)
+    _make_symlink_loop(tmp_path / "loop")
+    carrier["artifact_path"] = "loop"
+    carrier_path = tmp_path / "carrier.json"
+    carrier_path.write_text(json.dumps(carrier), encoding="utf-8")
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPTS / "review_panel_provenance.py"),
+            "validate-carrier",
+            str(carrier_path),
+            "--artifact-root",
+            str(tmp_path),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 2, result.stderr
+    assert "INVALID (unreachable)" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
 def test_cli_build_then_validate(tmp_path: Path) -> None:
     manifest_path = tmp_path / "manifest.json"
     artifact_path = tmp_path / "artifact.json"
