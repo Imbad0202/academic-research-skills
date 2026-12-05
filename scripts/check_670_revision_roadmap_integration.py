@@ -89,6 +89,10 @@ RUNTIME_HASHES = {
 # Phase 1 criteria disclosure into the start of its Phase 2 Review Body, and the
 # methodology Phase 2E anchor line names the six anchor types; no detection,
 # severity, or score change.
+# Re-pinned for #1209 (devils_advocate's criterion table specifies plain
+# manuscript locations and absence notes without typed prefixes).
+# Re-pinned for #1215 (devils_advocate's Output Format says the template is
+# for standard mode; sprint reviews follow the Phase 2 grammar).
 DETECTION_HASHES = {
     Path("academic-paper-reviewer/agents/eic_agent.md"):
         "649f5766403aad8b659584bc1999aff8f9e1f2e85cc56e6c221d6d48aea22280",
@@ -99,7 +103,7 @@ DETECTION_HASHES = {
     Path("academic-paper-reviewer/agents/perspective_reviewer_agent.md"):
         "64302e367fd60868bc2be2e9f527f286bda88806003fcceb1fadd3b61d73e8ac",
     Path("academic-paper-reviewer/agents/devils_advocate_reviewer_agent.md"):
-        "f2961077a042efe8272a3f4e6ec8d4010181941af3e8012672ef52264c89b6f2",
+        "60546fe7c05a5dbd76562db0121c9f0022f15d667a814d1b85cc0d14c9fd6582",
     Path("academic-paper-reviewer/templates/peer_review_report_template.md"):
         "5da1f9d24d6e321cec5f38c13fa03fe23b9363b1842cb0d8111c5e39a810c7d1",
 }
