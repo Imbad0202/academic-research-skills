@@ -507,8 +507,11 @@ def _validate_artifact_ref(artifact_ref: str) -> None:
         raise ProvenanceError(
             "artifact_path must use canonical single forward-slash separators"
         )
-    path = Path(artifact_ref)
-    if path.is_absolute() or any(part in {".", "..", ""} for part in path.parts):
+    # Check the raw segments: Path.parts drops "." and a trailing slash.
+    segments = artifact_ref.split("/")
+    if Path(artifact_ref).is_absolute() or any(
+        segment in {".", "..", ""} for segment in segments
+    ):
         raise ProvenanceError(
             "artifact_path must be a canonical relative path without traversal"
         )
@@ -591,6 +594,9 @@ def verify_carrier(
         )
     except ProvenanceError as exc:
         return "schema_invalid", [str(exc)]
+    except (OSError, RuntimeError) as exc:
+        # A symlink loop raises RuntimeError from resolve() before Python 3.13.
+        return "unreachable", [f"cannot resolve artifact_path: {exc}"]
     try:
         raw = artifact_path.read_bytes()
     except OSError as exc:
