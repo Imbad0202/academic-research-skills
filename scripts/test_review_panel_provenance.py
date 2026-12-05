@@ -621,6 +621,38 @@ def test_cli_validate_carrier_reports_symlink_loop_without_traceback(
     assert "Traceback" not in result.stderr
 
 
+@pytest.mark.parametrize("name", [".hidden", "...", "a.b/c"])
+def test_carrier_accepts_names_with_dots_that_are_not_dot_segments(
+    tmp_path: Path, name: str
+) -> None:
+    # #1184 item 23: only a whole "." segment is rejected, so names that
+    # start with or contain dots stay valid references.
+    artifact_path, _artifact, _carrier = _write_artifact(tmp_path)
+    target = tmp_path / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(artifact_path.read_bytes())
+    carrier = provenance.build_carrier(target, artifact_ref=name)
+    assert carrier["artifact_path"] == name
+    assert provenance.verify_carrier(carrier, tmp_path) == (None, [])
+
+
+@pytest.mark.parametrize("error", [RuntimeError, OSError])
+def test_carrier_unresolvable_artifact_path_is_unreachable(
+    tmp_path: Path, monkeypatch, error: type[Exception]
+) -> None:
+    # #1184 item 24: keeps the resolve-failure branch covered on Python
+    # 3.13 and later, where a symlink loop no longer raises from resolve().
+    _artifact_path, _artifact, carrier = _write_artifact(tmp_path)
+
+    def _raise(*_args: object, **_kwargs: object) -> Path:
+        raise error("simulated resolve failure")
+
+    monkeypatch.setattr(provenance, "_resolve_artifact_ref", _raise)
+    state, errors = provenance.verify_carrier(carrier, tmp_path)
+    assert state == "unreachable"
+    assert any("cannot resolve artifact_path" in message for message in errors)
+
+
 def test_cli_build_then_validate(tmp_path: Path) -> None:
     manifest_path = tmp_path / "manifest.json"
     artifact_path = tmp_path / "artifact.json"
