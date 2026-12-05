@@ -127,9 +127,11 @@ def test_extraction_stops_at_cjk_punctuation_and_at_a_url_fragment_or_query():
         "10.1000/f另見\n"
         "bare 10.1000/g#keep\n"
     )
-    assert [d for d, _ in cmr.extract_dois(text)] == [
-        "10.1000/a", "10.1000/b", "10.1000/c", "10.1000/d", "10.1000/e", "10.1000/f", "10.1000/g#keep",
+    entries, hand_check = cmr.scan_manuscript(text)
+    assert [d for d, _ in entries] == [
+        "10.1000/a", "10.1000/b", "10.1000/c", "10.1000/d", "10.1000/e", "10.1000/g#keep",
     ]
+    assert hand_check == [5]  # 10.1000/f runs straight into an ideograph
 
 
 def test_list_writes_dois_with_manuscript_lines_and_sends_nothing(tmp_path, monkeypatch):
@@ -733,19 +735,14 @@ def test_percent_encoded_resolver_url_is_decoded_once_across_list_and_check(tmp_
         assert cr.requests == [("/works/10.1000%2Fa%28b%29", {})]
 
 
-def test_cjk_doi_suffix_in_url_and_list_and_curly_quotes_in_prose():
+def test_cjk_after_a_found_doi_is_flagged_while_a_listed_cjk_doi_is_kept_and_curly_quotes_end_a_doi():
     text = (
         "https://doi.org/10.1000/a\u7814\u7a76\n"
         "\u898b\u201c10.1000/b\u201d\u53e6\u898b\n"
         "\uff08https://doi.org/10.1000/c\u7814\u7a76\uff09\u3002\n"
         "\u898b https://doi.org/10.1000/d\u7814\u7a76\uff0c\u53e6\u898b\n"
     )
-    assert cmr.extract_dois(text) == [
-        ("10.1000/a\u7814\u7a76", [1]),
-        ("10.1000/b", [2]),
-        ("10.1000/c\u7814\u7a76", [3]),
-        ("10.1000/d\u7814\u7a76", [4]),
-    ]
+    assert cmr.scan_manuscript(text) == ([("10.1000/b", [2])], [1, 3, 4])
     entries, invalid = cmr.parse_list("10.1000/a\u7814\u7a76\tlines 1\nhttps://doi.org/10.1000/c\u7814\u7a76#sec\n")
     assert invalid == []
     assert [e["doi"] for e in entries] == ["10.1000/a\u7814\u7a76", "10.1000/c\u7814\u7a76"]
@@ -869,3 +866,70 @@ def test_skill_notes_posix_0600_and_windows_private_folder_and_source_uses_ascii
     before_zh, rest = source.split('"zh-TW": {', 1)
     _, after_zh = rest.split("\n}\n", 1)
     assert all(ord(ch) < 128 for ch in before_zh + after_zh)
+
+
+# --- round 4 (#1140): where the list step ends a DOI ----------------------
+
+
+def _list_output(tmp_path: Path, manuscript_text: str) -> tuple[str, list[dict], list[int]]:
+    manuscript = tmp_path / "m.md"
+    manuscript.write_text(manuscript_text, encoding="utf-8")
+    out = tmp_path / "list.txt"
+    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 0
+    written = out.read_text(encoding="utf-8")
+    entries, invalid = cmr.parse_list(written)
+    return written, entries, invalid
+
+
+@pytest.mark.parametrize("line", [
+    "[\u6587\u737b](https://doi.org/10.1000/a)\u672a\u516c\u958b\u8a2a\u8ac7\u3002",
+    "[ref](https://doi.org/10.1000/a)private note",
+    "\uff08https://doi.org/10.1000/a\uff09\u672a\u516c\u958b",
+    "(doi:10.1000/a)private note",
+])
+def test_list_ends_a_doi_at_an_unmatched_paren_and_writes_no_prose(tmp_path, line):
+    written, entries, invalid = _list_output(tmp_path, line + "\n")
+    assert invalid == [] and [e["doi"] for e in entries] == ["10.1000/a"]
+    assert "Check manuscript line" not in written
+    for prose in ("private", "\u672a\u516c\u958b", "\u8a2a\u8ac7"):
+        assert prose not in written
+
+
+def test_list_keeps_a_balanced_paren_inside_a_doi(tmp_path):
+    _, entries, _ = _list_output(tmp_path, "(doi:10.1000/x(1)) and (https://doi.org/10.1000/y(2)).\n")
+    assert [e["doi"] for e in entries] == ["10.1000/x(1)", "10.1000/y(2)"]
+
+
+@pytest.mark.parametrize("line", [
+    "\u8a73\u898bhttps://doi.org/10.1000/a\u4e00\u6587\u7684\u8a0e\u8ad6\u3002",
+    "https://doi.org/10.1000/\u65e5\u3005\u306e\u7814\u7a76",
+    "https://doi.org/10.1000/a\u3005",
+    "see 10.1000/a\ud55c\uad6d\uc5b4",
+])
+def test_list_writes_a_comment_not_a_doi_when_a_doi_runs_into_cjk_text(tmp_path, line):
+    written, entries, invalid = _list_output(tmp_path, "intro\n" + line + "\n")
+    assert entries == [] and invalid == []
+    assert "# Check manuscript line 2 by hand: a DOI there runs straight into CJK text.\n" in written
+    assert all(ord(ch) < 128 for ch in written)  # no manuscript text is copied
+
+
+def test_list_says_how_many_lines_need_a_check_by_hand(tmp_path, capsys):
+    _list_output(tmp_path, "10.1000/ok\nhttps://doi.org/10.1000/a\u7814\u7a76\n")
+    printed = capsys.readouterr().out
+    assert "Wrote 1 DOI(s)" in printed and "1 manuscript line(s) need a check by hand" in printed
+
+
+def test_openalex_record_for_another_doi_is_degraded_in_the_report(tmp_path):
+    oa = {**OA, CLEAN: {"id": "W2", "doi": "https://doi.org/10.9999/other", "is_retracted": True}}
+    assert cmr._openalex(FakeOpenAlex(oa), CLEAN) == ({"status": "degraded"}, "degraded")
+    report, _ = report_for(tmp_path, f"{CLEAN}\tlines 3\n", oa=oa)
+    text = cmr.render(report)
+    assert report["state"] == "partial" and report["items"][0]["status"] == "not_retracted"
+    assert "Retracted (" not in text
+    assert f"`{CLEAN}` (lines 3): OpenAlex unknown (unavailable or unreadable); Crossref not retracted." in text
+
+
+def test_openalex_record_naming_the_requested_doi_is_accepted():
+    oa = {CLEAN: {"id": "W2", "doi": "https://doi.org/10.1000/CLEAN", "is_retracted": False}}
+    env, detail = cmr._openalex(FakeOpenAlex(oa), CLEAN)
+    assert detail == "ok" and env["status"] == "checked"

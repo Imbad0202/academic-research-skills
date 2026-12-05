@@ -5,7 +5,11 @@ Two steps, so nothing from an unpublished manuscript is sent anywhere before
 the user has seen and edited what would be sent:
 
   list   Read ``--manuscript`` (no network), find its DOIs, and write each one
-         with its manuscript lines to a NEW file named by ``--out``. The
+         with its manuscript lines to a NEW file named by ``--out``. A found
+         DOI ends at the first ``)`` with no matching ``(`` inside it. A DOI
+         that runs straight into CJK text (an ideograph, kana, hangul, or the
+         iteration mark) is not written; a ``#`` comment line names its
+         manuscript line for a check by hand, without copying any text. The
          output file is created exclusively (``O_CREAT | O_EXCL``, mode 0600,
          owner-only on macOS and Linux) BEFORE the manuscript is read, which
          is the destination check; an existing path is never touched, and
@@ -76,6 +80,12 @@ _PROSE_STOP = (
     r"\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uff00-\uffef"
 )
 _PROSE_BODY = r"[^\s\x00-\x1f\x7f<>\"{}|\\^`\[\]" + _PROSE_STOP + r"]+"
+# In the list step, a found DOI that runs straight into one of these is not written as a DOI:
+# the script cannot tell a CJK DOI suffix from the next words of the sentence.
+_CJK_TEXT = re.compile(
+    "[\u1100-\u11ff\u3005-\u3007\u3040-\u30ff\u3130-\u318f\u3400-\u4dbf"
+    "\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\U00020000-\U0003134f]"
+)
 _RESOLVER_RE = re.compile(r"^https?://(?:dx\.)?doi\.org/", re.IGNORECASE)
 _DOI_RE = re.compile(
     r"https?://(?:dx\.)?doi\.org/(?P<url_doi>[^\s\x00-\x1f\x7f<>\"{}|\\^`\[\]" + _URL_STOP + r"]*)"
@@ -188,22 +198,58 @@ def _parse_doi_field(token: str, *, trim_prose: bool = False) -> str | None:
     return doi
 
 
-def extract_dois(text: str) -> list[tuple[str, list[int]]]:
-    """Return each distinct normalized DOI with its 1-based manuscript lines, in first-seen order."""
+def _cut_at_unmatched_paren(body: str) -> tuple[str, bool]:
+    """End a found DOI at the first ``)`` with no matching ``(`` before it in the DOI."""
+    depth = 0
+    for index, char in enumerate(body):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            if depth == 0:
+                return body[:index], True
+            depth -= 1
+    return body, False
+
+
+def scan_manuscript(text: str) -> tuple[list[tuple[str, list[int]]], list[int]]:
+    """Return ``(entries, hand_check_lines)`` for the list step.
+
+    ``entries`` holds each distinct normalized DOI with its 1-based manuscript lines, in first-seen
+    order. ``hand_check_lines`` holds the lines where a DOI runs straight into CJK text, so the DOI's
+    end cannot be told from the prose after it; nothing from those matches is written.
+    """
     found: dict[str, list[int]] = {}
+    hand_check: list[int] = []
     for lineno, line in enumerate(text.splitlines(), start=1):
         for match in _DOI_RE.finditer(line):
-            doi = _parse_doi_field(match.group(0), trim_prose=True)
+            group = "url_doi" if match.group("url_doi") is not None else "prose_doi"
+            body, cut = _cut_at_unmatched_paren(match.group(group))
+            doi_part = re.split(r"[#?]", body, maxsplit=1)[0] if group == "url_doi" else body
+            after = line[match.end():match.end() + 1] if not cut and doi_part == body else ""
+            if _CJK_TEXT.search(doi_part) or _CJK_TEXT.match(after):
+                if lineno not in hand_check:
+                    hand_check.append(lineno)
+                continue
+            doi = _parse_doi_field(line[match.start():match.start(group)] + body, trim_prose=True)
             if doi and lineno not in found.setdefault(doi, []):
                 found[doi].append(lineno)
-    return list(found.items())
+    return list(found.items()), hand_check
 
 
-def format_list(entries: list[tuple[str, list[int]]]) -> str:
+def extract_dois(text: str) -> list[tuple[str, list[int]]]:
+    """Return each distinct normalized DOI with its 1-based manuscript lines, in first-seen order."""
+    return scan_manuscript(text)[0]
+
+
+def format_list(entries: list[tuple[str, list[int]]], hand_check: list[int] | tuple[int, ...] = ()) -> str:
     out = [
         "# DOIs found in the manuscript (#1108). Only the DOIs left in this file are sent to OpenAlex and Crossref.",
         "# Delete a line to keep its DOI out of the lookup. A note after the DOI (whitespace) is shown in the report, never sent.",
         "# Blank lines and lines starting with # are ignored.",
+    ]
+    out += [
+        f"# Check manuscript line {lineno} by hand: a DOI there runs straight into CJK text."
+        for lineno in hand_check
     ]
     if not entries:
         out.append("# No DOIs found in the manuscript.")
@@ -271,8 +317,8 @@ def run_list(manuscript: Path, out: Path) -> int:
     try:
         with handle:
             text = _read_utf8(manuscript, "manuscript", forbid_same_fd=handle.fileno(), out_path=out)
-            entries = extract_dois(text)
-            handle.write(format_list(entries))
+            entries, hand_check = scan_manuscript(text)
+            handle.write(format_list(entries, hand_check))
     except BaseException as exc:
         # Remove the file this call just created. Say so only if that worked.
         leftover: OSError | None = None
@@ -293,7 +339,10 @@ def run_list(manuscript: Path, out: Path) -> int:
         if leftover is None:
             raise Stop(problem + " (the new output file was removed)") from exc
         raise Stop(f"{problem}; the new output file could not be removed and remains at {out}: {leftover}") from exc
-    print(f"Wrote {len(entries)} DOI(s) to {out}. Review and edit the file before running `check`.")
+    message = f"Wrote {len(entries)} DOI(s) to {out}."
+    if hand_check:
+        message += f" {len(hand_check)} manuscript line(s) need a check by hand; see the # lines."
+    print(message + " Review and edit the file before running `check`.")
     return 0
 
 
@@ -336,6 +385,8 @@ def _openalex(client: Any, doi: str) -> tuple[dict[str, Any], str]:
         return {"status": "degraded"}, "degraded"
     if not data:  # the client returns {} for a 404
         return {"status": "checked", "record": {}}, "no_record"
+    if data.get("doi") is not None and normalize_doi(data.get("doi")) != doi:  # a record for another work
+        return {"status": "degraded"}, "degraded"
     if not isinstance(data.get("is_retracted"), bool):
         return {"status": "checked", "record": data}, "missing_flag"
     return {"status": "checked", "record": data}, "ok"
