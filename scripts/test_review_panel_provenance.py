@@ -328,9 +328,9 @@ def test_model_identity_requires_canonical_lower_case_dispatch_id() -> None:
         provenance.build_artifact(manifest)
 
 
-def test_manifest_binds_exact_mode_contract_and_raw_contract_bytes() -> None:
+def test_manifest_binds_exact_mode_contract_and_crlf_normalized_contract_bytes() -> None:
     assert (
-        provenance._raw_sha256(provenance.FULL_CONTRACT_PATH.read_bytes())
+        provenance._contract_sha256(provenance.FULL_CONTRACT_PATH.read_bytes())
         == provenance.CONTRACT_SHA256
     )
     for field, value in (
@@ -358,6 +358,46 @@ def test_manifest_rejects_any_noncanonical_five_seat_roster(mutate) -> None:
     mutate(manifest["seats"])
     with pytest.raises(provenance.ProvenanceError):
         provenance.build_artifact(manifest)
+
+
+def test_contract_binding_survives_a_crlf_checkout(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """A CRLF checkout pins the same content, so it is not drift (#1211).
+
+    Windows installs check out with ``core.autocrlf=true``, which rewrites
+    every LF in the contract to CRLF; before this guard the pin then reported
+    drift on an untouched file and ``build`` failed for the whole checkout.
+    The digest folds CRLF back to LF, so an unmodified contract binds while a
+    real edit still raises.
+    """
+
+    lf_bytes = provenance.FULL_CONTRACT_PATH.read_bytes().replace(b"\r\n", b"\n")
+    assert b"\r\n" not in lf_bytes
+
+    checkout = tmp_path / "full.json"
+    crlf_bytes = lf_bytes.replace(b"\n", b"\r\n")
+    assert b"\r\n" in crlf_bytes, "the copy has to exercise the fold"
+    checkout.write_bytes(crlf_bytes)
+    assert b"\r\n" in checkout.read_bytes()
+    monkeypatch.setattr(provenance, "FULL_CONTRACT_PATH", checkout)
+
+    try:
+        provenance._assert_canonical_contract_binding()
+    except provenance.ProvenanceError as exc:
+        pytest.fail(f"an untouched CRLF checkout must not read as drift: {exc}")
+
+    # Append one byte rather than rewriting the pinned version string: the drift
+    # has to survive the next contract version bump, and trailing whitespace
+    # still parses as the same JSON document, so this is a byte-level edit only.
+    drifted = lf_bytes + b" "
+    assert drifted != lf_bytes
+    json.loads(drifted)  # the drift copy is still a valid document
+    drifted_crlf = drifted.replace(b"\n", b"\r\n")
+    assert b"\r\n" in drifted_crlf, "the drift copy has to exercise the fold too"
+    checkout.write_bytes(drifted_crlf)
+    with pytest.raises(provenance.ProvenanceError):
+        provenance._assert_canonical_contract_binding()
 
 
 def test_fresh_context_is_scoped_to_one_panel_attempt_not_history() -> None:

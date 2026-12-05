@@ -1,6 +1,6 @@
 {
   "suite": "panel_claim_factuality",
-  "plan_version": "10",
+  "plan_version": "11",
   "issue": "#1002",
   "claims": {
     "extractor": "scripts/extract_panel_claims.py",
@@ -23,10 +23,10 @@
       "settings": "codex exec --json, model_reasoning_effort=xhigh, -c skills.include_instructions=false, read-only, empty working directory, prompt on stdin; a reply with any item other than a message or reasoning (a command, a file read, a tool) is a transport failure"
     },
     "gemini": {
-      "model_id": "gemini-4-argon-medium",
+      "model_id": "gemini-4-neon-medium",
       "model_family": "google",
-      "api_model": "gemini-4-argon",
-      "settings": "Gemini API generateContent (paid key from GEMINI_API_KEY, header only), model gemini-4-argon, thinkingLevel medium (plan v7; high in v4-v6), maxOutputTokens 32768, no tools, no system instruction, one user message holding the batch prompt, run by `dispatch_panel_claim_audit.py gemini-api-call` in an empty working directory; an error body, another model version, a finish reason other than STOP, or a part other than text is a transport failure; a call that ends with finish reason MAX_TOKENS (plan v5) or MALFORMED_RESPONSE (plan v8) is sent once more, unchanged, and a second failure stops the run"
+      "api_model": "gemini-4-neon",
+      "settings": "Gemini API generateContent (paid key from GEMINI_API_KEY, header only), model gemini-4-neon (plan v11; gemini-4-argon in v4-v10), thinkingLevel medium (plan v7; high in v4-v6), maxOutputTokens 32768, no tools, no system instruction, one user message holding the batch prompt, run by `dispatch_panel_claim_audit.py gemini-api-call` in an empty working directory; an error body, another model version, a finish reason other than STOP, or a part other than text is a transport failure; a call that ends with finish reason MAX_TOKENS (plan v5) or MALFORMED_RESPONSE (plan v8) is sent once more, unchanged, and a second failure stops the run"
     }
   },
   "replicates": 2,
@@ -237,6 +237,21 @@
       "change": "two contrast-only judges, claude-opus-5-5 and claude-fable-5-1 through a fenced claude -p; run --contrast-only and a contrast-score command",
       "reason": "the #1002 part-two plan uses the session model as the judge only after it passes the contrast test",
       "v8_outputs": "unchanged; codex and gemini outputs and scores are not touched, and the batches are rebuilt with --match-manifest"
+    },
+    {
+      "version": "11",
+      "date": "2026-12-01",
+      "files": [
+        "plan.json",
+        "scripts/dispatch_panel_claim_audit.py",
+        "scripts/test_dispatch_panel_claim_audit.py",
+        "PREREGISTRATION.md",
+        "README.md"
+      ],
+      "change": "the Google judge is gemini-4-neon at medium thinking (judge label gemini-4-neon-medium); the price table is Neon's (3 and 15 USD per MTok, no stated end date), and the date stop on a new paid call is removed; the maintainer reads the pricing page again before each paid run, the pilot included",
+      "reason": "the maintainer moved the Google judge to Gemini 4 Neon; Gemini 4 Argon's rates doubled on 2026-12-01",
+      "v8_outputs": "unchanged; the Argon outputs and scores stay as the record and are not compared with Neon scores; Neon's verdicts count only after it passes the contrast gate",
+      "check": "one unscored gemini-api-call on 2026-12-01 returned modelVersion gemini-4-neon, finishReason STOP, one text part; gemini_api_answer accepts it"
     }
   ],
   "contrast_only_judges": {

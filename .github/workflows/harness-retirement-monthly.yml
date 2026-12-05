@@ -1,13 +1,14 @@
-name: Harness Retirement (Monthly)
+name: Harness Retirement
 
-# Monthly audit for obsolete scaffolding in agent prompts. Opens a
-# tracking issue with the audit report so retirement work can be
-# scheduled rather than forgotten.
+# Audit for obsolete scaffolding in agent prompts. Opens a tracking
+# issue with the audit checklist so retirement work can be scheduled
+# rather than forgotten.
 #
-# Why: 5 days, 9 tags accumulated prompt-level workarounds. The
-# harness-retirement skill exists but hasn't been run against ARS
-# itself. Running monthly via cron prevents prompt debt from
-# silently compounding.
+# Manual dispatch only (2026-12-01): the maintainer runs it when a new
+# model ships, because prompt debt comes from model changes, not from
+# the calendar. The monthly cron opened an audit issue in months with no
+# new model, which was closed unworked (#1217). The file keeps its
+# name so existing references and history still point at it.
 #
 # The skill is loaded locally (~/.claude/...), so this workflow
 # can't invoke it directly on a GHA runner. Instead it opens an
@@ -15,9 +16,6 @@ name: Harness Retirement (Monthly)
 # `/harness-retirement` and paste results into.
 
 on:
-  schedule:
-    # 06:00 UTC on the 1st = 14:00 Asia/Taipei
-    - cron: '0 6 1 * *'
   workflow_dispatch:
 
 permissions:
