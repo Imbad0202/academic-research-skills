@@ -204,7 +204,7 @@ These are screening flags for further scrutiny, not standalone proof of fabricat
 - `S2_VERIFIED`: Tier 0 pass (exact normalized title + case-insensitive first-author family name, per Tier 0). Strongest programmatic evidence. → Record the match.
 - `VERIFIED`: DOI resolves and title and authors match (Tier 1). Journal indexing flags do not change this verdict. → Record the verified source.
 - `PLAUSIBLE`: Publisher record or WebSearch confirms existence when the DOI is missing or does not resolve (Tier 2). → Record the supporting source and the DOI result.
-- `UNVERIFIABLE`: Existence remains unconfirmed and there is no positive evidence of invention, whether because lookup across Tiers 0–2 was exhausted or because lookup tools are unavailable. A screening flag leads to this outcome only when existence remains unconfirmed. → Keep and flag for human review.
+- `UNVERIFIABLE`: Existence remains unconfirmed and the evidence does not meet the `FABRICATED` condition, whether because lookup across Tiers 0–2 was exhausted or because lookup tools are unavailable. A screening flag leads to this outcome only when existence remains unconfirmed. → Keep and flag for human review.
 - `FABRICATED`: Positive evidence establishes that the cited work itself was invented. → CRITICAL, must remove
 
 ### 5. Currency Assessment

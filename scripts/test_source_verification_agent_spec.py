@@ -6,10 +6,11 @@ Guards two invariants:
    `Claim Decomposition` block, matching the Phase Boundary deliverable and
    the 30% factual-claim cross-reference criterion.
 2. `UNVERIFIABLE` and `FABRICATED` in `#### Verification Outcome` are mutually
-   exclusive: an exhausted lookup across Tiers 0-2 stays `UNVERIFIABLE`, while
-   `FABRICATED` requires positive evidence of invention and cannot be triggered
-   by exhausted lookup tiers or a screening red flag (such as absence from
-   Scopus/WoS/DOAJ) alone.
+   exclusive and leave no gap: a work whose existence stays unconfirmed is
+   `UNVERIFIABLE` whenever the evidence falls short of the `FABRICATED`
+   condition, while `FABRICATED` requires positive evidence that establishes
+   invention and cannot be triggered by exhausted lookup tiers or a screening
+   red flag (such as absence from Scopus/WoS/DOAJ) alone.
 """
 
 from __future__ import annotations
@@ -74,9 +75,12 @@ def test_output_format_has_claim_verification_verdicts_section() -> None:
     ):
         assert status in cells["Epistemic Status"], f"Missing status option {status!r} in Epistemic Status cell"
 
-    assert "**Factual Claims Checked**: X / Y (Z%; target >= 30%)" in template
-    assert "Count only claims checked against two or more independent sources in X." in template
-    assert "Keep attempts with fewer sources in the verdict table." in template
+    overall = _section(template, "### Overall Assessment")
+    assert (
+        "**Factual Claims Checked**: X / Y (Z%; target >= 30%). "
+        "Count only claims checked against two or more independent sources in X. "
+        "Keep attempts with fewer sources in the verdict table."
+    ) in overall.splitlines()
 
 
 def test_unverifiable_and_fabricated_outcomes_do_not_overlap() -> None:
@@ -98,11 +102,14 @@ def test_unverifiable_and_fabricated_outcomes_do_not_overlap() -> None:
     assert not any(phrase in conditions["FABRICATED"].lower() for phrase in ("classify as", "mark as", "instead"))
     assert conditions["FABRICATED"] == "Positive evidence establishes that the cited work itself was invented."
     assert "DOI_MISMATCH" not in lines["FABRICATED"]
-    assert (
-        "Existence remains unconfirmed and there is no positive evidence of invention, "
-        "whether because lookup across Tiers 0–2 was exhausted or because lookup tools are unavailable."
-    ) in conditions["UNVERIFIABLE"]
-    assert "only when existence remains unconfirmed" in conditions["UNVERIFIABLE"]
+    # A work that is not found, with some evidence of invention that does not
+    # establish it, must still have an outcome: UNVERIFIABLE takes everything
+    # below the FABRICATED threshold.
+    assert conditions["UNVERIFIABLE"] == (
+        "Existence remains unconfirmed and the evidence does not meet the `FABRICATED` condition, "
+        "whether because lookup across Tiers 0–2 was exhausted or because lookup tools are unavailable. "
+        "A screening flag leads to this outcome only when existence remains unconfirmed."
+    )
     assert "publisher record" in conditions["PLAUSIBLE"].lower()
     assert "missing or does not resolve" in conditions["PLAUSIBLE"]
     assert "DOI result" in actions["PLAUSIBLE"]
@@ -117,7 +124,11 @@ def test_field_conflict_is_unverifiable_only_when_no_lookup_finds_the_work() -> 
 
     conflict = [line for line in outcomes.splitlines() if line.startswith("- When a citation field conflicts")]
     assert len(conflict) == 1
-    fallbacks = [s for s in conflict[0].split(". ") if "classify it as `UNVERIFIABLE`" in s]
+    sentences = [s.strip() for s in re.split(r"(?<=\.)\s+", conflict[0])]
+    assert (
+        "If the work is found, record and correct the wrong field, then assess the corrected record below."
+    ) in sentences
+    fallbacks = [s for s in sentences if "classify it as `UNVERIFIABLE`" in s]
     assert fallbacks == [
         "If no lookup finds the work, classify it as `UNVERIFIABLE` unless "
         "independent positive evidence meets the `FABRICATED` condition."
@@ -130,4 +141,8 @@ def test_red_flags_do_not_equate_missing_index_with_nonexistent_journal() -> Non
 
     assert "Journal name does not exist (not indexed in Scopus/WoS/DOAJ)" not in red_flags
     assert "screening flag" in red_flags.lower()
+    journal_items = [line for line in red_flags.splitlines() if line.startswith("- [ ] Journal not found in Scopus/WoS/DOAJ")]
+    assert len(journal_items) == 1, "Missing the journal-indexing checklist item"
+    assert "(screening flag only" in journal_items[0]
+    assert "before concluding a journal does not exist" in journal_items[0]
     assert "not standalone proof of fabrication" in red_flags.lower()
