@@ -621,12 +621,24 @@ def test_cli_validate_carrier_reports_symlink_loop_without_traceback(
     assert "Traceback" not in result.stderr
 
 
-@pytest.mark.parametrize("name", [".hidden", "...", "a.b/c"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        ".hidden",
+        pytest.param(
+            "...",
+            marks=pytest.mark.skipif(
+                sys.platform == "win32",
+                reason="Windows removes trailing periods from a file name",
+            ),
+        ),
+        "a.b/c",
+    ],
+)
 def test_carrier_accepts_names_with_dots_that_are_not_dot_segments(
     tmp_path: Path, name: str
 ) -> None:
-    # #1184 item 23: only a whole "." segment is rejected, so names that
-    # start with or contain dots stay valid references.
+    # #1184 item 23: dots inside an ordinary segment are allowed.
     artifact_path, _artifact, _carrier = _write_artifact(tmp_path)
     target = tmp_path / name
     target.parent.mkdir(parents=True, exist_ok=True)
