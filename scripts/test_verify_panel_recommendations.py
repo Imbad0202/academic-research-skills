@@ -159,6 +159,23 @@ def test_unresolved_doi_is_id_not_found(tmp_path):
     assert report["items"][0]["result"] == "id_not_found"
 
 
+def test_panel_checks_agency_metadata_against_first_author(tmp_path):
+    from doi_authority_client import DoiMetadata
+
+    authority = MagicMock()
+    authority.registration_agency.return_value = "DataCite"
+    authority.metadata.return_value = DoiMetadata(
+        ("Perceived Usefulness, Perceived Ease of Use, and User Acceptance of Information Technology",),
+        ("Davis",),
+    )
+    path = _write(tmp_path, "r.md", BLOCK)
+    report = vpr.build_report(
+        [("R2", path)], _factory({**_clients(), "doi_authority": authority}),
+    )
+    assert report["items"][0]["result"] == "found"
+    assert report["items"][0]["doi_authority"]["reason"] == "matched"
+
+
 def test_title_only_miss_is_title_not_found(tmp_path):
     text = "~~~yaml suggested-references\n- title: Some unindexed report\n~~~\n"
     report = vpr.build_report([("R3", _write(tmp_path, "r3.md", text))], _factory(_clients()))
@@ -303,7 +320,7 @@ def test_zh_tw_report(tmp_path):
     report = vpr.build_report([("R2", _write(tmp_path, "r.md", BLOCK))], _factory(_clients()))
     out = vpr.render(report, "zh-TW")
     assert out.splitlines()[0] == "建議文獻查核（腳本輸出，不是審稿意見；#1001）"
-    assert "DOI 或 arXiv 編號查不到，標題也比對不到" in out
+    assert "DOI 或 arXiv 編號未通過查證" in out
 
 
 def test_cli_exit_codes_and_json(tmp_path, capsys):

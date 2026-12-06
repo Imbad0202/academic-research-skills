@@ -340,3 +340,25 @@ def test_reduce_none_valued_outcome_is_ignored():
     treated as evidence; with only a None outcome → unresolvable."""
     from citation_verification_summary import reduce_lookup_verified
     assert reduce_lookup_verified({"crossref": None}) == "unresolvable"
+
+
+@pytest.mark.parametrize(("reason", "agency", "doi_match", "expected"), [
+    ("doi_not_registered", None, True, "false"),
+    ("doi_mismatch", "DataCite", True, "false"),
+    ("matched", "JaLC", False, "true"),
+    ("metadata_unavailable", "DataCite", False, "unresolvable"),
+    ("metadata_unavailable", "DataCite", True, "true"),
+    ("registration_unavailable", None, False, "true"),
+    ("index_managed", "Crossref", False, "true"),
+])
+def test_reduce_authority_evidence(reason, agency, doi_match, expected):
+    from citation_verification_summary import reduce_lookup_verified
+
+    outcomes = _ro(
+        crossref=("unmatched", "id"), openalex=("matched", "id"),
+        semantic_scholar=("unmatched", "id"), arxiv="skipped",
+    )
+    evidence = {"doi": "10.5555/a", "agency": agency, "reason": reason,
+                "index_doi_match": doi_match}
+    assert reduce_lookup_verified(outcomes, evidence) == expected
+    assert reduce_lookup_verified(outcomes) == "true"

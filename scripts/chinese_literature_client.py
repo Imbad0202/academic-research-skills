@@ -240,7 +240,7 @@ def _quote_url_component(value: str, *, safe: str = "") -> str:
         ) from None
 
 
-def _require_api_url(url: str) -> None:
+def _require_api_url(url: str, hosts: frozenset[str] = _ALLOWED_API_HOSTS) -> None:
     """Multi-host variant of the siblings' `_require_api_url`: this client
     legitimately talks to three hosts, so the guard is an allowlist rather
     than a single-host equality check."""
@@ -253,7 +253,7 @@ def _require_api_url(url: str) -> None:
         raise ChineseLiteratureUnavailable("Refusing malformed API URL") from None
     if (
         parsed.scheme != "https"
-        or parsed.hostname not in _ALLOWED_API_HOSTS
+        or parsed.hostname not in hosts
         or parsed.netloc != parsed.hostname
         or parsed.username is not None
         or parsed.password is not None
@@ -274,6 +274,9 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
     `_fetch` as defense in depth.
     """
 
+    def __init__(self, hosts: frozenset[str] = _ALLOWED_API_HOSTS) -> None:
+        self._hosts = hosts
+
     def redirect_request(
         self,
         req: urllib.request.Request,
@@ -283,7 +286,7 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
         headers: Any,
         newurl: str,
     ) -> urllib.request.Request | None:
-        _require_api_url(newurl)
+        _require_api_url(newurl, self._hosts)
         method = req.get_method()
         if not (
             code in (301, 302, 303, 307, 308) and method in ("GET", "HEAD")
@@ -339,7 +342,7 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
                     "redirect response has a malformed Location header"
                 ) from None
 
-            _require_api_url(newurl)
+            _require_api_url(newurl, self._hosts)
             new = self.redirect_request(req, fp, code, msg, headers, newurl)
             if new is None:
                 return None
@@ -621,33 +624,16 @@ def _checklist_item(
     }
 
 
-class ChineseLiteratureClient:
-    """Waterfall resolver for Chinese-language citations.
+class _JsonTransport:
+    """Bounded, paced JSON requests for the DOI and literature clients."""
 
-    Concurrency note: rate-limit pacing is per-instance (matches the siblings).
-    Two independent throttle anchors are kept because the DOI/Handle hosts and
-    the NCBI host publish different pacing expectations; sharing one anchor
-    would either over-throttle DOI lookups or under-throttle NCBI.
-    """
+    _user_agent = "ARS-v3.19"
 
-    def __init__(
-        self,
-        journal_map: dict[str, dict[str, Any]] | None = None,
-        ncbi_api_key: str | None = None,
-        ncbi_email: str | None = None,
-    ) -> None:
-        self._journal_map = dict(seed_journal_map())
-        if journal_map:
-            # User extension point: caller rows override / extend the seed.
-            for key, value in journal_map.items():
-                self._journal_map[normalize_cn_title(key)] = value
-        self._ncbi_api_key = ncbi_api_key
-        self._ncbi_email = ncbi_email
-        self._last_doi_at: float | None = None
-        self._last_eutils_at: float | None = None
-        self._user_agent = "ARS-v3.19"
+    def _validate_url(self, url: str) -> None:
+        _require_api_url(url)
 
-    # ---------- transport ----------
+    def _open(self, req: urllib.request.Request, timeout: float) -> Any:
+        return _safe_urlopen(req, timeout=timeout)
 
     def _throttle(self, attr: str, interval: float) -> None:
         last = getattr(self, attr)
@@ -685,7 +671,7 @@ class ChineseLiteratureClient:
             the same and the tests pin the request count).
           - transport / timeout / truncated body / unparseable body: raise.
         """
-        _require_api_url(url)
+        self._validate_url(url)
         # Every error message below uses the query-stripped URL: the query can
         # carry api_key, which must never land in logs / raised-exception
         # text (#495 discipline, mirrors crossref/openalex).
@@ -705,14 +691,14 @@ class ChineseLiteratureClient:
                 # response URL is checked again because injected transports,
                 # alternate handlers, and future refactors must not bypass the
                 # same trust boundary.
-                with _safe_urlopen(req, timeout=30) as resp:
+                with self._open(req, timeout=30) as resp:
                     try:
                         final_url = resp.geturl()
                         if not isinstance(final_url, str) or not final_url:
                             raise ChineseLiteratureUnavailable(
                                 f"response has no final URL for {redacted}"
                             )
-                        _require_api_url(final_url)
+                        self._validate_url(final_url)
 
                         response_status = getattr(resp, "status", None)
                         if type(response_status) is not int:
@@ -785,7 +771,7 @@ class ChineseLiteratureClient:
                             f"HTTP error has no final URL for {redacted}"
                         ) from None
                     try:
-                        _require_api_url(error_url)
+                        self._validate_url(error_url)
                     except ChineseLiteratureUnavailable:
                         raise ChineseLiteratureUnavailable(
                             f"HTTP error final URL refused for {redacted}"
@@ -852,6 +838,32 @@ class ChineseLiteratureClient:
             raise ChineseLiteratureUnavailable(
                 f"unparseable JSON body from {_redact_url(url)}: {exc}"
             ) from exc
+
+
+class ChineseLiteratureClient(_JsonTransport):
+    """Waterfall resolver for Chinese-language citations.
+
+    Concurrency note: rate-limit pacing is per-instance (matches the siblings).
+    Two independent throttle anchors are kept because the DOI/Handle hosts and
+    the NCBI host publish different pacing expectations; sharing one anchor
+    would either over-throttle DOI lookups or under-throttle NCBI.
+    """
+
+    def __init__(
+        self,
+        journal_map: dict[str, dict[str, Any]] | None = None,
+        ncbi_api_key: str | None = None,
+        ncbi_email: str | None = None,
+    ) -> None:
+        self._journal_map = dict(seed_journal_map())
+        if journal_map:
+            # User extension point: caller rows override / extend the seed.
+            for key, value in journal_map.items():
+                self._journal_map[normalize_cn_title(key)] = value
+        self._ncbi_api_key = ncbi_api_key
+        self._ncbi_email = ncbi_email
+        self._last_doi_at: float | None = None
+        self._last_eutils_at: float | None = None
 
     # ---------- stage 1a: registration-agency routing ----------
 

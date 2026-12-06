@@ -1,0 +1,20 @@
+{
+  "status": "OK",
+  "apiType": "doi",
+  "apiVersion": "2.0.0",
+  "data": {
+    "doi": "10.5555/jalc-fixture",
+    "ra": "JaLC",
+    "title_list": [
+      {"lang": "ja", "title": "研究資料"},
+      {"lang": "en", "title": "Research Records", "subtitle": "A Replication Study"}
+    ],
+    "creator_list": [
+      {"sequence": 1, "type": "person", "names": [
+        {"lang": "ja", "last_name": "山田", "first_name": "太郎"},
+        {"lang": "en", "last_name": "Yamada", "first_name": "Taro"}
+      ]},
+      {"sequence": 2, "type": "person", "names": [{"lang": "en", "last_name": "Sato"}]}
+    ]
+  }
+}
