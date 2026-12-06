@@ -68,16 +68,16 @@ def make_clients(oa: dict, cr: dict):
 
 
 OA = {
-    RETRACTED: {"id": "W1", "is_retracted": True},
-    CLEAN: {"id": "W2", "is_retracted": False},
-    DATACITE: {"id": "W3", "is_retracted": False},
-    NOFLAG: {"id": "W4", "title": "No flag here"},
+    RETRACTED: {"id": "W1", "doi": RETRACTED, "is_retracted": True},
+    CLEAN: {"id": "W2", "doi": CLEAN, "is_retracted": False},
+    DATACITE: {"id": "W3", "doi": DATACITE, "is_retracted": False},
+    NOFLAG: {"id": "W4", "doi": NOFLAG, "title": "No flag here"},
     DOWN: cmr.OpenAlexUnavailable("down"),
-    DISPUTED: {"id": "W6", "is_retracted": False},
-    CRDOWN: {"id": "W7", "is_retracted": False},
+    DISPUTED: {"id": "W6", "doi": DISPUTED, "is_retracted": False},
+    CRDOWN: {"id": "W7", "doi": CRDOWN, "is_retracted": False},
     OADOWN: cmr.OpenAlexUnavailable("down"),
-    SPLIT: {"id": "W8", "is_retracted": False},
-    UNDERSCORE: {"id": "W9", "is_retracted": False},
+    SPLIT: {"id": "W8", "doi": SPLIT, "is_retracted": False},
+    UNDERSCORE: {"id": "W9", "doi": UNDERSCORE, "is_retracted": False},
 }
 CR = {
     RETRACTED: {"DOI": RETRACTED, "updated-by": [_notice()]},
@@ -118,7 +118,7 @@ def test_extract_dois_forms_lines_and_trailing_punctuation():
     ]
 
 
-def test_extraction_stops_at_cjk_punctuation_and_at_a_url_fragment_or_query():
+def test_extraction_stops_at_cjk_punctuation_and_at_a_url_fragment_or_query_and_flags_other_endings():
     text = (
         "見 10.1000/a。另見下節\n"
         "https://doi.org/10.1000/b#abstract\n"
@@ -129,9 +129,11 @@ def test_extraction_stops_at_cjk_punctuation_and_at_a_url_fragment_or_query():
     )
     entries, hand_check = cmr.scan_manuscript(text)
     assert [d for d, _ in entries] == [
-        "10.1000/a", "10.1000/b", "10.1000/c", "10.1000/d", "10.1000/e", "10.1000/g#keep",
+        "10.1000/a", "10.1000/b", "10.1000/c", "10.1000/d", "10.1000/e",
     ]
-    assert hand_check == [5]  # 10.1000/f runs straight into an ideograph
+    # 10.1000/f runs straight into an ideograph; a "#" in a found bare DOI is outside the safe set.
+    # A "#" in a DOI typed into the list is still kept (see the parse_list tests).
+    assert hand_check == [5, 6]
 
 
 def test_list_writes_dois_with_manuscript_lines_and_sends_nothing(tmp_path, monkeypatch):
@@ -398,6 +400,11 @@ def test_coverage_is_complete_only_when_every_doi_is_settled_and_every_line_read
     assert "(complete)" in cmr.render(settled)
     only_unknown, _ = report_for(tmp_path, f"{NOFLAG}\tlines 3\n")
     assert only_unknown["state"] == "partial"
+    # Every DOI settled, but one list line could not be read: still partial.
+    with_invalid, _ = report_for(tmp_path, f"{CLEAN}\tlines 1\nnot a doi\n{RETRACTED}\tlines 2\n")
+    assert [i["status"] for i in with_invalid["items"]] == ["not_retracted", "retracted"]
+    assert with_invalid["invalid"] == [2] and with_invalid["state"] == "partial"
+    assert "(partial)" in cmr.render(with_invalid)
 
 
 # --- list: cleanup reporting ----------------------------------------------
@@ -590,7 +597,7 @@ def test_a_failed_source_makes_the_run_partial_and_the_row_names_it(tmp_path):
 
 
 def test_a_retracted_doi_with_a_failed_source_stays_retracted_and_partial(tmp_path):
-    oa = {**OA, RETRACTED: {"id": "W1", "is_retracted": True}}
+    oa = {**OA, RETRACTED: {"id": "W1", "doi": RETRACTED, "is_retracted": True}}
     cr = {**CR, RETRACTED: cmr.CrossrefUnavailable("down")}
     report, _ = report_for(tmp_path, f"{RETRACTED}\tlines 1\n", oa=oa, cr=cr)
     assert report["items"][0]["status"] == "retracted" and report["state"] == "partial"
@@ -687,7 +694,7 @@ def test_docs_say_a_failed_removal_leaves_the_file_and_names_it():
 
 def test_resolver_url_in_list_strips_query_and_fragment_while_keeping_bare_hash(tmp_path):
     bare_hash = "10.1000/g#keep"
-    oa_table = {**OA, bare_hash: {"id": "W10", "is_retracted": False}}
+    oa_table = {**OA, bare_hash: {"id": "W10", "doi": bare_hash, "is_retracted": False}}
     cr_table = {**CR, bare_hash: {"DOI": bare_hash}}
     body = (
         "https://doi.org/10.1000/clean?access_token=private123#frag\tlines 2\n"
@@ -715,7 +722,7 @@ def test_resolver_url_in_list_strips_query_and_fragment_while_keeping_bare_hash(
 
 def test_percent_encoded_resolver_url_is_decoded_once_across_list_and_check(tmp_path):
     paren_doi = "10.1000/a(b)"
-    oa_table = {paren_doi: {"id": "W11", "is_retracted": False}}
+    oa_table = {paren_doi: {"id": "W11", "doi": paren_doi, "is_retracted": False}}
     cr_table = {paren_doi: {"DOI": paren_doi}}
     manuscript = tmp_path / "m.md"
     manuscript.write_text(
@@ -824,7 +831,7 @@ def test_degraded_reinstated_and_retracted_rows_appear_once_and_count_matches(tm
     oa_table = {
         **OA,
         reinstated_oadown: cmr.OpenAlexUnavailable("down"),
-        retracted_crdown: {"id": "W12", "is_retracted": True},
+        retracted_crdown: {"id": "W12", "doi": retracted_crdown, "is_retracted": True},
     }
     cr_table = {
         **CR,
@@ -909,7 +916,7 @@ def test_list_keeps_a_balanced_paren_inside_a_doi(tmp_path):
 def test_list_writes_a_comment_not_a_doi_when_a_doi_runs_into_cjk_text(tmp_path, line):
     written, entries, invalid = _list_output(tmp_path, "intro\n" + line + "\n")
     assert entries == [] and invalid == []
-    assert "# Check manuscript line 2 by hand: a DOI there runs straight into CJK text.\n" in written
+    assert f"# Check manuscript line 2 by hand: {cmr.HAND_CHECK_REASON}\n" in written
     assert all(ord(ch) < 128 for ch in written)  # no manuscript text is copied
 
 
@@ -933,3 +940,94 @@ def test_openalex_record_naming_the_requested_doi_is_accepted():
     oa = {CLEAN: {"id": "W2", "doi": "https://doi.org/10.1000/CLEAN", "is_retracted": False}}
     env, detail = cmr._openalex(FakeOpenAlex(oa), CLEAN)
     assert detail == "ok" and env["status"] == "checked"
+
+
+# --- round 5 (#1140): the list step writes only DOIs it can read safely ---
+
+
+def _assert_hand_check_only(written: str, entries: list, invalid: list, lineno: int = 2) -> None:
+    assert entries == [] and invalid == []
+    assert f"# Check manuscript line {lineno} by hand: {cmr.HAND_CHECK_REASON}\n" in written
+    assert all(ord(ch) < 128 for ch in written)  # no manuscript text is copied
+
+
+@pytest.mark.parametrize("line", [
+    # percent-encoded CJK text
+    "https://doi.org/10.1000/a%E6%9C%AA%E5%85%AC%E9%96%8B",
+    # U+31F0 (katakana phonetic extension), half-width kana, full-width letters
+    "https://doi.org/10.1000/aㇰ",
+    "see 10.1000/aﾃｽﾄ",
+    "see 10.1000/aＡＢ",
+    # a DOI inside a link that is not a doi.org link
+    "https://publisher.example/article/10.1000/a?session=private123",
+    # a dash that is not closing punctuation
+    "See 10.1000/a—Alice withdrew consent.",
+    # the bare form of a DOI that runs into CJK text
+    "10.1000/日々の研究",
+    # an escape that is not UTF-8
+    "https://doi.org/10.1000/%FF",
+])
+def test_list_flags_dois_it_cannot_separate_from_the_text_and_writes_none_of_it(tmp_path, line):
+    written, entries, invalid = _list_output(tmp_path, "intro\n" + line + "\n")
+    _assert_hand_check_only(written, entries, invalid)
+    for leak in ("private", "session", "alice", "Alice", "%"):
+        assert leak not in written
+
+
+def test_list_decodes_a_percent_encoded_paren_before_ending_the_doi(tmp_path):
+    written, entries, invalid = _list_output(tmp_path, "https://doi.org/10.1000/a%29private\n")
+    assert invalid == [] and [e["doi"] for e in entries] == ["10.1000/a"]
+    assert "private" not in written and "Check manuscript line" not in written
+
+
+def test_list_continues_after_an_unmatched_paren(tmp_path):
+    written, entries, _ = _list_output(
+        tmp_path, "(doi:10.1000/a)(doi:10.1000/b)\n[x](https://doi.org/10.1000/c)(https://doi.org/10.1000/d)\n"
+    )
+    assert [(e["doi"], e["locations"]) for e in entries] == [
+        ("10.1000/a", ["lines 1"]), ("10.1000/b", ["lines 1"]),
+        ("10.1000/c", ["lines 2"]), ("10.1000/d", ["lines 2"]),
+    ]
+    assert "Check manuscript line" not in written
+
+
+def _list_output_in(folder: Path, manuscript_text: str) -> tuple[str, list[dict], list[int]]:
+    folder.mkdir()
+    return _list_output(folder, manuscript_text)
+
+
+def test_a_file_with_only_hand_check_lines_does_not_say_no_dois_were_found(tmp_path):
+    written, entries, invalid = _list_output(tmp_path, "10.1000/日々の研究\n")
+    _assert_hand_check_only(written, entries, invalid, lineno=1)
+    assert "No DOIs found" not in written
+    assert written.rstrip("\n").endswith(cmr.NO_DOIS_WRITTEN)
+    # A manuscript with no DOI candidate at all still says so, and a link with no DOI is not flagged.
+    plain, _, _ = _list_output_in(tmp_path / "plain", "see https://example.org/data and https://doi.org/\n")
+    assert "# No DOIs found in the manuscript.\n" in plain and "Check manuscript line" not in plain
+
+
+def test_a_doubly_encoded_url_is_decoded_exactly_once_across_list_and_check(tmp_path):
+    # Decoded once, the path is "a%28b%29"; decoding twice would give "a(b)".
+    once = "10.1000/a%28b%29"
+    written, entries, invalid = _list_output(tmp_path, "intro\nhttps://doi.org/10.1000/a%2528b%2529\n")
+    _assert_hand_check_only(written, entries, invalid)  # "%" is outside the list step's safe set
+    oa_table = {once: {"id": "W13", "doi": once, "is_retracted": False}}
+    cr_table = {once: {"DOI": once}}
+    (oa, cr), factory = make_clients(oa_table, cr_table)
+    report = cmr.build_report(write_list(tmp_path, "https://doi.org/10.1000/a%2528b%2529\tlines 2\n"), factory)
+    assert [i["doi"] for i in report["items"]] == [once] and report["state"] == "checked"
+    assert oa.requests == [("/works/doi:10.1000%2Fa%2528b%2529", {"select": cmr._OA_FIELDS})]
+    assert cr.requests == [("/works/10.1000%2Fa%2528b%2529", {})]
+
+
+@pytest.mark.parametrize("record", [
+    {"id": "W2", "is_retracted": True},
+    {"id": "W2", "doi": None, "is_retracted": True},
+])
+def test_openalex_record_without_a_doi_is_degraded_in_the_report(tmp_path, record):
+    oa = {**OA, CLEAN: record}
+    assert cmr._openalex(FakeOpenAlex(oa), CLEAN) == ({"status": "degraded"}, "degraded")
+    report, _ = report_for(tmp_path, f"{CLEAN}\tlines 3\n", oa=oa)
+    text = cmr.render(report)
+    assert report["state"] == "partial" and "Retracted (" not in text
+    assert f"`{CLEAN}` (lines 3): OpenAlex unknown (unavailable or unreadable); Crossref not retracted." in text

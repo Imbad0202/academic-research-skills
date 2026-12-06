@@ -6,10 +6,13 @@ the user has seen and edited what would be sent:
 
   list   Read ``--manuscript`` (no network), find its DOIs, and write each one
          with its manuscript lines to a NEW file named by ``--out``. A found
-         DOI ends at the first ``)`` with no matching ``(`` inside it. A DOI
-         that runs straight into CJK text (an ideograph, kana, hangul, or the
-         iteration mark) is not written; a ``#`` comment line names its
-         manuscript line for a check by hand, without copying any text. The
+         DOI is percent-decoded once and written only when its suffix uses
+         ASCII letters, digits and ``-._;()/:`` and it is followed by
+         whitespace, the end of the line, or closing punctuation; it ends at
+         the first ``)`` with no matching ``(`` inside it, and scanning goes on
+         after that point. Any other DOI candidate, and a DOI inside a link
+         that is not a doi.org link, is not written; a ``#`` comment line names
+         its manuscript line for a check by hand, without copying any text. The
          output file is created exclusively (``O_CREAT | O_EXCL``, mode 0600,
          owner-only on macOS and Linux) BEFORE the manuscript is read, which
          is the destination check; an existing path is never touched, and
@@ -70,29 +73,34 @@ except ImportError:  # pragma: no cover - namespace import
     )
 
 LANGS = ("en", "zh-TW")
-# Explicit URLs and list fields allow non-ASCII characters such as CJK ideographs in a DOI suffix.
-# In running prose without a doi.org URL prefix, a DOI stops at curly quotation marks, CJK
-# punctuation, full-width forms, kana, ideographs, and hangul so surrounding prose is not read in.
+# A DOI typed into the list file may hold any printable character (CJK included).
 _FIELD_BODY = r"[^\s\x00-\x1f\x7f<>\"{}|\\^`\[\]]+"
-_URL_STOP = r"\u2018-\u201d\u3000-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65"
-_PROSE_STOP = (
-    r"\u2018-\u201d\u3000-\u303f\u3040-\u30ff"
-    r"\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uff00-\uffef"
-)
-_PROSE_BODY = r"[^\s\x00-\x1f\x7f<>\"{}|\\^`\[\]" + _PROSE_STOP + r"]+"
-# In the list step, a found DOI that runs straight into one of these is not written as a DOI:
-# the script cannot tell a CJK DOI suffix from the next words of the sentence.
-_CJK_TEXT = re.compile(
-    "[\u1100-\u11ff\u3005-\u3007\u3040-\u30ff\u3130-\u318f\u3400-\u4dbf"
-    "\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\U00020000-\U0003134f]"
-)
 _RESOLVER_RE = re.compile(r"^https?://(?:dx\.)?doi\.org/", re.IGNORECASE)
-_DOI_RE = re.compile(
-    r"https?://(?:dx\.)?doi\.org/(?P<url_doi>[^\s\x00-\x1f\x7f<>\"{}|\\^`\[\]" + _URL_STOP + r"]*)"
-    r"|(?:doi:\s*)?(?P<prose_doi>10\.[0-9]{4,9}/" + _PROSE_BODY + r")",
+_DOI_FIELD = re.compile(r"10\.[0-9]{4,9}/" + _FIELD_BODY)
+
+# The list step reads a manuscript, where the script cannot tell where a DOI ends and prose
+# begins, so it writes a found DOI only when that is clear: after one percent-decode, every
+# suffix character is in _SAFE_SUFFIX and the DOI is followed by whitespace, the end of the
+# line, or a character in _CLOSING. Any other candidate becomes a hand-check comment line.
+_SAFE_SUFFIX = frozenset("-._;()/:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
+_CLOSING = frozenset(
+    ".,;:!?)]}>'\""
+    "\u2019\u201d\u00bb\u203a"  # right quotation marks and guillemets
+    "\u3001\u3002\u3009\u300b\u300d\u300f\u3011\u3015\u3017\u3019\u301b"  # CJK comma, full stop, closing brackets
+    "\uff01\uff09\uff0c\uff0e\uff1a\uff1b\uff1f\uff3d\uff5d\uff60\uff61\uff63\uff64"  # full- and half-width forms
+)
+_SENTENCE_END = ".;:"  # in _SAFE_SUFFIX, but at the end of a DOI they end the sentence instead
+_DOI_PREFIX_RE = re.compile(r"10\.[0-9]{4,9}/")
+# A link (any scheme://, or a schemeless doi.org link) or a bare DOI prefix.
+_CANDIDATE_RE = re.compile(
+    r"(?P<url>[A-Za-z][A-Za-z0-9+.-]*://|(?<![A-Za-z0-9.@/-])(?:dx\.)?doi\.org/)|(?P<bare>10\.[0-9]{4,9}/)",
     re.IGNORECASE,
 )
-_DOI_FIELD = re.compile(r"10\.[0-9]{4,9}/" + _FIELD_BODY)
+_DOI_HOST_RE = re.compile(r"(?:https?://)?(?:dx\.)?doi\.org/", re.IGNORECASE)
+# A bare DOI prefix right after one of these is part of a longer token, such as a schemeless link.
+_GLUED = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789./_-%=&?#+~@")
+_HEX2 = re.compile(r"[0-9A-Fa-f]{2}")
+_WHITESPACE_RE = re.compile(r"\s")
 _MD_SPECIAL = re.compile(r"([\\`*_\[\]|~])")
 _STATUSES = ("retracted", "disputed", "reinstated", "not_retracted", "unknown")
 
@@ -158,87 +166,166 @@ _TEXT: dict[str, dict[str, Any]] = {
 # ---------------------------------------------------------------------------
 
 
-def _trim(raw: str) -> str:
-    """Drop trailing prose punctuation, keeping brackets that are balanced."""
-    pairs = {
-        ")": "(",
-        "]": "[",
-        "}": "{",
-        "\uff09": "\uff08",
-        "\u300d": "\u300c",
-        "\u300f": "\u300e",
-        "\u3011": "\u3010",
-    }
-    trailing = ".,;:'\"!?\u2018\u2019\u201c\u201d\u3001\u3002\uff0c\uff0e\uff1a\uff1b\uff1f\uff01"
-    while raw:
-        last = raw[-1]
-        if last in trailing or (last in pairs and raw.count(last) > raw.count(pairs[last])):
-            raw = raw[:-1]
-        else:
-            break
-    return raw
-
-
-def _parse_doi_field(token: str, *, trim_prose: bool = False) -> str | None:
-    """Normalize and validate a DOI token or doi.org resolver URL."""
+def _parse_doi_field(token: str) -> str | None:
+    """Normalize and validate a DOI typed into the list file, or a doi.org resolver URL."""
     resolver = _RESOLVER_RE.match(token)
     if resolver:
-        body = re.split(r"[#?]", token[resolver.end():], maxsplit=1)[0]
-        if trim_prose:
-            body = _trim(body)
-        body = urllib.parse.unquote(body)
+        body = urllib.parse.unquote(re.split(r"[#?]", token[resolver.end():], maxsplit=1)[0])
         if not body.lower().startswith("10."):
             return None
-        doi = normalize_doi(body)
     else:
-        body = _trim(token) if trim_prose else token
-        doi = normalize_doi(body)
+        body = token
+    doi = normalize_doi(body)
     if doi is None or not _DOI_FIELD.fullmatch(doi):
         return None
     return doi
 
 
-def _cut_at_unmatched_paren(body: str) -> tuple[str, bool]:
-    """End a found DOI at the first ``)`` with no matching ``(`` before it in the DOI."""
+def _decode_once(raw: str) -> list[tuple[str, int]]:
+    """Percent-decode ``raw`` once, pairing each decoded character with the raw index it starts at.
+
+    A run of ``%XX`` escapes is decoded as UTF-8 together; bytes that are not valid UTF-8 become
+    U+FFFD, which no DOI the list step writes can contain.
+    """
+    out: list[tuple[str, int]] = []
+    i = 0
+    while i < len(raw):
+        if raw[i] == "%" and _HEX2.fullmatch(raw[i + 1:i + 3]):
+            start, data = i, bytearray()
+            while raw[i:i + 1] == "%" and _HEX2.fullmatch(raw[i + 1:i + 3]):
+                data.append(int(raw[i + 1:i + 3], 16))
+                i += 3
+            out += [(char, start) for char in data.decode("utf-8", errors="replace")]
+        else:
+            out.append((raw[i], i))
+            i += 1
+    return out
+
+
+def _token_end(line: str, start: int) -> int:
+    """Index of the first whitespace at or after ``start``, or the end of the line."""
+    match = _WHITESPACE_RE.search(line, start)
+    return match.start() if match else len(line)
+
+
+def _unmatched_paren_end(raw: str) -> int:
+    """Index of the first ``)`` in ``raw`` with no matching ``(`` before it, or ``len(raw)``."""
     depth = 0
-    for index, char in enumerate(body):
+    for index, char in enumerate(raw):
         if char == "(":
             depth += 1
         elif char == ")":
             if depth == 0:
-                return body[:index], True
+                return index
             depth -= 1
-    return body, False
+    return len(raw)
+
+
+def _read_found_doi(raw: str) -> tuple[str | None, int]:
+    """Read a DOI from the start of ``raw`` (manuscript text, not yet decoded).
+
+    Returns ``(doi, resume)``. ``doi`` is ``None`` when the text does not hold a DOI the list step
+    may write. ``resume`` is the raw index where scanning should continue: the unmatched ``)`` that
+    ended the DOI, the character after the DOI, or ``len(raw)`` when nothing was written.
+    """
+    chars = _decode_once(raw)
+    text = "".join(char for char, _ in chars)
+    prefix = _DOI_PREFIX_RE.match(text)
+    if not prefix:
+        return None, len(raw)
+    end, depth, cut = prefix.end(), 0, False
+    while end < len(text) and text[end] in _SAFE_SUFFIX:
+        if text[end] == "(":
+            depth += 1
+        elif text[end] == ")":
+            if depth == 0:
+                cut = True  # a ")" with no "(" in the DOI closes the text around it
+                break
+            depth -= 1
+        end += 1
+    if not cut and end < len(text) and text[end] not in _CLOSING:
+        return None, len(raw)  # the DOI runs straight into other text
+    body = text[:end].rstrip(_SENTENCE_END)
+    doi = normalize_doi(body)
+    if doi is None or len(body) <= prefix.end() or not _DOI_FIELD.fullmatch(doi):
+        return None, len(raw)
+    return doi, (chars[end][1] if end < len(chars) else len(raw))
+
+
+def _scan_line(line: str) -> tuple[list[str], bool]:
+    """Return the DOIs the list step writes for one manuscript line, and whether it needs a hand check."""
+    dois: list[str] = []
+    hand_check = False
+    pos = 0
+    while True:
+        match = _CANDIDATE_RE.search(line, pos)
+        if not match:
+            return dois, hand_check
+        start, token_end = match.start(), _token_end(line, match.start())
+        if match.group("bare") is not None:
+            if start and line[start - 1] in _GLUED:  # inside a longer token, such as a schemeless link
+                hand_check, pos = True, token_end
+                continue
+            doi, resume = _read_found_doi(line[start:token_end])
+            if doi is None:
+                hand_check, pos = True, token_end
+            else:
+                dois.append(doi)
+                pos = start + resume
+            continue
+        # A link ends at whitespace or at a ")" with no "(" in it, as in [text](link)more text.
+        raw = line[start:token_end]
+        raw = raw[:_unmatched_paren_end(raw)]
+        pos = start + len(raw)
+        host = _DOI_HOST_RE.match(raw)
+        if host:
+            path = re.split(r"[?#]", raw[host.end():], maxsplit=1)[0]  # a query or fragment is never sent
+            doi, resume = _read_found_doi(path)
+            if doi is not None:
+                dois.append(doi)
+                if resume < len(path):  # ended at an unmatched ")" decoded from the path
+                    pos = start + host.end() + resume
+                continue
+        else:
+            path = raw
+        decoded = "".join(char for char, _ in _decode_once(path))
+        if _DOI_PREFIX_RE.search(path) or _DOI_PREFIX_RE.search(decoded):
+            hand_check = True  # a DOI in a link the script cannot read safely, or in a non-doi.org link
+        if pos == start:
+            pos = start + 1
 
 
 def scan_manuscript(text: str) -> tuple[list[tuple[str, list[int]]], list[int]]:
     """Return ``(entries, hand_check_lines)`` for the list step.
 
     ``entries`` holds each distinct normalized DOI with its 1-based manuscript lines, in first-seen
-    order. ``hand_check_lines`` holds the lines where a DOI runs straight into CJK text, so the DOI's
-    end cannot be told from the prose after it; nothing from those matches is written.
+    order. ``hand_check_lines`` holds the lines with a DOI the list step did not write: one whose
+    suffix uses characters outside ``-._;()/:``, ASCII letters, and digits after one percent-decode;
+    one followed by anything other than whitespace, the end of the line, or closing punctuation; or
+    one inside a link that is not a doi.org link. Nothing from those candidates is written.
     """
     found: dict[str, list[int]] = {}
     hand_check: list[int] = []
     for lineno, line in enumerate(text.splitlines(), start=1):
-        for match in _DOI_RE.finditer(line):
-            group = "url_doi" if match.group("url_doi") is not None else "prose_doi"
-            body, cut = _cut_at_unmatched_paren(match.group(group))
-            doi_part = re.split(r"[#?]", body, maxsplit=1)[0] if group == "url_doi" else body
-            after = line[match.end():match.end() + 1] if not cut and doi_part == body else ""
-            if _CJK_TEXT.search(doi_part) or _CJK_TEXT.match(after):
-                if lineno not in hand_check:
-                    hand_check.append(lineno)
-                continue
-            doi = _parse_doi_field(line[match.start():match.start(group)] + body, trim_prose=True)
-            if doi and lineno not in found.setdefault(doi, []):
+        dois, flagged = _scan_line(line)
+        for doi in dois:
+            if lineno not in found.setdefault(doi, []):
                 found[doi].append(lineno)
+        if flagged:
+            hand_check.append(lineno)
     return list(found.items()), hand_check
 
 
 def extract_dois(text: str) -> list[tuple[str, list[int]]]:
     """Return each distinct normalized DOI with its 1-based manuscript lines, in first-seen order."""
     return scan_manuscript(text)[0]
+
+
+HAND_CHECK_REASON = (
+    "a DOI there was not written (characters outside A-Z, 0-9 and -._;()/:, "
+    "text right after it, or a link that is not a doi.org link)."
+)
+NO_DOIS_WRITTEN = "# No DOIs were written; check the manuscript lines named above by hand."
 
 
 def format_list(entries: list[tuple[str, list[int]]], hand_check: list[int] | tuple[int, ...] = ()) -> str:
@@ -248,11 +335,11 @@ def format_list(entries: list[tuple[str, list[int]]], hand_check: list[int] | tu
         "# Blank lines and lines starting with # are ignored.",
     ]
     out += [
-        f"# Check manuscript line {lineno} by hand: a DOI there runs straight into CJK text."
+        f"# Check manuscript line {lineno} by hand: {HAND_CHECK_REASON}"
         for lineno in hand_check
     ]
     if not entries:
-        out.append("# No DOIs found in the manuscript.")
+        out.append(NO_DOIS_WRITTEN if hand_check else "# No DOIs found in the manuscript.")
     out += [f"{doi}\tlines {', '.join(map(str, lines))}" for doi, lines in entries]
     return "\n".join(out) + "\n"
 
@@ -365,7 +452,7 @@ def parse_list(text: str) -> tuple[list[dict[str, Any]], list[int]]:
         if not line or line.startswith("#"):
             continue
         fields = line.split(None, 1)
-        doi = _parse_doi_field(fields[0], trim_prose=False)
+        doi = _parse_doi_field(fields[0])
         if doi is None:
             invalid.append(lineno)
             continue
@@ -385,7 +472,7 @@ def _openalex(client: Any, doi: str) -> tuple[dict[str, Any], str]:
         return {"status": "degraded"}, "degraded"
     if not data:  # the client returns {} for a 404
         return {"status": "checked", "record": {}}, "no_record"
-    if data.get("doi") is not None and normalize_doi(data.get("doi")) != doi:  # a record for another work
+    if normalize_doi(data.get("doi")) != doi:  # no DOI, or a record for another work
         return {"status": "degraded"}, "degraded"
     if not isinstance(data.get("is_retracted"), bool):
         return {"status": "checked", "record": data}, "missing_flag"
