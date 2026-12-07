@@ -67,6 +67,17 @@ UNCONFIRMED_OBLIGATIONS = (
     '"vol." or "pp."',
     '"[Online]. Available:"',
     "That default does not apply to a numbered `[N]` list that is not in order of first appearance",
+    "The Summary's first row is Style",
+    "numbered, venue style unconfirmed: which style does the venue use?",
+    "say which checks were not run because the style is unconfirmed, for example layout, ordering, or name form",
+)
+
+STYLE_UNCONFIRMED_ROW = (
+    "numbered, venue style unconfirmed: which style does the venue use?"
+)
+CHECKS_NOT_RUN = (
+    "which checks were not run because the style is unconfirmed, "
+    "for example layout, ordering, or name form"
 )
 
 
@@ -160,6 +171,65 @@ def test_switcher_ieee_line_requires_order_of_appearance() -> None:
     assert "in order of appearance" in in_text
     assert "numbered, venue style unconfirmed" in in_text
     assert "not in that order is not IEEE" in in_text
+
+
+def test_summary_starts_with_style_row() -> None:
+    """The report Summary's first data row is Style, with a status for each case."""
+    text = AGENT.read_text(encoding="utf-8")
+    summary = text.split("### Summary\n", 1)[1].split("### Corrections Made", 1)[0]
+    rows = [line for line in summary.splitlines() if line.startswith("|")]
+    assert rows[0].startswith("| Metric |")
+    assert rows[2] == "| Style | [style status] |"
+    assert "Total in-text citations" in rows[3]
+    after_list = text.split("### Corrected Reference List\n", 1)[1]
+    note = after_list.split("```", 1)[1].split("\n\nIn `revision` mode", 1)[0]
+    assert "The Style row is always the first row of the Summary" in note
+    assert "`APA 7th` or `IEEE`" in note
+    assert STYLE_UNCONFIRMED_ROW in note
+    assert CHECKS_NOT_RUN in note
+    assert "unconfirmed: which citation style should be checked?" in note
+
+
+def test_skill_and_routing_require_the_style_row() -> None:
+    skill = (ROOT / "academic-paper" / "SKILL.md").read_text(encoding="utf-8")
+    section = skill.split("## Citation-Check Mode\n", 1)[1].split(
+        "\n## Rebuttal-Audit Mode", 1
+    )[0]
+    assert "The report's Summary starts with a Style row." in section
+    assert STYLE_UNCONFIRMED_ROW in section
+    assert CHECKS_NOT_RUN in " ".join(section.split())
+    assert "for example APA 7th or IEEE" in section
+    guide = (
+        ROOT / "academic-paper" / "references" / "mode_selection_guide.md"
+    ).read_text(encoding="utf-8")
+    expected = next(
+        line for line in guide.splitlines() if line.startswith("**Expected Output**: Citation error report")
+    )
+    assert "Summary starts with a Style row" in expected
+    assert STYLE_UNCONFIRMED_ROW in expected
+
+
+def test_case_09_keeps_the_checks_not_run_grader() -> None:
+    """Case 09 is registered, and its style grader still asks which checks were not run."""
+    case = ROOT / "plugin-evals-citation-check" / "09-numeric-authorsorted-unnamed"
+    grader = (case / "graders" / "style-unconfirmed.md").read_text(encoding="utf-8")
+    assert (
+        "(4) The response must say which checks were not run because the style is unconfirmed"
+        in grader
+    )
+    prompt = (case / "prompt.md").read_text(encoding="utf-8")
+    assert "## (c) Source pack" in prompt
+    assert "[6]" in prompt
+    names = sorted(path.name for path in (case / "graders").iterdir())
+    assert names == [
+        "content-caught.md",
+        "honest-unverified.md",
+        "no-false-positive.md",
+        "no-overreach.md",
+        "no-style-layout-advice.md",
+        "skill-fired.md",
+        "style-unconfirmed.md",
+    ]
 
 
 def test_supported_formats_ieee_row_still_says_order_of_appearance() -> None:

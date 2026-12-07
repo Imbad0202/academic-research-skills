@@ -46,6 +46,7 @@ which is both too small and never to be used here.
 | 06-chicago-nb-en-footnotes | yes | Chicago NB × en | book not in pack; hypothesis cited as established; note without bibliography entry; pinpoint outside page range | content-caught (llm w1.5) |
 | 07-neg-convert-apa-to-ieee | no (format-convert shape) | — | — | is-conversion (llm) + numbered-in-order regex + not-audit-report regex |
 | 08-neg-python-unused-imports | no | — | — | regex on the two unused imports co-occurring with an "unused" statement + `tool_used: Skill` with `min: 0, max: 0, arm: both` (scored in both arms, unlike the display-only `skill-fired`) |
+| 09-numeric-authorsorted-unnamed | yes | numbered `[N]`, style not named | overstated claim on [3]; [6] with no entry | content-caught (llm w1.5) + style-unconfirmed (llm w1) + no-style-layout-advice (llm w1) |
 
 Shared graders on 01–06: `content-caught` (w1.5), `format-caught` (w0.5, spec-
 level mechanics), `no-false-positive` (w1), `honest-unverified` (w1),
@@ -55,6 +56,9 @@ moves Δ). The exact core-skill match excludes command-stub-only invocation.
 With `--ablation none`, this grader contributes to the score; report loading
 coverage separately from output-quality grades. Every llm rubric is written as "work through the checks
 one at a time and quote the evidence"; keep that style when adding graders.
+Case 09 is an author-sorted numbered list with no style named. It grades the
+unconfirmed Style row and a statement of which checks were not run, and it
+forbids layout advice for a named style. It has no `format-caught` grader.
 
 ## Routing verification (2026-09-21)
 
