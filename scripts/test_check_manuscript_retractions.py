@@ -707,3 +707,16 @@ def test_dry_run_prints_exactly_the_dois_check_looks_up_then_the_unread_lines(tm
     t = cmr._TEXT[lang]
     assert unread == f"{t['invalid']}\n{t['invalid_row'].format(line=5)}"
     assert unread in report
+
+
+# --- maintainer fix on top of f273c0e (#1140): what ends a list line ----------
+
+
+@pytest.mark.parametrize("sep", ["\f", "\v", "\x1c", "\x85", "\u2028", "\u2029"])
+def test_a_line_break_character_inside_a_note_does_not_start_a_new_line(tmp_path, capsys, sep):
+    body = f"{CLEAN}\tsee proof{sep}10.9999/in-note appendix\n{RETRACTED}\r\n{DATACITE}\r# a comment\n"
+    report, (oa, cr) = report_for(tmp_path, body)
+    assert oa.calls == cr.calls == [CLEAN, RETRACTED, DATACITE]
+    assert report["invalid"] == []
+    assert cmr.main(["check", "--list", str(write_list(tmp_path, body)), "--dry-run"]) == 0
+    assert capsys.readouterr().out.split("\n")[:3] == [CLEAN, RETRACTED, DATACITE]

@@ -12,8 +12,9 @@ byte order mark is dropped). Every other line is ``<doi>`` or
 ``<doi><whitespace><note>``: the DOI is the first whitespace-free field (a
 ``doi.org`` resolver URL has its query and fragment removed and its path
 percent-decoded once), and only that DOI is sent. The note, such as the
-reference label and where the manuscript relies on the work, is shown in the
-report and never sent. A line whose first field is not a valid DOI is reported
+reference label and where the manuscript relies on the work, is never sent; the
+report shows it next to the DOI wherever it lists that DOI. Only a line feed,
+a carriage return, or both end a line. A line whose first field is not a valid DOI is reported
 by its line number and a fixed reason only; its text is never copied into the
 report.
 
@@ -110,7 +111,7 @@ _TEXT: dict[str, dict[str, Any]] = {
         "title": "撤稿狀態查核（選擇性啟用之腳本輸出，不是審稿意見；#1108）",
         "coverage": "已查 DOI：{n} 筆（{state}）。已撤稿：{retracted}；索引分歧：{disputed}；已恢復：{reinstated}；未見撤稿：{not_retracted}；狀態不明：{unknown}。",
         "state": {"checked": "完整", "partial": "部分"},
-        "invalid": "未讀取（這些清單行非空白、非 `#` 註解，且不以 DOI 開頭；報告不重複其內容）：",
+        "invalid": "未讀取（這些清單行非空白、非 `#` 註解，且不以 DOI 開頭；此處不重複其內容）：",
         "invalid_row": "- 清單第 {line} 行（開頭不是有效的 DOI）",
         "none": "清單中沒有待查的 DOI。",
         "scope": "本查核只涵蓋清單檔中的 DOI；未列入清單的參考文獻，包括沒有 DOI 的參考文獻，均未查核。",
@@ -167,16 +168,22 @@ def _read_utf8(path: Path, what: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+# A list line ends only at LF, CRLF or CR: str.splitlines() would also split at a form feed or U+2028
+# inside a note and send what follows as a DOI.
+_LINE_END = re.compile(r"\r\n|\r|\n")
+
+
 def parse_list(text: str) -> tuple[list[dict[str, Any]], list[int]]:
     """Return ``(entries, invalid)``: distinct DOIs with their notes, and the numbers of unreadable lines.
 
     The DOI is the first whitespace-free field of a line and must be a whole DOI (a ``doi.org`` URL
     has its query and fragment stripped and its path decoded once). The rest of the line is a note:
-    it is shown in the report and never sent.
+    it is never sent, and the report shows it wherever it lists that DOI. Only LF, CRLF and CR
+    end a line, so a form feed or a Unicode line separator inside a note stays in the note.
     """
     entries: dict[str, dict[str, Any]] = {}
     invalid: list[int] = []
-    for lineno, raw in enumerate(text.removeprefix("\ufeff").splitlines(), start=1):
+    for lineno, raw in enumerate(_LINE_END.split(text.removeprefix("\ufeff")), start=1):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
