@@ -538,11 +538,6 @@ def _load_json(path: Path) -> dict[str, Any]:
     return value
 
 
-def _properties(schema: dict[str, Any]) -> set[str]:
-    value = schema.get("properties")
-    return set(value) if isinstance(value, dict) else set()
-
-
 def _all_property_names(value: Any) -> set[str]:
     names: set[str] = set()
     if isinstance(value, dict):

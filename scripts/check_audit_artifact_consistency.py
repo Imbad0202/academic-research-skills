@@ -118,12 +118,6 @@ def _load_parse_audit_verdict():
     return module
 
 
-def _load_stream_shape_validator():
-    """Backwards-compatible accessor returning (validate_stream_shape, ParseError)."""
-    module = _load_parse_audit_verdict()
-    return module.validate_stream_shape, module.ParseError
-
-
 # ---------------------------------------------------------------------------
 # Data structures
 # ---------------------------------------------------------------------------

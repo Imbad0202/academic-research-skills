@@ -305,11 +305,6 @@ def _has_semantic_text(
     )
 
 
-def _require_semantic_text(value: Any, label: str) -> None:
-    if not _has_semantic_text(value):
-        _fail(f"{label} must contain semantic text")
-
-
 def _require_identity_text(value: Any, label: str) -> None:
     if not _has_semantic_text(value, allowed_categories=frozenset({"L", "N"})):
         _fail(f"{label} must contain semantic text with a letter or number")
@@ -2554,27 +2549,6 @@ def _joined_blind_text(text: str) -> str:
             continue
         projected.append(_fold_blind_alphanumeric(source_character))
     return " ".join("".join(projected).split())
-
-
-def _contains_complete_normalized_identifier(text: str, identifier: str) -> bool:
-    if len(identifier) < 4:
-        return False
-    return re.search(
-        r"(?<![^\W_])" + re.escape(identifier) + r"(?![^\W_])",
-        text,
-    ) is not None
-
-
-def _contains_complete_compact_identifier(text: str, identifier: str) -> bool:
-    """Match an entire identifier despite inserted marks or separators.
-
-    Letter/number boundaries keep the compact comparison from turning ordinary
-    surrounding prose into a match. The separator expression operates on the
-    NFKD form so combining marks, format characters, punctuation, and spacing
-    cannot split the characters of a frozen identifier.
-    """
-    compact = _compact_blind_text(identifier)
-    return _contains_complete_compact_projection(_blind_screen_text(text), compact)
 
 
 def _contains_complete_compact_projection(screen: str, compact: str) -> bool:
