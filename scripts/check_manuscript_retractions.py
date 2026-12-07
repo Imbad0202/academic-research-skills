@@ -17,6 +17,12 @@ report and never sent. A line whose first field is not a valid DOI is reported
 by its line number and a fixed reason only; its text is never copied into the
 report.
 
+``check --dry-run`` reads the list the same way, prints each DOI exactly as
+``check`` would send it (normalized, after de-duplication), one per line, then
+the list lines it could not read, the way the report lists them. It looks
+nothing up and creates no client, so the user can approve exactly the DOIs
+that will be sent.
+
 Rules the report keeps:
 - It covers only the DOIs in the list file, and says that references not in
   the list, including references without a DOI, were not checked.
@@ -326,14 +332,32 @@ def render(report: dict[str, Any], lang: str = "en") -> str:
     return "\n".join(lines + ["", t["note"]])
 
 
+def render_dry_run(entries: list[dict[str, Any]], invalid: list[int], lang: str = "en") -> str:
+    """The DOIs ``check`` would send, one per line, then the list lines it could not read."""
+    t = _TEXT[lang]
+    lines = [entry["doi"] for entry in entries]
+    if invalid:
+        lines += ([""] if lines else []) + [t["invalid"]] + [t["invalid_row"].format(line=n) for n in invalid]
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None, clients: Callable[[], tuple[Any, Any]] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Opt-in advisory retraction check for manuscript DOIs (#1108).")
     sub = parser.add_subparsers(dest="command", required=True)
     p_check = sub.add_parser("check", help="Look up only the DOIs in the list file the user wrote.")
     p_check.add_argument("--list", dest="list_path", type=Path, required=True)
     p_check.add_argument("--lang", choices=LANGS, default="en")
+    p_check.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print the DOIs check would send, one per line, and the list lines it could not read; look nothing up.",
+    )
     args = parser.parse_args(argv)
     try:
+        if args.dry_run:
+            entries, invalid = parse_list(_read_utf8(args.list_path, "list file"))
+            print(render_dry_run(entries, invalid, args.lang))
+            return 0
         kwargs = {"clients": clients} if clients else {}
         print(render(build_report(args.list_path, **kwargs), args.lang))
         return 0

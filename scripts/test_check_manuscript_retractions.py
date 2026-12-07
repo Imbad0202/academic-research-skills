@@ -665,3 +665,45 @@ def test_every_combination_of_index_results_names_the_doi_unless_both_read_it_as
             assert "OpenAlex unknown (" in row
         if cr_key in _CR_NO_VERDICT:
             assert "Crossref unknown (" in row
+
+
+# --- round 7 (#1140): check --dry-run ---------------------------------------
+
+DRY_LIST = (
+    "# the user's list\n"
+    "10.1000/abc,Smith2020 p.3\n"  # a DOI may contain a comma, so the note is not split off at it
+    f"{CLEAN}\tref 2\n"
+    "https://doi.org/10.1000/CLEAN?ref=x#top\tref 3\n"  # the same DOI as line 3 once normalized
+    "not a doi\n"
+    "https://doi.org/10.1000/a%2Fb\tref 5\n"
+    f"{RETRACTED}\n"
+)
+
+
+def test_dry_run_creates_and_calls_no_client(tmp_path, capsys, monkeypatch):
+    def forbidden(*args, **kwargs):
+        raise AssertionError("a dry run must not create or call a client")
+
+    monkeypatch.setattr(cmr, "OpenAlexClient", forbidden)
+    monkeypatch.setattr(cmr, "CrossrefClient", forbidden)
+    path = write_list(tmp_path, DRY_LIST)
+    assert cmr.main(["check", "--list", str(path), "--dry-run"]) == 0
+    assert cmr.main(["check", "--list", str(path), "--dry-run"], clients=forbidden) == 0
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("lang", cmr.LANGS)
+def test_dry_run_prints_exactly_the_dois_check_looks_up_then_the_unread_lines(tmp_path, capsys, lang):
+    path = write_list(tmp_path, DRY_LIST)
+    assert cmr.main(["check", "--list", str(path), "--dry-run", "--lang", lang]) == 0
+    printed = capsys.readouterr().out
+    (oa, cr), factory = make_clients(OA, CR)
+    assert cmr.main(["check", "--list", str(path), "--lang", lang], clients=factory) == 0
+    report = capsys.readouterr().out
+    dois, _, unread = printed.rstrip("\n").partition("\n\n")
+    assert dois.split("\n") == oa.calls == cr.calls
+    assert oa.calls == ["10.1000/abc,smith2020", CLEAN, "10.1000/a/b", RETRACTED]
+    assert "ref 2" not in printed and "p.3" not in printed
+    t = cmr._TEXT[lang]
+    assert unread == f"{t['invalid']}\n{t['invalid_row'].format(line=5)}"
+    assert unread in report
