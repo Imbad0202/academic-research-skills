@@ -163,7 +163,6 @@ test("/skill:sr-screener carries the path exception and the blinding rule", () =
   assert.equal(systemPrompt.includes("single-reviewer triage"), true);
 });
 
-
 test("command arguments are not rewritten as script paths", () => {
   const harness = createHarness();
   const result = harness.handlers.get("input")({

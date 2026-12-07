@@ -163,7 +163,7 @@ runtime graceful-degradation mechanisms is
    `ft-screen`, `adjudicate`, `audit` and `report` modes; RIS, PubMed `.nbib`, Web of
    Science and TSV imports and de-duplication of real exports; the `literature_corpus`
    handoff into `academic-paper`; the QC recheck, which `merge_decisions.py` queued
-   but which was not executed; and any Window, macOS or ARM run.
+   but which was not executed; and any Windows, macOS or ARM run.
 11. The two claude.ai plugin columns rest on Anthropic's
    [Use plugins in Claude](https://support.claude.com/en/articles/13837440-use-plugins-in-claude)
    (skills and commands work in chat; hooks and sub-agents run in Cowork and Claude Code,
