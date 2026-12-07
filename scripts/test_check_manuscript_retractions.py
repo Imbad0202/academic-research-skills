@@ -6,15 +6,12 @@ reaches the network.
 """
 from __future__ import annotations
 
-import os
-import sys
 import urllib.parse
 from pathlib import Path
 
 import pytest
 
 from scripts import check_manuscript_retractions as cmr
-from tests.test_helpers import run_script
 
 SCRIPT = Path(cmr.__file__)
 
@@ -102,176 +99,6 @@ def report_for(tmp_path: Path, body: str, oa=OA, cr=CR):
     return cmr.build_report(write_list(tmp_path, body), factory), pair
 
 
-# --- list: extraction ------------------------------------------------------
-
-
-def test_extract_dois_forms_lines_and_trailing_punctuation():
-    text = (
-        "See https://doi.org/10.1000/ABC.1, and (doi:10.1000/x(1)) here.\n"
-        "Again 10.1000/abc.1; also [10.2000/y].\n"
-        "no doi on this line\n"
-    )
-    assert cmr.extract_dois(text) == [
-        ("10.1000/abc.1", [1, 2]),
-        ("10.1000/x(1)", [1]),
-        ("10.2000/y", [2]),
-    ]
-
-
-def test_extraction_stops_at_cjk_punctuation_and_at_a_url_fragment_or_query_and_flags_other_endings():
-    text = (
-        "見 10.1000/a。另見下節\n"
-        "https://doi.org/10.1000/b#abstract\n"
-        "https://doi.org/10.1000/c?utm_source=x\n"
-        "（10.1000/d）與 10.1000/e、次\n"
-        "10.1000/f另見\n"
-        "bare 10.1000/g#keep\n"
-    )
-    entries, hand_check = cmr.scan_manuscript(text)
-    assert [d for d, _ in entries] == [
-        "10.1000/a", "10.1000/b", "10.1000/c", "10.1000/d", "10.1000/e",
-    ]
-    # 10.1000/f runs straight into an ideograph; a "#" in a found bare DOI is outside the safe set.
-    # A "#" in a DOI typed into the list is still kept (see the parse_list tests).
-    assert hand_check == [5, 6]
-
-
-def test_list_writes_dois_with_manuscript_lines_and_sends_nothing(tmp_path, monkeypatch):
-    def no_network(*a, **k):
-        raise AssertionError("list must not touch the network")
-
-    monkeypatch.setattr("urllib.request.urlopen", no_network)
-    monkeypatch.setattr(cmr, "OpenAlexClient", no_network)
-    monkeypatch.setattr(cmr, "CrossrefClient", no_network)
-    manuscript = tmp_path / "m.md"
-    manuscript.write_text("intro\nCite 10.1000/a and 10.1000/b.\nLater 10.1000/a.\n", encoding="utf-8")
-    out = tmp_path / "list.txt"
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 0
-    entries, invalid = cmr.parse_list(out.read_text(encoding="utf-8"))
-    assert invalid == []
-    assert [(e["doi"], e["locations"]) for e in entries] == [
-        ("10.1000/a", ["lines 2, 3"]),
-        ("10.1000/b", ["lines 2"]),
-    ]
-
-
-def test_list_with_no_dois_still_writes_a_commented_file(tmp_path):
-    manuscript = tmp_path / "m.md"
-    manuscript.write_text("nothing cited\n", encoding="utf-8")
-    out = tmp_path / "list.txt"
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 0
-    assert cmr.parse_list(out.read_text(encoding="utf-8")) == ([], [])
-
-
-# --- list: destination checks and the write path --------------------------
-
-
-def test_existing_output_is_refused_before_the_manuscript_is_read(tmp_path, capsys):
-    out = tmp_path / "list.txt"
-    out.write_text("keep me", encoding="utf-8")
-    missing = tmp_path / "no-such-manuscript.md"
-    assert cmr.main(["list", "--manuscript", str(missing), "--out", str(out)]) == 2
-    err = capsys.readouterr().err
-    assert "output file already exists" in err and "cannot read manuscript" not in err
-    assert out.read_text(encoding="utf-8") == "keep me"
-
-
-def test_missing_output_folder_is_refused_before_the_manuscript_is_read(tmp_path, capsys):
-    out = tmp_path / "no-such-folder" / "list.txt"
-    missing = tmp_path / "no-such-manuscript.md"
-    assert cmr.main(["list", "--manuscript", str(missing), "--out", str(out)]) == 2
-    err = capsys.readouterr().err
-    assert "cannot create output file" in err and "cannot read manuscript" not in err
-
-
-def test_output_that_is_a_directory_is_refused(tmp_path, capsys):
-    assert cmr.main(["list", "--manuscript", str(tmp_path / "m.md"), "--out", str(tmp_path)]) == 2
-    err = capsys.readouterr().err
-    assert err.startswith("STOP: ") and "cannot read manuscript" not in err
-
-
-def test_unreadable_manuscript_stops_and_removes_the_new_output(tmp_path, capsys):
-    out = tmp_path / "list.txt"
-    assert cmr.main(["list", "--manuscript", str(tmp_path / "gone.md"), "--out", str(out)]) == 2
-    assert "cannot read manuscript" in capsys.readouterr().err
-    assert not out.exists()
-
-
-def test_non_utf8_manuscript_stops_and_removes_the_new_output(tmp_path, capsys):
-    manuscript = tmp_path / "m.bin"
-    manuscript.write_bytes(bytes([0xFF, 0xFE, 0x00]) + b" 10.1000/a")
-    out = tmp_path / "list.txt"
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 2
-    assert "cannot read manuscript" in capsys.readouterr().err
-    assert not out.exists()
-
-
-def test_existing_output_is_never_opened_for_writing(tmp_path, monkeypatch):
-    out = tmp_path / "list.txt"
-    out.write_text("keep me", encoding="utf-8")
-    opens = []
-    real_os_open = os.open
-    monkeypatch.setattr(cmr.os, "open", lambda path, flags, mode=0o777: (opens.append((flags, mode)), real_os_open(path, flags, mode))[1])
-    with pytest.raises(cmr.Stop):
-        cmr.run_list(tmp_path / "m.md", out)
-    assert len(opens) == 1 and opens[0][0] & os.O_EXCL and not opens[0][0] & os.O_TRUNC and opens[0][1] == 0o600
-    assert out.read_text(encoding="utf-8") == "keep me"
-
-
-class _FailingHandle:
-    def __init__(self, handle, error):
-        self._handle, self._error = handle, error
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        self._handle.close()
-        return False
-
-    def fileno(self):
-        return self._handle.fileno()
-
-    def write(self, content):
-        self._handle.write(content[:5])  # a partial file is on disk when the error hits
-        raise self._error
-
-
-def test_interrupted_write_removes_only_the_new_partial_file_and_reraises(tmp_path, monkeypatch):
-    manuscript = tmp_path / "m.md"
-    manuscript.write_text("10.1000/a\n", encoding="utf-8")
-    bystander = tmp_path / "other.txt"
-    bystander.write_text("untouched", encoding="utf-8")
-    out = tmp_path / "list.txt"
-    real_new = cmr._open_new
-    monkeypatch.setattr(cmr, "_open_new", lambda out: _FailingHandle(real_new(out), KeyboardInterrupt()))
-    with pytest.raises(KeyboardInterrupt):
-        cmr.run_list(manuscript, out)
-    assert not out.exists()
-    assert bystander.read_text(encoding="utf-8") == "untouched"
-
-
-def test_oserror_during_write_becomes_stop_and_removes_the_file(tmp_path, monkeypatch, capsys):
-    manuscript = tmp_path / "m.md"
-    manuscript.write_text("10.1000/a\n", encoding="utf-8")
-    out = tmp_path / "list.txt"
-    real_new = cmr._open_new
-    monkeypatch.setattr(cmr, "_open_new", lambda out: _FailingHandle(real_new(out), OSError("disk full")))
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 2
-    assert "disk full" in capsys.readouterr().err
-    assert not out.exists()
-
-
-def test_cli_list_end_to_end_and_second_run_refuses(tmp_path):
-    manuscript = tmp_path / "m.md"
-    manuscript.write_text("A 10.1000/a.\n", encoding="utf-8")
-    out = tmp_path / "list.txt"
-    first = run_script(SCRIPT, "list", "--manuscript", str(manuscript), "--out", str(out))
-    assert first.returncode == 0, first.stderr
-    again = run_script(SCRIPT, "list", "--manuscript", str(manuscript), "--out", str(out))
-    assert again.returncode == 2 and again.stderr.startswith("STOP: ")
-
-
 # --- check: parsing --------------------------------------------------------
 
 
@@ -355,7 +182,7 @@ def test_empty_list_reports_nothing_checked_and_calls_no_client(tmp_path):
     report = cmr.build_report(write_list(tmp_path, "# nothing left\n"), forbidden)
     text = cmr.render(report)
     assert report["items"] == [] and "No DOIs were listed to check." in text
-    assert "References without a DOI are not checked." in text
+    assert cmr._TEXT["en"]["scope"] in text
 
 
 def test_untrusted_location_text_is_escaped(tmp_path):
@@ -368,7 +195,7 @@ def test_zh_tw_report_renders_the_same_sections(tmp_path):
     report, _ = report_for(tmp_path, f"{RETRACTED}\tlines 1\n{DATACITE}\tlines 2\n{NOFLAG}\n")
     text = cmr.render(report, "zh-TW")
     assert "已撤稿" in text and "僅依 OpenAlex 判定" in text and "狀態不明" in text
-    assert "沒有 DOI 的參考文獻不在此查核範圍內。" in text
+    assert "本查核只涵蓋清單檔中的 DOI" in text
 
 
 # --- check: CLI ------------------------------------------------------------
@@ -405,84 +232,6 @@ def test_coverage_is_complete_only_when_every_doi_is_settled_and_every_line_read
     assert [i["status"] for i in with_invalid["items"]] == ["not_retracted", "retracted"]
     assert with_invalid["invalid"] == [2] and with_invalid["state"] == "partial"
     assert "(partial)" in cmr.render(with_invalid)
-
-
-# --- list: cleanup reporting ----------------------------------------------
-
-
-class _CloseFails(_FailingHandle):
-    """Write works; closing the handle (the final flush) fails with an OSError."""
-
-    def __exit__(self, *exc):
-        self._handle.close()
-        raise self._error
-
-    def write(self, content):
-        self._handle.write(content)
-
-
-def _list_inputs(tmp_path):
-    manuscript = tmp_path / "m.md"
-    manuscript.write_text("10.1000/a\n", encoding="utf-8")
-    return manuscript, tmp_path / "list.txt"
-
-
-def test_close_failure_removes_the_new_file_and_says_so(tmp_path, monkeypatch, capsys):
-    manuscript, out = _list_inputs(tmp_path)
-    real_new = cmr._open_new
-    monkeypatch.setattr(cmr, "_open_new", lambda out: _CloseFails(real_new(out), OSError("flush failed")))
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 2
-    err = capsys.readouterr().err
-    assert "flush failed" in err and "the new output file was removed" in err
-    assert not out.exists()
-
-
-def test_cleanup_success_is_reported_for_a_manuscript_read_failure(tmp_path, capsys):
-    out = tmp_path / "list.txt"
-    assert cmr.main(["list", "--manuscript", str(tmp_path / "gone.md"), "--out", str(out)]) == 2
-    err = capsys.readouterr().err
-    assert "cannot read manuscript" in err and "the new output file was removed" in err
-    assert not out.exists()
-
-
-def test_failed_cleanup_names_the_remaining_file_and_keeps_the_original_error(tmp_path, monkeypatch, capsys):
-    manuscript, out = _list_inputs(tmp_path)
-    real_new = cmr._open_new
-    monkeypatch.setattr(cmr, "_open_new", lambda out: _FailingHandle(real_new(out), OSError("disk full")))
-
-    def deny(path):
-        raise PermissionError("locked by another process")
-
-    monkeypatch.setattr(cmr.os, "unlink", deny)
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 2
-    err = capsys.readouterr().err
-    assert "disk full" in err  # the original error is kept
-    assert "could not be removed and remains at" in err and str(out) in err and "locked by another process" in err
-    assert "was removed" not in err
-    assert out.exists()  # the partial file really is still there
-
-
-def test_failed_cleanup_after_an_interrupt_reports_the_remaining_file_and_reraises(tmp_path, monkeypatch, capsys):
-    manuscript, out = _list_inputs(tmp_path)
-    real_new = cmr._open_new
-    monkeypatch.setattr(cmr, "_open_new", lambda out: _FailingHandle(real_new(out), KeyboardInterrupt()))
-
-    def deny(path):
-        raise PermissionError("locked")
-
-    monkeypatch.setattr(cmr.os, "unlink", deny)
-    with pytest.raises(KeyboardInterrupt):
-        cmr.run_list(manuscript, out)
-    assert f"remains at {out}" in capsys.readouterr().err
-
-
-def test_cleanup_never_touches_a_pre_existing_file_when_the_open_is_refused(tmp_path, monkeypatch, capsys):
-    out = tmp_path / "list.txt"
-    out.write_text("keep me", encoding="utf-8")
-    calls = []
-    monkeypatch.setattr(cmr.os, "unlink", lambda path: calls.append(path))
-    assert cmr.main(["list", "--manuscript", str(tmp_path / "m.md"), "--out", str(out)]) == 2
-    assert calls == [] and out.read_text(encoding="utf-8") == "keep me"
 
 
 # --- check: record shape and stale date -----------------------------------
@@ -569,28 +318,13 @@ def test_a_bom_list_file_is_checked_from_the_first_line(tmp_path):
     assert [i["doi"] for i in report["items"]] == [CLEAN] and report["invalid"] == []
 
 
-def test_manuscript_and_output_may_not_be_the_same_path(tmp_path, capsys):
-    same = tmp_path / "same.md"
-    sub = tmp_path / "sub"
-    sub.mkdir()
-    alt = f"{sub}/../same.md"
-    assert str(Path(alt)) != str(same)
-    assert cmr.main(["list", "--manuscript", str(same), "--out", alt]) == 2
-    assert "same path" in capsys.readouterr().err and not same.exists()
-    same.write_text("10.1000/a\n", encoding="utf-8")
-    assert cmr.main(["list", "--manuscript", str(same), "--out", alt]) == 2
-    err = capsys.readouterr().err
-    assert "same path" in err and "already exists" not in err
-    assert same.read_text(encoding="utf-8") == "10.1000/a\n"
-
-
 def test_a_failed_source_makes_the_run_partial_and_the_row_names_it(tmp_path):
     report, _ = report_for(tmp_path, f"{CRDOWN}\tlines 5\n{OADOWN}\tlines 6\n{CLEAN}\n")
     items = {i["doi"]: i for i in report["items"]}
     assert items[CRDOWN]["status"] == "not_retracted" and items[OADOWN]["status"] == "not_retracted"
     assert report["state"] == "partial"
     text = cmr.render(report)
-    assert "(partial)" in text and "One index could not be read" in text and "2 DOI(s)" in text
+    assert "(partial)" in text and "One index gave no verdict" in text and "2 DOI(s)" in text
     assert f"`{CRDOWN}` (lines 5): OpenAlex not retracted; Crossref unknown (unavailable or unreadable)." in text
     assert f"`{OADOWN}` (lines 6): OpenAlex unknown (unavailable or unreadable); Crossref not retracted." in text
     assert f"`{CLEAN}`" not in text
@@ -636,17 +370,6 @@ def test_decode_errors_give_the_position_and_never_the_bytes(tmp_path, capsys):
     assert cmr.main(["check", "--list", str(bad)]) == 2
     err = capsys.readouterr().err
     assert "not valid UTF-8 (error at byte 21)" in err and "secretword" not in err and "0xff" not in err.lower()
-    manuscript = tmp_path / "m.bin"
-    manuscript.write_bytes(b"secretword " + bytes([0xFF]))
-    out = tmp_path / "list.txt"
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 2
-    err = capsys.readouterr().err
-    assert (
-        "not valid UTF-8 (error at byte 11)" in err
-        and "secretword" not in err
-        and "0xff" not in err.lower()
-        and not out.exists()
-    )
 
 
 def test_disputed_covers_a_conflict_inside_one_index(tmp_path):
@@ -656,37 +379,6 @@ def test_disputed_covers_a_conflict_inside_one_index(tmp_path):
     text = cmr.render(report)
     assert "or one index reports conflicting retraction events" in text
     assert "單一索引內的撤稿事件互相矛盾" in cmr.render(report, "zh-TW")
-
-
-def test_the_list_file_is_created_with_mode_0600_and_exclusive_flags(tmp_path, monkeypatch):
-    manuscript, out = _list_inputs(tmp_path)
-    seen = []
-    real_os_open = os.open
-    monkeypatch.setattr(cmr.os, "open", lambda path, flags, mode=0o777: (seen.append((flags, mode)), real_os_open(path, flags, mode))[1])
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 0
-    flags, mode = seen[0]
-    assert mode == 0o600 and flags & os.O_CREAT and flags & os.O_EXCL and flags & os.O_WRONLY
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
-def test_the_list_file_has_no_group_or_other_permissions(tmp_path):
-    manuscript, out = _list_inputs(tmp_path)
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 0
-    assert out.stat().st_mode & 0o077 == 0
-
-
-def test_the_list_file_keeps_unix_newlines(tmp_path):
-    manuscript, out = _list_inputs(tmp_path)
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 0
-    assert b"\r\n" not in out.read_bytes()
-
-
-def test_docs_say_a_failed_removal_leaves_the_file_and_names_it():
-    root = SCRIPT.parents[1]
-    skill = (root / "academic-paper-reviewer" / "SKILL.md").read_text(encoding="utf-8")
-    changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
-    for text in (skill, changelog):
-        assert "names the path that remains" in text
 
 
 # --- maintainer review of d5c666df (items 1-10) ----------------------------
@@ -720,82 +412,30 @@ def test_resolver_url_in_list_strips_query_and_fragment_while_keeping_bare_hash(
     ]
 
 
-def test_percent_encoded_resolver_url_is_decoded_once_across_list_and_check(tmp_path):
+def test_percent_encoded_resolver_url_is_decoded_once_in_the_list(tmp_path):
     paren_doi = "10.1000/a(b)"
     oa_table = {paren_doi: {"id": "W11", "doi": paren_doi, "is_retracted": False}}
     cr_table = {paren_doi: {"DOI": paren_doi}}
-    manuscript = tmp_path / "m.md"
-    manuscript.write_text(
-        "See (https://doi.org/10.1000/a%28b%29).\nAlso (https://doi.org/10.1000/a%28b%29?utm=1).\n",
-        encoding="utf-8",
-    )
-    listed = tmp_path / "listed.txt"
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(listed)]) == 0
-    assert f"{paren_doi}\tlines 1, 2\n" in listed.read_text(encoding="utf-8")
-
     select = {"select": cmr._OA_FIELDS}
-    for list_path in (listed, write_list(tmp_path, "https://doi.org/10.1000/a%28b%29\tlines 1\n")):
-        (oa, cr), factory = make_clients(oa_table, cr_table)
-        report = cmr.build_report(list_path, factory)
-        assert report["state"] == "checked" and [i["doi"] for i in report["items"]] == [paren_doi]
-        assert oa.requests == [("/works/doi:10.1000%2Fa%28b%29", select)]
-        assert cr.requests == [("/works/10.1000%2Fa%28b%29", {})]
+    body = "https://doi.org/10.1000/a%28b%29\tlines 1\nhttps://doi.org/10.1000/a%28b%29?utm=1\tlines 2\n"
+    (oa, cr), factory = make_clients(oa_table, cr_table)
+    report = cmr.build_report(write_list(tmp_path, body), factory)
+    assert report["state"] == "checked" and [i["doi"] for i in report["items"]] == [paren_doi]
+    assert report["items"][0]["locations"] == ["lines 1", "lines 2"]
+    assert oa.requests == [("/works/doi:10.1000%2Fa%28b%29", select)]
+    assert cr.requests == [("/works/10.1000%2Fa%28b%29", {})]
 
 
-def test_cjk_after_a_found_doi_is_flagged_while_a_listed_cjk_doi_is_kept_and_curly_quotes_end_a_doi():
-    text = (
-        "https://doi.org/10.1000/a\u7814\u7a76\n"
-        "\u898b\u201c10.1000/b\u201d\u53e6\u898b\n"
-        "\uff08https://doi.org/10.1000/c\u7814\u7a76\uff09\u3002\n"
-        "\u898b https://doi.org/10.1000/d\u7814\u7a76\uff0c\u53e6\u898b\n"
-    )
-    assert cmr.scan_manuscript(text) == ([("10.1000/b", [2])], [1, 3, 4])
+def test_a_listed_cjk_doi_is_kept():
     entries, invalid = cmr.parse_list("10.1000/a\u7814\u7a76\tlines 1\nhttps://doi.org/10.1000/c\u7814\u7a76#sec\n")
     assert invalid == []
     assert [e["doi"] for e in entries] == ["10.1000/a\u7814\u7a76", "10.1000/c\u7814\u7a76"]
 
 
-def test_empty_doi_suffix_is_ignored_in_list_and_rejected_in_parse_list(tmp_path):
-    manuscript = tmp_path / "m.md"
-    manuscript.write_text(
-        "https://doi.org/10.1000/#abstract\n"
-        "http://dx.doi.org/10.1000/?q=1\n"
-        "10.1000/.\n"
-        "https://doi.org/10.1000/valid#sec\n",
-        encoding="utf-8",
-    )
-    out = tmp_path / "list.txt"
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 0
-    entries, invalid = cmr.parse_list(out.read_text(encoding="utf-8"))
-    assert invalid == [] and [e["doi"] for e in entries] == ["10.1000/valid"]
+def test_empty_doi_suffix_is_rejected_in_parse_list():
     assert cmr.parse_list("https://doi.org/10.1000/#abstract\n10.1000/\n") == ([], [1, 2])
-
-
-def test_same_file_under_another_spelling_is_caught_by_samestat_and_removed(tmp_path, monkeypatch, capsys):
-    manuscript = tmp_path / "Paper.md"
-    out = tmp_path / "paper.md"
-    real_open = open
-
-    def fake_case_insensitive_open(file, mode="r", *args, **kwargs):
-        if Path(file) == manuscript and "r" in mode and out.exists():
-            return real_open(out, mode, *args, **kwargs)
-        return real_open(file, mode, *args, **kwargs)
-
-    # Simulate macOS APFS: normcase leaves Paper.md != paper.md, then opening Paper.md hits paper.md's inode.
-    monkeypatch.setattr(cmr, "_same_path", lambda a, b: False)
-    monkeypatch.setattr("builtins.open", fake_case_insensitive_open)
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 2
-    err = capsys.readouterr().err
-    assert "same path" in err and "the new output file was removed" in err
-    assert not out.exists() and not manuscript.exists()
-
-
-def test_read_utf8_refuses_matching_open_file_descriptor(tmp_path):
-    target = tmp_path / "target.md"
-    target.write_text("10.1000/a\n", encoding="utf-8")
-    with open(target, "rb") as probe:
-        with pytest.raises(cmr.Stop, match="same path"):
-            cmr._read_utf8(target, "manuscript", forbid_same_fd=probe.fileno(), out_path=target)
+    entries, invalid = cmr.parse_list("http://dx.doi.org/10.1000/?q=1\nhttps://doi.org/10.1000/valid#sec\n")
+    assert invalid == [1] and [e["doi"] for e in entries] == ["10.1000/valid"]
 
 
 @pytest.mark.parametrize("message", [{"unexpected": True}, {"DOI": "10.9999/other"}])
@@ -810,7 +450,7 @@ def test_nonempty_crossref_message_without_matching_doi_is_degraded_and_partial(
     text = cmr.render(report)
     assert report["state"] == "partial"
     assert "(partial)" in text and "(complete)" not in text
-    assert "One index could not be read (not retracted in the readable index; 1 DOI(s)):" in text
+    assert "One index gave no verdict (not retracted in the other index; 1 DOI(s)):" in text
     assert f"`{CLEAN}` (lines 3): OpenAlex not retracted; Crossref unknown (unavailable or unreadable)." in text
 
 
@@ -852,8 +492,8 @@ def test_degraded_reinstated_and_retracted_rows_appear_once_and_count_matches(tm
     for doi in (reinstated_oadown, retracted_crdown, CRDOWN):
         assert en.count(f"`{doi}`") == 1
         assert zh.count(f"`{doi}`") == 1
-    assert "One index could not be read (not retracted in the readable index; 1 DOI(s)):" in en
-    assert "有一個索引無法讀取（可讀取之索引未見撤稿；共 1 筆）：" in zh
+    assert "One index gave no verdict (not retracted in the other index; 1 DOI(s)):" in en
+    assert "有一個索引未給出判定（另一個索引未見撤稿；共 1 筆）：" in zh
 
     # Without a not-retracted degraded DOI, the degraded section is omitted while both settled rows show the failure.
     only_settled, _ = report_for(
@@ -861,69 +501,18 @@ def test_degraded_reinstated_and_retracted_rows_appear_once_and_count_matches(tm
     )
     settled_en = cmr.render(only_settled, "en")
     assert only_settled["state"] == "partial"
-    assert "One index could not be read" not in settled_en
+    assert "One index gave no verdict" not in settled_en
     assert settled_en.count(f"`{reinstated_oadown}`") == 1 and settled_en.count(f"`{retracted_crdown}`") == 1
 
 
-def test_skill_notes_posix_0600_and_windows_private_folder_and_source_uses_ascii_escapes():
-    root = SCRIPT.parents[1]
-    skill = (root / "academic-paper-reviewer" / "SKILL.md").read_text(encoding="utf-8")
-    assert "macOS and Linux only" in skill and "Windows" in skill and "private folder" in skill
+def test_source_outside_the_zh_tw_text_is_ascii():
     source = SCRIPT.read_text(encoding="utf-8")
     before_zh, rest = source.split('"zh-TW": {', 1)
     _, after_zh = rest.split("\n}\n", 1)
     assert all(ord(ch) < 128 for ch in before_zh + after_zh)
 
 
-# --- round 4 (#1140): where the list step ends a DOI ----------------------
-
-
-def _list_output(tmp_path: Path, manuscript_text: str) -> tuple[str, list[dict], list[int]]:
-    manuscript = tmp_path / "m.md"
-    manuscript.write_text(manuscript_text, encoding="utf-8")
-    out = tmp_path / "list.txt"
-    assert cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)]) == 0
-    written = out.read_text(encoding="utf-8")
-    entries, invalid = cmr.parse_list(written)
-    return written, entries, invalid
-
-
-@pytest.mark.parametrize("line", [
-    "[\u6587\u737b](https://doi.org/10.1000/a)\u672a\u516c\u958b\u8a2a\u8ac7\u3002",
-    "[ref](https://doi.org/10.1000/a)private note",
-    "\uff08https://doi.org/10.1000/a\uff09\u672a\u516c\u958b",
-    "(doi:10.1000/a)private note",
-])
-def test_list_ends_a_doi_at_an_unmatched_paren_and_writes_no_prose(tmp_path, line):
-    written, entries, invalid = _list_output(tmp_path, line + "\n")
-    assert invalid == [] and [e["doi"] for e in entries] == ["10.1000/a"]
-    assert "Check manuscript line" not in written
-    for prose in ("private", "\u672a\u516c\u958b", "\u8a2a\u8ac7"):
-        assert prose not in written
-
-
-def test_list_keeps_a_balanced_paren_inside_a_doi(tmp_path):
-    _, entries, _ = _list_output(tmp_path, "(doi:10.1000/x(1)) and (https://doi.org/10.1000/y(2)).\n")
-    assert [e["doi"] for e in entries] == ["10.1000/x(1)", "10.1000/y(2)"]
-
-
-@pytest.mark.parametrize("line", [
-    "\u8a73\u898bhttps://doi.org/10.1000/a\u4e00\u6587\u7684\u8a0e\u8ad6\u3002",
-    "https://doi.org/10.1000/\u65e5\u3005\u306e\u7814\u7a76",
-    "https://doi.org/10.1000/a\u3005",
-    "see 10.1000/a\ud55c\uad6d\uc5b4",
-])
-def test_list_writes_a_comment_not_a_doi_when_a_doi_runs_into_cjk_text(tmp_path, line):
-    written, entries, invalid = _list_output(tmp_path, "intro\n" + line + "\n")
-    assert entries == [] and invalid == []
-    assert f"# Check manuscript line 2 by hand: {cmr.HAND_CHECK_REASON}\n" in written
-    assert all(ord(ch) < 128 for ch in written)  # no manuscript text is copied
-
-
-def test_list_says_how_many_lines_need_a_check_by_hand(tmp_path, capsys):
-    _list_output(tmp_path, "10.1000/ok\nhttps://doi.org/10.1000/a\u7814\u7a76\n")
-    printed = capsys.readouterr().out
-    assert "Wrote 1 DOI(s)" in printed and "1 manuscript line(s) need a check by hand" in printed
+# --- round 4 (#1140): OpenAlex record identity -----------------------------
 
 
 def test_openalex_record_for_another_doi_is_degraded_in_the_report(tmp_path):
@@ -942,75 +531,12 @@ def test_openalex_record_naming_the_requested_doi_is_accepted():
     assert detail == "ok" and env["status"] == "checked"
 
 
-# --- round 5 (#1140): the list step writes only DOIs it can read safely ---
+# --- round 5 (#1140): a URL decoded once, an OpenAlex record with no DOI --
 
 
-def _assert_hand_check_only(written: str, entries: list, invalid: list, lineno: int = 2) -> None:
-    assert entries == [] and invalid == []
-    assert f"# Check manuscript line {lineno} by hand: {cmr.HAND_CHECK_REASON}\n" in written
-    assert all(ord(ch) < 128 for ch in written)  # no manuscript text is copied
-
-
-@pytest.mark.parametrize("line", [
-    # percent-encoded CJK text
-    "https://doi.org/10.1000/a%E6%9C%AA%E5%85%AC%E9%96%8B",
-    # U+31F0 (katakana phonetic extension), half-width kana, full-width letters
-    "https://doi.org/10.1000/aㇰ",
-    "see 10.1000/aﾃｽﾄ",
-    "see 10.1000/aＡＢ",
-    # a DOI inside a link that is not a doi.org link
-    "https://publisher.example/article/10.1000/a?session=private123",
-    # a dash that is not closing punctuation
-    "See 10.1000/a—Alice withdrew consent.",
-    # the bare form of a DOI that runs into CJK text
-    "10.1000/日々の研究",
-    # an escape that is not UTF-8
-    "https://doi.org/10.1000/%FF",
-])
-def test_list_flags_dois_it_cannot_separate_from_the_text_and_writes_none_of_it(tmp_path, line):
-    written, entries, invalid = _list_output(tmp_path, "intro\n" + line + "\n")
-    _assert_hand_check_only(written, entries, invalid)
-    for leak in ("private", "session", "alice", "Alice", "%"):
-        assert leak not in written
-
-
-def test_list_decodes_a_percent_encoded_paren_before_ending_the_doi(tmp_path):
-    written, entries, invalid = _list_output(tmp_path, "https://doi.org/10.1000/a%29private\n")
-    assert invalid == [] and [e["doi"] for e in entries] == ["10.1000/a"]
-    assert "private" not in written and "Check manuscript line" not in written
-
-
-def test_list_continues_after_an_unmatched_paren(tmp_path):
-    written, entries, _ = _list_output(
-        tmp_path, "(doi:10.1000/a)(doi:10.1000/b)\n[x](https://doi.org/10.1000/c)(https://doi.org/10.1000/d)\n"
-    )
-    assert [(e["doi"], e["locations"]) for e in entries] == [
-        ("10.1000/a", ["lines 1"]), ("10.1000/b", ["lines 1"]),
-        ("10.1000/c", ["lines 2"]), ("10.1000/d", ["lines 2"]),
-    ]
-    assert "Check manuscript line" not in written
-
-
-def _list_output_in(folder: Path, manuscript_text: str) -> tuple[str, list[dict], list[int]]:
-    folder.mkdir()
-    return _list_output(folder, manuscript_text)
-
-
-def test_a_file_with_only_hand_check_lines_does_not_say_no_dois_were_found(tmp_path):
-    written, entries, invalid = _list_output(tmp_path, "10.1000/日々の研究\n")
-    _assert_hand_check_only(written, entries, invalid, lineno=1)
-    assert "No DOIs found" not in written
-    assert written.rstrip("\n").endswith(cmr.NO_DOIS_WRITTEN)
-    # A manuscript with no DOI candidate at all still says so, and a link with no DOI is not flagged.
-    plain, _, _ = _list_output_in(tmp_path / "plain", "see https://example.org/data and https://doi.org/\n")
-    assert "# No DOIs found in the manuscript.\n" in plain and "Check manuscript line" not in plain
-
-
-def test_a_doubly_encoded_url_is_decoded_exactly_once_across_list_and_check(tmp_path):
+def test_a_doubly_encoded_url_is_decoded_exactly_once(tmp_path):
     # Decoded once, the path is "a%28b%29"; decoding twice would give "a(b)".
     once = "10.1000/a%28b%29"
-    written, entries, invalid = _list_output(tmp_path, "intro\nhttps://doi.org/10.1000/a%2528b%2529\n")
-    _assert_hand_check_only(written, entries, invalid)  # "%" is outside the list step's safe set
     oa_table = {once: {"id": "W13", "doi": once, "is_retracted": False}}
     cr_table = {once: {"DOI": once}}
     (oa, cr), factory = make_clients(oa_table, cr_table)
@@ -1031,3 +557,111 @@ def test_openalex_record_without_a_doi_is_degraded_in_the_report(tmp_path, recor
     text = cmr.render(report)
     assert report["state"] == "partial" and "Retracted (" not in text
     assert f"`{CLEAN}` (lines 3): OpenAlex unknown (unavailable or unreadable); Crossref not retracted." in text
+
+
+# --- round 6 (#1140): check only; the user writes the list -----------------
+
+
+def test_there_is_no_list_subcommand(tmp_path, capsys):
+    manuscript = tmp_path / "m.md"
+    manuscript.write_text("10.1000/a\n", encoding="utf-8")
+    out = tmp_path / "out.txt"
+    with pytest.raises(SystemExit) as exc:
+        cmr.main(["list", "--manuscript", str(manuscript), "--out", str(out)])
+    assert exc.value.code == 2 and not out.exists()
+    assert "invalid choice: 'list'" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("body", [f"{CLEAN}\tref 1, Section 2\n", "# nothing listed yet\n"])
+def test_the_report_says_it_covers_only_the_dois_in_the_list(tmp_path, body):
+    report, _ = report_for(tmp_path, body)
+    en, zh = cmr.render(report, "en"), cmr.render(report, "zh-TW")
+    assert (
+        "This check covers only the DOIs in the list file. "
+        "References not in the list, including references without a DOI, were not checked."
+    ) in en
+    assert "本查核只涵蓋清單檔中的 DOI；未列入清單的參考文獻，包括沒有 DOI 的參考文獻，均未查核。" in zh
+
+
+def test_an_openalex_record_without_a_flag_makes_the_run_partial_and_the_row_names_openalex(tmp_path):
+    oa = {**OA, CLEAN: {"id": "W2", "doi": CLEAN, "title": "No flag here"}}
+    report, _ = report_for(tmp_path, f"{CLEAN}\tref 4, Section 3\n", oa=oa)
+    item = report["items"][0]
+    assert item["openalex"]["detail"] == "missing_flag" and item["status"] == "not_retracted"
+    assert report["state"] == "partial"
+    en, zh = cmr.render(report, "en"), cmr.render(report, "zh-TW")
+    assert "(partial)" in en and "(complete)" not in en
+    assert "One index gave no verdict (not retracted in the other index; 1 DOI(s)):" in en
+    assert f"- `{CLEAN}` (ref 4, Section 3): OpenAlex unknown (flag missing); Crossref not retracted." in en
+    assert "（部分）" in zh and "有一個索引未給出判定（另一個索引未見撤稿；共 1 筆）：" in zh
+
+
+def test_a_verdict_from_crossref_alone_is_listed_as_crossref_only(tmp_path):
+    oa = {k: v for k, v in OA.items() if k != CLEAN}  # OpenAlex has no record for CLEAN
+    report, _ = report_for(tmp_path, f"{CLEAN}\tref 7\n{DATACITE}\tref 8\n", oa=oa)
+    items = {i["doi"]: i for i in report["items"]}
+    assert items[CLEAN]["crossref_only"] and not items[CLEAN]["openalex_only"]
+    assert items[CLEAN]["status"] == "not_retracted" and not items[DATACITE]["crossref_only"]
+    en = cmr.render(report)
+    assert "Crossref-only verdicts (OpenAlex has no record; 1 DOI(s)):" in en
+    assert f"- `{CLEAN}` (ref 7): OpenAlex unknown (no record); Crossref not retracted." in en
+    assert en.split("Crossref-only verdicts")[1].count("`") == 2  # only CLEAN is in that section
+    assert "僅依 Crossref 判定（OpenAlex 查無紀錄；共 1 筆）：" in cmr.render(report, "zh-TW")
+
+
+def test_a_list_line_without_a_note_says_no_note_was_given(tmp_path):
+    report, _ = report_for(tmp_path, f"{RETRACTED}\n")
+    assert f"- `{RETRACTED}` (no note given): OpenAlex retracted" in cmr.render(report)
+    assert f"- `{RETRACTED}` (未提供備註): OpenAlex 已撤稿" in cmr.render(report, "zh-TW")
+
+
+COMBO = "10.1000/combo"
+_OA_RESULTS = {
+    "unavailable": cmr.OpenAlexUnavailable("down"),
+    "unreadable body": ["x"],
+    "another work": {"id": "W", "doi": "10.9999/other", "is_retracted": False},
+    "no doi": {"id": "W", "is_retracted": False},
+    "no record": {},
+    "no flag": {"id": "W", "doi": COMBO},
+    "not retracted": {"id": "W", "doi": COMBO, "is_retracted": False},
+    "retracted": {"id": "W", "doi": COMBO, "is_retracted": True},
+}
+_CR_RESULTS = {
+    "unavailable": cmr.CrossrefUnavailable("down"),
+    "unreadable message": "junk",
+    "another work": {"DOI": "10.9999/other"},
+    "no record": None,
+    "not retracted": {"DOI": COMBO},
+    "retracted": {"DOI": COMBO, "updated-by": [_notice()]},
+    "reinstated": {"DOI": COMBO, "updated-by": [
+        {"DOI": "10.1000/n1", "type": "retraction", "updated": {"date-time": "2025-01-01T00:00:00Z"}},
+        {"DOI": "10.1000/n2", "type": "reinstatement", "updated": {"date-time": "2026-01-01T00:00:00Z"}},
+    ]},
+}
+_OA_NO_VERDICT = {"unavailable", "unreadable body", "another work", "no doi", "no flag"}
+_CR_NO_VERDICT = {"unavailable", "unreadable message", "another work"}
+
+
+@pytest.mark.parametrize("oa_key", list(_OA_RESULTS))
+@pytest.mark.parametrize("cr_key", list(_CR_RESULTS))
+def test_every_combination_of_index_results_names_the_doi_unless_both_read_it_as_not_retracted(
+    tmp_path, oa_key, cr_key
+):
+    report, _ = report_for(
+        tmp_path, f"{COMBO}\tref 1\n", oa={COMBO: _OA_RESULTS[oa_key]}, cr={COMBO: _CR_RESULTS[cr_key]}
+    )
+    item = report["items"][0]
+    text = cmr.render(report)
+    rows = [line for line in text.splitlines() if f"`{COMBO}`" in line]
+    # A DOI goes unnamed only when both indexes read it and neither reports a retraction.
+    assert (not rows) == (oa_key == "not retracted" and cr_key == "not retracted")
+    # An index with no verdict, or no verdict at all, makes the run partial, and only then.
+    no_verdict = oa_key in _OA_NO_VERDICT or cr_key in _CR_NO_VERDICT
+    assert (report["state"] == "partial") == (no_verdict or item["status"] == "unknown")
+    assert ("(partial)" in text) == (report["state"] == "partial")
+    # Every row that names the DOI also names an index that gave no verdict.
+    for row in rows:
+        if oa_key in _OA_NO_VERDICT:
+            assert "OpenAlex unknown (" in row
+        if cr_key in _CR_NO_VERDICT:
+            assert "Crossref unknown (" in row
