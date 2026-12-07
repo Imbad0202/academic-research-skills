@@ -712,11 +712,18 @@ def test_dry_run_prints_exactly_the_dois_check_looks_up_then_the_unread_lines(tm
 # --- maintainer fix on top of f273c0e (#1140): what ends a list line ----------
 
 
-@pytest.mark.parametrize("sep", ["\f", "\v", "\x1c", "\x85", "\u2028", "\u2029"])
+@pytest.mark.parametrize("sep", ["\f", "\v", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"])
 def test_a_line_break_character_inside_a_note_does_not_start_a_new_line(tmp_path, capsys, sep):
-    body = f"{CLEAN}\tsee proof{sep}10.9999/in-note appendix\n{RETRACTED}\r\n{DATACITE}\r# a comment\n"
-    report, (oa, cr) = report_for(tmp_path, body)
+    # LF, CRLF and a lone CR each end one line; line 3 is unreadable, so its number shows how lines were counted.
+    body = f"{CLEAN}\tsee proof{sep}10.9999/in-note appendix\n{RETRACTED}\r\nnot a doi\r{DATACITE}\n"
+    path = tmp_path / "dois.txt"
+    path.write_bytes(body.encode("utf-8"))  # exact bytes: write_text would turn "\n" into "\r\n" on Windows
+    (oa, cr), factory = make_clients(OA, CR)
+    report = cmr.build_report(path, factory)
     assert oa.calls == cr.calls == [CLEAN, RETRACTED, DATACITE]
-    assert report["invalid"] == []
-    assert cmr.main(["check", "--list", str(write_list(tmp_path, body)), "--dry-run"]) == 0
-    assert capsys.readouterr().out.split("\n")[:3] == [CLEAN, RETRACTED, DATACITE]
+    assert report["invalid"] == [3]
+    assert cmr.main(["check", "--list", str(path), "--dry-run"]) == 0
+    t = cmr._TEXT["en"]
+    assert capsys.readouterr().out == (
+        f"{CLEAN}\n{RETRACTED}\n{DATACITE}\n\n{t['invalid']}\n{t['invalid_row'].format(line=3)}\n"
+    )
