@@ -807,3 +807,7 @@ path = "tests/test_formatter_1192_1194.py"
 [[pytest]]
 id = "1184-pipeline-pdf-cjk"
 path = "tests/test_pipeline_pdf_cjk_1184.py"
+
+[[pytest]]
+id = "1239-numbered-style-unconfirmed"
+path = "tests/test_citation_numbered_style_1239.py"

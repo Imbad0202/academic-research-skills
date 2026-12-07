@@ -314,10 +314,13 @@ When no citation format is specified, identify it from the in-text form, confirm
 | `(Author, Year)` | hanging indent, DOI as URL, sentence-case titles | APA |
 | `(Author, Year)` or footnotes | Author-Date + Reference List, or footnotes + Bibliography | Chicago |
 | `(Author Page)`, no year | Works Cited, containers model | MLA |
-| numbered `[N]` | numbered list, conference proceedings common | IEEE |
+| numbered `[N]` | numbered list in order of first appearance | IEEE |
+| numbered `[N]` | numbered list not in order of first appearance | numbered, venue style unconfirmed |
 | superscript number | numbered, superscript, medical journals common | Vancouver |
 
-If the format cannot be determined, ask the user; if the user does not respond, default to **APA 7th**.
+IEEE is the format in Supported Citation Formats: numbered brackets in order of appearance. Report IEEE for numbered `[N]` citations only when the reference list is in order of first appearance. When the in-text form is `[N]` and the list is not in that order, report the style as **numbered, venue style unconfirmed** and ask the user which citation style to check, as when a format cannot be determined. Do not report that manuscript as IEEE, and do not apply the APA 7th default below. Until the user answers, auto-correct nothing, and run only the style-neutral checks: orphans (every in-text `[N]` has a reference with that number, and every numbered reference is cited at least once; match on the number, not on author and year), DOIs (visible syntax of a DOI that is present, under DOI/URL Verification; do not apply a style's DOI requirement or DOI punctuation), bibliographic metadata (author, year, title, and source are present, and the in-text citation and the reference agree where both state them), and claim-source (the cited claim is represented by its source, per the Citation Auto-Correction Decision Tree). Do not run Format Compliance (Step 3) in the execution algorithm. Do not apply the Core Verification Rules by Format, the Common Auto-Corrections, or the Common Citation Error Patterns. Do not advise renumbering by order of first appearance, initials instead of given names, quotation marks around titles, "vol." or "pp.", or "[Online]. Available:".
+
+If the format cannot be determined, ask the user; if the user does not respond, default to **APA 7th**. That default does not apply to a numbered `[N]` list that is not in order of first appearance; that list stays **numbered, venue style unconfirmed** until the user names a style.
 
 ### Core Verification Rules by Format
 
@@ -441,7 +444,7 @@ Quality gate not passed ->
 
 | Missing Item | Handling |
 |--------|---------|
-| Citation format not specified | Execute auto-detection algorithm; if undetectable -> default to APA 7th |
+| Citation format not specified | Run Citation Format Auto-Detection. If undetectable, ask the user, then default to APA 7th. A numbered [N] list not in order of first appearance stays "numbered, venue style unconfirmed" and does not take that default |
 | Reference List completely missing | Rebuild RefList skeleton from in-text citations; mark "requires user to provide complete information" |
 | DOI information unavailable | Mark "DOI not available", do not block workflow |
 
