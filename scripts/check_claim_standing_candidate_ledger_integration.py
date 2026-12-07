@@ -31,10 +31,10 @@ FIXTURES = (
     Path("scripts/fixtures/claim_standing_candidate_ledger/retrieval_input.json"),
 )
 RESOLVER_HASHES = {
-    Path("scripts/semantic_scholar_client.py"): "86e2c3d713804d0e9f4d095e245db0521afb0d198686434515a0c1b225d0f787",
-    Path("scripts/openalex_client.py"): "e90207a2b591a385dab61a55a86a92a6623cb60c428edce360a4199947209cda",
-    Path("scripts/crossref_client.py"): "06da046164f882e20383cd63ec9e9b6da2507d7a5e1f23066adebb88f2256e25",
-    Path("scripts/arxiv_client.py"): "76ace0911bf98b1a288e64ee41f4c2caf993b9df48ef3abb0c57b8446acf02a7",
+    Path("scripts/semantic_scholar_client.py"): "3e193fef422cb16cd189e7384fe8f46e98d65eaab70f186f33b1b694bec2fb98",
+    Path("scripts/openalex_client.py"): "ab9794aad06c27bd155e5570036e6b6f146884116e0afc13eaea2e02a028d7fc",
+    Path("scripts/crossref_client.py"): "8c120293545ca7554b9fef2342a2716e90f6e008f848bbfce90484e6d768a02d",
+    Path("scripts/arxiv_client.py"): "db0ea54ef47fa8404e16c5066aea0ef00c782a1e6ce3b8b31ab97d082d1c2d72",
 }
 ALLOWED_RUNTIME_DIRECT_IMPORTS = {
     "argparse",

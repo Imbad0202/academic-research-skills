@@ -4,3 +4,11 @@
 # (#454). Scope the rule to *.sh so existing line-ending behavior for other files is
 # untouched.
 *.sh text eol=lf
+
+# The reviewer contracts are byte-pinned: scripts/review_panel_provenance.py holds
+# CONTRACT_SHA256 for shared/contracts/reviewer/full.json. A CRLF checkout rewrote
+# every LF in that file, so an untouched contract read as drift and `build` failed
+# on Windows (#1211). The digest folds CRLF back to LF as well, so existing CRLF
+# checkouts recover without re-cloning; this rule keeps the on-disk bytes stable
+# for new ones. Scope stays narrow — other files keep their current behavior.
+shared/contracts/reviewer/*.json text eol=lf

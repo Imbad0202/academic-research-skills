@@ -120,6 +120,20 @@ def _raw_sha256(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _contract_sha256(raw: bytes) -> str:
+    """Digest contract bytes with CRLF folded back to LF.
+
+    The pin names the contract's content, not the way Git happened to write it
+    on disk. A Windows checkout with ``core.autocrlf=true`` rewrites every LF
+    to CRLF, so the raw digest stopped matching on an unmodified contract and
+    ``build`` failed for those checkouts (#1211). Folding CRLF first keeps real
+    content drift detectable while making the pin independent of checkout
+    settings; a genuine edit still changes the digest.
+    """
+
+    return _raw_sha256(raw.replace(b"\r\n", b"\n"))
+
+
 def _load_schema(path: Path) -> dict[str, Any]:
     schema = json.loads(path.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
@@ -174,18 +188,18 @@ def load_json(path: Path) -> dict[str, Any]:
 
 
 def _assert_canonical_contract_binding() -> None:
-    """Fail if the pinned reviewer_full contract no longer matches raw bytes."""
+    """Fail if the pinned reviewer_full contract no longer matches after CRLF folding."""
 
     try:
-        actual = _raw_sha256(FULL_CONTRACT_PATH.read_bytes())
+        actual = _contract_sha256(FULL_CONTRACT_PATH.read_bytes())
     except OSError as exc:
         raise ProvenanceError(
             f"cannot read canonical reviewer_full contract: {exc}"
         ) from exc
     if actual != CONTRACT_SHA256:
         raise ProvenanceError(
-            "canonical reviewer_full contract raw-byte digest drifted from the "
-            "pinned provenance contract"
+            "canonical reviewer_full contract digest (CRLF-normalized) drifted "
+            "from the pinned provenance contract"
         )
 
 
@@ -493,8 +507,11 @@ def _validate_artifact_ref(artifact_ref: str) -> None:
         raise ProvenanceError(
             "artifact_path must use canonical single forward-slash separators"
         )
-    path = Path(artifact_ref)
-    if path.is_absolute() or any(part in {".", "..", ""} for part in path.parts):
+    # Check the raw segments: Path.parts drops "." and a trailing slash.
+    segments = artifact_ref.split("/")
+    if Path(artifact_ref).is_absolute() or any(
+        segment in {".", "..", ""} for segment in segments
+    ):
         raise ProvenanceError(
             "artifact_path must be a canonical relative path without traversal"
         )
@@ -577,6 +594,9 @@ def verify_carrier(
         )
     except ProvenanceError as exc:
         return "schema_invalid", [str(exc)]
+    except (OSError, RuntimeError) as exc:
+        # A symlink loop raises RuntimeError from resolve() before Python 3.13.
+        return "unreachable", [f"cannot resolve artifact_path: {exc}"]
     try:
         raw = artifact_path.read_bytes()
     except OSError as exc:

@@ -170,12 +170,12 @@ Reference: `references/semantic_scholar_api_protocol.md`
 For every source in the bibliography, query the Semantic Scholar API:
 - If DOI is available: use DOI lookup (`GET /paper/DOI:{doi}`)
 - If no DOI: use title search (`GET /paper/search?query={title}`)
-- Accept match if Levenshtein title similarity >= 0.70 and year matches (or within +/-1 year)
-- Record `semantic_scholar_id` in the verification audit trail for each matched reference
-- References that PASS Tier 0 (matched with score >= 0.70) may skip Tier 2 WebSearch spot-check
-- References that FAIL Tier 0 (S2_NOT_FOUND) MUST proceed through Tier 1 + Tier 2
+- The title check passes if the two titles are equal under any of the three forms used by `exact_normalized_title` in `scripts/_text_similarity.py`. The base form lowercases, replaces ASCII punctuation with spaces, and collapses and trims whitespace. The dotted-acronym form first removes the dots in a run that starts at a word boundary and consists of two or more contiguous dotted ASCII letters, then applies the base form (`R.A.G.` equals `RAG`). The base and dotted-acronym forms also count a Unicode dash or quotation mark (`–`, `—`, `’`, `“`, `”`, `„`, `‚`) as the ASCII punctuation it stands for. An empty folded form never matches. When both titles contain a Han ideograph in U+4E00-U+9FFF, `_cjk_titles_match` also accepts equal, nonempty Chinese-aware forms. This form folds fullwidth ASCII (`甲Ａ` equals `甲A`), strips one of the wrapper pairs `《》`, `「」`, `『』`, `【】`, `“”`, or `‘’` only when that pair encloses the whole title, strips the terminal marks `。` and `.`, normalizes whitespace, removes spaces touching Han characters, and preserves letter case. Passing the title check is not a Tier 0 pass, which also requires the first-author check. A candidate passes Tier 0 (`S2_VERIFIED`) only when its returned title is an exact normalized match for the reference title and its first author's family name matches the reference's first author's family name case-insensitively. If either side has no author, the check fails. This applies to a DOI lookup and a title search alike, subject to the generic-title exclusion on title search. A generic query title such as `Editorial`, `Introduction`, or `Book Review` cannot pass by title search and requires a DOI lookup. For every title-search result, check both the exact normalized title and the first author's family name against the reference. Compare family names case-insensitively. If either side has no author, the author check fails. Only after checking every result, use matching year as a tie-break among those that pass both checks. Year is not a pass condition. The resolver's title-search scoring in `scripts/semantic_scholar_client.py` adds 0.05 when the year is equal among candidates that already have an exact normalized title, and it never rejects a candidate for the year; that scoring does not compare authors. A similarity score does not pass the title check: "Attention Is All You Need" and "Attention Is Not All You Need" are different works. Both the first-author comparison on either path and exact-title verification on a DOI candidate are prompt-level requirements. The scripts do not compare authors. `_lookup_by_doi` returns `matched: True` once the DOI title cross-check clears its threshold (`scripts/semantic_scholar_client.py`).
+- Record `semantic_scholar_id` in the verification audit trail for deduplication only when the reference passes Tier 0.
+- References that PASS Tier 0 may skip the Tier 2 WebSearch spot-check
+- References that FAIL Tier 0 MUST proceed through Tier 1 + Tier 2.
 
-**DOI mismatch detection**: If a DOI resolves in S2 but the returned title has Levenshtein < 0.70 against the reference title, flag as `DOI_MISMATCH` — this is a known hallucination pattern (Compound Deception Pattern #5: DOI Misdirection).
+**DOI mismatch detection**: If a DOI resolves in S2 but the returned title's score is below 0.70 against the reference title, flag as `DOI_MISMATCH` — this is a known hallucination pattern (Compound Deception Pattern #5: DOI Misdirection). The title score is `_similarity` in `scripts/_text_similarity.py`. It returns `1.0` for a Chinese-aware exact match and otherwise takes the higher of the base and dotted-acronym `difflib.SequenceMatcher.ratio()` scores, not a Levenshtein distance. The helper now accepts the three forms; only the threshold stayed at 0.70. A DOI candidate at or above 0.70 whose title is not an exact normalized match does not trigger `DOI_MISMATCH` and does not pass Tier 0.
 
 **Graceful degradation**: If S2 API is unavailable, skip Tier 0 and proceed with Tier 1 + Tier 2 as before. Log `[S2-API-UNAVAILABLE]` in the audit trail.
 
@@ -191,8 +191,8 @@ For every source in the bibliography, query the Semantic Scholar API:
 - Priority sampling: verify ALL tier_3 and tier_4 sources first, then sample from tier_1/tier_2
 
 #### Red Flags for Hallucinated References
-Flag immediately if ANY of:
-- [ ] Journal name does not exist (not indexed in Scopus/WoS/DOAJ)
+These are screening flags for further scrutiny, not standalone proof of fabrication. Flag for follow-up if ANY of:
+- [ ] Journal not found in Scopus/WoS/DOAJ (screening flag only — regional, niche, or newer journals may not be indexed there; check ISSN portal, publisher site, or library catalog before concluding a journal does not exist)
 - [ ] Publication date is in the future
 - [ ] Author name does not appear in any publication in the claimed venue
 - [ ] DOI format is invalid (does not match `10.xxxx/...` pattern)
@@ -200,11 +200,12 @@ Flag immediately if ANY of:
 - [ ] The source is suspiciously perfect (exactly supports the claim with no caveats)
 
 #### Verification Outcome
-- `S2_VERIFIED`: Semantic Scholar API match (Levenshtein >= 0.70 + year match). Strongest programmatic evidence.
-- `VERIFIED`: DOI resolves + metadata matches (Tier 1)
-- `PLAUSIBLE`: No DOI but WebSearch confirms existence (Tier 2)
-- `UNVERIFIABLE`: Cannot confirm existence through any method → flag for human review
-- `FABRICATED`: Evidence of non-existence (all tiers fail) → CRITICAL, must remove
+- When a citation field conflicts, look up the work by title and authors and check the publisher record. If the work is found, record and correct the wrong field, then assess the corrected record below. If no lookup finds the work, classify it as `UNVERIFIABLE` unless independent positive evidence meets the `FABRICATED` condition.
+- `S2_VERIFIED`: Tier 0 pass (exact normalized title + case-insensitive first-author family name, per Tier 0). Strongest programmatic evidence. → Record the match.
+- `VERIFIED`: DOI resolves and title and authors match (Tier 1). Journal indexing flags do not change this verdict. → Record the verified source.
+- `PLAUSIBLE`: Publisher record or WebSearch confirms existence when the DOI is missing or does not resolve (Tier 2). → Record the supporting source and the DOI result.
+- `UNVERIFIABLE`: Existence remains unconfirmed and the evidence does not meet the `FABRICATED` condition, whether because lookup across Tiers 0–2 was exhausted or because lookup tools are unavailable. A screening flag leads to this outcome only when existence remains unconfirmed. → Keep and flag for human review.
+- `FABRICATED`: Positive evidence establishes that the cited work itself was invented. → CRITICAL, must remove
 
 If Semantic Scholar has no matching record and the publisher record confirms the cited work and its printed DOI, but that DOI resolves to a different record, assign `PLAUSIBLE`. Under Flagged Sources (Detail), identify the publisher record, the printed DOI, and the record it resolves to. Retain any `DOI_MISMATCH` flag raised in Tier 0.
 
@@ -246,12 +247,19 @@ If Semantic Scholar has no matching record and the publisher record confirms the
 ### Overall Assessment
 **Sources Reviewed**: X
 **Verified**: X | **Flagged**: X | **Rejected**: X
+**Factual Claims Checked**: X / Y (Z%; target >= 30%). Count only claims checked against two or more independent sources in X. Keep attempts with fewer sources in the verdict table.
 
 ### Source Quality Matrix
 
 | Source | Level | Venue | Author | Method | Currency | COI | Overall |
 |--------|-------|-------|--------|--------|----------|-----|---------|
 | [short ref] | I-VII | pass/warn/fail | pass/warn/fail | pass/warn/fail | pass/warn/fail | pass/warn | Grade |
+
+### Claim Verification Verdicts
+
+| Claim | Verdict | Epistemic Status | Independent Sources | Basis / Notes |
+|-------|---------|------------------|---------------------|---------------|
+| [checked claim] | Verified / Partially True / False / Unverifiable | established fact / supported hypothesis / contested claim / speculation / undetermined (for Unverifiable) | [2+ independent short refs, or note if < 2 available] | [verification basis; caveat or correction if not Verified] |
 
 ### Claim Decomposition (only on an explicit premise-check request)
 
