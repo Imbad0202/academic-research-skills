@@ -144,6 +144,26 @@ test("direct ARS /skill:* activates compatibility", () => {
   assert.equal(systemPrompt.includes(compatibilityMarker), true);
 });
 
+test("/skill:sr-screener carries the path exception and the blinding rule", () => {
+  const harness = createHarness();
+  harness.handlers.get("input")({ text: "/skill:sr-screener protocol" });
+  const systemPrompt = runBeforeAgentStart(harness);
+
+  assert.equal(systemPrompt.includes(compatibilityMarker), true);
+  // Its scripts, references, agents, examples and templates live inside the skill
+  // directory, not under the repository root, so the compatibility note must say so.
+  assert.equal(systemPrompt.includes(`${repoRoot}/sr-screener/`), true);
+  assert.equal(systemPrompt.includes("`templates/`"), true);
+  // Two reviewers must not share one context: the general sequential-role fallback
+  // would let Reviewer B see Reviewer A's decisions.
+  assert.equal(
+    systemPrompt.includes("never run Reviewer A and Reviewer B one after the other"),
+    true,
+  );
+  assert.equal(systemPrompt.includes("single-reviewer triage"), true);
+});
+
+
 test("command arguments are not rewritten as script paths", () => {
   const harness = createHarness();
   const result = harness.handlers.get("input")({

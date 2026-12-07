@@ -57,6 +57,7 @@ The original skills are also directly available:
 /skill:academic-paper
 /skill:academic-paper-reviewer
 /skill:academic-pipeline
+/skill:sr-screener
 ```
 
 For automatic ARS skill selection from subsequent natural-language prompts, explicitly enable ARS mode first:

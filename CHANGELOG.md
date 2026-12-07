@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **The Pi wrapper packages `sr-screener` as its fifth skill (#1223).** `/skill:sr-screener` loads the skill, and the compatibility note resolves its scripts and templates inside `sr-screener/`. One synthetic batch ran end to end with the reviewers in separate Pi processes; subagent dispatch inside one Pi session is untested, and without isolated subagents only `quick` mode applies.
 - **`top_journals_by_field.md` §6 Medicine & Health Sciences adds NEJM and JAMA and a Clinical Pharmacology & Epidemiology subsection (4 journals).** Impact Factor ranges bracket each journal's 2025 JIF (Clarivate JCR 2026) as published by the journal or its distributor.
 
 ### Changed
