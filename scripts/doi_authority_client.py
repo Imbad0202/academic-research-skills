@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import urllib.request
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Any
 
@@ -29,6 +30,7 @@ _METADATA_APIS = {
     "jalc": ("https://api.japanlinkcenter.org/v2/dois/", "_last_jalc_at", 0.21),
 }
 _AUTHORITY_HOSTS = frozenset({"doi.org", "api.datacite.org", "api.japanlinkcenter.org"})
+_MAX_DATACITE_TITLE_CANDIDATES = 16
 
 
 @dataclass(frozen=True)
@@ -50,18 +52,29 @@ def _rows(value: Any) -> list[dict[str, Any]]:
 
 
 def _datacite_metadata(record: dict[str, Any]) -> DoiMetadata:
-    rows = _rows(record.get("titles"))
-    titles = []
-    for row in rows:
+    title_rows: list[tuple[str, str, bool]] = []
+    subtitles: dict[str, list[str]] = defaultdict(list)
+    for row in _rows(record.get("titles")):
         title = _text(row.get("title"))
-        if not title or row.get("titleType") == "Subtitle":
+        if not title:
             continue
+        lang = _text(row.get("lang")).casefold()
+        title_type = row.get("titleType")
+        if title_type == "Subtitle":
+            if lang:
+                subtitles[lang].append(title)
+        else:
+            title_rows.append((lang, title, title_type is None))
+
+    title_counts = Counter(lang for lang, _title, _is_main in title_rows)
+    titles = []
+    for lang, title, is_main in title_rows:
         titles.append(title)
-        for subtitle in rows:
-            if subtitle.get("titleType") == "Subtitle" and subtitle.get("lang") == row.get("lang"):
-                suffix = _text(subtitle.get("title"))
-                if suffix:
-                    titles.append(f"{title}: {suffix}")
+        suffixes = subtitles.get(lang)
+        if is_main and title_counts[lang] == 1 and suffixes and len(suffixes) == 1:
+            titles.append(f"{title}: {suffixes[0]}")
+        if len(titles) >= _MAX_DATACITE_TITLE_CANDIDATES:
+            break
     creators = _rows(record.get("creators"))
     first = creators[0] if creators else {}
     family = _text(first.get("familyName"))
@@ -69,7 +82,7 @@ def _datacite_metadata(record: dict[str, Any]) -> DoiMetadata:
     name = _text(first.get("name"))
     if not family and "," in name and first.get("nameType") != "Organizational":
         family = name.split(",", 1)[0].strip()
-    return DoiMetadata(tuple(titles), (family,) if family else ())
+    return DoiMetadata(tuple(titles[:_MAX_DATACITE_TITLE_CANDIDATES]), (family,) if family else ())
 
 
 def _jalc_metadata(record: dict[str, Any]) -> DoiMetadata:
@@ -99,6 +112,9 @@ class DoiAuthorityClient(_JsonTransport):
 
     def _validate_url(self, url: str) -> None:
         _require_api_url(url, _AUTHORITY_HOSTS)
+
+    def _validate_response_url(self, url: str, request_host: str) -> None:
+        _require_api_url(url, frozenset({request_host}))
 
     def _open(self, req: urllib.request.Request, timeout: float) -> Any:
         # Each authority response must come from the host queried.

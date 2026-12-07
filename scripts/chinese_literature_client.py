@@ -632,6 +632,9 @@ class _JsonTransport:
     def _validate_url(self, url: str) -> None:
         _require_api_url(url)
 
+    def _validate_response_url(self, url: str, request_host: str) -> None:
+        self._validate_url(url)
+
     def _open(self, req: urllib.request.Request, timeout: float) -> Any:
         return _safe_urlopen(req, timeout=timeout)
 
@@ -698,7 +701,7 @@ class _JsonTransport:
                             raise ChineseLiteratureUnavailable(
                                 f"response has no final URL for {redacted}"
                             )
-                        self._validate_url(final_url)
+                        self._validate_response_url(final_url, req.host)
 
                         response_status = getattr(resp, "status", None)
                         if type(response_status) is not int:
@@ -771,7 +774,7 @@ class _JsonTransport:
                             f"HTTP error has no final URL for {redacted}"
                         ) from None
                     try:
-                        self._validate_url(error_url)
+                        self._validate_response_url(error_url, req.host)
                     except ChineseLiteratureUnavailable:
                         raise ChineseLiteratureUnavailable(
                             f"HTTP error final URL refused for {redacted}"

@@ -82,6 +82,47 @@ def test_minimal_valid_entry(validator):
     assert list(validator.iter_errors(_entry())) == []
 
 
+@pytest.mark.parametrize(("reason", "agency", "valid"), [
+    ("registration_unavailable", None, True),
+    ("registration_unavailable", "Crossref", False),
+    ("doi_not_registered", None, True),
+    ("doi_not_registered", "JaLC", False),
+    ("index_managed", "cRoSsReF", True),
+    ("index_managed", "DataCite", False),
+    ("unsupported_agency", "EIDR", True),
+    ("unsupported_agency", "jAlC", False),
+    ("unsupported_agency", "CROSSREF", False),
+    ("unsupported_agency", None, False),
+    ("metadata_unavailable", "DATACITE", True),
+    ("metadata_unavailable", "Crossref", False),
+    ("matched", "JaLC", True),
+    ("matched", "EIDR", False),
+    ("author_unconfirmed", "DataCite", True),
+    ("author_unconfirmed", None, False),
+    ("title_inconclusive", "JaLC", True),
+    ("title_inconclusive", "EIDR", False),
+    ("doi_mismatch", "DataCite", True),
+    ("doi_mismatch", None, False),
+])
+def test_authority_reason_requires_consistent_agency(validator, reason, agency, valid):
+    evidence = {"doi": "10.5555/a", "agency": agency, "reason": reason,
+                "index_doi_match": False}
+    assert validator.is_valid(_entry(doi_authority=evidence)) is valid
+
+
+@pytest.mark.parametrize(("overrides", "valid"), [
+    ({}, False),
+    ({"arxiv": {"status": "matched", "queried_by": "id"}}, False),
+    ({"crossref": {"status": "matched", "queried_by": "title"}}, False),
+    ({"openalex": {"status": "matched", "queried_by": "id"}}, True),
+])
+def test_authority_index_doi_match_requires_an_id_keyed_index_match(validator, overrides, valid):
+    evidence = {"doi": "10.5555/a", "agency": "JaLC", "reason": "title_inconclusive",
+                "index_doi_match": True}
+    entry = _entry(resolver_outcomes=_full_ro(**overrides), doi_authority=evidence)
+    assert validator.is_valid(entry) is valid
+
+
 def test_lookup_verified_enum_is_three_class(validator):
     for v in ("true", "false", "unresolvable"):
         assert list(validator.iter_errors(_entry(lookup_verified=v))) == [], v
@@ -342,23 +383,28 @@ def test_reduce_none_valued_outcome_is_ignored():
     assert reduce_lookup_verified({"crossref": None}) == "unresolvable"
 
 
-@pytest.mark.parametrize(("reason", "agency", "doi_match", "expected"), [
-    ("doi_not_registered", None, True, "false"),
-    ("doi_mismatch", "DataCite", True, "false"),
-    ("matched", "JaLC", False, "true"),
-    ("metadata_unavailable", "DataCite", False, "unresolvable"),
-    ("metadata_unavailable", "DataCite", True, "true"),
-    ("registration_unavailable", None, False, "true"),
-    ("index_managed", "Crossref", False, "true"),
+@pytest.mark.parametrize(("reason", "agency", "openalex", "doi_match", "expected"), [
+    ("doi_not_registered", None, ("matched", "id"), True, "false"),
+    ("doi_not_registered", None, ("unreachable", None), False, "false"),
+    ("doi_mismatch", "DataCite", ("matched", "id"), True, "true"),
+    ("doi_mismatch", "DataCite", ("unmatched", "id"), False, "unresolvable"),
+    ("matched", "JaLC", ("unmatched", "id"), False, "true"),
+    ("metadata_unavailable", "DataCite", ("unmatched", "id"), False, "unresolvable"),
+    ("metadata_unavailable", "DataCite", ("matched", "id"), True, "true"),
+    ("registration_unavailable", None, ("matched", "id"), True, "true"),
+    ("registration_unavailable", None, ("unmatched", "id"), False, "false"),
+    ("registration_unavailable", None, ("unmatched", "title"), False, "unresolvable"),
+    ("index_managed", "Crossref", ("matched", "id"), True, "true"),
+    ("index_managed", "Crossref", ("unmatched", "id"), False, "false"),
+    ("author_unconfirmed", "JaLC", ("unmatched", "id"), False, "unresolvable"),
+    ("title_inconclusive", "DataCite", ("matched", "title"), False, "unresolvable"),
+    ("unsupported_agency", "EIDR", ("unmatched", "id"), False, "unresolvable"),
+    ("unsupported_agency", "EIDR", ("matched", "id"), True, "true"),
 ])
-def test_reduce_authority_evidence(reason, agency, doi_match, expected):
+def test_reduce_authority_evidence(reason, agency, openalex, doi_match, expected):
     from citation_verification_summary import reduce_lookup_verified
 
-    outcomes = _ro(
-        crossref=("unmatched", "id"), openalex=("matched", "id"),
-        semantic_scholar=("unmatched", "id"), arxiv="skipped",
-    )
+    outcomes = _ro(openalex=openalex)
     evidence = {"doi": "10.5555/a", "agency": agency, "reason": reason,
                 "index_doi_match": doi_match}
     assert reduce_lookup_verified(outcomes, evidence) == expected
-    assert reduce_lookup_verified(outcomes) == "true"

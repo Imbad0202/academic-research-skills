@@ -666,12 +666,17 @@ def resolve_arxiv_detailed(
 
 
 def _resolve_s2(entry: Mapping[str, Any], client) -> tuple[bool, str | None, str]:
-    # Existing injected clients may only implement lookup(entry).
-    detailed = getattr(type(client), "lookup_with_match_source", None)
-    if detailed is None:
-        result, matched_by = client.lookup(entry), None
+    # A subclass can override lookup to supply offline data. Honor the closest
+    # implementation unless it also supplies match provenance.
+    implementation = next(
+        (cls for cls in type(client).__mro__
+         if "lookup" in vars(cls) or "lookup_with_match_source" in vars(cls)),
+        None,
+    )
+    if implementation is not None and "lookup_with_match_source" in vars(implementation):
+        result, matched_by = client.lookup_with_match_source(entry)
     else:
-        result, matched_by = detailed(client, entry)
+        result, matched_by = client.lookup(entry), None
     return not bool(result.get("matched", False)), matched_by, queried_by_for(entry, id_field="doi")
 
 

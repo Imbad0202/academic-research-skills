@@ -97,7 +97,9 @@ _TEXT = {
             "no_answer": "Could not verify from the available records",
         },
         "note": ("The check can verify whether a reference identifies a work. "
-                 "Check the source itself for support for the recommendation."),
+                 "DataCite and JaLC metadata can also corroborate the first author's family name. "
+                 "Verify the authors and year against the source and check whether it supports "
+                 "the recommendation."),
     },
     "zh-TW": {
         "title": "建議文獻查核（腳本輸出，不是審稿意見；#1001）",
@@ -125,7 +127,8 @@ _TEXT = {
             "title_not_found": "標題比對不到；沒有 DOI 或 arXiv 編號可查",
             "no_answer": "現有資料不足以查證",
         },
-        "note": ("查核結果只確認引文對應的文獻。請查閱原文，確認是否支持審稿建議。"),
+        "note": ("查核結果可確認引文對應的文獻。DataCite 與 JaLC 的書目資料也可用來比對第一作者的姓氏。"
+                 "請查閱原文，確認作者與年份，以及文獻是否支持審稿建議。"),
     },
 }
 
@@ -278,24 +281,32 @@ def classify(summary: dict[str, Any], has_id: bool) -> str:
 def look_up(items: list[dict[str, Any]], clients: dict[str, Any]) -> None:
     """Add ``result`` and ``resolver_outcomes`` to each item, in place.
 
-    Items with the same title, DOI, arXiv ID, year, and first-author family share a lookup.
+    The index lookup key uses the title, DOI, arXiv ID, and year. When DOI
+    authority checks apply, keep the original title and include the first author's family.
     """
     done: dict[tuple, dict[str, Any]] = {}
     for item in items:
-        authors = item.get("authors") or []
-        # The recommendation format supports "Family, Given". An unstructured
-        # full name does not reliably identify a family name across languages.
-        first = authors[0] if authors else ""
-        family, separator, _ = first.partition(",")
-        family = family.strip() if separator else ""
-        key = (item["title"].casefold(), (item["doi"] or "").casefold(),
-               (item["arxiv_id"] or "").casefold(), item["year"], family.casefold())
+        title = item["title"]
+        doi = item["doi"] or ""
+        check_authority = bool(doi) and clients.get("doi_authority") is not None
+        key: tuple[Any, ...] = (title if check_authority else title.casefold(), doi.casefold(),
+                                (item["arxiv_id"] or "").casefold(), item["year"])
+        family = ""
+        if check_authority:
+            authors = item.get("authors") or []
+            if authors:
+                # The recommendation format supports "Family, Given".
+                name, separator, _ = authors[0].partition(",")
+                if separator:
+                    family = name.strip()
+            key += (family.casefold(),)
         if key not in done:
             slug = f"panel-suggestion-{len(done) + 1}"
-            entry = {"citation_key": slug, "title": item["title"], "year": item["year"],
-                     "doi": item["doi"], "arxiv_id": item["arxiv_id"],
-                     "authors": [{"family": family}] if family else [],
-                     "obtained_via": "panel_suggestion"}
+            entry: dict[str, Any] = {"citation_key": slug, "title": title, "year": item["year"],
+                                     "doi": item["doi"], "arxiv_id": item["arxiv_id"],
+                                     "obtained_via": "panel_suggestion"}
+            if family:
+                entry["authors"] = [{"family": family}]
             try:
                 summary = verify_citation(entry, clients, ref_slug=slug,
                                           cache=None, revalidate_stale=False)

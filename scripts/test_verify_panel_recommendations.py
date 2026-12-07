@@ -176,6 +176,52 @@ def test_panel_checks_agency_metadata_against_first_author(tmp_path):
     assert report["items"][0]["doi_authority"]["reason"] == "matched"
 
 
+def test_panel_shares_index_lookup_across_authors_without_authority(tmp_path):
+    clients = _clients()
+    first = _write(tmp_path, "r2.md", BLOCK)
+    second = _write(tmp_path, "r3.md", BLOCK.replace("Davis, F. D.", "Smith, J."))
+
+    report = vpr.build_report([("R2", first), ("R3", second)], _factory(clients))
+
+    assert len(report["items"]) == 2
+    clients["crossref"].doi_lookup_with_title_check.assert_called_once()
+    clients["openalex"].doi_lookup_with_title_check.assert_called_once()
+    clients["semantic_scholar"].lookup.assert_called_once()
+    assert "authors" not in clients["semantic_scholar"].lookup.call_args.args[0]
+
+
+def test_panel_keeps_distinct_titles_for_authority_binding(tmp_path):
+    from doi_authority_client import DoiMetadata
+
+    authority = MagicMock()
+    authority.registration_agency.return_value = "DataCite"
+    authority.metadata.return_value = DoiMetadata(("Die Straße",), ("Davis",))
+    text = ("~~~yaml suggested-references\n"
+            "- title: Die Straße\n  authors: ['Davis, F. D.']\n  doi: 10.5555/a\n"
+            "- title: Die Strasse\n  authors: ['Davis, F. D.']\n  doi: 10.5555/a\n~~~\n")
+    path = _write(tmp_path, "r.md", text)
+
+    report = vpr.build_report(
+        [("R2", path)], _factory(_clients(doi_authority=authority)),
+    )
+
+    assert [item["result"] for item in report["items"]] == ["found", "no_answer"]
+    assert [item["doi_authority"]["reason"] for item in report["items"]] == [
+        "matched", "title_inconclusive",
+    ]
+
+
+@pytest.mark.parametrize(("lang", "note"), [
+    ("en", "Verify the authors and year against the source"),
+    ("zh-TW", "請查閱原文，確認作者與年份"),
+])
+def test_panel_note_limits_author_and_year_verification(tmp_path, lang, note):
+    path = _write(tmp_path, "r.md", BLOCK)
+    report = vpr.build_report([("R2", path)], _factory(_clients()))
+
+    assert note in vpr.render(report, lang)
+
+
 def test_title_only_miss_is_title_not_found(tmp_path):
     text = "~~~yaml suggested-references\n- title: Some unindexed report\n~~~\n"
     report = vpr.build_report([("R3", _write(tmp_path, "r3.md", text))], _factory(_clients()))

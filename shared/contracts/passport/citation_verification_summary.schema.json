@@ -29,7 +29,7 @@
         "false",
         "unresolvable"
       ],
-      "description": "Three-class string verdict. An explicit full-DOI negative or a confirmed wrong-work binding yields false before evaluating index matches. For any registered non-Crossref DOI, an authority metadata match or an independent DOI-keyed index match yields true. The other cases require human verification and yield unresolvable. For Crossref registrations, unavailable authority evidence, and legacy records, any applicable index match yields true, then any ID-keyed index miss yields false, then all other cases yield unresolvable. The reducer in scripts/citation_verification_summary.py is the single source of truth."
+      "description": "Three-class string verdict. Explicit full-DOI non-registration yields false before evaluating index matches. For a registered non-Crossref DOI, an authority metadata match or an independent DOI-keyed index match yields true. Otherwise the DOI requires human verification and yields unresolvable. This includes inconclusive titles, which may be in different languages or scripts. For Crossref registrations, unavailable authority evidence, and legacy records without authority evidence, any applicable index match yields true, then any ID-keyed index miss yields false, then all other cases yield unresolvable. The reducer in scripts/citation_verification_summary.py is the single source of truth."
     },
     "anchor_present": {
       "type": "boolean",
@@ -98,27 +98,81 @@
         },
         "reason": {
           "type": "string",
-          "description": "matched requires an exact normalized title variant and a case-insensitive first-author family match. doi_mismatch requires comparable titles with a best similarity below 0.70. author_unconfirmed and title_inconclusive mean the available metadata could not bind the DOI to the citation.",
-          "enum": [
-            "registration_unavailable",
-            "doi_not_registered",
-            "index_managed",
-            "unsupported_agency",
-            "metadata_unavailable",
-            "matched",
-            "author_unconfirmed",
-            "doi_mismatch",
-            "title_inconclusive"
-          ]
+          "description": "matched requires a non-empty exact normalized title match and a case-insensitive first-author family match. author_unconfirmed and title_inconclusive mean the available metadata could not bind the DOI to the citation. Older doi_mismatch evidence is treated like title_inconclusive."
         },
         "index_doi_match": {
           "type": "boolean",
           "description": "An index matched by DOI. Title fallback and arXiv matches do not set this field."
         }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "reason": {"enum": ["registration_unavailable", "doi_not_registered"]},
+            "agency": {"type": "null"}
+          }
+        },
+        {
+          "properties": {
+            "reason": {"const": "index_managed"},
+            "agency": {"$ref": "#/$defs/crossref_agency"}
+          }
+        },
+        {
+          "properties": {
+            "reason": {"const": "unsupported_agency"},
+            "agency": {
+              "type": "string",
+              "not": {
+                "anyOf": [
+                  {"$ref": "#/$defs/crossref_agency"},
+                  {"$ref": "#/$defs/metadata_agency"}
+                ]
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "reason": {"enum": ["metadata_unavailable", "matched", "author_unconfirmed", "title_inconclusive", "doi_mismatch"]},
+            "agency": {"$ref": "#/$defs/metadata_agency"}
+          }
+        }
+      ]
+    }
+  },
+  "if": {
+    "required": ["doi_authority"],
+    "properties": {
+      "doi_authority": {"properties": {"index_doi_match": {"const": true}}}
+    }
+  },
+  "then": {
+    "properties": {
+      "resolver_outcomes": {
+        "anyOf": [
+          {"properties": {"crossref": {"$ref": "#/$defs/id_keyed_match"}}},
+          {"properties": {"openalex": {"$ref": "#/$defs/id_keyed_match"}}},
+          {"properties": {"semantic_scholar": {"$ref": "#/$defs/id_keyed_match"}}}
+        ]
       }
     }
   },
   "$defs": {
+    "crossref_agency": {
+      "type": "string",
+      "pattern": "^[Cc][Rr][Oo][Ss][Ss][Rr][Ee][Ff]$"
+    },
+    "metadata_agency": {
+      "type": "string",
+      "pattern": "^([Dd][Aa][Tt][Aa][Cc][Ii][Tt][Ee]|[Jj][Aa][Ll][Cc])$"
+    },
+    "id_keyed_match": {
+      "properties": {
+        "status": {"const": "matched"},
+        "queried_by": {"const": "id"}
+      }
+    },
     "resolver_outcome": {
       "type": "object",
       "additionalProperties": false,
@@ -147,7 +201,7 @@
             "title",
             null
           ],
-          "description": "v3.11 #182 Delta 4 / C-V6(a): what the resolver actually queried by. REQUIRED (load-bearing for narrowed-false; an absent key would let an ambiguous unmatched silently reduce to unresolvable instead of false). `id` = an exact identifier (DOI or arXiv ID) lookup was attempted (so an `unmatched` here is ID-keyed = fabrication evidence). `title` = only a title search was possible (no resolvable identifier; an `unmatched` here is a coverage gap, reduces to unresolvable not false). `null` for skipped / pure-unreachable outcomes where no meaningful query completed. This reflects resolver EXECUTION, not entry shape (the entry having a DOI does not prove the DOI was queried — it may have been malformed/rejected)."
+          "description": "What the resolver actually queried by. `id` means an exact identifier (DOI or arXiv ID) lookup was attempted. Under the four-index fallback rules, an ID-keyed miss yields false when no index matched. `title` means only a title search was possible, and a title-only miss is a coverage gap. `null` marks skipped or unreachable outcomes without a completed query. DOI authority evidence, including explicit non-registration, takes precedence as described in lookup_verified."
         },
         "response_summary": {
           "type": [

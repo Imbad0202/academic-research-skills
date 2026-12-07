@@ -51,10 +51,11 @@ def reduce_lookup_verified(
     Each value in `resolver_outcomes` is a dict with at least `status`, and
     (for unmatched rows) `queried_by` ∈ {'id', 'title', None}.
 
-    Full-DOI authority evidence takes precedence. An explicit negative or a
-    confirmed wrong-work binding yields false. For a registered non-Crossref
-    DOI, an authority metadata match or an independent DOI-keyed index match
-    yields true. Other results require human verification. Crossref registration,
+    Full-DOI authority evidence takes precedence. Explicit non-registration
+    yields false. For a registered non-Crossref DOI, an authority metadata
+    match or an independent DOI-keyed index match yields true. Inconclusive
+    metadata, including older doi_mismatch reasons, requires human verification
+    when there is no DOI-keyed index match. Crossref registration,
     an unavailable authority, and older records use the four-resolver rules below.
 
     Four-resolver rules (C-V6(a)):
@@ -79,7 +80,7 @@ def reduce_lookup_verified(
     """
     if doi_authority:
         reason = doi_authority.get("reason")
-        if reason in ("doi_not_registered", "doi_mismatch"):
+        if reason == "doi_not_registered":
             return "false"
         if doi_authority.get("agency") and reason != "index_managed":
             if reason == "matched" or doi_authority.get("index_doi_match") is True:

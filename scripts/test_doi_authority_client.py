@@ -88,6 +88,66 @@ def test_agency_metadata_preserves_titles_and_first_author(doi, agency, url, exp
     assert opener.call_args.args[0].full_url == url
 
 
+@pytest.mark.parametrize(("titles", "expected"), [
+    ([{"title": "Main"}, {"title": "Suffix", "titleType": "Subtitle"}], ("Main",)),
+    ([{"title": "Main", "lang": "en"}, {"title": "Another main", "lang": "en"},
+      {"title": "Suffix", "titleType": "Subtitle", "lang": "en"}], ("Main", "Another main")),
+    ([{"title": "Main", "lang": "en"},
+      {"title": "Suffix one", "titleType": "Subtitle", "lang": "en"},
+      {"title": "Suffix two", "titleType": "Subtitle", "lang": "en"}], ("Main",)),
+    ([{"title": "Main"},
+      {"title": "Alternate", "titleType": "AlternativeTitle", "lang": "en"},
+      {"title": "Suffix", "titleType": "Subtitle", "lang": "en"}], ("Main", "Alternate")),
+    ([{"title": "Main", "lang": "en"},
+      {"title": "Titre", "lang": "fr"},
+      {"title": "Suffix", "titleType": "Subtitle", "lang": "en"},
+      {"title": "Sous-titre", "titleType": "Subtitle", "lang": "fr"}],
+     ("Main", "Main: Suffix", "Titre", "Titre: Sous-titre")),
+])
+def test_datacite_combines_only_unambiguous_subtitles(titles, expected):
+    client = DoiAuthorityClient()
+    body = json.loads((_FIXTURES / "datacite.json").read_bytes())
+    body["data"]["attributes"]["titles"] = titles
+    with _respond(client, json.dumps(body).encode()):
+        assert client.metadata(_ZENODO, "DataCite") == DoiMetadata(expected, ("Fixture",))
+
+
+def test_datacite_caps_title_candidates():
+    client = DoiAuthorityClient()
+    body = json.loads((_FIXTURES / "datacite.json").read_bytes())
+    body["data"]["attributes"]["titles"].extend(
+        {"title": f"Alternate title {i}"} for i in range(100)
+    )
+    with _respond(client, json.dumps(body).encode()):
+        metadata = client.metadata(_ZENODO, "DataCite")
+    assert metadata is not None
+    assert len(metadata.titles) == 16
+    assert metadata.titles[:2] == ("A Study of Linked Records",
+                                   "A Study of Linked Records: A Replication Dataset")
+
+
+@pytest.mark.parametrize("http_error", [False, True], ids=["response", "http-error"])
+@pytest.mark.parametrize("host", ["api.datacite.org", "doi.org", "example.invalid"])
+def test_metadata_transport_requires_final_url_on_queried_host(host, http_error):
+    url = f"https://{host}/canonical-path"
+    client = DoiAuthorityClient()
+    with patch("urllib.request.build_opener") as build_opener:
+        opener = build_opener.return_value
+        if http_error:
+            opener.open.side_effect = urllib.error.HTTPError(url, 404, "test", {}, None)
+        else:
+            opener.open.return_value = _Response(url, (_FIXTURES / "datacite.json").read_bytes())
+
+        if host != "api.datacite.org":
+            with pytest.raises(DoiAuthorityUnavailable, match="URL"):
+                client.metadata(_ZENODO, "DataCite")
+        elif http_error:
+            assert client.metadata(_ZENODO, "DataCite") is None
+        else:
+            assert client.metadata(_ZENODO, "DataCite") is not None
+        opener.open.assert_called_once()
+
+
 def test_metadata_from_a_different_record_is_unusable():
     client = DoiAuthorityClient()
     body = json.loads((_FIXTURES / "datacite.json").read_bytes())

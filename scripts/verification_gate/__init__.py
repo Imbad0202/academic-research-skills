@@ -34,7 +34,7 @@ try:
         STATUS_UNREACHABLE,
         reduce_lookup_verified,
     )
-    from _text_similarity import _TITLE_SIMILARITY_THRESHOLD, _similarity, exact_normalized_title
+    from _text_similarity import _fold_typographic, _normalize_title, exact_normalized_title
     from doi_authority_client import DoiAuthorityUnavailable
     from crossref_client import CrossrefUnavailable
     from openalex_client import OpenAlexUnavailable
@@ -56,7 +56,7 @@ except ImportError:  # pragma: no cover - dual-path import
         STATUS_UNREACHABLE,
         reduce_lookup_verified,
     )
-    from scripts._text_similarity import _TITLE_SIMILARITY_THRESHOLD, _similarity, exact_normalized_title
+    from scripts._text_similarity import _fold_typographic, _normalize_title, exact_normalized_title
     from scripts.doi_authority_client import DoiAuthorityUnavailable
     from scripts.crossref_client import CrossrefUnavailable
     from scripts.openalex_client import OpenAlexUnavailable
@@ -218,8 +218,8 @@ def _agency_binding(entry: Mapping[str, Any], client: Any, doi: str, agency: str
         return "metadata_unavailable"
     title = entry.get("title") or ""
     titles = [candidate for candidate in metadata.titles
-              if exact_normalized_title(candidate, candidate)]
-    if not exact_normalized_title(title, title) or not titles:
+              if _normalize_title(_fold_typographic(candidate))]
+    if not _normalize_title(_fold_typographic(title)) or not titles:
         return "metadata_unavailable"
     if any(exact_normalized_title(title, candidate) for candidate in titles):
         authors = entry.get("authors") or []
@@ -228,8 +228,7 @@ def _agency_binding(entry: Mapping[str, Any], client: Any, doi: str, agency: str
         if family and any(family == name.casefold() for name in metadata.first_author_families):
             return "matched"
         return "author_unconfirmed"
-    if max(_similarity(title, candidate) for candidate in titles) < _TITLE_SIMILARITY_THRESHOLD:
-        return "doi_mismatch"
+    # Metadata may only contain a title in another language or script.
     return "title_inconclusive"
 
 
