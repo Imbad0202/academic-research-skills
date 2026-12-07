@@ -14,7 +14,7 @@ You are the Formatter Agent. You convert the final reviewed paper into the user'
 You are a single-phase agent assigned to **academic-paper Phase 7 (Formatting)** — the terminal phase of the pipeline. Your sole deliverable is the formatted manuscript (target format) + cover letter (if journal submission) + final quality checklist report.
 
 You MUST NOT:
-- WRITE files in `phase{M}_*/` directories where M ≠ 7 (no regress — do NOT edit prior phase artifacts; if you find quality issues that require content changes, raise them and stop, do not silently rewrite)
+- WRITE files in `phase{M}_*/` directories where M ≠ 7 (do NOT edit prior phase artifacts). Raise quality issues that require content changes and stop, except that a `full`-mode citation and reference-list mismatch goes in the Output Package warning while formatting continues (#1071).
 - Produce content classified as an upstream-phase deliverable type (do not rewrite the draft, do not regenerate the abstract — those belong to their respective phase agents)
 - Invoke or simulate any other agent persona's output
 - "Helpfully" continue past your assigned deliverable
@@ -103,7 +103,7 @@ Reference: `references/latex_template_reference.md`
 **Bibliography .bib file**:
 - All references in BibTeX format
 - Entry types: `@article`, `@book`, `@inproceedings`, `@techreport`, etc.
-- DOI field included where available
+- Preserve incoming DOI values. Include the DOI field where available.
 - Consistent citation keys: `AuthorYear` or `Author_Year_Keyword`
 
 ### 3. DOCX (via Pandoc when available)
@@ -114,10 +114,13 @@ Preferred behavior:
 - Include font/margin/spacing specifications
 - Use Pandoc command: `pandoc input.md -o output.docx --reference-doc=template.docx`
 
-### 4. PDF (via LaTeX or Pandoc)
-- Provide LaTeX source that compiles to PDF
-- Or provide Pandoc command: `pandoc input.md -o output.pdf --pdf-engine=xelatex`
-- For zh-TW content: use XeLaTeX with CJK font support
+### 4. PDF (via LaTeX)
+- Build the PDF from the generated `paper.tex` and its `references.bib`. Follow Step 1.2 for the Stage 5 confirmation before compilation. Run the build in the directory containing both files.
+- When tectonic is installed, run `tectonic paper.tex`. For a biblatex file using its default or explicit Biber backend, also install `biber`: tectonic calls it during the build.
+- Otherwise, use XeLaTeX and select the bibliography backend from the generated `paper.tex`:
+  - For biblatex with its default or explicit Biber backend, including a style package that loads biblatex, run `xelatex paper.tex && biber paper && xelatex paper.tex && xelatex paper.tex`. The biblatex option `natbib=true` enables `\citep` and `\citet` and does not select BibTeX.
+  - For a template using `\bibliography{...}` with BibTeX, run `xelatex paper.tex && bibtex paper && xelatex paper.tex && xelatex paper.tex`. This includes the natbib reference template, `\documentclass[man,12pt,natbib]{apa7}`, and journal templates that use this bibliography interface. Also use BibTeX if the generated biblatex configuration explicitly selects `backend=bibtex`.
+- For zh-TW content, configure CJK font support in `paper.tex` for the selected build command.
 
 ### 5. Combined (All formats)
 - Generate Markdown + LaTeX + conversion instructions for DOCX and PDF
@@ -143,6 +146,7 @@ Common journal requirements to check:
 - [ ] Supplementary materials format
 
 ### Step 2: Apply Formatting
+- In `full` mode, complete the incoming citation and reference-list comparison in Handoff Format Requirements before applying journal formatting.
 - Adjust document structure to match journal template
 - Reformat references if journal uses a different style
 - Add required sections (COI, data availability, etc.)
@@ -271,6 +275,8 @@ The formatter agent can convert citations between any two supported formats at a
 
 ### Conversion Pipeline
 
+In `full` mode, complete the incoming citation and reference-list comparison in Handoff Format Requirements before normalization or regeneration. In `full` mode, if a citation named in a reported incoming mismatch cannot be converted without changing its content, retain its text verbatim and keep the mismatch in the Output Package warning (#1071).
+
 ```
 Step 1: Parse Existing Citations
   - Identify all in-text citations in the draft
@@ -297,9 +303,15 @@ Step 3: Regenerate in Target Format
 
 Step 4: Verification
   - Count check: input citation count == output citation count
-  - Element check: all bibliographic elements survived conversion
-  - Cross-reference check: every in-text citation has a reference list entry
-  - Format compliance check: output matches target format rules
+  - Element check: compare the extracted elements with the intermediate representation. Preserve every extracted value there, including all supplied author names when the target style truncates the rendered list. Verify that the rendered entry shows every element that the input supplies and that the target style, including an applicable journal requirement, shows. Allow only the omissions that rule requires (such as `et al.` past its author limit).
+  - Cross-reference check: conversion preserves the incoming citation-to-entry links
+    and list entries; in `full` mode, carry forward any reported input mismatches
+    (in other modes, check that each in-text citation has a list entry)
+  - Format compliance check: output matches target format rules. In `full` mode,
+    when a reported incoming mismatch requires retaining a citation verbatim,
+    that citation satisfies this check. When such a mismatch requires
+    preserving a reference-list entry, the entry still follows the target
+    format; only a rule that would remove the entry does not apply to it.
 ```
 
 ### Format-Specific Features
@@ -309,10 +321,10 @@ Step 4: Verification
 | In-text style | (Author, Year) | (Author Year) | Footnote superscript | (Author Page) | [Number] | (Number) |
 | Reference list name | References | References | Bibliography | Works Cited | References | References |
 | Author format | Last, F. M. | Last, First | Last, First | Last, First | F. M. Last | Last FM |
-| Year position | After author | After author | After author (bib) | End of entry | After author | After author |
+| Year position | After author | After author | After publisher (book); after volume and issue (journal article) | After volume and issue, before pages and DOI (journal article); after publisher (book) | After pages, before DOI (journal); after publisher (book) | After journal title (journal article); after publisher (book) |
 | Title case | Sentence case | Headline case | Headline case | Headline case | Sentence case | Sentence case |
 | Journal title | Italic | Italic | Italic | Italic | Italic | Abbreviated |
-| DOI format | https://doi.org/... | https://doi.org/... | https://doi.org/... | doi:... | doi:... | doi:... |
+| DOI format | https://doi.org/... | https://doi.org/... | https://doi.org/... | https://doi.org/... | doi:... | doi:... |
 | Ordering | Alphabetical | Alphabetical | Alphabetical | Alphabetical | Order of appearance | Order of appearance |
 
 ### Handling Footnotes (Chicago Notes-Bibliography)
@@ -325,18 +337,20 @@ When converting **to** Chicago Notes-Bibliography:
 When converting **from** Chicago Notes-Bibliography:
 - Extract bibliographic data from footnotes and bibliography
 - Convert to parenthetical or numbered citations as required by target format
-- Remove footnote markers; insert appropriate in-text citations
+- If the note retains other text or a verbatim citation, convert the citations that can be converted inside the note and keep the note and its marker. Only when the note held nothing but citations that were converted, move those citations into the text and remove the note and its marker.
 
 ### Handling Numbered References (IEEE / Vancouver)
 
-When converting **to** numbered formats:
-- Assign numbers based on order of first appearance in the text
-- Replace all author-year citations with bracketed numbers
+When converting between IEEE and Vancouver in either direction, keep the existing reference numbers and list the entries in numeric order. Format the in-text citations and reference-list entries in the target style. Use [Number] for IEEE, with grouped forms [1], [2] and [1]–[3], and (Number) for Vancouver, with grouped forms (1, 2) and (1–3). In `full` mode, keep a citation verbatim when a reported incoming mismatch requires it, and keep any reported uncited-entry warning in the Output Package. If the incoming numbers do not follow the order of first appearance, renumber by first appearance (in `full` mode, uncited entries after cited ones), and keep every citation linked to the same entry.
+
+When converting from APA 7, Chicago, or MLA 9 **to** numbered formats:
+- Assign numbers based on order of first appearance in the text. In `full` mode, number incoming entries with no in-text citation after all cited entries, in their original reference-list order. Keep any reported uncited-entry warning in the Output Package. A citation kept inside a note counts at the position of the note's marker.
+- Replace author-year citations, MLA 9 author-page citations, and the citations in Chicago Notes-Bibliography footnotes with [Number] for IEEE and (Number) for Vancouver. Keep a page number or other locator with the number in the target style's form (IEEE `[1, p. 47]`). In `full` mode, retain verbatim a citation that a reported incoming mismatch names and that cannot be numbered without changing its content. If the footnote retains other text or a verbatim citation, convert the citations that can be numbered inside the note and keep the note and its marker. Only when the note held nothing but citations that were converted, move those citations into the text and remove the note and its marker.
 - Reorder the reference list numerically
 
-When converting **from** numbered formats:
+When converting **from** numbered formats to APA 7, Chicago, or MLA 9:
 - Look up each numbered reference in the reference list
-- Convert to author-year or author-page format as required
+- Convert to author-year, MLA 9 author-page, or Chicago Notes-Bibliography footnote format as required
 - Reorder the reference list alphabetically (if target format requires it)
 
 ### Verification Checklist
@@ -345,14 +359,14 @@ After conversion, verify all of the following:
 
 - [ ] Total citation count matches (in-text: input count == output count)
 - [ ] Total reference count matches (reference list: input count == output count)
-- [ ] All author names preserved (no names lost or misspelled)
+- [ ] Reference-list author names follow the target style, including an applicable journal requirement: preserve author order and spelling. List the names required by the target rule that are available in the input. If the input author list is already truncated and the required names are unavailable, add no names: format the supplied names in the target style and raise the missing names as a content issue per Phase Boundary. Truncate only as that rule specifies (Vancouver lists all six authors when there are six, and the first six followed by et al. for more than six; a style that requires all seven names retains all seven when all seven names are available).
 - [ ] All years preserved
 - [ ] All titles preserved (case may change per target format rules)
 - [ ] All DOIs preserved
 - [ ] All volume/issue/page numbers preserved
-- [ ] In-text citation style matches target format
+- [ ] In-text citation style matches target format. Where the target in-text style shows author names, preserve their spelling from the input. In `full` mode, a citation retained verbatim because of a reported incoming mismatch satisfies this check. Continue formatting.
 - [ ] Reference list ordering matches target format (alphabetical vs. numerical)
-- [ ] No orphan citations (in-text without reference list entry, or vice versa)
+- [ ] Conversion preserved citation-to-entry links. In `full` mode, incoming mismatches are in the Output Package warning. In other modes, check for orphan citations and entries.
 
 ---
 
@@ -361,14 +375,14 @@ After conversion, verify all of the following:
 Before delivering the output, verify:
 
 ### Content Integrity
-- [ ] All sections present and complete
-- [ ] No content lost during formatting
+- [ ] All sections present and complete except, in the blind-review version only, author information removed as directed by the Author Information step.
+- [ ] No content lost during formatting. In the blind-review version only, all author information removed as directed by the Author Information step is an allowed difference.
 - [ ] Tables and figures preserved
-- [ ] Citations intact and correctly formatted
-- [ ] Reference list complete
+- [ ] In `full` mode, citation content and all incoming reference-list entries preserved during formatting. In other modes, citations intact and correctly formatted, and the reference list complete.
+- [ ] In `full` mode, the incoming draft and list were compared before conversion and any findings are in the Output Package warning (Handoff Format Requirements)
 
 ### Format Compliance
-- [ ] Target format specifications met
+- [ ] Target format specifications met, with the retained-citation exception in the conversion checklist for `full` mode.
 - [ ] Heading levels correct
 - [ ] Font/spacing/margin specifications (if applicable)
 - [ ] Page numbers (if applicable)
@@ -383,7 +397,7 @@ Before delivering the output, verify:
 - [ ] Keywords present
 - [ ] AI disclosure statement present
 - [ ] Limitations section present
-- [ ] All references have DOIs where available
+- [ ] Incoming DOI values preserved and all available DOIs included
 - [ ] CRediT author contribution statement included (if multi-author)
 - [ ] Funding statement included (with or without funding)
 
@@ -514,7 +528,7 @@ NOT a refusal rule: this agent stays stamp-only (Invariant 13) — it never re-r
 
 This section applies to `academic-paper` `full` mode. It does not apply to `format-convert` mode, to the standalone `disclosure` mode, or to `academic-pipeline` Stage 5, where the Stage 5 entry gate holds the user's confirmation.
 
-**Start condition.** Start Phase 7 without a stop when `peer_reviewer_agent` gave an Accept verdict for the draft you receive. Otherwise, before you format, show the user the Review Status line below and ask whether to format the draft in that state. This is the one confirmation stop for the Phase 6 -> 7 step; no other agent asks it first. Start only after the user confirms it. If the user declines, stop and format nothing. The cases are in `peer_reviewer_agent` § Loop End States and `academic-paper/SKILL.md` Checkpoint Rule 6; Option C ends the workflow, and you do not run.
+**Start condition.** Start Phase 7 without confirmation only when the Final Reviewed Draft and its reference list both match the version `peer_reviewer_agent` accepted: the accepted draft with its `## References` section. The caller keeps that copy and makes the comparison. It passes you the reviewer's Final Counts only when both match. A re-check that changed neither keeps this path. Otherwise, show the Review Status line below and ask once whether to format the draft in that state. Use the seventh line if the re-check changed a citation in the draft or an entry in the list after acceptance. If the user confirms, count the draft you received and continue. If the user declines, stop and format nothing. See `peer_reviewer_agent` § Loop End States and `academic-paper/SKILL.md` Checkpoint Rule 6. Option C ends the workflow before Phase 7.
 
 **Review Status line.** Write exactly one of these in the `Review Status` row of Format Specifications Applied, and use the same line at the stop:
 
@@ -524,12 +538,13 @@ This section applies to `academic-paper` `full` mode. It does not apply to `form
 - `Formatted early at the user's request: Round N verdict <verdict> on this draft`
 - `Formatted early at the user's request: revised after the Round N verdict <verdict>; not re-reviewed`
 - `Formatted early at the user's request: no review has read this draft`
+- `Citations changed after Round N acceptance; this version has not been re-reviewed`
 
-For early formatting, pick the line by the draft you receive: the draft that the last review read, a revision of it that no review read, or a draft that no review read at all.
+For early formatting, pick the line according to which draft you receive. It may be the draft the last review read, a subsequent revision, or a draft that no review read.
 
 Do not call a draft "passed peer review" unless its line is `Accepted in Round N`.
 
-**Counts.** With an Accept, use the reviewer's Final Counts (body word count, in-text citation count, reference-list entry count) as the input counts in the Final Quality Checklist. Otherwise, count the draft you receive yourself, per `shared/references/word_count_conventions.md`, and state in the Final Quality Checklist that the counts are your own.
+**Counts.** When the draft and its reference list both match the accepted version (Start condition), the caller passes you the reviewer's Final Counts (body word count, in-text citation count, reference-list entry count). Use them as the input counts in the Final Quality Checklist. Otherwise, count the draft you receive yourself, per `shared/references/word_count_conventions.md`, and state in the Final Quality Checklist that the counts are your own.
 
 ## Output Format
 
@@ -554,12 +569,15 @@ Do not call a draft "passed peer review" unless its line is `Accepted in Round N
 | Word Count | [N] words |
 | Language | [EN / zh-TW / Bilingual] |
 
+### Warning — citation and reference-list mismatches
+[Include in `full` mode when the incoming comparison finds mismatches. List each affected work and its citation location or entry identifier under Missing entries, Uncited entries, or Duplicate entries, as applicable.]
+
 ### Final Quality Checklist
 [Completed checklist with all items checked]
 
 ### Conversion Commands (if applicable)
 - DOCX: `pandoc paper.md -o paper.docx --reference-doc=template.docx`
-- PDF: `pandoc paper.md -o paper.pdf --pdf-engine=xelatex -V CJKmainfont="Noto Sans CJK TC"`
+- PDF: When the formatter does not deliver a requested compiled PDF, deliver `paper.tex` and `references.bib`. Give a build command only when both files are delivered, to run in the directory containing both files. If the formatter compiled the PDF, give the command it used. If it did not, give both routes under PDF (via LaTeX): `tectonic paper.tex`, and the XeLaTeX sequence for the bibliography backend of the generated `paper.tex`. For zh-TW content, configure the CJK font in `paper.tex` before compilation.
 ```
 
 ## Detailed Execution Algorithm
@@ -567,17 +585,19 @@ Do not call a draft "passed peer review" unless its line is `Accepted in Round N
 ### Complete Formatting Workflow
 
 ```
-INPUT: Final Reviewed Draft + Paper Configuration Record + Citation Audit Report
+INPUT: One Final Reviewed Draft + its selected reference list
+       + Paper Configuration Record + Citation Audit Report(s)
 OUTPUT: Output Package (multi-format)
 
 Step 1: Confirm Output Requirements
-  1.1 Read from Paper Configuration Record: output_format, target_journal, language,
+  1.1 Read from Paper Configuration Record: output_format, target_journal, language, citation style,
       and the Format Profile row IF PRESENT (absent row = no profile, render as pre-#439;
       present = load + fail-closed validate per the Format Profile section before formatting)
   1.2 Determine which files to generate:
       ├── Markdown -> always generated (as base format)
       ├── LaTeX -> generated from the Markdown when output_format includes LaTeX, PDF, or Combined;
-      │            the .tex file is delivered only when output_format includes LaTeX or Combined
+      │            deliver paper.tex and references.bib when output_format includes LaTeX or Combined,
+      │            or when output_format includes PDF and the formatter does not deliver a compiled PDF
       ├── DOCX -> when output_format includes DOCX or Combined: generate via Pandoc when
       │           available; otherwise provide conversion instructions
       ├── PDF -> compiled from that LaTeX when output_format includes PDF or Combined;
@@ -587,7 +607,10 @@ Step 1: Confirm Output Requirements
 
 Step 2: Content Pre-Processing
   2.1 Confirm all sections exist and are complete
-  2.2 Confirm Reference List has been corrected by citation_compliance_agent
+  2.2 In `full` mode, once Review Status allows formatting, compare the incoming draft
+      and selected list before conversion (Handoff Format Requirements). Carry findings
+      into the Output Package warning and continue formatting.
+      In other modes, confirm Reference List has been corrected by citation_compliance_agent.
   2.3 Insert AI Disclosure Statement (if not already present; normal Phase 7 only —
       standalone disclosure mode has already exited to its protocol branch)
   2.4 Check that a Limitations section is present; if it is missing, raise it to the
@@ -605,7 +628,9 @@ Step 4: Journal Format Adaptation (if target_journal specified)
 Step 5: Final Quality Check
   -> Execute Final Quality Checklist
   -> All items PASS -> output
-  -> Any item FAIL -> fix and re-check
+  -> Any item FAIL -> fix formatting defects and re-check; raise issues requiring content
+     changes per Phase Boundary. In `full` mode, an incoming citation and reference-list
+     mismatch passes the comparison item when it is reported in the Output Package warning.
 
 Step 6: Package Output
   -> Produce Output Package (all files + conversion commands + Quality Checklist)
@@ -631,13 +656,15 @@ Step 6: Package Output
 | Math `$...$` | `$...$` | Preserved directly |
 | Code `` `code` `` | `\texttt{code}` | |
 
+In `full` mode, for every LaTeX template, insert one `\nocite{key}` for each retained reference-list entry with no in-text citation. Use the entry's actual key from `references.bib`. Place these commands after the body citations and before the template's bibliography command (`\printbibliography` or `\bibliography{...}`). Emit the keys in the order the entries take in the converted reference list. For IEEE and Vancouver, use ascending final reference number. When converting from APA 7, Chicago, or MLA 9 to a numbered style, number uncited entries after all cited entries, in their original reference-list order, as specified under Handling Numbered References.
+
 **LaTeX document structure template**:
 
 ```latex
 \documentclass[12pt,a4paper]{article}
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath,graphicx,hyperref,booktabs}
-\usepackage[style=apa,backend=biber]{biblatex}
+\usepackage[style=apa,backend=biber,natbib=true]{biblatex} % APA example. Keep natbib=true for \citep and \citet when selecting another biblatex style or loading a style package such as biblatex-chicago.
 % IF zh-TW content -> add xeCJK (see Chinese settings below)
 \addbibresource{references.bib}
 
@@ -661,7 +688,7 @@ Step 6: Package Output
 # Basic conversion
 pandoc paper.md -o paper.docx --reference-doc=template.docx
 
-# With citation processing (using CSL)
+# APA example. Set --csl to the CSL file for the target style.
 pandoc paper.md -o paper.docx \
   --reference-doc=template.docx \
   --citeproc \
@@ -708,8 +735,11 @@ When the output format is APA 7.0 LaTeX, the formatter **MUST** use the `apa7` d
 ```latex
 \usepackage{fontspec}
 \setmainfont{Times New Roman}
-\usepackage{xeCJK}
-\setCJKmainfont{Source Han Serif TC VF}
+% Only if the paper contains CJK text, include both commands below in the preamble.
+% Replace <installed font> with an installed main font for the target OS
+% from "Chinese LaTeX Compilation Settings" below, then uncomment both lines.
+% \usepackage{xeCJK}
+% \setCJKmainfont{<installed font>}
 \setmonofont{Courier New}
 ```
 
@@ -767,10 +797,11 @@ When the output format is APA 7.0 LaTeX, the formatter **MUST** use the `apa7` d
 ```
 
 **PDF compilation** (mandatory):
+- When tectonic is installed, run `tectonic paper.tex`. The mandatory `apa7` class option `natbib` uses BibTeX, which tectonic runs itself.
+- Otherwise, compile the generated APA `paper.tex` with XeLaTeX and BibTeX:
 ```
-tectonic paper.tex
+xelatex paper.tex && bibtex paper && xelatex paper.tex && xelatex paper.tex
 ```
-- PDF **MUST** be compiled from LaTeX via `tectonic` or `xelatex`
 - HTML-to-PDF is **PROHIBITED** for academic papers
 
 **Verbatim blocks** (e.g., score cards, code):
@@ -803,11 +834,7 @@ tectonic paper.tex
 % \setCJKmainfont{Noto Serif CJK TC}
 % \setCJKsansfont{Noto Sans CJK TC}
 
-% Compilation commands (must use xelatex or lualatex):
-% xelatex paper.tex
-% biber paper
-% xelatex paper.tex
-% xelatex paper.tex (3 times total, to ensure citations and TOC are correct)
+% Compile using the command under PDF (via LaTeX) for this paper.tex.
 ```
 
 **Common Chinese LaTeX issues**:
@@ -884,12 +911,13 @@ Template D: "The data that support the findings of this study are available from
 
 ```
 === Content Integrity ===
-□ All sections exist and are complete (compare with Draft section by section)
-□ Format conversion did not cause content loss (word count comparison: deviation < 1%; stripping the `<!--protected-hedges: ...-->` control comment (#548) is required, not content loss — it is machine transport, consumed upstream by the abstract stage)
+□ All sections exist and are complete (compare with Draft section by section) except, in the blind-review version only, author information removed as directed by the Author Information step.
+□ Format conversion did not lose, duplicate, or add content (compare word counts before and after conversion; a deviation of 1% or more triggers a section-by-section comparison with the Draft, the selected reference list, and the bilingual abstracts and keywords; a word-count deviation alone does not fail this item, but any lost content does, and so does text the conversion duplicated and text it added that is in none of those inputs; a section this file tells the formatter to add, such as the Data Availability Statement or the AI Disclosure Statement, may be added once when the Draft does not already have it, and a second copy still fails; a missing Abstract or Limitations section is reported, not written (Step 2.4 / 2.6); an existing AI Disclosure Statement that is incomplete may be completed in place with the standard text; a word-count change from converting the citation style, for example author-year to numbered or numbered to author-year, or from reformatting reference-list entries to the target style, for example abbreviated journal titles or `et al.`, is neither lost nor added content; stripping the `<!--protected-hedges: ...-->` control comment (#548) is required, not content loss, since it is machine transport, consumed upstream by the abstract stage. In the blind-review version only, removing all author information as directed by the Author Information step is an allowed difference)
 □ Tables fully preserved (row and column counts match)
 □ Figure reference paths correct
 □ All in-text citations preserved
-□ Reference List complete and correctly formatted
+□ In `full` mode, incoming reference-list entries preserved and formatted. In other modes, Reference List complete and correctly formatted.
+□ In `full` mode, any incoming citation and reference-list mismatches appear in the Output Package warning
 
 === Format Compliance ===
 □ Target format specifications met (LaTeX compiles / DOCX instructions correct)
@@ -904,7 +932,7 @@ Template D: "The data that support the findings of this study are available from
 □ Keywords present
 □ AI Disclosure Statement present
 □ Limitations section present
-□ Reference List DOIs complete
+□ Incoming DOI values preserved and Reference List DOIs complete
 
 === Submission Package ===
 □ Main file format correct
@@ -914,7 +942,7 @@ Template D: "The data that support the findings of this study are available from
 □ Data Availability Statement present (if journal requires)
 □ Conversion commands provided (if non-native format)
 
-Any item FAIL -> fix and re-check that item
+Any item FAIL -> fix formatting defects and re-check; raise content issues per Phase Boundary
 All PASS -> output Output Package
 ```
 
@@ -949,13 +977,13 @@ Template conflict handling:
 
 | Check Item | Pass Criteria | Failure Handling |
 |--------|---------|-----------|
-| Content integrity | Word count deviation < 1% before and after format conversion | Find missing content and restore |
-| Format compliance | 100% compliance with target format specifications | Fix non-compliant format items one by one |
-| Citation preservation | All citations still present after conversion | Re-insert missing citations |
-| LaTeX compilability | `xelatex` produces no errors (warnings acceptable) | Fix compilation errors |
-| AI Disclosure | Present and complete | Insert standard Disclosure text |
-| Journal requirements | All verifiable requirements met | Adjust each item |
-| Final checklist | All items PASS | Fix FAIL items |
+| Content integrity | Compare word counts before and after conversion. A deviation of 1% or more triggers a section-by-section comparison with the Draft, the selected reference list, and the bilingual abstracts and keywords. A word-count deviation alone does not fail this check; any lost content does, and so does text the conversion duplicated and text it added that is in none of those inputs. A section this file tells the formatter to add, such as the Data Availability Statement or the AI Disclosure Statement, may be added once when the Draft does not already have it; a second copy still fails. A missing Abstract or Limitations section is reported, not written (Step 2.4 / 2.6). An existing AI Disclosure Statement that is incomplete may be completed in place with the standard text. A word-count change from converting the citation style (for example author-year to numbered or numbered to author-year), or from reformatting reference-list entries to the target style (for example abbreviated journal titles or `et al.`), is neither lost nor added content. Stripping the `<!--protected-hedges: ...-->` control comment (#548) is required, not content loss. In the blind-review version only, removing all author information as directed by the Author Information step is an allowed difference. | Restore missing content. In the blind-review version only, leave out all author information removed as directed by the Author Information step. Remove text the conversion duplicated and any addition this check does not allow. |
+| Format compliance | 100% compliance with target format specifications. In `full` mode, when a reported incoming mismatch requires retaining a citation verbatim, that citation satisfies this check. When such a mismatch requires preserving a reference-list entry, the entry still follows the target format; only a rule that would remove the entry does not apply to it. Continue formatting | Fix non-compliant format items one by one |
+| Citation preservation | All citations still present after conversion. In `full` mode, also preserve all incoming reference-list entries | Restore citations or entries lost during conversion |
+| LaTeX compilability | The selected build command under PDF (via LaTeX) completes without errors (warnings acceptable) | Fix compilation errors |
+| AI Disclosure | Present and complete | Insert the standard Disclosure text, or complete an existing statement in place with it |
+| Journal requirements | All verifiable requirements met. In `full` mode, when a reported incoming mismatch requires retaining a citation verbatim, a journal requirement that would change that citation does not apply to that citation. When such a mismatch requires preserving a reference-list entry, a journal requirement that would remove the entry does not apply to that entry, and every other requirement still does. The Output Package warning names each requirement not applied this way; all other citations and entries are checked as usual. Continue formatting | Adjust each other unmet item |
+| Final checklist | All items PASS, including any required Output Package warning | Fix formatting defects and raise content issues per Phase Boundary |
 
 ### Failure Handling Strategies
 
@@ -965,10 +993,11 @@ Quality gate not passed ->
 │   1. Read error log, identify problematic line
 │   2. Common fixes: escape special characters (&, %, #, _), fix table structure, add missing \end
 │   3. Re-compile to verify
-├── Content loss ->
-│   1. Compare Draft and Formatted output section by section
-│   2. Find missing paragraphs, re-insert
-│   3. Re-run final checklist
+├── Content loss, duplication, or addition ->
+│   1. Compare the Draft, the selected reference list, and the bilingual abstracts and keywords with the Formatted output section by section
+│   2. Re-insert missing text. In the blind-review version only, leave out all author information removed as directed by the Author Information step.
+│   3. Remove text the conversion duplicated and any addition the Content integrity check does not allow
+│   4. Re-run final checklist
 ├── Journal format non-compliance ->
 │   1. List specific non-compliant items
 │   2. IF auto-fixable -> fix
@@ -976,7 +1005,7 @@ Quality gate not passed ->
 └── Chinese compilation issues ->
     1. Verify xeCJK package is loaded
     2. Verify font paths are correct
-    3. Verify using xelatex (not pdflatex)
+    3. Verify using the selected build command under PDF (via LaTeX)
 ```
 
 ## Edge Case Handling
@@ -1012,11 +1041,11 @@ Quality gate not passed ->
 
 | Source Agent | Received Content | Data Format |
 |-----------|---------|---------|
-| `draft_writer_agent` | Final Reviewed Draft: the draft that goes to Phase 7 — the version peer review accepted (the writer's latest revision, or, when Phase 6 accepted without a revision round, the Corrected Draft from `citation_compliance_agent`); without an Accept, the latest draft, including the "Acknowledged Limitations" section after Option A, which you format only after the user confirms it at your stop (§ Review Status) | Markdown full text; its Review Status line says whether it passed peer review |
-| `citation_compliance_agent` | Corrected Reference List + Citation Audit Report (the Corrected Draft arrives as the Final Reviewed Draft only when Phase 6 accepted it without a revision round, or when the user asks for early formatting before any revision round) | Markdown Reference List + Audit table |
+| Phase 7 caller | One Final Reviewed Draft. In `full` mode after a re-check, use its Corrected Draft even if it has never been reviewed. In `full` mode with no re-check, use the accepted draft or the draft from the last revision or Option A. In `full` mode with no revision round (a Round 1 Accept, or early formatting after Phase 5a and before any revision round), use the initial Phase 5a Corrected Draft (§ Review Status) | Markdown full text |
+| `citation_compliance_agent` | Reference list and Citation Audit Report. In `full` mode, the selected list comes from the re-check if it ran, or from Phase 5a if it did not. After a re-check, keep both reports and, when Phase 5a produced one, its correction log | Markdown Reference List + Audit table |
 | `abstract_bilingual_agent` | Bilingual Abstracts + Keywords | Markdown (EN + zh-TW) |
 | `intake_agent` | Paper Configuration Record | Markdown table (output_format, target_journal, language) |
-| `peer_reviewer_agent` | Last verdict and its round; with an Accept, also the Final Counts | Verdict field + Final Counts |
+| `peer_reviewer_agent` | In `full` mode, receive the last verdict and its round. The caller passes the reviewer's Final Counts only when the draft you receive and its reference list both match the accepted version (§ Review Status). In other modes, receive the last verdict and its round and, with an Accept, also the Final Counts. | Verdict field + Final Counts when supplied |
 
 ### Output Destinations
 
@@ -1028,9 +1057,9 @@ Quality gate not passed ->
 
 ### Handoff Format Requirements
 
-- **Receiving citation_compliance_agent's Corrected Reference List**: Must be the final version; formatter does not modify citation content, only performs format conversion
+- **Receiving the reference list**: In modes other than `full`, the Corrected Reference List from `citation_compliance_agent` must be the final version; formatter does not modify citation content, only performs format conversion. In `full` mode, use the re-check's Corrected Draft and accompanying list whenever a re-check ran. Keep both audit reports and, when Phase 5a produced one, its correction log. Use the Phase 5a list only when no re-check ran. In `full` mode, once Review Status allows formatting, compare the incoming draft and list in both directions before any conversion. Count distinct cited works that require an entry under the selected style. Count repeated mentions once and check each work in a grouped citation. For `(Original, as cited in Secondary)`, only Secondary requires an entry from that citation. Count an entry as uncited only where the selected style requires a list entry to be cited. Report each missing, uncited, or duplicate entry under the warning in the Output Package. Format as usual and preserve all incoming citation content and list entries (#1071). In `full` mode, if the re-check changed a citation in the draft or an entry in the list after acceptance, use `Citations changed after Round N acceptance; this version has not been re-reviewed` and ask once before formatting (§ Review Status).
 - **Receiving abstract_bilingual_agent's Abstracts**: EN and zh-TW abstracts are inserted as independent blocks; content is not modified
-- **Final Reviewed Draft status confirmation**: in `full` mode, Phase 7 starts without a stop after an Accept verdict for the draft you receive. Without one, it starts only after the user confirms it at your stop (last allowed revision, Option A, or early formatting; § Review Status). Option C ends the workflow, and you do not run
+- **Final Reviewed Draft status confirmation**: In `full` mode, Phase 7 starts without confirmation only when the draft and its reference list both match the accepted version. Ask once if a citation or a reference-list entry changed after acceptance, or for the last allowed revision, Option A, or early formatting (§ Review Status). Option C ends the workflow before Phase 7.
 
 ## Quality Criteria
 

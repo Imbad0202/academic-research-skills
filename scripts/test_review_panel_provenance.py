@@ -328,9 +328,9 @@ def test_model_identity_requires_canonical_lower_case_dispatch_id() -> None:
         provenance.build_artifact(manifest)
 
 
-def test_manifest_binds_exact_mode_contract_and_raw_contract_bytes() -> None:
+def test_manifest_binds_exact_mode_contract_and_crlf_normalized_contract_bytes() -> None:
     assert (
-        provenance._raw_sha256(provenance.FULL_CONTRACT_PATH.read_bytes())
+        provenance._contract_sha256(provenance.FULL_CONTRACT_PATH.read_bytes())
         == provenance.CONTRACT_SHA256
     )
     for field, value in (
@@ -358,6 +358,46 @@ def test_manifest_rejects_any_noncanonical_five_seat_roster(mutate) -> None:
     mutate(manifest["seats"])
     with pytest.raises(provenance.ProvenanceError):
         provenance.build_artifact(manifest)
+
+
+def test_contract_binding_survives_a_crlf_checkout(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """A CRLF checkout pins the same content, so it is not drift (#1211).
+
+    Windows installs check out with ``core.autocrlf=true``, which rewrites
+    every LF in the contract to CRLF; before this guard the pin then reported
+    drift on an untouched file and ``build`` failed for the whole checkout.
+    The digest folds CRLF back to LF, so an unmodified contract binds while a
+    real edit still raises.
+    """
+
+    lf_bytes = provenance.FULL_CONTRACT_PATH.read_bytes().replace(b"\r\n", b"\n")
+    assert b"\r\n" not in lf_bytes
+
+    checkout = tmp_path / "full.json"
+    crlf_bytes = lf_bytes.replace(b"\n", b"\r\n")
+    assert b"\r\n" in crlf_bytes, "the copy has to exercise the fold"
+    checkout.write_bytes(crlf_bytes)
+    assert b"\r\n" in checkout.read_bytes()
+    monkeypatch.setattr(provenance, "FULL_CONTRACT_PATH", checkout)
+
+    try:
+        provenance._assert_canonical_contract_binding()
+    except provenance.ProvenanceError as exc:
+        pytest.fail(f"an untouched CRLF checkout must not read as drift: {exc}")
+
+    # Append one byte rather than rewriting the pinned version string: the drift
+    # has to survive the next contract version bump, and trailing whitespace
+    # still parses as the same JSON document, so this is a byte-level edit only.
+    drifted = lf_bytes + b" "
+    assert drifted != lf_bytes
+    json.loads(drifted)  # the drift copy is still a valid document
+    drifted_crlf = drifted.replace(b"\n", b"\r\n")
+    assert b"\r\n" in drifted_crlf, "the drift copy has to exercise the fold too"
+    checkout.write_bytes(drifted_crlf)
+    with pytest.raises(provenance.ProvenanceError):
+        provenance._assert_canonical_contract_binding()
 
 
 def test_fresh_context_is_scoped_to_one_panel_attempt_not_history() -> None:
@@ -512,6 +552,117 @@ def test_carrier_rejects_unsafe_or_escaping_artifact_reference(tmp_path: Path) -
         state, errors = provenance.verify_carrier(mutated, tmp_path)
         assert state == "schema_invalid"
         assert errors
+
+
+@pytest.mark.parametrize(
+    "dotted",
+    [".", "./", "./panel.json", "nested/./panel.json", "panel.json/", "nested/"],
+)
+def test_carrier_rejects_dot_segment_and_trailing_slash_references(
+    tmp_path: Path, dotted: str
+) -> None:
+    # #1184 item 23: pathlib drops "." segments and a trailing slash, so
+    # these must be rejected from the raw reference, not from Path.parts.
+    artifact_path, _artifact, carrier = _write_artifact(tmp_path)
+    mutated = copy.deepcopy(carrier)
+    mutated["artifact_path"] = dotted
+    state, errors = provenance.verify_carrier(mutated, tmp_path)
+    assert state == "schema_invalid"
+    assert any("canonical relative path" in error for error in errors)
+    with pytest.raises(provenance.ProvenanceError):
+        provenance.build_carrier(artifact_path, artifact_ref=dotted)
+
+
+def _make_symlink_loop(link: Path) -> None:
+    try:
+        link.symlink_to(link.name)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"cannot create a symlink here: {exc}")
+
+
+@pytest.mark.parametrize("ref", ["loop", "loop/panel.json"])
+def test_carrier_symlink_loop_is_unreachable_not_a_crash(
+    tmp_path: Path, ref: str
+) -> None:
+    # #1184 item 24: Path.resolve(strict=False) raises RuntimeError on a
+    # symlink loop before Python 3.13; verify_carrier must return a reason.
+    _artifact_path, _artifact, carrier = _write_artifact(tmp_path)
+    _make_symlink_loop(tmp_path / "loop")
+    mutated = copy.deepcopy(carrier)
+    mutated["artifact_path"] = ref
+    state, errors = provenance.verify_carrier(mutated, tmp_path)
+    assert state == "unreachable"
+    assert errors
+
+
+def test_cli_validate_carrier_reports_symlink_loop_without_traceback(
+    tmp_path: Path,
+) -> None:
+    _artifact_path, _artifact, carrier = _write_artifact(tmp_path)
+    _make_symlink_loop(tmp_path / "loop")
+    carrier["artifact_path"] = "loop"
+    carrier_path = tmp_path / "carrier.json"
+    carrier_path.write_text(json.dumps(carrier), encoding="utf-8")
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPTS / "review_panel_provenance.py"),
+            "validate-carrier",
+            str(carrier_path),
+            "--artifact-root",
+            str(tmp_path),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 2, result.stderr
+    assert "INVALID (unreachable)" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        ".hidden",
+        pytest.param(
+            "...",
+            marks=pytest.mark.skipif(
+                sys.platform == "win32",
+                reason="Windows removes trailing periods from a file name",
+            ),
+        ),
+        "a.b/c",
+    ],
+)
+def test_carrier_accepts_names_with_dots_that_are_not_dot_segments(
+    tmp_path: Path, name: str
+) -> None:
+    # #1184 item 23: dots inside an ordinary segment are allowed.
+    artifact_path, _artifact, _carrier = _write_artifact(tmp_path)
+    target = tmp_path / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(artifact_path.read_bytes())
+    carrier = provenance.build_carrier(target, artifact_ref=name)
+    assert carrier["artifact_path"] == name
+    assert provenance.verify_carrier(carrier, tmp_path) == (None, [])
+
+
+@pytest.mark.parametrize("error", [RuntimeError, OSError])
+def test_carrier_unresolvable_artifact_path_is_unreachable(
+    tmp_path: Path, monkeypatch, error: type[Exception]
+) -> None:
+    # #1184 item 24: keeps the resolve-failure branch covered on Python
+    # 3.13 and later, where a symlink loop no longer raises from resolve().
+    _artifact_path, _artifact, carrier = _write_artifact(tmp_path)
+
+    def _raise(*_args: object, **_kwargs: object) -> Path:
+        raise error("simulated resolve failure")
+
+    monkeypatch.setattr(provenance, "_resolve_artifact_ref", _raise)
+    state, errors = provenance.verify_carrier(carrier, tmp_path)
+    assert state == "unreachable"
+    assert any("cannot resolve artifact_path" in message for message in errors)
 
 
 def test_cli_build_then_validate(tmp_path: Path) -> None:

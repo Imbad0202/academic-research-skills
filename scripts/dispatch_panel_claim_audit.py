@@ -92,19 +92,20 @@ AGY_FLAGS = ("--disable-slash-commands", "--output-format", "stream-json")
 AGY_ANSWER_STEPS = frozenset({"user_input", "agent_response", "unknown"})
 CODEX_ANSWER_ITEMS = frozenset({"agent_message", "reasoning"})
 # Gemini API judge (plan v4): no tools, no system instruction, medium thinking
-# (plan v7), and 32,768 output tokens, which count thinking: the most one
-# non-streaming request returns, so a cut-off reply ends with MAX_TOKENS. The key comes from
+# (plan v7), and 32,768 output tokens, which count thinking: the plan's output
+# limit (Gemini 4 Neon's synchronous limit is 65,536), so a cut-off reply ends
+# with MAX_TOKENS. The key comes from
 # the environment and goes only into the request header.
-GEMINI_API_MODEL = "gemini-4-argon"
+GEMINI_API_MODEL = "gemini-4-neon"
 GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 GEMINI_API_KEY_ENV = "GEMINI_API_KEY"
 GEMINI_API_CONFIG = {"thinkingConfig": {"thinkingLevel": "medium"}, "maxOutputTokens": 32768}
 # The part fields a plain reply has; any other one (a function call, code) stops the run.
 GEMINI_ANSWER_PART_KEYS = frozenset({"text", "thought", "thoughtSignature"})
-# USD per token, in and out (thinking counts as out), from Google's pricing page;
-# the rates hold through GEMINI_PRICE_UNTIL and double after it.
-GEMINI_PRICE_IN, GEMINI_PRICE_OUT = 2.0e-6, 10.0e-6
-GEMINI_PRICE_UNTIL = "2026-11-30"
+# USD per token, in and out (thinking counts as out), from Google's pricing page
+# for Gemini 4 Neon, read on 2026-12-01 (plan v11). The page states no end date,
+# so the maintainer reads it again before each paid run.
+GEMINI_PRICE_IN, GEMINI_PRICE_OUT = 3.0e-6, 15.0e-6
 # The plan's ceiling on any Gemini cap (PREREGISTRATION, Stop rules).
 GEMINI_CAP_MAX_USD = 100.0
 # Above the model's input plus output limits; a larger count is unreadable usage.
@@ -331,10 +332,6 @@ def cmd_gemini_api_call(_args, opener=None) -> int:
         return 3
     if not (key.isascii() and key.isprintable()) or " " in key:
         print(f"{GEMINI_API_KEY_ENV} holds a character a request header cannot carry", file=sys.stderr)
-        return 3
-    if _now()[:10] > GEMINI_PRICE_UNTIL:
-        print(f"the Gemini price table holds through {GEMINI_PRICE_UNTIL}; update it before a paid call",
-              file=sys.stderr)
         return 3
     opener = opener or urllib.request.build_opener(_NoRedirect)
     try:
@@ -1259,8 +1256,6 @@ def run_judge(judge: str, replicate: int, batches_dir: Path, out_root: Path, lim
 
     def paid_call(prompt: str, out_file: Path, call_id: str, attempt: int) -> str:
         if judge == "gemini" and completed_output(log, call_id, out_file, prompt, judge) is None:
-            if _now()[:10] > GEMINI_PRICE_UNTIL:
-                raise Stop(f"the Gemini price table holds through {GEMINI_PRICE_UNTIL}; update it before a paid call")
             spent = gemini_spent(guard(out_root))
             if spent + worst_case_usd(prompt) > cap_usd:
                 raise Stop(f"budget_exhausted: {spent:.4f} USD logged, the next call can cost up to "

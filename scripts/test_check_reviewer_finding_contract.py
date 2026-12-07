@@ -86,6 +86,17 @@ def test_unmutated_tree_passes(tmp_path):
     assert code == 0, f"baseline tree should PASS, stderr:\n{err}"
 
 
+def test_da_output_template_identifies_standard_mode() -> None:
+    text = (REPO_ROOT / DA_REL).read_text(encoding="utf-8")
+    output_format = text.split("\n## Output Format\n", 1)[1]
+    introduction, fence, _ = output_format.partition("\n```markdown\n")
+    assert fence
+    assert (
+        "Use this template for standard-mode reviews. "
+        "For a sprint-contract review, follow the Phase 2 output grammar above."
+    ) in introduction
+
+
 def test_b1_band_anchor_mutation_fails(tmp_path):
     root = _mirror(tmp_path)
     _edit(

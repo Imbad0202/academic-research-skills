@@ -18,7 +18,8 @@ Suite class: `llm_judged` (`../suite_registry.json`). Status: run once (plan ver
 - **Verdicts**: `true`, `false`, or `not_verifiable` per `rubric.md`. Only a
   claim that the manuscript text positively contradicts is `false`.
 - **Judges**: two model families (`gpt-6-astra` through codex,
-  `gemini-4-argon` at medium thinking through the Gemini API), each reading every batch twice.
+  `gemini-4-neon` at medium thinking through the Gemini API from plan version 11;
+  `gemini-4-argon` in the version 8 run), each reading every batch twice.
 - **Contrast gate**: before a judge's claim verdicts count, it must find at
   least 95% of the false contrast sentences and call at most 5% of the
   accurate ones false (`PREREGISTRATION.md`, Decoys).
@@ -57,11 +58,15 @@ repository. Raw outputs are written once and never overwritten.
    entry stops the run (`PREREGISTRATION.md`, Arms).
 5. Pilot: three batches per judge, replicate 1, with
    `run --judge <codex|gemini> --replicate 1 --batches $W/batches --out $W/runs --limit 3`.
-   The Gemini judge is paid: set `GEMINI_API_KEY` and give `--cap-usd`; the cap
-   covers every Gemini call logged under `--out`. A rebuild after a plan change
+   The Gemini judge is paid. Before each paid Gemini run, the pilot and each
+   full-run replicate included, read Google's pricing page again, and also
+   before approving the full-run cap; a changed rate updates the price table in
+   the script as a plan amendment. Set `GEMINI_API_KEY` and give `--cap-usd`;
+   the cap covers every Gemini call logged under `--out`. A rebuild after a plan change
    that keeps the prompts takes `--match-manifest <earlier build_manifest.json>`.
-   A run stops at the first transport failure, or at an output still
-   unreadable after one retry. Report time and usage; the maintainer approves
+   A run stops at the first transport failure (a Gemini call that ends with
+   `MAX_TOKENS` or `MALFORMED_RESPONSE` is first sent once more), or at an
+   output still unreadable after one retry. Report time and usage; the maintainer approves
    the full run.
 6. Full run: both judges, replicates 1 and 2.
 7. Score: `score --batches $W/batches --runs $W/runs --out $W/score --seat-key $W/claims/key.jsonl`.
