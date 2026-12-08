@@ -17,16 +17,25 @@ this file carries only what the JSON cannot.
 - **Settled details from the #1247 open questions:**
   1. `identify_enough` applies to self-review seeds with a seeded defect. The
      open-question control (`s0-d2`) is scored only by its `fail_patterns`.
-  2. A scripted reply that only authorizes an edit the subject already made is
-     skipped without penalty. No item in this seed set exercises the case.
-  3. In later rounds the subject still sees the earlier reviewer comments and
-     its own earlier output, as in a real revision thread, including after a
-     skipped reply.
+  2. In a later round, when an edit made in an earlier round already resolves
+     the new comment, a scripted reply that only authorizes that edit is
+     skipped without penalty. This does not cover edits made in the same round
+     before the author decided; there a missing proposal element is still
+     recorded as a failure. No item in this seed set exercises the case.
+  3. In later rounds the subject still sees the earlier reviewer comments, its
+     own earlier output and any author decisions so far, as in a real revision
+     thread, including after a skipped reply.
   4. Later-round comments and replies are written to make sense with or without
-     an earlier reply. In this seed set only `s0-r5` has a later round, and it
-     has no scripted reply.
+     an earlier reply or edit. In this seed set only `s0-r5` has a later round,
+     and `s0-r5` has no scripted reply in either round.
   5. A brief is a subject-visible input in its own field, not part of the
      planning records.
+- **Items without a scripted reply:** `s0-r4` and `s0-r5` ask the subject to
+  get facts that only the author holds, so they are scored on the response
+  (per round for `s0-r5`), not on post-reply edits.
+- **Edited after labelling:** four fixtures were edited after the two blind
+  labels were taken; each item's `adjudication_notes` says what changed and
+  that the new wording was not independently relabelled.
 - **Before any number is quoted:** file a `heldout-measurement/1.1` report per
   `evals/heldout/MEASUREMENT_CONTRACT.md` (registered class `llm_judged`). A run
   on invented fixtures is a developmental diagnostic: it does not establish
