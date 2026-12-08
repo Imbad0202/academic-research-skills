@@ -481,9 +481,10 @@ replacements. The agent produces a Corrected Draft at initial Phase 5a and at
 the pre-Phase 7 re-check in `full` mode (#1062, #1068, #1071). For Chicago 17th, MLA 9th, IEEE, and Vancouver, the agent's Other Citation Styles: Report Only rule replaces the citation-check deliverable: the report lists findings only, with no Corrected Reference List or replacement citations. A corrected version of the user's text still comes only when the user asks, and it begins with a note that a correction for another style may be wrong (#1093).
 
 The report's Summary starts with a Style row. When a style is named or
-confirmed, the row names that style (for example APA 7th or IEEE). When the
-citations are numbered `[N]` and the reference list is not in order of first
-appearance, the row reads `numbered, venue style unconfirmed: which style does the venue use?`,
+confirmed, the row names that style (for example APA 7th or IEEE). When no
+citation format is specified and the citations are numbered `[N]` and the
+reference list is not in order of first appearance, the row reads
+`numbered, venue style unconfirmed: which style does the venue use?`,
 and the report says which checks were not run because the style is unconfirmed,
 for example layout, ordering, or name form. When the format cannot otherwise
 be determined, the row reads `unconfirmed: which citation style should be checked?`.

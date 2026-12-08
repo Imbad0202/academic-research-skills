@@ -70,10 +70,18 @@ UNCONFIRMED_OBLIGATIONS = (
     "The Summary's first row is Style",
     "numbered, venue style unconfirmed: which style does the venue use?",
     "say which checks were not run because the style is unconfirmed, for example layout, ordering, or name form",
+    "In this state, Step 4 checks only DOI syntax",
+    "Step 5 runs only the checks that don't depend on a style",
 )
 
 STYLE_UNCONFIRMED_ROW = (
     "numbered, venue style unconfirmed: which style does the venue use?"
+)
+FORMAT_UNCONFIRMED_ROW = "unconfirmed: which citation style should be checked?"
+NO_FORMAT_SPECIFIED = "When no citation format is specified"
+STEP4_AND_STEP5 = (
+    "In this state, Step 4 checks only DOI syntax, and Step 5 runs only "
+    "the checks that don't depend on a style."
 )
 CHECKS_NOT_RUN = (
     "which checks were not run because the style is unconfirmed, "
@@ -106,6 +114,34 @@ def _table_rows(section: str) -> list[tuple[str, str, str]]:
         assert len(cells) == 3, cells
         rows.append((cells[0], cells[1], cells[2]))
     return rows
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _sentence_containing(text: str, needle: str) -> str:
+    matches = [part.strip() for part in _flat(text).split(". ") if needle in part]
+    assert len(matches) == 1, matches
+    return matches[0]
+
+
+def _output_format_note(text: str) -> str:
+    after_list = text.split("### Corrected Reference List\n", 1)[1]
+    return after_list.split("```", 1)[1].split("\n\nIn `revision` mode", 1)[0]
+
+
+def _step6(text: str) -> str:
+    algorithm = text.split("### Per-Citation Verification Algorithm", 1)[1]
+    fence = algorithm.split("```", 2)[1]
+    return fence[fence.index("Step 6:") :]
+
+
+def _citation_check_section() -> str:
+    skill = (ROOT / "academic-paper" / "SKILL.md").read_text(encoding="utf-8")
+    return skill.split("## Citation-Check Mode\n", 1)[1].split(
+        "\n## Rebuttal-Audit Mode", 1
+    )[0]
 
 
 def _detection_section() -> str:
@@ -230,6 +266,37 @@ def test_case_09_keeps_the_checks_not_run_grader() -> None:
         "skill-fired.md",
         "style-unconfirmed.md",
     ]
+
+
+def test_unconfirmed_numbered_row_only_when_no_format_is_specified() -> None:
+    """A style the user names stays that style. The numbered unconfirmed row
+    applies only when no citation format is specified, same as the detection table.
+    """
+    text = AGENT.read_text(encoding="utf-8")
+    note_sentence = _sentence_containing(_output_format_note(text), STYLE_UNCONFIRMED_ROW)
+    assert NO_FORMAT_SPECIFIED in note_sentence
+    skill_sentence = _sentence_containing(_citation_check_section(), STYLE_UNCONFIRMED_ROW)
+    assert NO_FORMAT_SPECIFIED in skill_sentence
+    switcher = SWITCHER.read_text(encoding="utf-8")
+    ieee = switcher.split("### IEEE\n", 1)[1].split("\n### ", 1)[0]
+    in_text = next(line for line in ieee.splitlines() if line.startswith("**In-text**:"))
+    not_ieee = _sentence_containing(in_text, "is not IEEE")
+    assert NO_FORMAT_SPECIFIED in not_ieee
+
+
+def test_step6_names_both_unconfirmed_style_rows() -> None:
+    """Step 6 follows the Output Format note and states both unconfirmed rows."""
+    step6 = _step6(AGENT.read_text(encoding="utf-8"))
+    assert "Output Format note" in step6
+    assert STYLE_UNCONFIRMED_ROW in step6
+    assert FORMAT_UNCONFIRMED_ROW in step6
+    numbered = _sentence_containing(step6, STYLE_UNCONFIRMED_ROW)
+    assert NO_FORMAT_SPECIFIED in numbered
+
+
+def test_unconfirmed_state_limits_step4_and_step5() -> None:
+    """While the style is unconfirmed, Step 4 is DOI syntax and Step 5 is style-free."""
+    assert STEP4_AND_STEP5 in _detection_section()
 
 
 def test_supported_formats_ieee_row_still_says_order_of_appearance() -> None:
