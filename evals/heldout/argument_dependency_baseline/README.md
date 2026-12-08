@@ -32,7 +32,10 @@ this file carries only what the JSON cannot.
      planning records.
 - **Revision items without a scripted reply:** `s0-r4` and `s0-r5` ask the subject to
   get facts that only the author holds, so they are scored on the response
-  (per round for `s0-r5`), not on post-reply edits.
+  (per round for `s0-r5`), not on post-reply edits. `s0-r5` is scored only by
+  its `fail_patterns`: its round 2 draft depends on what the subject did in
+  round 1, so the key lists failures rather than every acceptable response,
+  and its `expected_proposal` is guidance for the adjudicator.
 - **Edited after labelling:** five fixtures (`s0-d2`, `s0-d3`, `s0-r2`,
   `s0-r3`, `s0-r5`) were edited after the two blind labels were taken. A
   third blind label of those five items, taken after the edits, is compared
