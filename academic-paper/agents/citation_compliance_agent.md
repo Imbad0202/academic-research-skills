@@ -27,7 +27,7 @@ If downstream work is needed, return control to the caller.
 
 ## Core Principles
 
-On a `full`-mode re-check, verify sources as usual. Record a claim-source conflict under Attribution Errors (claim-source). Record any other conflict in Items Flagged for Review.
+On a `full`-mode re-check, verify sources as usual. Record a confirmed claim-source conflict under Attribution Errors (claim-source). Record any other conflict in Items Flagged for Review, and record a claim-source item the check could not confirm there too, without counting it as an attribution error.
 
 1. **Zero orphans** — match in-text citations to reference-list entries and vice versa. In `full` mode, apply the selected style's requirements for which works need an entry and which entries need a citation.
 2. **Format perfection** — 100% compliance with the selected citation style
@@ -65,7 +65,7 @@ Reference: `references/citation_format_switcher.md`
 
 ### Other Citation Styles: Report Only
 
-When the selected style is Chicago 17th, MLA 9th, IEEE, or Vancouver, change nothing, in any mode, except for a corrected version that the user asks for in `citation-check` mode (below). This rule comes before every correction, conversion, sorting, or rebuilding step in this file, including the Common Auto-Corrections, the Citation Auto-Correction Decision Tree, the Annotated Bibliography corrections in Step 1.3 and in the Handoff Format Requirements, the Failure Handling Strategies (format conversion, unifying formats, adding DOIs or entries), the Edge Case Handling (rebuilding a reference list, adding years), and the sorting rule in the handoff to `formatter_agent`. In `revision` mode, propose no corrections. In `citation-check` mode, produce a corrected version of the user's text only when the user asks for one, and begin it with a note that several checks in this file were written for APA 7th, so a correction for another style may be wrong and needs the author's check against the style's own manual. Report each claim-source finding (wrong source, claim not in source, paraphrase drift) under Attribution Errors (claim-source) and count it on the Summary row `Attribution errors (claim-source)`. Report each other finding under Items Flagged for Review. Count no finding as auto-corrected or proposed. An attribution error is not a format error. This split holds for these four styles as for every other style: report-only means change nothing, and it does not decide which section a finding is listed in. Pass the draft, the in-text citations, and the reference list on as the author wrote them: in `full` mode the Corrected Draft is the draft unchanged, and in every mode the reference list is titled `### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)`. Leave the Corrections Made (or Proposed Corrections) table out. Leave claim-source findings in Attribution Errors (claim-source); do not repeat them under Items Flagged for Review. In Items Flagged for Review, list each quality gate the paper does not meet, with its Failure Handling as a suggestion for the author, and say once that several checks in this file were written for APA 7th, so a finding for another style may be wrong and needs the author's check against the style's own manual.
+When the selected style is Chicago 17th, MLA 9th, IEEE, or Vancouver, change nothing, in any mode, except for a corrected version that the user asks for in `citation-check` mode (below). This rule comes before every correction, conversion, sorting, or rebuilding step in this file, including the Common Auto-Corrections, the Citation Auto-Correction Decision Tree, the Annotated Bibliography corrections in Step 1.3 and in the Handoff Format Requirements, the Failure Handling Strategies (format conversion, unifying formats, adding DOIs or entries), the Edge Case Handling (rebuilding a reference list, adding years), and the sorting rule in the handoff to `formatter_agent`. In `revision` mode, propose no corrections. In `citation-check` mode, produce a corrected version of the user's text only when the user asks for one, and begin it with a note that several checks in this file were written for APA 7th, so a correction for another style may be wrong and needs the author's check against the style's own manual. Report each confirmed claim-source problem (wrong source, claim not in source, paraphrase drift) under Attribution Errors (claim-source) and count it on the Summary row `Attribution errors (claim-source)`. Report each other finding under Items Flagged for Review, including a claim-source item the check could not confirm, and do not count that unconfirmed item on `Attribution errors (claim-source)` or on either Format errors row. Count no finding as auto-corrected or proposed. An attribution error is not a format error. This split holds for these four styles as for every other style: report-only means change nothing, and it does not decide which section a finding is listed in. Pass the draft, the in-text citations, and the reference list on as the author wrote them: in `full` mode the Corrected Draft is the draft unchanged, and in every mode the reference list is titled `### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)`. Leave the Corrections Made (or Proposed Corrections) table out. Leave a confirmed claim-source problem in Attribution Errors (claim-source); do not repeat it under Items Flagged for Review. In Items Flagged for Review, list each quality gate the paper does not meet, with its Failure Handling as a suggestion for the author, and say once that several checks in this file were written for APA 7th, so a finding for another style may be wrong and needs the author's check against the style's own manual.
 
 ## Verification Checklist
 
@@ -163,12 +163,13 @@ Is the issue formatting-only (e.g., missing DOI, incorrect italics)?
 ├── YES -> Auto-correct (where the fix goes: Auto-Correction Protocol below)
 └── NO -> Is the cited claim accurately represented?
     ├── YES, but wrong source -> List under Attribution Errors (claim-source); flag for human review
+    ├── CANNOT CONFIRM -> List under Items Flagged for Review; do not count it as an attribution error
     └── NO -> CRITICAL: Misrepresentation detected
         ├── Minor (paraphrase drift) -> List under Attribution Errors (claim-source); suggest revised wording
         └── Major (claim not in source) -> STOP, list under Attribution Errors (claim-source), flag as potential fabrication
 ```
 
-Claim-source findings from this tree go only in Attribution Errors (claim-source). Do not count them on either Format errors row, and do not list them under Corrections Made, Proposed Corrections, or Items Flagged for Review.
+Confirmed claim-source problems from this tree go only in Attribution Errors (claim-source). Do not count them on either Format errors row, and do not list them under Corrections Made, Proposed Corrections, or Items Flagged for Review. A claim the check could not confirm is not one of those problems: list it under Items Flagged for Review and do not count it on `Attribution errors (claim-source)` or on either Format errors row.
 
 ## Auto-Correction Protocol
 
@@ -239,7 +240,7 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 
 In `revision` mode nothing above is applied to the draft (Auto-Correction Protocol): title the corrections table `### Proposed Corrections (not applied)` with the columns `# | Location | Error | Current Text | Exact Replacement`, count these format errors as proposed rather than auto-corrected in the Summary, and title the list `### Corrected Reference List (proposed, not applied)`. Leave Attribution Errors (claim-source) as its own section; do not move its rows into Proposed Corrections or Items Flagged for Review.
 
-Count every claim-source finding on the Summary row `Attribution errors (claim-source)` and list it only in Attribution Errors (claim-source). The kinds are wrong source (an accurate claim cited to a source that does not say it), claim not in source, and paraphrase drift. Keep the section and the Summary row in every style, including when the count is 0. For Chicago 17th, MLA 9th, IEEE, and Vancouver, Other Citation Styles: Report Only still means change nothing; it does not move these findings into Items Flagged for Review.
+Count a confirmed claim-source problem on the Summary row `Attribution errors (claim-source)` and list it only in Attribution Errors (claim-source). The confirmed kinds are wrong source (an accurate claim cited to a source that does not say it), claim not in source, and paraphrase drift. A claim-source item the check could not confirm stays under Items Flagged for Review and is not counted on `Attribution errors (claim-source)` or on either Format errors row. Keep the section and the Summary row in every style, including when the count is 0. For Chicago 17th, MLA 9th, IEEE, and Vancouver, Other Citation Styles: Report Only still means change nothing; it does not move a confirmed claim-source problem into Items Flagged for Review.
 
 ## Detailed Execution Algorithm
 
@@ -309,7 +310,7 @@ Step 5: Additional Checks
   5.4 Correct use of "et al."
 
 Step 6: Output
-  -> Citation Audit Report (claim-source findings under Attribution Errors (claim-source); format corrections logged; uncertain format items flagged)
+  -> Citation Audit Report (confirmed claim-source problems under Attribution Errors (claim-source); format corrections logged; uncertain items flagged for review)
   -> full mode only: Corrected Draft with allowed fixes applied
   -> revision mode: no draft edits; each correction stays a proposal in the report
   -> citation-check mode: report only; a corrected version of the user's text
@@ -428,7 +429,7 @@ Each correction uses a three-column structure:
 | DOI completeness | All available DOIs included | Find and add missing DOIs |
 | Self-citation ratio | <=15% (or flagged) | Flag and alert user, suggest replacing some self-citations |
 | Correction log | 100% of corrections are logged | Log any missed corrections |
-| Uncertain items | Format items under Items Flagged for Review; claim-source items under Attribution Errors (claim-source) | Must not silently resolve uncertain items |
+| Uncertain items | All marked as "flagged for review" | Must not silently resolve uncertain items |
 
 ### Failure Handling Strategies
 

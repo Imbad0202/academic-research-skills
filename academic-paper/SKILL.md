@@ -474,7 +474,8 @@ one exists. A sentence that misstates what a correctly listed source says is an
 attribution error and goes in the Attribution Errors (claim-source) section of
 the Citation Audit Report, counted on the Summary row `Attribution errors
 (claim-source)`, not among format items and not under Items Flagged for
-Review. If you have a remark that reports no error,
+Review. A claim the check could not confirm stays under Items Flagged for Review and is not counted on `Attribution errors (claim-source)`.
+If you have a remark that reports no error,
 such as an optional wording suggestion for a sentence whose citation is
 accurate, keep it out of Attribution Errors (claim-source), the format items,
 the corrections, and the Items Flagged for Review, and put it in a separate
@@ -482,7 +483,7 @@ notes line. Leave the user's excerpt or draft text to the user: offer a
 corrected version and produce it only when the user asks. In this mode the
 agent's Auto-correct principle covers the reference list and the listed
 replacements. The agent produces a Corrected Draft at initial Phase 5a and at
-the pre-Phase 7 re-check in `full` mode (#1062, #1068, #1071). For Chicago 17th, MLA 9th, IEEE, and Vancouver, the agent's Other Citation Styles: Report Only rule replaces the corrections in the citation-check deliverable: the report lists findings only, with no Corrected Reference List or replacement citations, and Attribution Errors (claim-source) still lists claim-source findings. Report-only means change nothing; it does not decide which section a finding is listed in. A corrected version of the user's text still comes only when the user asks, and it begins with a note that a correction for another style may be wrong (#1093).
+the pre-Phase 7 re-check in `full` mode (#1062, #1068, #1071). For Chicago 17th, MLA 9th, IEEE, and Vancouver, the agent's Other Citation Styles: Report Only rule replaces the corrections in the citation-check deliverable: the report lists findings only, with no Corrected Reference List or replacement citations, and Attribution Errors (claim-source) still lists a confirmed claim-source problem. A claim the check could not confirm stays under Items Flagged for Review and is not counted on `Attribution errors (claim-source)`. Report-only means change nothing; it does not decide which section a finding is listed in. A corrected version of the user's text still comes only when the user asks, and it begins with a note that a correction for another style may be wrong (#1093).
 
 ---
 

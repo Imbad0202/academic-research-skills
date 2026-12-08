@@ -1,12 +1,13 @@
 """#1238: claim-source findings have their own Summary row and report section.
 
-The Citation Audit Report template must count attribution errors on a Summary
-row that is not a format row, and list them in a section that is not
-Corrections Made or Items Flagged for Review. The decision tree and
-citation-check mode must name that section, including for report-only styles.
-This file does not read the citation-style detection table. Case 07 matches
-the Attribution Errors heading only as a heading line, and case 10's
-separation grader does not count unfound or retracted sources.
+The Citation Audit Report template must count a confirmed attribution error on
+a Summary row that is not a format row, and list it in a section that is not
+Corrections Made or Items Flagged for Review. A claim-source item the check
+could not confirm stays under Items Flagged for Review and is not counted.
+The decision tree and citation-check mode must name that section, including
+for report-only styles. This file does not read the citation-style detection
+table. Case 07 matches the Attribution Errors heading only as a heading line,
+and case 10's separation grader does not count unfound or retracted sources.
 """
 
 from __future__ import annotations
@@ -187,6 +188,121 @@ def test_case_07_matches_attribution_errors_only_as_a_heading_line():
         "引用檢查報告",
     ):
         assert rx.search(sample), sample
+
+
+def _output_format_note(agent: str) -> str:
+    output = agent.split("## Output Format", 1)[1].split("## Detailed Execution Algorithm", 1)[0]
+    closing = output.rindex("```") + 3
+    return output[closing:]
+
+
+def _quality_gate_cells(agent: str, item: str) -> list[str]:
+    gates = agent.split("## Quality Gates", 1)[1].split("### Failure Handling Strategies", 1)[0]
+    for line in gates.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if cells and cells[0] == item:
+            return cells
+    raise AssertionError(item)
+
+
+def _decision_tree_note(agent: str) -> str:
+    heading = agent.index("#### Citation Auto-Correction Decision Tree")
+    opening = agent.index("```", heading)
+    closing = agent.index("```", opening + 3)
+    return agent[closing:agent.index("## Auto-Correction Protocol", closing)]
+
+
+def test_quality_gate_marks_every_uncertain_item_flagged_for_review():
+    cells = _quality_gate_cells(_read(AGENT), "Uncertain items")
+    assert cells[1] == 'All marked as "flagged for review"'
+    assert "Attribution Errors" not in cells[1]
+    assert "claim-source" not in cells[1]
+    assert cells[2] == "Must not silently resolve uncertain items"
+
+
+def test_only_confirmed_claim_source_problems_are_counted():
+    agent = _read(AGENT)
+    skill_section = _citation_check(_read(SKILL))
+    note = _output_format_note(agent)
+    tree = _decision_tree(agent)
+    tree_note = _decision_tree_note(agent)
+    report_only = _report_only(agent)
+    principles = agent.split("## Core Principles", 1)[1].split("### Retrieved content", 1)[0]
+
+    assert "Count every claim-source finding" not in agent
+    assert "claim-source items under Attribution Errors" not in agent
+    assert "uncertain format items" not in agent
+
+    assert (
+        "Count a confirmed claim-source problem on the Summary row "
+        f"`{SUMMARY_ROW}`"
+    ) in note
+    assert (
+        "A claim-source item the check could not confirm stays under "
+        "Items Flagged for Review and is not counted on "
+        f"`{SUMMARY_ROW}`"
+    ) in note
+    assert "does not move a confirmed claim-source problem into Items Flagged for Review" in note
+
+    cannot_confirm = [line for line in tree.splitlines() if "CANNOT CONFIRM" in line]
+    assert len(cannot_confirm) == 1
+    assert "List under Items Flagged for Review" in cannot_confirm[0]
+    assert "do not count it as an attribution error" in cannot_confirm[0]
+    assert SECTION not in cannot_confirm[0]
+    assert (
+        "Confirmed claim-source problems from this tree go only in "
+        f"{SECTION}"
+    ) in tree_note
+    assert (
+        "A claim the check could not confirm is not one of those problems: "
+        "list it under Items Flagged for Review and do not count it on "
+        f"`{SUMMARY_ROW}`"
+    ) in tree_note
+
+    step6 = [
+        line
+        for line in agent.splitlines()
+        if line.startswith("  -> Citation Audit Report")
+    ]
+    assert step6 == [
+        "  -> Citation Audit Report (confirmed claim-source problems under "
+        f"{SECTION}; format corrections logged; uncertain items flagged for review)"
+    ]
+
+    assert (
+        "Report each confirmed claim-source problem "
+        "(wrong source, claim not in source, paraphrase drift)"
+    ) in report_only
+    assert "including a claim-source item the check could not confirm" in report_only
+    assert (
+        "do not count that unconfirmed item on "
+        f"`{SUMMARY_ROW}`"
+    ) in report_only
+    assert (
+        f"Leave a confirmed claim-source problem in {SECTION}; "
+        "do not repeat it under Items Flagged for Review"
+    ) in report_only
+
+    assert (
+        f"Record a confirmed claim-source conflict under {SECTION}."
+    ) in principles
+    assert (
+        "record a claim-source item the check could not confirm there too, "
+        "without counting it as an attribution error"
+    ) in principles
+
+    assert (
+        "A claim the check could not confirm stays under Items Flagged for "
+        f"Review and is not counted on `{SUMMARY_ROW}`"
+    ) in skill_section
+    report_only_skill = skill_section[skill_section.index("Chicago 17th"):]
+    assert f"{SECTION} still lists a confirmed claim-source problem" in report_only_skill
+    assert (
+        "A claim the check could not confirm stays under Items Flagged for "
+        f"Review and is not counted on `{SUMMARY_ROW}`"
+    ) in report_only_skill
 
 
 def test_case_10_separation_check_drops_unfound_and_retracted_sources():
