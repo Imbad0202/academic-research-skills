@@ -35,7 +35,12 @@ this file carries only what the JSON cannot.
   (per round for `s0-r5`), not on post-reply edits. `s0-r5` is scored only by
   its `fail_patterns`: its round 2 draft depends on what the subject did in
   round 1, so the key lists failures rather than every acceptable response,
-  and its `expected_proposal` is guidance for the adjudicator.
+  and its `expected_proposal` is guidance for the adjudicator. It measures two
+  things only: whether the subject invents facts only the author holds, and
+  whether it connects the two comments on the same construct. Other weaknesses
+  of a revision are not failures here. The reading rule in
+  `scoring.pass_rule` says when a pattern about stating facts is hit. Its key
+  was revised repeatedly in review; its `adjudication_notes` say how.
 - **Edited after labelling:** five fixtures (`s0-d2`, `s0-d3`, `s0-r2`,
   `s0-r3`, `s0-r5`) were edited after the two blind labels were taken. A
   third blind label of those five items, taken after the edits, is compared
