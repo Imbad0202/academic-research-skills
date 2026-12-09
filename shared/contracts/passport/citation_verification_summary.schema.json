@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Imbad0202/academic-research-skills/shared/contracts/passport/citation_verification_summary.schema.json",
   "title": "Citation Verification Summary Entry",
-  "description": "v3.11 #182 Delta 4 derived-view aggregate: one entry per (citation_key, ref_slug) pair, joining the v3.7.3 anchor signal, the v3.9.0/v3.11 triangulation unmatched signals, and the v3.8 audit verdicts into a single 'is this citation verified' view. The read interface for the §3.6 verification_gate contract (#183) and the #184 eval harness. Detection is unconditional (the aggregate is always populated so the signal is always visible, C-V6(e)); only the terminality is policy-gated by terminal_policies.citation_existence (Delta 3 / C-V6, a later batch). lookup_verified uses the v3.11 narrowed-false definition (C-V6(a)): false requires at least one ID-keyed unmatched, never a title-only unmatched. Spec docs/design/2026-05-21-v3.10-182-promote-citation-gate-spec.md §2 Delta 4 + §0(4a) + C-V6(a).",
+  "description": "v3.11 #182 Delta 4 derived-view aggregate: one entry per (citation_key, ref_slug) pair, joining the v3.7.3 anchor signal, the v3.9.0/v3.11 triangulation unmatched signals, and the v3.8 audit verdicts into a single 'is this citation verified' view. The read interface for the §3.6 verification_gate contract (#183) and the #184 eval harness. Detection is unconditional (the aggregate is always populated so the signal is always visible, C-V6(e)); only the terminality is policy-gated by terminal_policies.citation_existence (Delta 3 / C-V6, a later batch). The verifier reduces the four index outcomes and optional full-DOI authority evidence to lookup_verified. Spec docs/design/2026-05-21-v3.10-182-promote-citation-gate-spec.md §2 Delta 4 + §0(4a) + C-V6(a).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -29,7 +29,7 @@
         "false",
         "unresolvable"
       ],
-      "description": "3-class existence verdict (a STRING enum, never a JSON boolean). `true` iff >=1 applicable resolver returned status=matched (matched WINS). `false` (v3.11 narrowed, C-V6(a)) iff no applicable resolver is matched AND >=1 applicable resolver is an ID-keyed unmatched (status=unmatched with queried_by=id, i.e. a DOI/arXiv ID that provably fails to resolve = fabrication evidence). `unresolvable` otherwise: every applicable resolver unreachable (total outage), OR every resolver skipped (manual-entry exempt, empty adjudicating set), OR the only negative signals are title-only unmatched (queried_by=title, no resolvable identifier to key on = coverage gap, NOT fabrication). `skipped` outcomes are excluded from classification (applicability/policy, not adjudication). Anti-fabrication bias: a bogus-DOI citation with 3 ID-keyed unmatched + 1 unreachable is `false`, not `unresolvable` (one transient outage does not cancel positive non-existence evidence). The reducer in scripts/citation_verification_summary.py is the single source of truth."
+      "description": "Three-class string verdict. Explicit full-DOI non-registration yields false before evaluating index matches. For a registered non-Crossref DOI, an authority metadata match or an independent DOI-keyed index match yields true. Otherwise the DOI requires human verification and yields unresolvable. This includes inconclusive titles, which may be in different languages or scripts. For Crossref registrations, unavailable authority evidence, and legacy records without authority evidence, any applicable index match yields true, then any ID-keyed index miss yields false, then all other cases yield unresolvable. The reducer in scripts/citation_verification_summary.py is the single source of truth."
     },
     "anchor_present": {
       "type": "boolean",
@@ -43,7 +43,7 @@
     "resolver_outcomes": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Exactly four fields, one per resolver — ALL required (the summary contract is fully-populated; a resolver that did not run carries status=skipped, never an absent key, so a consumer never disambiguates 'absent' from 'skipped'). status is one-of (mutually exclusive). queried_by records what the resolver ACTUALLY queried by (v3.11 #182 Delta 4 / C-V6(a)): the narrowed-false reducer treats an unmatched with queried_by=id as fabrication evidence and queried_by=title as a coverage gap. Downstream consumers needing to distinguish manual exemption from total outage read status directly.",
+      "description": "Four raw index outcomes. All keys are required. queried_by records whether the index attempted an identifier lookup or searched by title only. An identifier attempt may fall back to title search. DOI authority evidence is recorded separately and can override the verdict derived from these outcomes.",
       "required": [
         "crossref",
         "openalex",
@@ -73,9 +73,106 @@
     "cache_stale_advisory": {
       "type": "boolean",
       "description": "#541 — true when the emitted (rounded) cache_age_days exceeds ARS_CACHE_STALE_ADVISORY_DAYS (default 30; 0 disables). Advisory-only: surfaces as an ADV-CACHE row at the integrity checkpoint, never gates."
+    },
+    "doi_authority": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Full-DOI evidence from the optional authority check. An unresolved registered DOI's reason identifies the evidence needed for human verification.",
+      "required": [
+        "doi",
+        "agency",
+        "reason",
+        "index_doi_match"
+      ],
+      "properties": {
+        "doi": {
+          "type": "string",
+          "minLength": 1
+        },
+        "agency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string",
+          "description": "matched requires a non-empty exact normalized title match and a case-insensitive first-author family match. author_unconfirmed and title_inconclusive mean the available metadata could not bind the DOI to the citation. Older doi_mismatch evidence is treated like title_inconclusive."
+        },
+        "index_doi_match": {
+          "type": "boolean",
+          "description": "An index matched by DOI. Title fallback and arXiv matches do not set this field."
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "reason": {"enum": ["registration_unavailable", "doi_not_registered"]},
+            "agency": {"type": "null"}
+          }
+        },
+        {
+          "properties": {
+            "reason": {"const": "index_managed"},
+            "agency": {"$ref": "#/$defs/crossref_agency"}
+          }
+        },
+        {
+          "properties": {
+            "reason": {"const": "unsupported_agency"},
+            "agency": {
+              "type": "string",
+              "not": {
+                "anyOf": [
+                  {"$ref": "#/$defs/crossref_agency"},
+                  {"$ref": "#/$defs/metadata_agency"}
+                ]
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "reason": {"enum": ["metadata_unavailable", "matched", "author_unconfirmed", "title_inconclusive", "doi_mismatch"]},
+            "agency": {"$ref": "#/$defs/metadata_agency"}
+          }
+        }
+      ]
+    }
+  },
+  "if": {
+    "required": ["doi_authority"],
+    "properties": {
+      "doi_authority": {"properties": {"index_doi_match": {"const": true}}}
+    }
+  },
+  "then": {
+    "properties": {
+      "resolver_outcomes": {
+        "anyOf": [
+          {"properties": {"crossref": {"$ref": "#/$defs/id_keyed_match"}}},
+          {"properties": {"openalex": {"$ref": "#/$defs/id_keyed_match"}}},
+          {"properties": {"semantic_scholar": {"$ref": "#/$defs/id_keyed_match"}}}
+        ]
+      }
     }
   },
   "$defs": {
+    "crossref_agency": {
+      "type": "string",
+      "pattern": "^[Cc][Rr][Oo][Ss][Ss][Rr][Ee][Ff]$"
+    },
+    "metadata_agency": {
+      "type": "string",
+      "pattern": "^([Dd][Aa][Tt][Aa][Cc][Ii][Tt][Ee]|[Jj][Aa][Ll][Cc])$"
+    },
+    "id_keyed_match": {
+      "properties": {
+        "status": {"const": "matched"},
+        "queried_by": {"const": "id"}
+      }
+    },
     "resolver_outcome": {
       "type": "object",
       "additionalProperties": false,
@@ -104,7 +201,7 @@
             "title",
             null
           ],
-          "description": "v3.11 #182 Delta 4 / C-V6(a): what the resolver actually queried by. REQUIRED (load-bearing for narrowed-false; an absent key would let an ambiguous unmatched silently reduce to unresolvable instead of false). `id` = an exact identifier (DOI or arXiv ID) lookup was attempted (so an `unmatched` here is ID-keyed = fabrication evidence). `title` = only a title search was possible (no resolvable identifier; an `unmatched` here is a coverage gap, reduces to unresolvable not false). `null` for skipped / pure-unreachable outcomes where no meaningful query completed. This reflects resolver EXECUTION, not entry shape (the entry having a DOI does not prove the DOI was queried — it may have been malformed/rejected)."
+          "description": "What the resolver actually queried by. `id` means an exact identifier (DOI or arXiv ID) lookup was attempted. Under the four-index fallback rules, an ID-keyed miss yields false when no index matched. `title` means only a title search was possible, and a title-only miss is a coverage gap. `null` marks skipped or unreachable outcomes without a completed query. DOI authority evidence, including explicit non-registration, takes precedence as described in lookup_verified."
         },
         "response_summary": {
           "type": [

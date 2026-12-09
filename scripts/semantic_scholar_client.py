@@ -146,18 +146,26 @@ class SemanticScholarClient:
         - HTTP 5xx
         - Network error (URLError)
         """
+        result, _ = self.lookup_with_match_source(entry)
+        return result
+
+    def lookup_with_match_source(
+        self, entry: Mapping[str, Any]
+    ) -> tuple[Mapping[str, Any], str | None]:
+        """Return the lookup result and the channel that produced a match."""
         doi = entry.get("doi")
         title = entry.get("title") or ""
         if doi:
             doi_result = self._lookup_by_doi(doi, title)
             if doi_result["matched"]:
-                return doi_result
+                return doi_result, "doi"
             # DOI miss or DOI_MISMATCH: fall through to title search
             # per protocol §Vector 2 "neither DOI nor title" rule.
         # Whitespace-only text is blank and must not start a title search (#1163).
         if _normalize_title(title):
-            return self._lookup_by_title(title, entry.get("year"))
-        return {"matched": False, "paperId": None}
+            result = self._lookup_by_title(title, entry.get("year"))
+            return result, "title" if result["matched"] else None
+        return {"matched": False, "paperId": None}, None
 
     def _request(self, path: str) -> dict[str, Any]:
         # Latch short-circuit (#115 R5-3): if a prior URLError marked
