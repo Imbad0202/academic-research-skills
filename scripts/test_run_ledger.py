@@ -781,6 +781,16 @@ class AppendValidationTest(_LedgerCase):
         self.assertEqual(self.ledger.read_bytes(), before)
         self.assertEqual(list(self.root.glob("*.tmp")) + list(self.root.glob(".*.tmp")), [])
 
+    def test_next_line_in_user_words_round_trips(self) -> None:  # #1229
+        words = "line1\x85line2 中文"
+        self.append(kind="initial_instructions", user_words=words)
+        self.append(kind="progress", counters={"pages": 1})  # refused if the chain broke
+        entries = self.load_raw()["entries"]
+        self.assertEqual(entries[0]["user_words"], words)
+        self.assertIsNone(run_ledger.first_untrusted_seq(entries))
+        # Only U+0085 forces escaping; other non-ASCII text stays readable.
+        self.assertIn("中文", self.ledger.read_text(encoding="utf-8"))
+
     def test_concurrent_appends_keep_one_chain(self) -> None:
         errors: list[BaseException] = []
 
