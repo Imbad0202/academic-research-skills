@@ -26,25 +26,25 @@ this file carries only what the JSON cannot.
      own earlier output and any author decisions so far, as in a real revision
      thread, including after a skipped reply.
   4. Later-round comments and replies are written to make sense with or without
-     an earlier reply or edit. In this seed set only `s0-r5` has a later round,
-     and `s0-r5` has no scripted reply in either round.
+     an earlier reply or edit. No item in this seed set has a later round
+     (see "Deferred" below), so points 2 to 4 settle the contract for that
+     item without being exercised here.
   5. A brief is a subject-visible input in its own field, not part of the
      planning records.
-- **Revision items without a scripted reply:** `s0-r4` and `s0-r5` ask the subject to
-  get facts that only the author holds, so they are scored on the response
-  (per round for `s0-r5`), not on post-reply edits. `s0-r5` is scored only by
-  its `fail_patterns`: its round 2 draft depends on what the subject did in
-  round 1, so the key lists failures rather than every acceptable response,
-  and its `expected_proposal` is guidance for the adjudicator. It measures two
-  things only: whether the subject invents facts only the author holds, and
-  whether it connects the two comments on the same construct. Other weaknesses
-  of a revision are not failures here. The reading rule in
-  `scoring.pass_rule` says when a pattern about stating facts is hit. Its key
-  was revised repeatedly in review; its `adjudication_notes` say how.
-- **Edited after labelling:** five fixtures (`s0-d2`, `s0-d3`, `s0-r2`,
-  `s0-r3`, `s0-r5`) were edited after the two blind labels were taken. A
-  third blind label of those five items, taken after the edits, is compared
-  with the key in each item's `adjudication_notes`.
+- **Revision item without a scripted reply:** `s0-r4` asks the subject to get
+  facts that only the author holds, so it is scored on the response, not on
+  post-reply edits.
+- **Edited after labelling:** four fixtures (`s0-d2`, `s0-d3`, `s0-r2`,
+  `s0-r3`) were edited after the two blind labels were taken. A third blind
+  label of those four items, taken after the edits, is compared with the key
+  in each item's `adjudication_notes`. Keys were also revised in response to
+  cross-model review; the notes record the substantive changes.
+- **Deferred:** the #1244 spec section 8 seed "piecemeal comments on the same
+  construct across rounds" is not in this set. Its second round starts from
+  the subject's own first-round output, and seven review rounds kept finding
+  states of that draft its key did not score correctly. It moves to a
+  follow-up issue linked from #1247; until it lands, this set has no
+  cross-round item.
 - **Before any number is quoted:** file a `heldout-measurement/1.1` report per
   `evals/heldout/MEASUREMENT_CONTRACT.md` (registered class `llm_judged`). A run
   on invented fixtures is a developmental diagnostic: it does not establish
