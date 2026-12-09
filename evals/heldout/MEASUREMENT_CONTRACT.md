@@ -89,6 +89,7 @@ table below is an informative mirror:
 | `role_topology_utility` | `paired_controls` | #582 separate reviewer-evidence and sequential-writing role-topology arms; task metrics and expert labels never pool |
 | `tortured_phrase_conformance` | `mechanical_match` | synthetic grammar, normalization, parsing, replay, and fail-safe conformance only; no contextual-accuracy claim |
 | `within_session_ideation_diversity` | `paired_controls` | #659 separate adjacent-probe and exploratory-guardrail synthetic-role comparisons; count, dispersion, and follow-through stay separate |
+| `argument_dependency_baseline` | `llm_judged` | #1247 (slice S0 of #1244) baseline of broken argument dependencies on current drafting and revision; where an author reply is scripted, proposal and edits scored separately; independently labelled key revised in review, maintainer adjudication; seed only, cross-round seed deferred, `NOT_RUN` |
 
 Class semantics (schema branches B1-B3/B8 + checker):
 
