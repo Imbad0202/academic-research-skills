@@ -473,6 +473,10 @@ id = "570-revision-token-conservation"
 path = "scripts/test_check_revision_token_conservation.py"
 
 [[pytest]]
+id = "1244-located-tokens"
+path = "scripts/test_located_tokens.py"
+
+[[pytest]]
 id = "574-seeded-defect-fixtures"
 path = "scripts/test_check_seeded_defect_fixtures.py"
 
