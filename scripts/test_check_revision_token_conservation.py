@@ -72,23 +72,17 @@ class NumberExtractionTests(unittest.TestCase):
         )
 
     def test_sign_after_comparison_sign_is_kept(self):
-        # `z<-0.45` flipping to `z<0.45` is a real change, not conserved.
-        for sign in "<≤≥≈≠":
+        # `z≤-0.45` flipping to `z≤0.45` is a real change, not conserved.
+        for sign in "≤≥≈≠":
             self.assertEqual(dict(extract_numbers(f"z{sign}-0.45")), {"-0.45": 1}, sign)
             self.assertEqual(dict(extract_numbers(f"z{sign}0.45")), {"0.45": 1}, sign)
 
-    def test_r_assignment_in_code_keeps_its_value(self):
-        # In code, R reads `z<-0.45` as z = 0.45, so `z <- -0.45` is a change.
-        for wrap in ("`{}`", "```r\n{}\n```", "~~~r\n{}\n~~~~"):
-            self.assertEqual(dict(extract_numbers(wrap.format("z<-0.45"))), {"0.45": 1}, wrap)
-            self.assertEqual(dict(extract_numbers(wrap.format("z <- -0.45"))), {"-0.45": 1}, wrap)
-
-    def test_greater_than_and_dollar_keep_the_old_reading(self):
-        # After `>` or `$` a dash can be a range separator (`</em>-2`, `$-3$-2`).
-        self.assertEqual(dict(extract_numbers("CI: <em>-3</em>-2")), {"3": 1, "2": 1})
-        self.assertEqual(dict(extract_numbers("CI: <em>-3</em> to -2")), {"3": 1, "-2": 1})
-        self.assertEqual(dict(extract_numbers("CI: $-3$-2")), {"3": 1, "2": 1})
-        self.assertEqual(dict(extract_numbers("p>-1")), {"1": 1})
+    def test_ascii_comparison_keeps_the_old_reading(self):
+        # Known limit: after `<` or `>` the dash is not read as a sign, because
+        # `<-` is assignment in R code and `>` also ends an HTML tag.
+        for text in ("z<-0.45", "`z<-0.45`", "```r\nz<-0.45\n```", "p>-1", "<em>-3</em>-2"):
+            self.assertNotIn("-0.45", extract_numbers(text), text)
+            self.assertFalse(any(k.startswith("-") for k in extract_numbers(text)), text)
 
     def test_sign_right_after_equals_or_comma_is_kept(self):
         self.assertEqual(dict(extract_numbers("β=-0.45")), {"-0.45": 1})

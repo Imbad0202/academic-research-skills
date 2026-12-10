@@ -6,7 +6,7 @@ planned argument-map extraction (#1244) and the revision token audit read
 text with one grammar.
 
 ``extract_numbers`` and ``extract_citation_tokens`` returned the same counts as
-before the move (#1244); since then a minus sign after a comparison sign counts
+before the move (#1244); since then a minus sign after `≤`, `≥`, `≈` or `≠` counts
 with the number (``_numbers``). ``located_numbers`` and ``located_citations`` return each
 match with its character offset. Offsets count characters of the folded text
 (NFKC plus dash folding, see ``normalize_text``); comments are blanked with
@@ -33,10 +33,10 @@ ANCHOR_MARKER_RE = re.compile(r"<!--(anchor:[^>]+?)-->")
 # Sign attaches only when preceded by start/whitespace/([/=/:/,/; — never
 # between digits, so `0.58-0.92` stays two unsigned range endpoints while
 # `β = -0.45`, `CI [-0.45, ...]`, and a comma-led `-1.3` keep their sign.
-# A sign right after `<`, `≤`, `≥`, `≈` or `≠` (`z<-0.45`) is attached
-# afterwards by `_numbers` (see there). `>` and `$` are left out: `>` also ends
-# an HTML tag and `$` also ends inline math, and after either a dash can be a
-# range separator, so a number after them keeps the reading it had before.
+# A sign right after `≤`, `≥`, `≈` or `≠` (`z≤-0.45`) is attached afterwards
+# by `_numbers` (see there). ASCII `<` and `>` are left out (known limit):
+# `z<-0.45` still reads as `0.45`, because `<-` is assignment in R code, `>`
+# also ends an HTML tag, and telling code and tags from prose is not reliable.
 # Letter-adjacent embedded digits (H2, Model-A7, T0, v2.7.10a) are identifier
 # fragments — entity-layer tokens for `--protected-terms`, not prose numbers —
 # so the unsigned branch excludes them with an explicit [A-Za-z] guard (NOT
@@ -90,31 +90,18 @@ def _prose(normalized: str) -> str:
     return COMMENT_RE.sub(" ", normalized)
 
 
-_SIGN_AFTER = "<≤≥≈≠"
-# Fenced code (``` or ~~~, closed by a fence of the same character at least as
-# long) and inline code spans.
-_CODE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[`~]*[ \t]*$|`[^`\n]+`", re.M | re.S)
+_SIGN_AFTER = "≤≥≈≠"
 
 
 def _numbers(prose: str):
     """(token, offset) for every number. A minus sign right after one of
-    ``_SIGN_AFTER`` belongs to the number, so `z<-0.45` changing to `z<0.45` is a
-    change. One exception keeps the sign off: `<-` inside code, where R reads it
-    as assignment (`z<-0.45` sets z to 0.45), so code keeps the old reading."""
-    code = None
+    ``_SIGN_AFTER`` belongs to the number, so `z≤-0.45` changing to `z≤0.45` is a
+    change. These signs have no other meaning in code or markup."""
     for m in NUMBER_RE.finditer(prose):
         token, start = m.group(0), m.start()
         if (not token.startswith("-") and start >= 2 and prose[start - 1] == "-"
                 and prose[start - 2] in _SIGN_AFTER):
-            sign = prose[start - 2]
-            if sign == "<":
-                if code is None:
-                    code = [c.span() for c in _CODE_RE.finditer(prose)]
-                keep = not any(lo <= start - 2 < hi for lo, hi in code)
-            else:
-                keep = True
-            if keep:
-                token, start = "-" + token, start - 1
+            token, start = "-" + token, start - 1
         yield token, start
 
 
