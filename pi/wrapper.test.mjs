@@ -150,22 +150,21 @@ test("/skill:sr-screener carries the path exception and the blinding rule", () =
   const systemPrompt = runBeforeAgentStart(harness);
 
   assert.equal(systemPrompt.includes(compatibilityMarker), true);
+  // Each sr-screener rule is matched as its whole bullet, so a changed path base,
+  // context, mode, or a negated clause cannot keep the assertion true.
   // Its scripts, references, agents, examples and templates live inside the skill
   // directory, not under the repository root, so the compatibility note must say so.
-  assert.equal(systemPrompt.includes(`${repoRoot}/sr-screener/`), true);
-  assert.equal(systemPrompt.includes("`templates/`"), true);
+  assert.equal(
+    systemPrompt.includes(
+      `- \`sr-screener\` is the exception: its \`scripts/\`, \`references/\`, \`agents/\`, \`examples/\` and \`templates/\` live inside \`${repoRoot}/sr-screener/\`, so resolve those relative to the skill directory, not \`${repoRoot}\`.\n`,
+    ),
+    true,
+  );
   // Two reviewers must not share one context: the general sequential-role fallback
   // would let Reviewer B see Reviewer A's decisions.
   assert.equal(
-    systemPrompt.includes("never run Reviewer A and Reviewer B one after the other"),
-    true,
-  );
-  assert.equal(systemPrompt.includes("single-reviewer triage"), true);
-  // The whole instruction as one string, so a changed mode or a negated
-  // "have a person act" cannot keep the assertion true.
-  assert.equal(
     systemPrompt.includes(
-      'Without isolated subagents, use `quick` mode as `sr-screener/references/orchestration.md` §2 "Single session" describes, label the result single-reviewer triage, and have a person act as the second reviewer.',
+      '- For `sr-screener`, never run Reviewer A and Reviewer B one after the other in the same context: the second reviewer would see the first reviewer\'s decisions and the screening would stop being blinded. Without isolated subagents, use `quick` mode as `sr-screener/references/orchestration.md` §2 "Single session" describes, label the result single-reviewer triage, and have a person act as the second reviewer. This overrides the sequential-role fallback below for this skill.\n',
     ),
     true,
   );
