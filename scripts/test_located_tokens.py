@@ -74,6 +74,11 @@ def test_located_numbers_keep_the_sign_after_a_comparison_sign(text):
         assert lt.normalize_text(text)[t.offset:t.offset + len(t.token)] == t.token
 
 
+def test_located_signed_numbers_by_value():
+    """#1244. Rejects: the sign rule stopping after the first signed number. Does not show: other signs."""
+    assert [tuple(t) for t in lt.located_numbers("z≤-0.45 and y≥−2")] == [("-0.45", 2), ("-2", 14)]
+
+
 def test_anchor_before_ref_keeps_the_old_category_order():
     """#570. Rejects: citation keys ordered by position instead of by category (refs, anchors, brackets, author-year). Values frozen from the old code. Does not show: other inputs."""
     assert list(lt.extract_numbers(ANCHOR_FIRST).items()) == [("3", 1), ("2020", 1), ("5", 1)]

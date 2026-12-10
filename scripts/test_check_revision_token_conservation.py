@@ -108,7 +108,9 @@ class NumberExtractionTests(unittest.TestCase):
                 ("z≤-0.45 and 3", "z≤0.45 and 4", {"removed": {"3": 1}, "added": {"4": 1}}),
                 ("β = -0.45", "β = 0.45", {"removed": {"-0.45": 1}, "added": {"0.45": 1}}),
                 ("n=12", "n=13", {"removed": {"12": 1}, "added": {"13": 1}}),
-                ("x≤-1, y=1", "x≤1, y=-1", {"removed": {"1": 1}, "added": {"-1": 1}})):
+                ("x≤-1, y=1", "x≤1, y=-1", {"removed": {"1": 1}, "added": {"-1": 1}}),
+                # Same keys before and after, different counts: still the #570 reading's change.
+                ("x≤-1, y=1, z=-1", "x≤1, y=-1, z=-1", {"removed": {"1": 1}, "added": {"-1": 1}})):
             self.assertEqual(audit_pair(a, b)["numbers_delta"], want, (a, b))
         # The order of the keys, which the JSON output keeps, is the #570 order.
         delta = audit_pair("n=3, k=1", "n=4, k=2")["numbers_delta"]

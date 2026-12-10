@@ -139,8 +139,9 @@ def located_citations(text: str) -> list[LocatedToken]:
 # counters, moved unchanged. The audit reports the ``numbers_delta`` of
 # ``extract_numbers`` unchanged whenever it is not empty; only when it is empty
 # does ``extract_numbers_signed`` decide, so a sign change after ``_SIGN_AFTER``
-# now makes a pair not conserved that #570 reported as conserved. The located
-# functions above find the tokens ``extract_numbers_signed`` counts; a test pins that.
+# now makes a pair not conserved that #570 reported as conserved. Tests pin
+# that ``located_numbers`` finds the tokens ``extract_numbers_signed`` counts and
+# ``located_citations`` the tokens ``extract_citation_tokens`` counts.
 
 
 def extract_numbers(text: str) -> Counter:
