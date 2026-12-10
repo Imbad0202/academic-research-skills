@@ -161,12 +161,12 @@ test("/skill:sr-screener carries the path exception and the blinding rule", () =
     true,
   );
   assert.equal(systemPrompt.includes("single-reviewer triage"), true);
+  // The whole instruction as one string, so a changed mode or a negated
+  // "have a person act" cannot keep the assertion true.
   assert.equal(
-    systemPrompt.includes("Without isolated subagents, use `quick` mode"),
-    true,
-  );
-  assert.equal(
-    systemPrompt.includes("have a person act as the second reviewer"),
+    systemPrompt.includes(
+      'Without isolated subagents, use `quick` mode as `sr-screener/references/orchestration.md` §2 "Single session" describes, label the result single-reviewer triage, and have a person act as the second reviewer.',
+    ),
     true,
   );
 });
