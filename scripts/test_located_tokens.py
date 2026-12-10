@@ -61,8 +61,15 @@ def test_mixed_markers_keep_the_old_order_and_audit_output():
 @pytest.mark.parametrize("text", SAMPLES + [MIXED, ANCHOR_FIRST])
 def test_located_matches_equal_the_counts_used_before(text):
     """#1244. Rejects: the shared grammar counting differently from the token audit it replaced. Does not show: correctness of the grammar itself."""
-    assert Counter(t.token for t in lt.located_numbers(text)) == lt.extract_numbers(text)
+    assert Counter(t.token for t in lt.located_numbers(text)) == lt.extract_numbers_signed(text)
     assert Counter(t.token for t in lt.located_citations(text)) == lt.extract_citation_tokens(text)
+
+
+@pytest.mark.parametrize("text", ["z≤-0.45 and y≥−2", "p≈-1, q≠–3"])
+def test_located_numbers_keep_the_sign_after_a_comparison_sign(text):
+    """#1244. Rejects: the located numbers losing the sign the signed count keeps. Does not show: the audit."""
+    assert Counter(t.token for t in lt.located_numbers(text)) == lt.extract_numbers_signed(text)
+    assert all(t.token.startswith("-") for t in lt.located_numbers(text))
 
 
 def test_anchor_before_ref_keeps_the_old_category_order():

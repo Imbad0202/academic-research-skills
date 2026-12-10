@@ -5,9 +5,10 @@ The number and citation patterns used by
 planned argument-map extraction (#1244) and the revision token audit read
 text with one grammar.
 
-``extract_numbers`` and ``extract_citation_tokens`` returned the same counts as
-before the move (#1244); since then a minus sign after `≤`, `≥`, `≈` or `≠` counts
-with the number (``_numbers``). ``located_numbers`` and ``located_citations`` return each
+``extract_numbers`` and ``extract_citation_tokens`` return the same counts as
+before the move. ``extract_numbers_signed`` also counts a minus sign right after
+`≤`, `≥`, `≈` or `≠` with its number (``_numbers``); the revision audit uses it only
+when ``extract_numbers`` sees no change. ``located_numbers`` and ``located_citations`` return each
 match with its character offset. Offsets count characters of the folded text
 (NFKC plus dash folding, see ``normalize_text``); comments are blanked with
 spaces of the same length, so a prose offset is never shifted by a marker.
@@ -134,13 +135,18 @@ def located_citations(text: str) -> list[LocatedToken]:
     return found
 
 
-# The two counters below are the #570 audit's functions. They were moved
-# unchanged (the order of keys in each delta stays the same); numbers now go
-# through ``_numbers``. The located functions above find the same tokens; a
-# test pins that.
+# The two counters below are the #570 audit's functions, moved unchanged so its
+# output (including the order of keys in each delta) stays byte for byte the
+# same. The located functions above find the same tokens, with the sign rule of
+# ``_numbers``; a test pins that.
 
 
 def extract_numbers(text: str) -> Counter:
+    return Counter(m.group(0) for m in NUMBER_RE.finditer(_prose(normalize_text(text))))
+
+
+def extract_numbers_signed(text: str) -> Counter:
+    """Like ``extract_numbers``, with a minus sign after ``_SIGN_AFTER`` kept on its number."""
     return Counter(token for token, _ in _numbers(_prose(normalize_text(text))))
 
 

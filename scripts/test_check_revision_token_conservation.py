@@ -30,9 +30,11 @@ from scripts.check_revision_token_conservation import (
     audit_patch,
     extract_citation_tokens,
     extract_numbers,
+    extract_numbers_signed,
     main,
     protected_term_counts,
 )
+from collections import Counter
 
 
 class NumberExtractionTests(unittest.TestCase):
@@ -72,17 +74,45 @@ class NumberExtractionTests(unittest.TestCase):
         )
 
     def test_sign_after_comparison_sign_is_kept(self):
-        # `z≤-0.45` flipping to `z≤0.45` is a real change, not conserved.
+        # `z≤-0.45` flipping to `z≤0.45` is a real change, not conserved. The
+        # hyphen, the Unicode minus and an en dash all fold to the same sign.
         for sign in "≤≥≈≠":
-            self.assertEqual(dict(extract_numbers(f"z{sign}-0.45")), {"-0.45": 1}, sign)
-            self.assertEqual(dict(extract_numbers(f"z{sign}0.45")), {"0.45": 1}, sign)
+            for minus in ("-", "\u2212", "\u2013"):
+                text = f"z{sign}{minus}0.45"
+                self.assertEqual(dict(extract_numbers_signed(text)), {"-0.45": 1}, text)
+                self.assertEqual(dict(extract_numbers(text)), {"0.45": 1}, text)  # the #570 reading
+                self.assertFalse(audit_pair(text, f"z{sign}0.45")["conserved"], text)
+                self.assertTrue(audit_pair(text, text)["conserved"], text)
+
+    def test_two_readings_together_miss_no_change_either_sees(self):
+        # Swapping which value is negative cancels out in the signed reading
+        # ({-1: 1, 1: 1} both times); the #570 reading still sees it.
+        delta = audit_pair("x≤-1, y=1", "x≤1, y=-1")["numbers_delta"]
+        self.assertEqual(delta, {"removed": {"1": 1}, "added": {"-1": 1}})
+        # An em dash after the sign folds to a hyphen: `≤—2` and `≤— -2` both read
+        # as -2 when signed, and differ in the #570 reading.
+        self.assertFalse(audit_pair("z≤\u20142", "z≤\u2014 -2")["conserved"])
+
+    def test_first_reading_is_reported_unchanged_when_it_sees_a_change(self):
+        # Whenever the #570 reading sees a change, the audit reports exactly what
+        # it reported before the second reading existed.
+        from scripts._located_tokens import NUMBER_RE, _prose, normalize_text
+        def old(text):
+            return Counter(m.group(0) for m in NUMBER_RE.finditer(_prose(normalize_text(text))))
+        for a, b in (("z≤-0.45 and 3", "z≤0.45 and 4"), ("β = -0.45", "β = 0.45"), ("n=12", "n=13"),
+                     ("x≤-1, y=1", "x≤1, y=-1")):
+            want = {"removed": dict(old(a) - old(b)), "added": dict(old(b) - old(a))}
+            self.assertEqual(audit_pair(a, b)["numbers_delta"], want, (a, b))
 
     def test_ascii_comparison_keeps_the_old_reading(self):
         # Known limit: after `<` or `>` the dash is not read as a sign, because
         # `<-` is assignment in R code and `>` also ends an HTML tag.
-        for text in ("z<-0.45", "`z<-0.45`", "```r\nz<-0.45\n```", "p>-1", "<em>-3</em>-2"):
-            self.assertNotIn("-0.45", extract_numbers(text), text)
-            self.assertFalse(any(k.startswith("-") for k in extract_numbers(text)), text)
+        cases = {"z<-0.45": {"0.45": 1}, "`z<-0.45`": {"0.45": 1}, "```r\nz<-0.45\n```": {"0.45": 1},
+                 "p>-1": {"1": 1}, "<em>-3</em>-2": {"3": 1, "2": 1}}
+        for text, counts in cases.items():
+            self.assertEqual(dict(extract_numbers(text)), counts, text)
+            self.assertEqual(dict(extract_numbers_signed(text)), counts, text)
+        self.assertTrue(audit_pair("z<-0.45", "z<0.45")["conserved"])  # the limit, pinned
 
     def test_sign_right_after_equals_or_comma_is_kept(self):
         self.assertEqual(dict(extract_numbers("β=-0.45")), {"-0.45": 1})
