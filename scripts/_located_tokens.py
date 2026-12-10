@@ -26,7 +26,7 @@ COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 # the SLUG alone — status/suffix tokens are derived metadata, not writer
 # content — so bare↔resolved churn is not a spurious delta and a DROPPED
 # resolved marker still surfaces (matching only the bare shape would let it
-# vanish under COMMENT_RE, the exact miss this checker exists to prevent).
+# vanish under COMMENT_RE, the exact miss the revision audit exists to prevent).
 REF_MARKER_RE = re.compile(r"<!--ref:([A-Za-z][A-Za-z0-9_:-]*)(?:\s[^>]*)?-->")
 ANCHOR_MARKER_RE = re.compile(r"<!--(anchor:[^>]+?)-->")
 # Sign attaches only when preceded by start/whitespace/([/=/:/,/; — never
@@ -57,7 +57,7 @@ SQUARE_CITATION_RE = re.compile(r"\[\d[\d,;\s-]*\]")
 # joined by `&` / `and` / `et al.`; the year alone is the parenthetical form.
 # A long capital run with no year after it (`"A" * 40`) used to backtrack
 # exponentially (#1088). Two guards stop that. On a scan from the start of
-# the text, which is how this checker calls it, they change no match:
+# the text, which is how the revision audit calls it, they change no match:
 # - each author word ends where the word ends (`(?![\w'’-])`), so the regex
 #   cannot split one capitalized word into several shorter words;
 # - the phrase does not start right after a capital letter (`(?<![A-Z])`).
