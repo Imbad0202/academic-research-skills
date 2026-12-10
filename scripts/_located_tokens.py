@@ -29,9 +29,11 @@ COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 # vanish under COMMENT_RE, the exact miss the revision audit exists to prevent).
 REF_MARKER_RE = re.compile(r"<!--ref:([A-Za-z][A-Za-z0-9_:-]*)(?:\s[^>]*)?-->")
 ANCHOR_MARKER_RE = re.compile(r"<!--(anchor:[^>]+?)-->")
-# Sign attaches only when preceded by start/whitespace/([/=/:/,/; — never
-# between digits, so `0.58-0.92` stays two unsigned range endpoints while
-# `β = -0.45`, `CI [-0.45, ...]`, and a comma-led `-1.3` keep their sign.
+# Sign attaches only when preceded by start/whitespace/([/=/:/,/; or a
+# comparison sign (< > ≤ ≥ ≈) — never between digits, so `0.58-0.92` stays two
+# unsigned range endpoints while `β = -0.45`, `CI [-0.45, ...]`, a comma-led
+# `-1.3`, and `z<-0.45` keep their sign. Without the comparison signs,
+# `z<-0.45` read as `0.45`, so a sign flip to `z<0.45` showed no change.
 # Letter-adjacent embedded digits (H2, Model-A7, T0, v2.7.10a) are identifier
 # fragments — entity-layer tokens for `--protected-terms`, not prose numbers —
 # so the unsigned branch excludes them with an explicit [A-Za-z] guard (NOT
@@ -41,7 +43,7 @@ ANCHOR_MARKER_RE = re.compile(r"<!--(anchor:[^>]+?)-->")
 _MANTISSA = r"(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)"
 _EXPONENT = r"(?:[eE][-+]?\d+)?"
 NUMBER_RE = re.compile(
-    rf"(?:(?<=[\s(\[=:,;])|^)-?{_MANTISSA}{_EXPONENT}%?"
+    rf"(?:(?<=[\s(\[=:,;<>≤≥≈])|^)-?{_MANTISSA}{_EXPONENT}%?"
     rf"|(?<![A-Za-z\d.]){_MANTISSA}{_EXPONENT}%?"
 )
 # A digit, then any digits and separators, up to `]`. The older form

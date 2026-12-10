@@ -71,6 +71,16 @@ class NumberExtractionTests(unittest.TestCase):
             extract_numbers("(HR = 0.73, 95% CI: 0.58-0.92)"),
         )
 
+    def test_sign_after_comparison_sign_is_kept(self):
+        # `z<-0.45` flipping to `z<0.45` is a real change, not conserved.
+        numbers = extract_numbers("z<-0.45, p>-1, d≤-0.2, r≥-0.3, b≈-5")
+        self.assertEqual(
+            dict(numbers), {"-0.45": 1, "-1": 1, "-0.2": 1, "-0.3": 1, "-5": 1}
+        )
+        self.assertNotEqual(
+            extract_numbers("z<-0.45"), extract_numbers("z<0.45")
+        )
+
     def test_sign_inside_brackets_and_after_comma_is_kept(self):
         # A CI lower bound or a comma-separated negative must keep its sign:
         # [-0.45, 0.12] flipping to [0.45, 0.12] is a real change, not conserved.
