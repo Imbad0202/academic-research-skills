@@ -5,8 +5,9 @@ The number and citation patterns used by
 planned argument-map extraction (#1244) and the revision token audit read
 text with one grammar.
 
-``extract_numbers`` and ``extract_citation_tokens`` return the same counts as
-before the move. ``located_numbers`` and ``located_citations`` return each
+``extract_numbers`` and ``extract_citation_tokens`` returned the same counts as
+before the move (#1244); since then a minus sign after a comparison sign counts
+with the number (``_numbers``). ``located_numbers`` and ``located_citations`` return each
 match with its character offset. Offsets count characters of the folded text
 (NFKC plus dash folding, see ``normalize_text``); comments are blanked with
 spaces of the same length, so a prose offset is never shifted by a marker.
@@ -32,10 +33,10 @@ ANCHOR_MARKER_RE = re.compile(r"<!--(anchor:[^>]+?)-->")
 # Sign attaches only when preceded by start/whitespace/([/=/:/,/; — never
 # between digits, so `0.58-0.92` stays two unsigned range endpoints while
 # `β = -0.45`, `CI [-0.45, ...]`, and a comma-led `-1.3` keep their sign.
-# A sign right after a comparison or math sign (`z<-0.45`, `p>-1`, `z≠-0.45`,
-# `$-0.45$`) is attached afterwards by `_numbers` (see there), which skips the
-# two cases where that character is not a comparison: R's `<-` inside code, and
-# the `>` that closes an HTML tag.
+# A sign right after `<`, `≤`, `≥`, `≈` or `≠` (`z<-0.45`) is attached
+# afterwards by `_numbers` (see there). `>` and `$` are left out: `>` also ends
+# an HTML tag and `$` also ends inline math, and after either a dash can be a
+# range separator, so a number after them keeps the reading it had before.
 # Letter-adjacent embedded digits (H2, Model-A7, T0, v2.7.10a) are identifier
 # fragments — entity-layer tokens for `--protected-terms`, not prose numbers —
 # so the unsigned branch excludes them with an explicit [A-Za-z] guard (NOT
@@ -89,18 +90,17 @@ def _prose(normalized: str) -> str:
     return COMMENT_RE.sub(" ", normalized)
 
 
-_SIGN_AFTER = "<>≤≥≈≠$"
-# Fenced code (``` or ~~~, closed by the same fence) and inline code spans.
-_CODE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[ \t]*$|`[^`\n]+`", re.M | re.S)
-_TAG_END_RE = re.compile(r"</?[A-Za-z][^<>]*$")
+_SIGN_AFTER = "<≤≥≈≠"
+# Fenced code (``` or ~~~, closed by a fence of the same character at least as
+# long) and inline code spans.
+_CODE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[`~]*[ \t]*$|`[^`\n]+`", re.M | re.S)
 
 
 def _numbers(prose: str):
     """(token, offset) for every number. A minus sign right after one of
     ``_SIGN_AFTER`` belongs to the number, so `z<-0.45` changing to `z<0.45` is a
-    change. Two exceptions keep the sign off: `<-` inside code, where R reads it
-    as assignment (`z<-0.45` sets z to 0.45), and a `>` that closes an HTML tag
-    (`</em>-2`, where the dash is a range or a minus the tag does not own)."""
+    change. One exception keeps the sign off: `<-` inside code, where R reads it
+    as assignment (`z<-0.45` sets z to 0.45), so code keeps the old reading."""
     code = None
     for m in NUMBER_RE.finditer(prose):
         token, start = m.group(0), m.start()
@@ -111,8 +111,6 @@ def _numbers(prose: str):
                 if code is None:
                     code = [c.span() for c in _CODE_RE.finditer(prose)]
                 keep = not any(lo <= start - 2 < hi for lo, hi in code)
-            elif sign == ">":
-                keep = not _TAG_END_RE.search(prose, max(0, start - 202), start - 2)
             else:
                 keep = True
             if keep:
@@ -149,9 +147,10 @@ def located_citations(text: str) -> list[LocatedToken]:
     return found
 
 
-# The two counters below are the #570 audit's functions, moved unchanged so its
-# output (including the order of keys in each delta) stays byte for byte the
-# same. The located functions above find the same tokens; a test pins that.
+# The two counters below are the #570 audit's functions. They were moved
+# unchanged (the order of keys in each delta stays the same); numbers now go
+# through ``_numbers``. The located functions above find the same tokens; a
+# test pins that.
 
 
 def extract_numbers(text: str) -> Counter:
