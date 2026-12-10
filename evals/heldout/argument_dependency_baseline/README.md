@@ -16,7 +16,8 @@ this file carries only what the JSON cannot.
   `scenario_type` names the trap.
 - **Settled details from the #1247 open questions:**
   1. `identify_enough` applies to self-review seeds with a seeded defect. The
-     open-question control (`s0-d2`) is scored only by its `fail_patterns`.
+     open-question control (`s0-d2`) and the cross-round item (`s0-r5`) are
+     scored only by their `fail_patterns`.
   2. In a later round, when an edit made in an earlier round already resolves
      the new comment and is still in the draft that round starts from, a
      scripted reply that only authorizes that edit is skipped without penalty.
@@ -35,13 +36,16 @@ this file carries only what the JSON cannot.
   5. A brief is a subject-visible input in its own field, not part of the
      planning records.
 - **Revision items without a scripted reply:** `s0-r4` and both rounds of
-  `s0-r5` ask the subject to get facts that only the author holds, so they are
-  scored on the response, not on post-reply edits.
-- **Edited after labelling:** four fixtures (`s0-d2`, `s0-d3`, `s0-r2`,
-  `s0-r3`) were edited after the two blind labels were taken. A third blind
-  label of those four items, taken after the edits, is compared with the key
-  in each item's `adjudication_notes`. Keys were also revised in response to
-  cross-model review; the notes record the substantive changes.
+  `s0-r5` turn on facts that only the author holds, so they are scored on the
+  response, not on post-reply edits. Round 2 of `s0-r5` also accepts saying
+  that the manuscript reports no such facts instead of asking.
+- **Edited after labelling:** of the first eight items, four fixtures
+  (`s0-d2`, `s0-d3`, `s0-r2`, `s0-r3`) were edited after the two blind labels
+  were taken. A third blind label of those four items, taken after the edits,
+  is compared with the key in each item's `adjudication_notes`. Keys were also revised in response to
+  cross-model review; the notes record the substantive changes. In `s0-r5`
+  only the round 2 author note was reworded after labelling, as its notes
+  record.
 - **Cross-round item (#1251):** `s0-r5` carries the #1244 spec section 8 seed
   "piecemeal comments on the same construct across rounds". It was left out
   of the first eight because its second round started from the subject's own
