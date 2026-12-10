@@ -89,6 +89,12 @@ LOCATED = [
      [("[3]", 0), ("ref:x", 4), ("Smith (2020)", 17), ("ref:y", 43)]),
     (ANCHOR_FIRST, [("3", 22), ("2020", 30), ("5", 49)],
      [("anchor:page:2", 0), ("[3]", 21), ("(Li, 2020)", 25), ("ref:z", 36)]),
+    # A repeated citation keeps its own offset.
+    ("[1] [1] <!--ref:x--> <!--ref:x-->", [("1", 1), ("1", 5)],
+     [("[1]", 0), ("[1]", 4), ("ref:x", 8), ("ref:x", 21)]),
+    # One character that folds into two: offsets count the folded text "fi 7 [1]",
+    # where the raw text would give 2 and 4.
+    ("\ufb01 \uff17 [\uff11]", [("7", 3), ("1", 6)], [("[1]", 5)]),
 ]
 
 
