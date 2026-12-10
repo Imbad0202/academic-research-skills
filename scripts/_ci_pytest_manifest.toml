@@ -807,3 +807,11 @@ path = "tests/test_formatter_1192_1194.py"
 [[pytest]]
 id = "1184-pipeline-pdf-cjk"
 path = "tests/test_pipeline_pdf_cjk_1184.py"
+
+[[pytest]]
+id = "1137-source-verification-agent-spec"
+path = "scripts/test_source_verification_agent_spec.py"
+
+[[pytest]]
+id = "1108-manuscript-retraction-check"
+path = "scripts/test_check_manuscript_retractions.py"
