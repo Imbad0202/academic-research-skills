@@ -451,6 +451,10 @@ def test_the_gemini_transport_runs_the_api_helper_with_the_prompt_on_stdin():
     (gemini_body("x", finish="SAFETY"), "finish reason SAFETY"),
     (gemini_body("x", parts=[{"functionCall": {"name": "f"}}]), "parts other than the reply: functionCall"),
     (gemini_body("x", version="gemini-3.8-flash"), "model version"),
+    # Argon retires 2026-12-15 and Google then routes it to Carbon (#1235): a reply
+    # from either model is not the plan's judge and must never be scored.
+    (gemini_body("x", version="gemini-4-carbon"), "model version"),
+    (gemini_body("x", version="gemini-4-argon"), "model version"),
     ('{"error": {"code": 429, "status": "RESOURCE_EXHAUSTED"}}', "API error RESOURCE_EXHAUSTED"),
     ('{"candidates": [], "modelVersion": "gemini-4-neon"}', "0 candidates"),
     ("not json", "unreadable API response"),
