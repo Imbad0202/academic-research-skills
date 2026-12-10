@@ -58,7 +58,7 @@ A stress test of 68 AI-generated citations found 31% had problems — and all pa
 |----------|-------------------|------------------------------------------|-------|
 | Xiaomi MiMo | `mimo-v2.5-pro` | `https://token-plan-cn.xiaomimimo.com/v1` | Set `ARS_OPENAI_COMPAT_API_KEY` + `ARS_CROSS_MODEL`. Ungrounded: positive verdicts never count as citation agreement. |
 | DeepSeek | `deepseek-v4-pro` | `https://api.deepseek.com/v1` | Set `ARS_OPENAI_COMPAT_API_KEY` + `ARS_CROSS_MODEL`. Ungrounded. |
-| Any OpenAI-compatible | any non-`gpt-*`/`gemini-*` id | any `/v1/chat/completions` endpoint | Routing is governed solely by `ARS_OPENAI_COMPAT_BASE_URL`; the model id must NOT match a first-party prefix or it takes the grounded first-party route instead (the retired `gemini-4-argon` is refused, not routed). |
+| Any OpenAI-compatible | any non-`gpt-*`/`gemini-*` id | any `/v1/chat/completions` endpoint | Routing is governed solely by `ARS_OPENAI_COMPAT_BASE_URL`; the model id must NOT match a first-party prefix or it takes the grounded first-party route instead (`gemini-4-argon`, which retires on 2026-12-15, is refused, not routed). |
 
 > **Compatible providers are ungrounded.** They expose no hosted web-search tool, so there is no grounding evidence behind a verdict. A positive `VERIFIED` is downgraded to `NOT_SEARCHED` and never counts as agreement in citation verification; a `NOT_FOUND`/`MISMATCH` survives as a disagreement. They ARE first-class for Devil's Advocate critique (which needs no grounding) — but a DA finding from any provider is an adversarial hypothesis, not standalone evidence, unless independently sourced.
 
@@ -70,7 +70,7 @@ A stress test of 68 AI-generated citations found 31% had problems — and all pa
 
 > **GPT-6 Astra is provisional (listed 2026-09-05, two days after its 2026-09-03 release; superseded by GPT-6.2 Astra on 2026-11-17).** Its ARS-specific behavior on the first-party API route — the five Promotion Bakeoff measures below — is unvalidated, while its API effort vocabulary is documented (see § Reasoning effort below; API support is separate from ARS bakeoff validation). On the ChatGPT-subscription citation transport it passed the entry-gate smoke (`scripts/cross_model_smoke_test_codex.sh`, 2026-09-05, codex-cli 0.153.4: `VERIFIED` with a bound source on the Vaswani et al. fixture) — the precondition for a Promotion Bakeoff, not a bakeoff. Under the recommendation policy recorded in the GPT-5.6 Sol note below (#783) the recommendation moves to the current generation on lifecycle grounds; `validated` still requires the sealed bakeoff, on each transport separately. Two vendor-reported facts shape how ARS treats this verifier (GPT-6 Astra system card, 2026-09-03): provider-side misalignment and misuse monitoring can pause, end, or block a call (§ Provider-side monitoring and safety interventions below — never a verdict), and its verbalized evaluation awareness is high (§8.6, §8.8.1 — see the Promotion Bakeoff caveat).
 
-> **Gemini 4 Neon is provisional (listed 2026-12-10, after its 2026-11-18 release; #1235).** Google lists `gemini-4-neon` as a Stable Gemini API model with no announced shutdown date ([model page](https://aistudio.google.com/docs/models/gemini-4-neon), [deprecations](https://aistudio.google.com/docs/deprecations), read 2026-12-10). The recommendation moves to it from Gemini 4 Argon, which retires on 2026-12-15, under the recommendation policy recorded in the GPT-5.6 Sol note below (#783). ARS prefers it to `gemini-4-carbon` on cost and latency, not on shown verification accuracy: on the Standard paid tier it costs $3.00 / $15.00 per 1M input / output tokens (output includes thinking) against Carbon's $4.00 / $20.00 ([pricing](https://aistudio.google.com/docs/pricing), read 2026-12-10). Its ARS-specific behavior — the five Promotion Bakeoff measures below — is unvalidated, and no smoke run is recorded (`scripts/cross_model_smoke_test.sh` covers the OpenAI route only). A successful API call is not evidence of verification accuracy, and the #1219 qualification of `gemini-4-neon` as a panel-claim audit judge does not transfer to citation verification. Provider-documented facts that touch the call pattern in § Google Gemini ([guide](https://aistudio.google.com/docs/latest-model)): Search grounding is supported, so the `google_search` tool and the grounding guards are unchanged; `thinking_level` accepts `low|medium|high|xhigh` and defaults to `high`, and the example does not set it, so the provider default applies; the default synchronous output limit is 65,536 tokens, and the example does not set `max_output_tokens`; explicit context caching is not supported, and ARS does not use it. The model page does not say how `temperature` is treated; the example still sends `temperature: 0.1`. `gemini-4-carbon` is the optional reasoning-heavy candidate: also Stable with grounding supported, its `thinking_level` accepts `low|medium|high` and defaults to `medium`.
+> **Gemini 4 Neon is provisional (listed 2026-12-10, after its 2026-11-18 release; #1235).** Google lists `gemini-4-neon` as a Stable Gemini API model with no announced shutdown date ([model page](https://aistudio.google.com/docs/models/gemini-4-neon), [deprecations](https://aistudio.google.com/docs/deprecations), read 2026-12-10). The recommendation moves to it from Gemini 4 Argon, which retires on 2026-12-15, under the recommendation policy recorded in the GPT-5.6 Sol note below (#783). ARS prefers it to `gemini-4-carbon` on cost and latency, not on shown verification accuracy: on the Standard paid tier it costs $3.00 / $15.00 per 1M input / output tokens (output includes thinking) against Carbon's $4.00 / $20.00 ([pricing](https://aistudio.google.com/docs/pricing), read 2026-12-10). Its ARS-specific behavior — the five Promotion Bakeoff measures below — is unvalidated, and no smoke run is recorded (`scripts/cross_model_smoke_test.sh` covers the OpenAI route only). A successful API call is not evidence of verification accuracy, and the #1219 qualification of `gemini-4-neon` as a panel-claim audit judge does not transfer to citation verification. Provider-documented facts that touch the call pattern in § Google Gemini ([guide](https://aistudio.google.com/docs/latest-model)): Search grounding is supported, so the `google_search` tool and the grounding guards are unchanged; `thinking_level` accepts `low|medium|high|xhigh` and defaults to `high`, and the example does not set it, so the provider default applies; the default synchronous output limit is 65,536 tokens, and the example does not set `max_output_tokens`; explicit context caching is not supported, and the example does not use it. The model page does not say how `temperature` is treated; the example still sends `temperature: 0.1`. `gemini-4-carbon` is the optional reasoning-heavy candidate: also Stable with grounding supported, its `thinking_level` accepts `low|medium|high` and defaults to `medium`.
 
 > **Gemini 4 Argon retires on 2026-12-15 (#1235).** It was listed as provisional on 2026-10-16, three days after its 2026-10-13 release ([API changelog](https://ai.google.dev/gemini-api/docs/changelog), [model page](https://ai.google.dev/gemini-api/docs/models/gemini-4-argon), read 2026-10-16), and was the recommended Google verifier until 2026-12-10; no smoke or bakeoff run was recorded for it. Google's deprecation notice says that from 2026-12-15 API requests to `gemini-4-argon` route automatically to `gemini-4-carbon` at Carbon rates ([deprecations](https://aistudio.google.com/docs/deprecations), read 2026-12-10). A setup that still names it would therefore run on a different model, so the detection step below sends no request under this id: it warns and reports `CROSS_MODEL_AVAILABLE=none`, and the run falls back to single-model verification. Results recorded under Argon stay as they were recorded.
 
@@ -502,37 +502,43 @@ The hosted grounding tool is `google_search` (REST uses snake_case; the JS SDK's
 
 ```bash
 # PROMPT holds the single-reference verification prompt (step 3). One reference per call.
-resp="$(curl -sS -w '\n%{http_code}' \
-  "https://generativelanguage.googleapis.com/v1beta/models/${ARS_CROSS_MODEL}:generateContent?key=$GOOGLE_AI_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d "$(jq -n --arg prompt "$PROMPT" '{
-    contents: [{parts: [{text: $prompt}]}],
-    tools: [{google_search: {}}],
-    generationConfig: {temperature: 0.1}
-  }')")"
-
-http="${resp##*$'\n'}"; body="${resp%$'\n'*}"
-# Grounding guard + source extraction are canonical jq filters under scripts/cross_model_verification/
-# (same rationale as the OpenAI block: behavior-tested, referenced via `jq -f`). The guard is
-# rederived from the source extractor: it passes iff the SAME extraction the source filter performs
-# yields at least one non-empty string uri (not trimmed, so a whitespace-only uri counts) AND the
-# response reports a search (a non-empty webSearchQueries array; its elements are not checked). So
-# guard-pass ⟹ a source is extractable. Only candidates[0] is read, so a source on another
-# candidate never counts. Within it, each chunk index is checked on its own: an index that is
-# negative, a string, out of range, or fractional, or whose chunk has no non-empty string uri,
-# contributes no source, and a support with no indices contributes none. The source condition
-# fails only when no index yields a source. See the .jq file headers for the full contract.
-GUARD=scripts/cross_model_verification
-if [ "$http" -lt 200 ] || [ "$http" -ge 300 ]; then
-  # Transport/API failure (401/429/5xx, or curl's 000) — surface as a transport error so the
-  # consumer falls back to single-model (see § Graceful Degradation), not NOT_SEARCHED.
-  echo "CROSS-MODEL-ERROR: gemini_http_$http"
-elif ! jq -e -f "$GUARD/gemini_is_grounded.jq" <<<"$body" >/dev/null; then
-  echo "NOT_SEARCHED: no_grounding_support"           # guard could not verify both a search and a linked source — discard
+# gemini-4-argon retires on 2026-12-15, and Google then routes it to gemini-4-carbon (#1235).
+# Refuse it here as well as in the detection step, so this block never sends a request under it.
+if [ "$ARS_CROSS_MODEL" = "gemini-4-argon" ]; then
+  echo "CROSS-MODEL-ERROR: gemini_model_retired"
 else
-  text="$(jq -r '.candidates[0].content.parts[]?.text // empty' <<<"$body")"
-  cites="$(jq -r -f "$GUARD/gemini_sources.jq" <<<"$body")"
-  printf '%s\nSOURCES: %s\n' "$text" "${cites:-(none)}"
+  resp="$(curl -sS -w '\n%{http_code}' \
+    "https://generativelanguage.googleapis.com/v1beta/models/${ARS_CROSS_MODEL}:generateContent?key=$GOOGLE_AI_API_KEY" \
+    -H "Content-Type: application/json" \
+    -d "$(jq -n --arg prompt "$PROMPT" '{
+      contents: [{parts: [{text: $prompt}]}],
+      tools: [{google_search: {}}],
+      generationConfig: {temperature: 0.1}
+    }')")"
+
+  http="${resp##*$'\n'}"; body="${resp%$'\n'*}"
+  # Grounding guard + source extraction are canonical jq filters under scripts/cross_model_verification/
+  # (same rationale as the OpenAI block: behavior-tested, referenced via `jq -f`). The guard is
+  # rederived from the source extractor: it passes iff the SAME extraction the source filter performs
+  # yields at least one non-empty string uri (not trimmed, so a whitespace-only uri counts) AND the
+  # response reports a search (a non-empty webSearchQueries array; its elements are not checked). So
+  # guard-pass ⟹ a source is extractable. Only candidates[0] is read, so a source on another
+  # candidate never counts. Within it, each chunk index is checked on its own: an index that is
+  # negative, a string, out of range, or fractional, or whose chunk has no non-empty string uri,
+  # contributes no source, and a support with no indices contributes none. The source condition
+  # fails only when no index yields a source. See the .jq file headers for the full contract.
+  GUARD=scripts/cross_model_verification
+  if [ "$http" -lt 200 ] || [ "$http" -ge 300 ]; then
+    # Transport/API failure (401/429/5xx, or curl's 000) — surface as a transport error so the
+    # consumer falls back to single-model (see § Graceful Degradation), not NOT_SEARCHED.
+    echo "CROSS-MODEL-ERROR: gemini_http_$http"
+  elif ! jq -e -f "$GUARD/gemini_is_grounded.jq" <<<"$body" >/dev/null; then
+    echo "NOT_SEARCHED: no_grounding_support"           # guard could not verify both a search and a linked source — discard
+  else
+    text="$(jq -r '.candidates[0].content.parts[]?.text // empty' <<<"$body")"
+    cites="$(jq -r -f "$GUARD/gemini_sources.jq" <<<"$body")"
+    printf '%s\nSOURCES: %s\n' "$text" "${cites:-(none)}"
+  fi
 fi
 ```
 
@@ -634,8 +640,8 @@ if [ -n "$ARS_CROSS_MODEL" ]; then
   # ARS_OPENAI_COMPAT_BASE_URL is set. This prevents a grounded->ungrounded downgrade. ANY gpt-*
   # id (not just today's gpt-5.5/gpt-5.4) and any gemini-* id route grounded, so a future
   # first-party release keeps the grounded path instead of silently falling through to the
-  # ungrounded compatible branch. The one exception is the retired gemini-4-argon, which is
-  # refused before any request (#1235); it never reaches the compatible branch either.
+  # ungrounded compatible branch. The one exception is gemini-4-argon, which Google retires on 2026-12-15
+  # and ARS already refuses before any request (#1235); it never reaches the compatible branch either.
   # The compatible path is reachable only for a model id that
   # matches no first-party prefix, and only when its dedicated opt-in env vars are both present.
   # OPENAI_BASE_URL is never read.
@@ -710,7 +716,7 @@ if [ -n "$ARS_CROSS_MODEL" ]; then
         echo "WARNING: ARS_OPENAI_COMPAT_BASE_URL is set but ARS_OPENAI_COMPAT_API_KEY is not — refusing to send another provider's key. Set ARS_OPENAI_COMPAT_API_KEY."
         echo "CROSS_MODEL_AVAILABLE=none"
       else
-        echo "WARNING: ARS_CROSS_MODEL=$ARS_CROSS_MODEL is not a recognized model. First-party grounded route: any gpt-* id (e.g. gpt-6.2-astra, gpt-6-astra, gpt-5.6-sol, gpt-5.5, gpt-5.5-pro, legacy gpt-5.4*) or gemini-* id (e.g. gemini-4-neon, gemini-4-carbon, gemini-3.1-pro-preview) except the retired gemini-4-argon. For an OpenAI-compatible provider set ARS_OPENAI_COMPAT_BASE_URL + ARS_OPENAI_COMPAT_API_KEY and use that provider's model id (must not match a gpt-*/gemini-* prefix, or it takes the grounded first-party route instead)."
+        echo "WARNING: ARS_CROSS_MODEL=$ARS_CROSS_MODEL is not a recognized model. First-party grounded route: any gpt-* id (e.g. gpt-6.2-astra, gpt-6-astra, gpt-5.6-sol, gpt-5.5, gpt-5.5-pro, legacy gpt-5.4*) or gemini-* id (e.g. gemini-4-neon, gemini-4-carbon, gemini-3.1-pro-preview) except gemini-4-argon, which retires on 2026-12-15 and is refused. For an OpenAI-compatible provider set ARS_OPENAI_COMPAT_BASE_URL + ARS_OPENAI_COMPAT_API_KEY and use that provider's model id (must not match a gpt-*/gemini-* prefix)."
         echo "CROSS_MODEL_AVAILABLE=none"
       fi ;;
   esac

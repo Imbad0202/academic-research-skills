@@ -883,3 +883,67 @@ def test_openai_payload_model_compatibility_without_network(
     assert payload["tools"] == [{"type": "web_search"}]
     assert not {"temperature", "top_p", "top_logprobs", "logprobs"} & payload.keys()
     assert payload.get("reasoning") == ({"effort": effort} if effort else None)
+
+
+# ---------------------------------------------------------------------------
+# #1235 — gemini-4-argon retires on 2026-12-15, and Google then routes it to
+# gemini-4-carbon. Both documented surfaces that could send a Google request
+# (the availability detector and the Gemini request block) are executed with a
+# fake `curl`: Argon must produce a refusal and never reach the transport,
+# while Neon still does.
+# ---------------------------------------------------------------------------
+
+
+def _documented_block(marker: str, what: str) -> str:
+    blocks = DOC.read_text(encoding="utf-8").split("```bash\n")[1:]
+    hits = [b.split("\n```", 1)[0] for b in blocks if marker in b]
+    assert len(hits) == 1, f"expected exactly one documented {what}"
+    return hits[0]
+
+
+def _run_documented(block: str, tmp_path: Path, fake_curl_bin: Path, model: str):
+    capture = tmp_path / "curl-argv"
+    env = {
+        "PATH": str(fake_curl_bin) + os.pathsep + os.environ.get("PATH", os.defpath),
+        "GOOGLE_AI_API_KEY": "synthetic-test-only",
+        "ARS_CROSS_MODEL": model,
+        "ARS_TEST_CAPTURE": str(capture),
+    }
+    completed = subprocess.run(
+        ["bash", "-c", "PROMPT='Synthetic reference fixture'\n" + block],
+        cwd=REPO, env=env, text=True, capture_output=True, timeout=10, check=False,
+    )
+    return completed, capture
+
+
+@pytest.mark.parametrize("model,available,status", [
+    ("gemini-4-argon", "none", None),
+    ("gemini-4-neon", "google", "provisional"),
+    ("gemini-4-carbon", "google", "provisional"),
+    ("gemini-3.1-pro-preview", "google", "validated"),
+])
+def test_detection_refuses_argon_and_lists_neon_and_carbon(tmp_path, fake_curl_bin, model, available, status):
+    block = _documented_block("  id_status() {", "availability detector")
+    completed, capture = _run_documented(block, tmp_path, fake_curl_bin, model)
+    lines = completed.stdout.splitlines()
+    assert [l for l in lines if l.startswith("CROSS_MODEL_AVAILABLE=")] == [f"CROSS_MODEL_AVAILABLE={available}"]
+    assert [l for l in lines if l.startswith("CROSS_MODEL_ID_STATUS=")] == (
+        [f"CROSS_MODEL_ID_STATUS={status}"] if status else [])
+    if model == "gemini-4-argon":
+        assert any(l.startswith("WARNING: gemini-4-argon retires on 2026-12-15") for l in lines)
+    assert not capture.exists(), "the detector must never call curl"
+
+
+@pytest.mark.parametrize("model,reaches_curl", [("gemini-4-argon", False), ("gemini-4-neon", True)])
+def test_gemini_request_block_never_sends_argon(tmp_path, fake_curl_bin, model, reaches_curl):
+    _require_jq()
+    block = _documented_block("generativelanguage.googleapis.com", "Gemini request block")
+    completed, capture = _run_documented(block, tmp_path, fake_curl_bin, model)
+    if reaches_curl:
+        assert capture.exists(), completed.stdout + completed.stderr
+        args = capture.read_bytes().decode("utf-8").split("\0")
+        assert any(f"/models/{model}:generateContent" in a for a in args)
+        assert "CROSS-MODEL-ERROR: gemini_http_400" in completed.stdout
+    else:
+        assert completed.stdout.strip() == "CROSS-MODEL-ERROR: gemini_model_retired"
+        assert not capture.exists(), "gemini-4-argon reached curl"
