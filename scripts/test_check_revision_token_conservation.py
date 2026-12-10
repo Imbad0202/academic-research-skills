@@ -96,19 +96,23 @@ class NumberExtractionTests(unittest.TestCase):
         # not by a copy of the code under test.
         self.assertEqual(audit_pair("n=\u20142", "n=2")["numbers_delta"],
                          {"removed": {"-2": 1}, "added": {"2": 1}})
+        # The rule needs the hyphen right after the sign: removing a space after it is
+        # reported as a change (an extra advisory row, never a missed change).
+        self.assertFalse(audit_pair("z≤- 2", "z≤-2")["conserved"])
 
     def test_first_reading_is_reported_unchanged_when_it_sees_a_change(self):
         # Whenever the #570 reading sees a change, the audit reports exactly what
         # it reported before the second reading existed.
-        from scripts._located_tokens import NUMBER_RE, _prose, normalize_text
-        def old(text):
-            return Counter(m.group(0) for m in NUMBER_RE.finditer(_prose(normalize_text(text))))
-        for a, b in (("z≤-0.45 and 3", "z≤0.45 and 4"), ("β = -0.45", "β = 0.45"), ("n=12", "n=13"),
-                     ("x≤-1, y=1", "x≤1, y=-1")):
-            want = {"removed": dict(old(a) - old(b)), "added": dict(old(b) - old(a))}
+        # Expected values are written out, not computed with the code under test.
+        for a, b, want in (
+                ("z≤-0.45 and 3", "z≤0.45 and 4", {"removed": {"3": 1}, "added": {"4": 1}}),
+                ("β = -0.45", "β = 0.45", {"removed": {"-0.45": 1}, "added": {"0.45": 1}}),
+                ("n=12", "n=13", {"removed": {"12": 1}, "added": {"13": 1}}),
+                ("x≤-1, y=1", "x≤1, y=-1", {"removed": {"1": 1}, "added": {"-1": 1}})):
             self.assertEqual(audit_pair(a, b)["numbers_delta"], want, (a, b))
         # The order of the keys, which the JSON output keeps, is the #570 order.
         delta = audit_pair("n=3, k=1", "n=4, k=2")["numbers_delta"]
+        self.assertEqual(list(delta), ["removed", "added"])
         self.assertEqual(list(delta["removed"].items()), [("3", 1), ("1", 1)])
         self.assertEqual(list(delta["added"].items()), [("4", 1), ("2", 1)])
 

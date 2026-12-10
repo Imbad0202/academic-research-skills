@@ -135,10 +135,12 @@ def located_citations(text: str) -> list[LocatedToken]:
     return found
 
 
-# The two counters below are the #570 audit's functions, moved unchanged so its
-# output (including the order of keys in each delta) stays byte for byte the
-# same. The located functions above find the same tokens, with the sign rule of
-# ``_numbers``; a test pins that.
+# ``extract_numbers`` and ``extract_citation_tokens`` are the #570 audit's
+# counters, moved unchanged. The audit reports the ``numbers_delta`` of
+# ``extract_numbers`` unchanged whenever it is not empty; only when it is empty
+# does ``extract_numbers_signed`` decide, so a sign change after ``_SIGN_AFTER``
+# now makes a pair not conserved that #570 reported as conserved. The located
+# functions above find the tokens ``extract_numbers_signed`` counts; a test pins that.
 
 
 def extract_numbers(text: str) -> Counter:
