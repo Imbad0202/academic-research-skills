@@ -451,6 +451,11 @@ def test_the_gemini_transport_runs_the_api_helper_with_the_prompt_on_stdin():
     (gemini_body("x", finish="SAFETY"), "finish reason SAFETY"),
     (gemini_body("x", parts=[{"functionCall": {"name": "f"}}]), "parts other than the reply: functionCall"),
     (gemini_body("x", version="gemini-3.8-flash"), "model version"),
+    # Argon retires 2026-12-15 and Google then routes it to Carbon (#1235): a reply
+    # from either model is not the plan's judge, so the call stops as a transport
+    # failure and writes no output file.
+    (gemini_body("x", version="gemini-4-carbon"), "model version"),
+    (gemini_body("x", version="gemini-4-argon"), "model version"),
     ('{"error": {"code": 429, "status": "RESOURCE_EXHAUSTED"}}', "API error RESOURCE_EXHAUSTED"),
     ('{"candidates": [], "modelVersion": "gemini-4-neon"}', "0 candidates"),
     ("not json", "unreadable API response"),
@@ -458,8 +463,11 @@ def test_the_gemini_transport_runs_the_api_helper_with_the_prompt_on_stdin():
 def test_a_gemini_reply_that_is_not_a_plain_answer_is_a_transport_failure(tmp_path, body, problem):
     assert d.gemini_api_answer(body)[1].startswith(problem)
     proc = subprocess.CompletedProcess([], 0, stdout=body, stderr="")
-    with pytest.raises(d.Stop, match="transport failed"):
+    with pytest.raises(d.Stop, match=r"transport failed \(" + re.escape(problem)):
         d.call_model("gemini", "P", tmp_path / "x.out", tmp_path / "calls.jsonl", "c1", runner=lambda *a, **k: proc)
+    assert not (tmp_path / "x.out").exists()
+    logged = [json.loads(line) for line in (tmp_path / "calls.jsonl").read_text().splitlines()]
+    assert logged[-1]["status"] == "failed"
 
 
 def test_a_gemini_reply_leaves_out_thought_parts():
