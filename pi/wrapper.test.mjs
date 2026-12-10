@@ -161,6 +161,14 @@ test("/skill:sr-screener carries the path exception and the blinding rule", () =
     true,
   );
   assert.equal(systemPrompt.includes("single-reviewer triage"), true);
+  assert.equal(
+    systemPrompt.includes("Without isolated subagents, use `quick` mode"),
+    true,
+  );
+  assert.equal(
+    systemPrompt.includes("have a person act as the second reviewer"),
+    true,
+  );
 });
 
 test("command arguments are not rewritten as script paths", () => {
