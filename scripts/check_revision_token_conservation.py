@@ -84,7 +84,8 @@ def _numbers_delta(source: str, revision: str) -> dict:
     none is the second reading used, which keeps a minus sign after `≤`, `≥`,
     `≈` or `≠` (`z≤-0.45` to `z≤0.45` is a change). Neither reading alone sees
     every change: `x≤-1, y=1` to `x≤1, y=-1` is the same multiset in the second
-    reading and a change in the first."""
+    reading and a change in the first. Known limit: a swap both readings cancel,
+    such as `x≤-1, y≥1` to `x≤1, y≥-1`, is reported as conserved."""
     first = _counter_delta(extract_numbers(source), extract_numbers(revision))
     if first["removed"] or first["added"]:
         return first

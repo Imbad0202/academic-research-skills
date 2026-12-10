@@ -95,9 +95,9 @@ _SIGN_AFTER = "≤≥≈≠"
 
 
 def _numbers(prose: str):
-    """(token, offset) for every number. A minus sign right after one of
-    ``_SIGN_AFTER`` belongs to the number, so `z≤-0.45` changing to `z≤0.45` is a
-    change. These signs have no other meaning in code or markup."""
+    """(token, offset) for every number. This reading takes a hyphen right
+    after one of ``_SIGN_AFTER`` as the number's minus sign, so `z≤-0.45`
+    changing to `z≤0.45` is a change."""
     for m in NUMBER_RE.finditer(prose):
         token, start = m.group(0), m.start()
         if (not token.startswith("-") and start >= 2 and prose[start - 1] == "-"

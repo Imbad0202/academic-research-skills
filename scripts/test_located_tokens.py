@@ -70,6 +70,8 @@ def test_located_numbers_keep_the_sign_after_a_comparison_sign(text):
     """#1244. Rejects: the located numbers losing the sign the signed count keeps. Does not show: the audit."""
     assert Counter(t.token for t in lt.located_numbers(text)) == lt.extract_numbers_signed(text)
     assert all(t.token.startswith("-") for t in lt.located_numbers(text))
+    for t in lt.located_numbers(text):  # the offset is the sign's
+        assert lt.normalize_text(text)[t.offset:t.offset + len(t.token)] == t.token
 
 
 def test_anchor_before_ref_keeps_the_old_category_order():

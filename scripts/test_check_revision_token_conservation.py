@@ -92,6 +92,10 @@ class NumberExtractionTests(unittest.TestCase):
         # An em dash after the sign folds to a hyphen: `≤—2` and `≤— -2` both read
         # as -2 when signed, and differ in the #570 reading.
         self.assertFalse(audit_pair("z≤\u20142", "z≤\u2014 -2")["conserved"])
+        # The #570 reading of an em dash after `=` is a minus sign; pinned by value,
+        # not by a copy of the code under test.
+        self.assertEqual(audit_pair("n=\u20142", "n=2")["numbers_delta"],
+                         {"removed": {"-2": 1}, "added": {"2": 1}})
 
     def test_first_reading_is_reported_unchanged_when_it_sees_a_change(self):
         # Whenever the #570 reading sees a change, the audit reports exactly what
@@ -103,6 +107,10 @@ class NumberExtractionTests(unittest.TestCase):
                      ("x≤-1, y=1", "x≤1, y=-1")):
             want = {"removed": dict(old(a) - old(b)), "added": dict(old(b) - old(a))}
             self.assertEqual(audit_pair(a, b)["numbers_delta"], want, (a, b))
+        # The order of the keys, which the JSON output keeps, is the #570 order.
+        delta = audit_pair("n=3, k=1", "n=4, k=2")["numbers_delta"]
+        self.assertEqual(list(delta["removed"].items()), [("3", 1), ("1", 1)])
+        self.assertEqual(list(delta["added"].items()), [("4", 1), ("2", 1)])
 
     def test_ascii_comparison_keeps_the_old_reading(self):
         # Known limit: after `<` or `>` the dash is not read as a sign, because
