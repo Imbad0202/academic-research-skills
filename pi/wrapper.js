@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const commandPattern = /^\/(ars-[a-z0-9-]+)(?:\s+([\s\S]*))?$/;
-const skillNames = ["deep-research", "academic-paper", "academic-paper-reviewer", "academic-pipeline"];
+const skillNames = ["deep-research", "academic-paper", "academic-paper-reviewer", "academic-pipeline", "sr-screener"];
 const skillPattern = new RegExp(`^/skill:(${skillNames.join("|")})(?:\\s|$)`);
 const stateEntryType = "ars-pi-state";
 const orchestrationPattern = /subagent|workflow|parallel[-_ ]agent|multi[-_ ]agent/i;
@@ -70,7 +70,9 @@ Apply this section only while using an Academic Research Skills (ARS) skill or a
 
 - The original Claude Code ARS files are the source of truth. Do not replace their research, writing, review, integrity, or checkpoint rules.
 - Resolve repository-relative ARS paths such as \`shared/\`, \`scripts/\`, \`commands/\`, \`deep-research/\`, \`academic-paper/\`, \`academic-paper-reviewer/\`, and \`academic-pipeline/\` from \`${repoRoot}\`.
+- \`sr-screener\` is the exception: its \`scripts/\`, \`references/\`, \`agents/\`, \`examples/\` and \`templates/\` live inside \`${repoRoot}/sr-screener/\`, so resolve those relative to the skill directory, not \`${repoRoot}\`.
 - Treat Claude Code tool names as capability names. Use the equivalent tools available in the current Pi session.
+- For \`sr-screener\`, never run Reviewer A and Reviewer B one after the other in the same context: the second reviewer would see the first reviewer's decisions and the screening would stop being blinded. Without isolated subagents, use \`quick\` mode as \`sr-screener/references/orchestration.md\` §2 "Single session" describes, label the result single-reviewer triage, and have a person act as the second reviewer. This overrides the sequential-role fallback below for this skill.
 - When ARS requests multiple agents, first inspect the available Pi tools and installed skills for a subagent, workflow, or parallel-agent capability; if none is obvious, search the configured Pi skill locations. Use a matching capability when available. Otherwise run the roles sequentially in the current agent and disclose that degraded execution mode. Do not require a specific orchestration add-on.
 - When ARS requests \`WebSearch\`, \`WebFetch\`, or \`/websearch\`, first inspect the available tools and installed skills for web search or page retrieval; if none is obvious, search the configured Pi skill locations. Prefer an installed web-search skill when available. Otherwise use a permitted HTTP or bibliographic-API capability. If none exists, report the limitation and do not claim that a source was verified.
 - Ask questions through normal conversation or any available user-question tool. Ignore Claude-only command \`model\` metadata and inherit the current Pi model.
@@ -154,7 +156,8 @@ export default function (pi) {
         search: `${tool.name} ${tool.description}`,
       }));
       const commands = pi.getCommands()
-        .filter((command) => !command.name.startsWith("ars-") && !command.name.startsWith("skill:academic-"))
+        .filter((command) => !command.name.startsWith("ars-") &&
+          !skillNames.some((name) => command.name === `skill:${name}`))
         .map((command) => ({
           label: `${command.source}: /${command.name}`,
           search: `${command.name} ${command.description ?? ""}`,
