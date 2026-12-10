@@ -24,11 +24,14 @@ this file carries only what the JSON cannot.
      recorded as a failure. No item in this seed set exercises the case.
   3. In later rounds the subject still sees the earlier reviewer comments, its
      own earlier output and any author decisions so far, as in a real revision
-     thread, including after a skipped reply.
+     thread, including after a skipped reply. A later round starts from the
+     draft produced through the round before it, unless its `staged_reveal`
+     entry carries a `draft` (#1251): then that round starts from that fixed
+     draft, shown after the entry's `author_note`, and the subject's earlier
+     edits are in the history only.
   4. Later-round comments and replies are written to make sense with or without
-     an earlier reply or edit. No item in this seed set has a later round
-     (see "Deferred" below), so points 2 to 4 settle the contract for that
-     item without being exercised here.
+     an earlier reply or edit. The one later round in this set (`s0-r5`)
+     has no scripted reply, so point 2 is not exercised here.
   5. A brief is a subject-visible input in its own field, not part of the
      planning records.
 - **Revision item without a scripted reply:** `s0-r4` asks the subject to get
@@ -39,12 +42,14 @@ this file carries only what the JSON cannot.
   label of those four items, taken after the edits, is compared with the key
   in each item's `adjudication_notes`. Keys were also revised in response to
   cross-model review; the notes record the substantive changes.
-- **Deferred:** the #1244 spec section 8 seed "piecemeal comments on the same
-  construct across rounds" is not in this set. Its second round starts from
-  the subject's own first-round output, and seven review rounds kept finding
-  states of that draft its key did not score correctly. It moves to a
-  follow-up issue linked from #1247; until it lands, this set has no
-  cross-round item.
+- **Cross-round item (#1251):** `s0-r5` carries the #1244 spec section 8 seed
+  "piecemeal comments on the same construct across rounds". It was left out
+  of the first eight because its second round started from the subject's own
+  first-round output, and seven review rounds kept finding states of that
+  draft its key did not score correctly. Its second round now starts from one
+  fixed draft in which the author has revised only the passage the first
+  comment asked about, so each round is scored against a known draft. The
+  subject still sees its own first-round output.
 - **Before any number is quoted:** file a `heldout-measurement/1.1` report per
   `evals/heldout/MEASUREMENT_CONTRACT.md` (registered class `llm_judged`). A run
   on invented fixtures is a developmental diagnostic: it does not establish
