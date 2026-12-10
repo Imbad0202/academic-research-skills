@@ -29,11 +29,13 @@ COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 # vanish under COMMENT_RE, the exact miss the revision audit exists to prevent).
 REF_MARKER_RE = re.compile(r"<!--ref:([A-Za-z][A-Za-z0-9_:-]*)(?:\s[^>]*)?-->")
 ANCHOR_MARKER_RE = re.compile(r"<!--(anchor:[^>]+?)-->")
-# Sign attaches only when preceded by start/whitespace/([/=/:/,/; or a
-# comparison sign (< > ≤ ≥ ≈) — never between digits, so `0.58-0.92` stays two
-# unsigned range endpoints while `β = -0.45`, `CI [-0.45, ...]`, a comma-led
-# `-1.3`, and `z<-0.45` keep their sign. Without the comparison signs,
-# `z<-0.45` read as `0.45`, so a sign flip to `z<0.45` showed no change.
+# Sign attaches only when preceded by start/whitespace/([/=/:/,/; — never
+# between digits, so `0.58-0.92` stays two unsigned range endpoints while
+# `β = -0.45`, `CI [-0.45, ...]`, and a comma-led `-1.3` keep their sign.
+# A sign right after a comparison or math sign (`z<-0.45`, `p>-1`, `z≠-0.45`,
+# `$-0.45$`) is attached afterwards by `_numbers` (see there), which skips the
+# two cases where that character is not a comparison: R's `<-` inside code, and
+# the `>` that closes an HTML tag.
 # Letter-adjacent embedded digits (H2, Model-A7, T0, v2.7.10a) are identifier
 # fragments — entity-layer tokens for `--protected-terms`, not prose numbers —
 # so the unsigned branch excludes them with an explicit [A-Za-z] guard (NOT
@@ -43,7 +45,7 @@ ANCHOR_MARKER_RE = re.compile(r"<!--(anchor:[^>]+?)-->")
 _MANTISSA = r"(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)"
 _EXPONENT = r"(?:[eE][-+]?\d+)?"
 NUMBER_RE = re.compile(
-    rf"(?:(?<=[\s(\[=:,;<>≤≥≈])|^)-?{_MANTISSA}{_EXPONENT}%?"
+    rf"(?:(?<=[\s(\[=:,;])|^)-?{_MANTISSA}{_EXPONENT}%?"
     rf"|(?<![A-Za-z\d.]){_MANTISSA}{_EXPONENT}%?"
 )
 # A digit, then any digits and separators, up to `]`. The older form
@@ -87,6 +89,37 @@ def _prose(normalized: str) -> str:
     return COMMENT_RE.sub(" ", normalized)
 
 
+_SIGN_AFTER = "<>≤≥≈≠$"
+# Fenced code (``` or ~~~, closed by the same fence) and inline code spans.
+_CODE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[ \t]*$|`[^`\n]+`", re.M | re.S)
+_TAG_END_RE = re.compile(r"</?[A-Za-z][^<>]*$")
+
+
+def _numbers(prose: str):
+    """(token, offset) for every number. A minus sign right after one of
+    ``_SIGN_AFTER`` belongs to the number, so `z<-0.45` changing to `z<0.45` is a
+    change. Two exceptions keep the sign off: `<-` inside code, where R reads it
+    as assignment (`z<-0.45` sets z to 0.45), and a `>` that closes an HTML tag
+    (`</em>-2`, where the dash is a range or a minus the tag does not own)."""
+    code = None
+    for m in NUMBER_RE.finditer(prose):
+        token, start = m.group(0), m.start()
+        if (not token.startswith("-") and start >= 2 and prose[start - 1] == "-"
+                and prose[start - 2] in _SIGN_AFTER):
+            sign = prose[start - 2]
+            if sign == "<":
+                if code is None:
+                    code = [c.span() for c in _CODE_RE.finditer(prose)]
+                keep = not any(lo <= start - 2 < hi for lo, hi in code)
+            elif sign == ">":
+                keep = not _TAG_END_RE.search(prose, max(0, start - 202), start - 2)
+            else:
+                keep = True
+            if keep:
+                token, start = "-" + token, start - 1
+        yield token, start
+
+
 class LocatedToken(NamedTuple):
     token: str
     offset: int
@@ -98,7 +131,7 @@ def _blank_comments(normalized: str) -> str:
 
 def located_numbers(text: str) -> list[LocatedToken]:
     prose = _blank_comments(normalize_text(text))
-    return [LocatedToken(m.group(0), m.start()) for m in NUMBER_RE.finditer(prose)]
+    return [LocatedToken(token, start) for token, start in _numbers(prose)]
 
 
 def located_citations(text: str) -> list[LocatedToken]:
@@ -122,7 +155,7 @@ def located_citations(text: str) -> list[LocatedToken]:
 
 
 def extract_numbers(text: str) -> Counter:
-    return Counter(m.group(0) for m in NUMBER_RE.finditer(_prose(normalize_text(text))))
+    return Counter(token for token, _ in _numbers(_prose(normalize_text(text))))
 
 
 def extract_citation_tokens(text: str) -> Counter:

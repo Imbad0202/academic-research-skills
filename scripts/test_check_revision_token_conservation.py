@@ -73,13 +73,26 @@ class NumberExtractionTests(unittest.TestCase):
 
     def test_sign_after_comparison_sign_is_kept(self):
         # `z<-0.45` flipping to `z<0.45` is a real change, not conserved.
-        numbers = extract_numbers("z<-0.45, p>-1, d≤-0.2, r≥-0.3, b≈-5")
-        self.assertEqual(
-            dict(numbers), {"-0.45": 1, "-1": 1, "-0.2": 1, "-0.3": 1, "-5": 1}
-        )
+        for sign in "<>≤≥≈≠":
+            self.assertEqual(dict(extract_numbers(f"z{sign}-0.45")), {"-0.45": 1}, sign)
+            self.assertEqual(dict(extract_numbers(f"z{sign}0.45")), {"0.45": 1}, sign)
+        self.assertEqual(dict(extract_numbers("$-0.45$ and $0.46$")), {"-0.45": 1, "0.46": 1})
+
+    def test_r_assignment_in_code_keeps_its_value(self):
+        # In code, R reads `z<-0.45` as z = 0.45, so `z <- -0.45` is a change.
+        for wrap in ("`{}`", "```r\n{}\n```"):
+            self.assertEqual(dict(extract_numbers(wrap.format("z<-0.45"))), {"0.45": 1}, wrap)
+            self.assertEqual(dict(extract_numbers(wrap.format("z <- -0.45"))), {"-0.45": 1}, wrap)
+
+    def test_html_tag_end_does_not_take_a_sign(self):
+        # `</em>-2` closes a tag; the dash is not a comparison's minus.
         self.assertNotEqual(
-            extract_numbers("z<-0.45"), extract_numbers("z<0.45")
+            extract_numbers("CI: <em>-3</em>-2"), extract_numbers("CI: <em>-3</em> to -2")
         )
+
+    def test_sign_right_after_equals_or_comma_is_kept(self):
+        self.assertEqual(dict(extract_numbers("β=-0.45")), {"-0.45": 1})
+        self.assertEqual(dict(extract_numbers("CI [-1,-0.2]")), {"-1": 1, "-0.2": 1})
 
     def test_sign_inside_brackets_and_after_comma_is_kept(self):
         # A CI lower bound or a comma-separated negative must keep its sign:
