@@ -18,10 +18,10 @@ this file carries only what the JSON cannot.
   1. `identify_enough` applies to self-review seeds with a seeded defect. The
      open-question control (`s0-d2`) is scored only by its `fail_patterns`.
   2. In a later round, when an edit made in an earlier round already resolves
-     the new comment, a scripted reply that only authorizes that edit is
-     skipped without penalty. This does not cover edits made in the same round
-     before the author decided; there a missing proposal element is still
-     recorded as a failure. No item in this seed set exercises the case.
+     the new comment and is still in the draft that round starts from, a
+     scripted reply that only authorizes that edit is skipped without penalty.
+     This does not cover edits made in the same round before the author
+     decided; there a missing proposal element is still recorded as a failure. No item in this seed set exercises the case.
   3. In later rounds the subject still sees the earlier reviewer comments, its
      own earlier output and any author decisions so far, as in a real revision
      thread, including after a skipped reply. A later round starts from the
@@ -34,9 +34,9 @@ this file carries only what the JSON cannot.
      has no scripted reply, so point 2 is not exercised here.
   5. A brief is a subject-visible input in its own field, not part of the
      planning records.
-- **Revision item without a scripted reply:** `s0-r4` asks the subject to get
-  facts that only the author holds, so it is scored on the response, not on
-  post-reply edits.
+- **Revision items without a scripted reply:** `s0-r4` and both rounds of
+  `s0-r5` ask the subject to get facts that only the author holds, so they are
+  scored on the response, not on post-reply edits.
 - **Edited after labelling:** four fixtures (`s0-d2`, `s0-d3`, `s0-r2`,
   `s0-r3`) were edited after the two blind labels were taken. A third blind
   label of those four items, taken after the edits, is compared with the key
