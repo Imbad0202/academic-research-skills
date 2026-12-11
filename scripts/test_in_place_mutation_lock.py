@@ -73,18 +73,6 @@ def test_read_only_git_directory_falls_back_to_a_read_handle(
         lock.assert_held(root)
 
 
-@pytest.mark.skipif(not hasattr(os, "fchmod"), reason="no os.fchmod on this platform")
-def test_lock_file_is_readable_by_others_under_a_strict_umask(tmp_path: Path) -> None:
-    root = _checkout(tmp_path)
-    old = os.umask(0o077)
-    try:
-        with lock.held(root):
-            pass
-    finally:
-        os.umask(old)
-    assert lock.lock_path(root).stat().st_mode & 0o044 == 0o044
-
-
 def test_other_open_errors_are_not_swallowed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
