@@ -6,7 +6,9 @@ planned argument-map extraction (#1244) and the revision token audit read
 text with one grammar.
 
 ``extract_numbers`` and ``extract_citation_tokens`` return the same counts as
-before the move. ``located_numbers`` and ``located_citations`` return each
+before the move. ``extract_numbers_signed`` also counts a minus sign right after
+`≤`, `≥`, `≈` or `≠` with its number (``_numbers``); the revision audit uses it only
+when ``extract_numbers`` sees no change. ``located_numbers`` and ``located_citations`` return each
 match with its character offset. Offsets count characters of the folded text
 (NFKC plus dash folding, see ``normalize_text``); comments are blanked with
 spaces of the same length, so a prose offset is never shifted by a marker.
@@ -32,6 +34,10 @@ ANCHOR_MARKER_RE = re.compile(r"<!--(anchor:[^>]+?)-->")
 # Sign attaches only when preceded by start/whitespace/([/=/:/,/; — never
 # between digits, so `0.58-0.92` stays two unsigned range endpoints while
 # `β = -0.45`, `CI [-0.45, ...]`, and a comma-led `-1.3` keep their sign.
+# A sign right after `≤`, `≥`, `≈` or `≠` (`z≤-0.45`) is attached afterwards
+# by `_numbers` (see there). ASCII `<` and `>` are left out (known limit):
+# `z<-0.45` still reads as `0.45`, because `<-` is assignment in R code, `>`
+# also ends an HTML tag, and telling code and tags from prose is not reliable.
 # Letter-adjacent embedded digits (H2, Model-A7, T0, v2.7.10a) are identifier
 # fragments — entity-layer tokens for `--protected-terms`, not prose numbers —
 # so the unsigned branch excludes them with an explicit [A-Za-z] guard (NOT
@@ -85,6 +91,21 @@ def _prose(normalized: str) -> str:
     return COMMENT_RE.sub(" ", normalized)
 
 
+_SIGN_AFTER = "≤≥≈≠"
+
+
+def _numbers(prose: str):
+    """(token, offset) for every number. This reading takes a hyphen right
+    after one of ``_SIGN_AFTER`` as the number's minus sign, so `z≤-0.45`
+    changing to `z≤0.45` is a change."""
+    for m in NUMBER_RE.finditer(prose):
+        token, start = m.group(0), m.start()
+        if (not token.startswith("-") and start >= 2 and prose[start - 1] == "-"
+                and prose[start - 2] in _SIGN_AFTER):
+            token, start = "-" + token, start - 1
+        yield token, start
+
+
 class LocatedToken(NamedTuple):
     token: str
     offset: int
@@ -96,7 +117,7 @@ def _blank_comments(normalized: str) -> str:
 
 def located_numbers(text: str) -> list[LocatedToken]:
     prose = _blank_comments(normalize_text(text))
-    return [LocatedToken(m.group(0), m.start()) for m in NUMBER_RE.finditer(prose)]
+    return [LocatedToken(token, start) for token, start in _numbers(prose)]
 
 
 def located_citations(text: str) -> list[LocatedToken]:
@@ -114,13 +135,22 @@ def located_citations(text: str) -> list[LocatedToken]:
     return found
 
 
-# The two counters below are the #570 audit's functions, moved unchanged so its
-# output (including the order of keys in each delta) stays byte for byte the
-# same. The located functions above find the same tokens; a test pins that.
+# ``extract_numbers`` and ``extract_citation_tokens`` are the #570 audit's
+# counters, moved unchanged. The audit reports the ``numbers_delta`` of
+# ``extract_numbers`` unchanged whenever it is not empty; only when it is empty
+# does ``extract_numbers_signed`` decide, so a sign change after ``_SIGN_AFTER``
+# now makes a pair not conserved that #570 reported as conserved. Tests pin
+# that ``located_numbers`` finds the tokens ``extract_numbers_signed`` counts and
+# ``located_citations`` the tokens ``extract_citation_tokens`` counts.
 
 
 def extract_numbers(text: str) -> Counter:
     return Counter(m.group(0) for m in NUMBER_RE.finditer(_prose(normalize_text(text))))
+
+
+def extract_numbers_signed(text: str) -> Counter:
+    """Like ``extract_numbers``, with a minus sign after ``_SIGN_AFTER`` kept on its number."""
+    return Counter(token for token, _ in _numbers(_prose(normalize_text(text))))
 
 
 def extract_citation_tokens(text: str) -> Counter:

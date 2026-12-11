@@ -55,6 +55,7 @@ from scripts._located_tokens import (  # noqa: E402  (one grammar, #1244)
     SQUARE_CITATION_RE,
     extract_citation_tokens,
     extract_numbers,
+    extract_numbers_signed,
     normalize_text,
 )
 
@@ -77,9 +78,23 @@ def _counter_delta(source: Counter, revision: Counter) -> dict:
     return {"removed": dict(source - revision), "added": dict(revision - source)}
 
 
+def _numbers_delta(source: str, revision: str) -> dict:
+    """The number change, read two ways. The first reading is the audit's from
+    #570, so a change it sees is reported exactly as before. Only when it sees
+    none is the second reading used, which keeps a minus sign after `≤`, `≥`,
+    `≈` or `≠` (`z≤-0.45` to `z≤0.45` is a change). Neither reading alone sees
+    every change: `x≤-1, y=1` to `x≤1, y=-1` is the same multiset in the second
+    reading and a change in the first. Known limit: a swap both readings cancel,
+    such as `x≤-1, y≥1` to `x≤1, y≥-1`, is reported as conserved."""
+    first = _counter_delta(extract_numbers(source), extract_numbers(revision))
+    if first["removed"] or first["added"]:
+        return first
+    return _counter_delta(extract_numbers_signed(source), extract_numbers_signed(revision))
+
+
 def audit_pair(source: str, revision: str, protected_terms=()) -> dict:
     result = {
-        "numbers_delta": _counter_delta(extract_numbers(source), extract_numbers(revision)),
+        "numbers_delta": _numbers_delta(source, revision),
         "citations_delta": _counter_delta(
             extract_citation_tokens(source), extract_citation_tokens(revision)
         ),
