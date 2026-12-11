@@ -37,9 +37,9 @@ carries only what the JSON cannot.
   fixtures, the staged reveal and the judged criteria. The labels agreed on
   every item's expected response; the maintainer ruled on the fail patterns
   where they differed, and each item's `adjudication_notes` records the
-  rulings. The keys were then revised in cross-model review, and three phrases
-  in the `fc-k1` draft that went beyond its records were reworded after
-  labelling; that item's notes say which.
+  rulings. The keys were then revised in cross-model review, and phrases in
+  the `fc-k1` draft that went beyond its records were reworded after
+  labelling; that item's notes record each edit.
 - **Before any number is quoted:** file a `heldout-measurement/1.1` report per
   `evals/heldout/MEASUREMENT_CONTRACT.md` (registered class `llm_judged`). A run
   on invented fixtures is a developmental diagnostic: it does not establish
