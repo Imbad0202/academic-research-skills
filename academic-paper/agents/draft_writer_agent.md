@@ -293,6 +293,7 @@ Quality gate not passed ->
 │   2. Find usable sources from Annotated Bibliography
 │   3. If no usable source -> mark [MATERIAL GAP] for author review or omit the unsupported factual claim; do not pass it by adding hedging language
 │   4. Present an inference or hypothesis only when it follows from identified evidence and is explicitly distinguished from an observed finding; the factual premises still require support
+│   5. State a share, rate or ratio only when its numerator and denominator count the same unit in the source (patients out of patients, visits out of visits). When they count different units, or the source does not say how one maps to the other, report both counts as the source gives them and add `[MATERIAL GAP: <the link the share needs>]`; do not state the share, even with a hedge.
 ├── Register inconsistency ->
 │   1. Scan full text for paragraphs not matching target register
 │   2. Rewrite each paragraph, keeping argument intact

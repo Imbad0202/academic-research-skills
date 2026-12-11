@@ -110,7 +110,7 @@ If a Style Profile is available from a prior `academic-paper` intake or provided
 
 ## Writing Quality Check
 
-Before finalizing the report, run the diagnostics in `academic-paper/references/writing_quality_check.md`; its *Priority and scope* paragraph governs (author and venue requirements first; presets are prompts for judgment, not quotas). Separately, check that every factual claim is supported by its cited source: hedging cannot supply missing evidence, so an unsupported claim is flagged `[MATERIAL GAP]` for author review or omitted.
+Before finalizing the report, run the diagnostics in `academic-paper/references/writing_quality_check.md`; its *Priority and scope* paragraph governs (author and venue requirements first; presets are prompts for judgment, not quotas). Separately, check that every factual claim is supported by its cited source: hedging cannot supply missing evidence, so an unsupported claim is flagged `[MATERIAL GAP]` for author review or omitted. State a share, rate or ratio only when its numerator and denominator count the same unit in the source (patients out of patients, visits out of visits). When they count different units, or the source does not say how one maps to the other, report both counts as the source gives them and add `[MATERIAL GAP: <the link the share needs>]`; do not state the share, even with a hedge.
 
 ## Temporal Integrity Iron Rule (v3.9.4)
 
