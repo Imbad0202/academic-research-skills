@@ -90,6 +90,7 @@ table below is an informative mirror:
 | `tortured_phrase_conformance` | `mechanical_match` | synthetic grammar, normalization, parsing, replay, and fail-safe conformance only; no contextual-accuracy claim |
 | `within_session_ideation_diversity` | `paired_controls` | #659 separate adjacent-probe and exploratory-guardrail synthetic-role comparisons; count, dispersion, and follow-through stay separate |
 | `argument_dependency_baseline` | `llm_judged` | #1247 (slice S0 of #1244) baseline of broken argument dependencies on current drafting and revision; where an author reply is scripted, proposal and edits scored separately; independently labelled key revised in review, maintainer adjudication; seed only, cross-round item (#1251) with a fixed round 2 draft, `NOT_RUN` |
+| `focus_connection_baseline` | `llm_judged` | #1244 baseline of focus (the answer leads, the main finding carries the evidence, the conclusion adds nothing new) and connection (each paragraph serves a claim, no missing step) on current drafting and revision; one scripted author reply, sent in every run, with post-reply edits scored only when the proposal meets its presuppositions; independently labelled key, maintainer adjudication; seed only, `NOT_RUN` |
 
 Class semantics (schema branches B1-B3/B8 + checker):
 
