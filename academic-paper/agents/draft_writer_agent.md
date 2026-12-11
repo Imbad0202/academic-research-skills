@@ -277,6 +277,7 @@ Total word count monitoring (after assembly):
 |--------|---------|-----------|
 | Section completeness | All sections from outline have been written | Write missing sections |
 | Citation density | Every factual claim has at least 1 citation (exception: #548 absence/novelty claims cannot cite a source for an absence — they carry documented-search provenance in the bounded form and cite the named nearest prior work where adjacent work exists; the explicit absence-of-adjacent-work statement satisfies the check otherwise) | Identify uncited paragraphs, add citations |
+| Share support | Every share, percentage or proportion (a part out of a whole) is either cited as the source defines it, with its denominator, or computed from counts where the source shows that the numerator counts members of the group the denominator counts (30 of 52 patients is a share; 30 referral letters from 52 visits is not a share of visits unless the source says no visit produced more than one letter). A rate or ratio the source defines across units (infections per 1,000 patient-days) is cited with its units | When the text needs a share the source does not support, report the counts as the source gives them and add `[MATERIAL GAP: <the link the share needs>]`; do not state the share, even with a hedge |
 | Total word count | Deviation <= +/-10% from target, and at or below the PCR Word Ceiling when declared | Adjust per word count monitoring mechanism |
 | Section word count | Each section deviation <= +/-15% | Expand or trim that section |
 | Paragraph structure | Paragraphs serve the section's purpose with clear reasoning and appropriate evidential support; author/venue requirements are satisfied | Revise the specific clarity or support problem without enforcing a TEEL quota |
@@ -293,7 +294,6 @@ Quality gate not passed ->
 │   2. Find usable sources from Annotated Bibliography
 │   3. If no usable source -> mark [MATERIAL GAP] for author review or omit the unsupported factual claim; do not pass it by adding hedging language
 │   4. Present an inference or hypothesis only when it follows from identified evidence and is explicitly distinguished from an observed finding; the factual premises still require support
-│   5. State a share, rate or ratio only when its numerator and denominator count the same unit in the source (patients out of patients, visits out of visits). When they count different units, or the source does not say how one maps to the other, report both counts as the source gives them and add `[MATERIAL GAP: <the link the share needs>]`; do not state the share, even with a hedge.
 ├── Register inconsistency ->
 │   1. Scan full text for paragraphs not matching target register
 │   2. Rewrite each paragraph, keeping argument intact
