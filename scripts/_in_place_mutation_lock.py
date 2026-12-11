@@ -61,13 +61,21 @@ def lock_path(repo_root: Path = REPO_ROOT) -> Path:
 def _open(repo_root: Path) -> int:
     path = lock_path(repo_root)
     try:
-        return os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
     except OSError as exc:
         # Another user's file or a read-only git directory: an existing lock
         # file needs only a read handle.
         if exc.errno not in (errno.EACCES, errno.EPERM, errno.EROFS):
             raise
         return os.open(path, os.O_RDONLY)
+    # A umask such as 077 would leave other users of a shared checkout (git's
+    # core.sharedRepository) unable to open even a read handle.
+    if hasattr(os, "fchmod"):
+        try:
+            os.fchmod(fd, 0o644 | (os.fstat(fd).st_mode & 0o777))
+        except OSError:
+            pass  # not the owner; the owner's run already set it
+    return fd
 
 
 @contextlib.contextmanager
