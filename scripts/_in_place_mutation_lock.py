@@ -25,6 +25,7 @@ in other files do not take the lock.
 from __future__ import annotations
 
 import contextlib
+import errno
 import os
 from pathlib import Path
 from typing import Iterator
@@ -34,6 +35,9 @@ from scripts import file_lock
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LOCK_NAME = "ars-in-place-mutation.lock"
 
+# Checkouts whose lock this process holds through held().
+_held_here: set[Path] = set()
+
 # Long enough for every other locked test in a full run to finish first.
 WAIT_SECONDS = 600.0
 
@@ -41,9 +45,10 @@ WAIT_SECONDS = 600.0
 def _git_dir(repo_root: Path) -> Path:
     dot_git = repo_root / ".git"
     if dot_git.is_file():
-        for line in dot_git.read_text(encoding="utf-8").splitlines():
-            if line.startswith("gitdir:"):
-                return (repo_root / line[len("gitdir:"):].strip()).resolve()
+        # Byte-exact: keep any character of the path, end only at the newline.
+        first = dot_git.read_bytes().split(b"\n", 1)[0].rstrip(b"\r")
+        if first.startswith(b"gitdir: "):
+            return (repo_root / os.fsdecode(first[len(b"gitdir: "):])).resolve()
     if dot_git.is_dir():
         return dot_git
     return repo_root
@@ -57,8 +62,11 @@ def _open(repo_root: Path) -> int:
     path = lock_path(repo_root)
     try:
         return os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
-    except PermissionError:
-        # Another user created the file; a lock needs only a read handle.
+    except OSError as exc:
+        # Another user's file or a read-only git directory: an existing lock
+        # file needs only a read handle.
+        if exc.errno not in (errno.EACCES, errno.EPERM, errno.EROFS):
+            raise
         return os.open(path, os.O_RDONLY)
 
 
@@ -68,23 +76,22 @@ def held(repo_root: Path = REPO_ROOT) -> Iterator[None]:
     fd = _open(repo_root)
     try:
         file_lock.acquire(fd, exclusive=True, timeout=WAIT_SECONDS)
+        key = lock_path(repo_root)
+        _held_here.add(key)
         try:
             yield
         finally:
+            _held_here.discard(key)
             file_lock.release(fd)
     finally:
         os.close(fd)
 
 
 def assert_held(repo_root: Path = REPO_ROOT) -> None:
-    """Fail unless the lock is held right now (by this test's fixture)."""
-    fd = _open(repo_root)
-    try:
-        try:
-            file_lock.acquire(fd, exclusive=True, timeout=0)
-        except file_lock.LockTimeout:
-            return
-        file_lock.release(fd)
-        raise AssertionError(f"{lock_path(repo_root)} is not held")
-    finally:
-        os.close(fd)
+    """Fail unless this process holds the lock through held() right now.
+
+    Checking only that the lock is taken would pass while another process
+    holds it, so the check is on this process's own held() block.
+    """
+    if lock_path(repo_root) not in _held_here:
+        raise AssertionError(f"{lock_path(repo_root)} is not held by this process")
