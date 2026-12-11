@@ -10,6 +10,12 @@ from scripts import _in_place_mutation_lock as lock
 from scripts import file_lock
 
 
+def _checkout(tmp_path: Path, name: str = "checkout") -> Path:
+    root = tmp_path / name
+    (root / ".git").mkdir(parents=True)
+    return root
+
+
 def _try_take(path: Path) -> bool:
     """Return True if a second descriptor can take the lock right now."""
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
@@ -24,16 +30,36 @@ def _try_take(path: Path) -> bool:
         os.close(fd)
 
 
+def test_lock_file_is_in_the_git_directory(tmp_path: Path) -> None:
+    root = _checkout(tmp_path)
+    assert lock.lock_path(root) == root / ".git" / lock.LOCK_NAME
+
+
+def test_linked_worktree_uses_the_directory_its_git_file_names(tmp_path: Path) -> None:
+    gitdir = tmp_path / "main" / ".git" / "worktrees" / "wt"
+    gitdir.mkdir(parents=True)
+    root = tmp_path / "wt"
+    root.mkdir()
+    (root / ".git").write_text(f"gitdir: {gitdir}\n", encoding="utf-8")
+    assert lock.lock_path(root) == gitdir.resolve() / lock.LOCK_NAME
+
+
+def test_checkout_without_git_keeps_the_lock_at_its_root(tmp_path: Path) -> None:
+    assert lock.lock_path(tmp_path) == tmp_path / lock.LOCK_NAME
+
+
 def test_lock_is_held_inside_and_free_after(tmp_path: Path) -> None:
-    root = tmp_path / "checkout"
-    path = lock.lock_path(root)
+    root = _checkout(tmp_path)
     with lock.held(root):
-        assert not _try_take(path)
-    assert _try_take(path)
+        assert not _try_take(lock.lock_path(root))
+        lock.assert_held(root)
+    assert _try_take(lock.lock_path(root))
+    with pytest.raises(AssertionError):
+        lock.assert_held(root)
 
 
 def test_lock_is_released_when_the_block_raises(tmp_path: Path) -> None:
-    root = tmp_path / "checkout"
+    root = _checkout(tmp_path)
     with pytest.raises(RuntimeError):
         with lock.held(root):
             raise RuntimeError("test body failed")
@@ -41,19 +67,6 @@ def test_lock_is_released_when_the_block_raises(tmp_path: Path) -> None:
 
 
 def test_each_checkout_has_its_own_lock(tmp_path: Path) -> None:
-    a, b = tmp_path / "a", tmp_path / "b"
-    assert lock.lock_path(a) != lock.lock_path(b)
+    a, b = _checkout(tmp_path, "a"), _checkout(tmp_path, "b")
     with lock.held(a):
         assert _try_take(lock.lock_path(b))
-
-
-def test_three_in_place_test_files_take_the_lock() -> None:
-    scripts = Path(__file__).resolve().parent
-    for name in (
-        "test_check_v3_6_8_pattern_protection.py",
-        "test_check_v3_6_8_audit_scope_block.py",
-        "test_check_v3_6_8_cite_provenance_pipeline.py",
-    ):
-        text = (scripts / name).read_text(encoding="utf-8")
-        assert "@pytest.fixture(autouse=True)" in text, name
-        assert "_in_place_mutation_lock.held()" in text, name

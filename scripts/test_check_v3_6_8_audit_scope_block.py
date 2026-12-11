@@ -80,6 +80,10 @@ def _one_in_place_test_at_a_time():
         yield
 
 
+def test_runs_under_the_in_place_lock() -> None:
+    _in_place_mutation_lock.assert_held()
+
+
 class _Snapshot:
     """Backs up a file's bytes; restores on context exit."""
 
