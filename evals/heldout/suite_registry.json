@@ -15,5 +15,6 @@
   "per_source_method_weaknesses": "llm_judged",
   "experiment_alignment_overclaim": "mechanical_match",
   "panel_claim_factuality": "llm_judged",
-  "argument_dependency_baseline": "llm_judged"
+  "argument_dependency_baseline": "llm_judged",
+  "focus_connection_baseline": "llm_judged"
 }
