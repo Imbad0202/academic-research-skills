@@ -77,14 +77,27 @@ def test_other_open_errors_are_not_swallowed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = _checkout(tmp_path)
+    calls = []
 
     def fake_open(path, flags, *args):
+        calls.append(flags)
         raise OSError(errno.ENOSPC, "no space")
 
     monkeypatch.setattr(lock.os, "open", fake_open)
-    with pytest.raises(OSError):
+    with pytest.raises(OSError) as raised:
         with lock.held(root):
             pass
+    assert raised.value.errno == errno.ENOSPC
+    assert len(calls) == 1
+
+
+def test_relative_and_absolute_roots_name_the_same_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _checkout(tmp_path)
+    monkeypatch.chdir(root)
+    with lock.held(Path(".")):
+        lock.assert_held(root)
 
 
 def test_assert_held_fails_when_only_another_process_holds_the_lock(tmp_path: Path) -> None:

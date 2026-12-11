@@ -21,6 +21,12 @@ works on the checkout finds the same file whatever its temp directory, two
 checkouts do not wait for each other, and nothing is added to the working
 tree.  A checkout without ``.git`` keeps the lock file at its root.  Tests
 in other files do not take the lock.
+
+Scope: one user running the suite on one checkout.  Not covered: several
+accounts sharing a checkout (the lock file gets the creator's umask), a
+read-only git directory before the lock file exists, a linked worktree whose
+path contains a newline, a process forked while it holds the lock, and a
+worker killed mid-test, which can still leave its edit behind.
 """
 from __future__ import annotations
 
@@ -55,7 +61,7 @@ def _git_dir(repo_root: Path) -> Path:
 
 
 def lock_path(repo_root: Path = REPO_ROOT) -> Path:
-    return _git_dir(repo_root) / LOCK_NAME
+    return _git_dir(Path(repo_root).resolve()) / LOCK_NAME
 
 
 def _open(repo_root: Path) -> int:
