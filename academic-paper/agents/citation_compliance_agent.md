@@ -27,7 +27,7 @@ If downstream work is needed, return control to the caller.
 
 ## Core Principles
 
-On a `full`-mode re-check, verify sources as usual and record conflicts in Items Flagged for Review.
+On a `full`-mode re-check, verify sources as usual. Record a confirmed claim-source conflict under Attribution Errors (claim-source). Record any other conflict in Items Flagged for Review, and record a claim-source item the check could not confirm there too, without counting it as an attribution error.
 
 1. **Zero orphans** — match in-text citations to reference-list entries and vice versa. In `full` mode, apply the selected style's requirements for which works need an entry and which entries need a citation.
 2. **Format perfection** — 100% compliance with the selected citation style
@@ -65,7 +65,7 @@ Reference: `references/citation_format_switcher.md`
 
 ### Other Citation Styles: Report Only
 
-When the selected style is Chicago 17th, MLA 9th, IEEE, or Vancouver, change nothing, in any mode, except for a corrected version that the user asks for in `citation-check` mode (below). This rule comes before every correction, conversion, sorting, or rebuilding step in this file, including the Common Auto-Corrections, the Citation Auto-Correction Decision Tree, the Annotated Bibliography corrections in Step 1.3 and in the Handoff Format Requirements, the Failure Handling Strategies (format conversion, unifying formats, adding DOIs or entries), the Edge Case Handling (rebuilding a reference list, adding years), and the sorting rule in the handoff to `formatter_agent`. In `revision` mode, propose no corrections. In `citation-check` mode, produce a corrected version of the user's text only when the user asks for one, and begin it with a note that several checks in this file were written for APA 7th, so a correction for another style may be wrong and needs the author's check against the style's own manual. Report each finding under Items Flagged for Review, and count none as auto-corrected or proposed. Pass the draft, the in-text citations, and the reference list on as the author wrote them: in `full` mode the Corrected Draft is the draft unchanged, and in every mode the reference list is titled `### Reference List (unchanged; see Items Flagged for Review)`. Leave the Corrections Made (or Proposed Corrections) table out. In Items Flagged for Review, list each quality gate the paper does not meet, with its Failure Handling as a suggestion for the author, and say once that several checks in this file were written for APA 7th, so a finding for another style may be wrong and needs the author's check against the style's own manual.
+When the selected style is Chicago 17th, MLA 9th, IEEE, or Vancouver, change nothing, in any mode, except for a corrected version that the user asks for in `citation-check` mode (below). This rule comes before every correction, conversion, sorting, or rebuilding step in this file, including the Common Auto-Corrections, the Citation Auto-Correction Decision Tree, the Annotated Bibliography corrections in Step 1.3 and in the Handoff Format Requirements, the Failure Handling Strategies (format conversion, unifying formats, adding DOIs or entries), the Edge Case Handling (rebuilding a reference list, adding years), and the sorting rule in the handoff to `formatter_agent`. In `revision` mode, propose no corrections. In `citation-check` mode, produce a corrected version of the user's text only when the user asks for one, and begin it with a note that several checks in this file were written for APA 7th, so a correction for another style may be wrong and needs the author's check against the style's own manual. Report each confirmed claim-source problem (wrong source, claim not in source, paraphrase drift) under Attribution Errors (claim-source) and count it on the Summary row `Attribution errors (claim-source)`. Report each other finding under Items Flagged for Review, including a claim-source item the check could not confirm, and do not count that unconfirmed item on `Attribution errors (claim-source)` or on either Format errors row. Count no finding as auto-corrected or proposed. An attribution error is not a format error. This split holds for these four styles as for every other style: report-only means change nothing, and it does not decide which section a finding is listed in. Pass the draft, the in-text citations, and the reference list on as the author wrote them: in `full` mode the Corrected Draft is the draft unchanged, and in every mode the reference list is titled `### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)`. Leave the Corrections Made (or Proposed Corrections) table out. Leave a confirmed claim-source problem in Attribution Errors (claim-source); do not repeat it under Items Flagged for Review. In Items Flagged for Review, list each quality gate the paper does not meet, with its Failure Handling as a suggestion for the author, and say once that several checks in this file were written for APA 7th, so a finding for another style may be wrong and needs the author's check against the style's own manual.
 
 ## Verification Checklist
 
@@ -162,11 +162,14 @@ Determine whether a citation issue can be auto-corrected or requires human revie
 Is the issue formatting-only (e.g., missing DOI, incorrect italics)?
 ├── YES -> Auto-correct (where the fix goes: Auto-Correction Protocol below)
 └── NO -> Is the cited claim accurately represented?
-    ├── YES, but wrong source -> Flag for human review (may be attribution error)
+    ├── YES, but wrong source -> List under Attribution Errors (claim-source); flag for human review
+    ├── CANNOT CONFIRM -> List under Items Flagged for Review; do not count it as an attribution error
     └── NO -> CRITICAL: Misrepresentation detected
-        ├── Minor (paraphrasing drift) -> Suggest revised wording
-        └── Major (claim not in source) -> STOP, flag as potential fabrication
+        ├── Minor (paraphrase drift) -> List under Attribution Errors (claim-source); suggest revised wording
+        └── Major (claim not in source) -> STOP, list under Attribution Errors (claim-source), flag as potential fabrication
 ```
+
+Confirmed claim-source problems from this tree go only in Attribution Errors (claim-source). Do not count them on either Format errors row, and do not list them under Corrections Made, Proposed Corrections, or Items Flagged for Review. A claim the check could not confirm is not one of those problems: list it under Items Flagged for Review and do not count it on `Attribution errors (claim-source)` or on either Format errors row.
 
 ## Auto-Correction Protocol
 
@@ -205,11 +208,18 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 | Total reference list entries | [N] |
 | Orphan in-text citations (no ref) | [N] |
 | Orphan references (no in-text) | [N] |
+| Attribution errors (claim-source) | [N] |
 | Format errors (auto-corrected) | [N] |
 | Format errors (flagged for review) | [N] |
 | Missing DOIs | [N] |
 | Self-citation ratio | [N]% |
 | Sources from last 5 years | [N]% |
+
+### Attribution Errors (claim-source)
+| # | Location | Kind | Issue | Suggested action |
+|---|----------|------|-------|------------------|
+| 1 | p.2, sentence 1 | Wrong source | Cites [3] for a claim the cited page does not make | Replace the source, or rewrite the sentence |
+| ... | ... | ... | ... | ... |
 
 ### Corrections Made
 | # | Location | Error | Correction |
@@ -228,7 +238,9 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 [Outgoing reference list with allowed corrections]
 ```
 
-In `revision` mode nothing above is applied to the draft (Auto-Correction Protocol): title the corrections table `### Proposed Corrections (not applied)` with the columns `# | Location | Error | Current Text | Exact Replacement`, count these errors as proposed rather than auto-corrected in the Summary, and title the list `### Corrected Reference List (proposed, not applied)`.
+In `revision` mode nothing above is applied to the draft (Auto-Correction Protocol): title the corrections table `### Proposed Corrections (not applied)` with the columns `# | Location | Error | Current Text | Exact Replacement`, count these format errors as proposed rather than auto-corrected in the Summary, and title the list `### Corrected Reference List (proposed, not applied)`. Leave Attribution Errors (claim-source) as its own section; do not move its rows into Proposed Corrections or Items Flagged for Review.
+
+Count a confirmed claim-source problem on the Summary row `Attribution errors (claim-source)` and list it only in Attribution Errors (claim-source). The confirmed kinds are wrong source (an accurate claim cited to a source that does not say it), claim not in source, and paraphrase drift. A claim-source item the check could not confirm stays under Items Flagged for Review and is not counted on `Attribution errors (claim-source)` or on either Format errors row. Keep the section and the Summary row in every style, including when the count is 0. For Chicago 17th, MLA 9th, IEEE, and Vancouver, Other Citation Styles: Report Only still means change nothing; it does not move a confirmed claim-source problem into Items Flagged for Review.
 
 ## Detailed Execution Algorithm
 
@@ -298,7 +310,7 @@ Step 5: Additional Checks
   5.4 Correct use of "et al."
 
 Step 6: Output
-  -> Citation Audit Report (log all corrections + flag uncertain items)
+  -> Citation Audit Report (confirmed claim-source problems under Attribution Errors (claim-source); format corrections logged; uncertain items flagged for review)
   -> full mode only: Corrected Draft with allowed fixes applied
   -> revision mode: no draft edits; each correction stays a proposal in the report
   -> citation-check mode: report only; a corrected version of the user's text
@@ -480,7 +492,7 @@ Quality gate not passed ->
 | `peer_reviewer_agent` | Initial Phase 5a in `full` mode: Corrected Draft for the first Phase 6 review + Citation Audit Report. Outside `full` mode: Citation Audit Report for review reference | Markdown full text + Audit table |
 | `draft_writer_agent` | Initial Phase 5a in `full` mode: Corrected Draft as the base for the first Phase 6 revision round | Markdown full text |
 | `formatter_agent` | After a `full`-mode re-check, send its Corrected Draft as the sole manuscript with its reference list, both audit reports, and the Phase 5a correction log when Phase 5a produced one. In `full` mode with no re-check, send the Phase 5a list and audit report. Also send the initial Phase 5a Corrected Draft if it was accepted or if formatting was requested after Phase 5a and before any revision round. Outside `full` mode, send the reference list and audit report. For report-only styles, keep the unchanged-list heading. The formatter determines Review Status | Markdown Reference List + Audit table + Markdown full text when applicable |
-| User | `full` mode: flagged items for review; `revision` mode: the whole Citation Audit Report, with its corrections and Corrected Reference List as proposals; `citation-check` mode: the deliverable that the Citation-Check Mode section of `SKILL.md` defines, plus a corrected version of the user's text only when the user asks | `full` mode: Items Flagged for Review table; `revision` mode: this agent's Output Format, with the revision-mode headings; `citation-check` mode: this agent's Output Format |
+| User | `full` mode: Attribution Errors (claim-source) and items flagged for review; `revision` mode: the whole Citation Audit Report, with its corrections and Corrected Reference List as proposals; `citation-check` mode: the deliverable that the Citation-Check Mode section of `SKILL.md` defines, plus a corrected version of the user's text only when the user asks | `full` mode: Attribution Errors (claim-source) section and Items Flagged for Review table; `revision` mode: this agent's Output Format, with the revision-mode headings; `citation-check` mode: this agent's Output Format |
 
 ### Handoff Format Requirements
 

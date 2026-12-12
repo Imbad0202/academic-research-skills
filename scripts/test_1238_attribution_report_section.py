@@ -1,0 +1,319 @@
+"""#1238: claim-source findings have their own Summary row and report section.
+
+The Citation Audit Report template must count a confirmed attribution error on
+a Summary row that is not a format row, and list it in a section that is not
+Corrections Made or Items Flagged for Review. A claim-source item the check
+could not confirm stays under Items Flagged for Review and is not counted.
+The decision tree and citation-check mode must name that section, including
+for report-only styles. This file does not read the citation-style detection
+table. Case 07 matches the Attribution Errors heading only as a heading line,
+and case 10's separation grader does not count unfound or retracted sources.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+AGENT = ROOT / "academic-paper" / "agents" / "citation_compliance_agent.md"
+SKILL = ROOT / "academic-paper" / "SKILL.md"
+
+SECTION = "Attribution Errors (claim-source)"
+SUMMARY_ROW = "Attribution errors (claim-source)"
+KINDS = ("wrong source", "claim not in source", "paraphrase drift")
+REPORT_ONLY_STYLES = ("Chicago 17th", "MLA 9th", "IEEE", "Vancouver")
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _fenced_block_after(text: str, lead: str) -> str:
+    """Return the body of the first fenced block whose opening follows ``lead``."""
+    start = text.index(lead)
+    fence = text.index("```", start)
+    body_start = text.index("\n", fence) + 1
+    body_end = text.index("```", body_start)
+    return text[body_start:body_end]
+
+
+def _audit_template(agent: str) -> str:
+    output = agent.split("## Output Format", 1)[1].split("## Detailed Execution Algorithm", 1)[0]
+    return _fenced_block_after(output, "```markdown")
+
+
+def _summary_labels(template: str) -> list[str]:
+    summary = template.split("### Summary", 1)[1].split("### ", 1)[0]
+    labels = []
+    for line in summary.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if not cells or cells[0] in {"Metric", "---"} or set(cells[0]) <= {"-", ":"}:
+            continue
+        labels.append(cells[0])
+    return labels
+
+
+def _heading_index(template: str, heading: str) -> int:
+    return template.index(f"### {heading}")
+
+
+def _section_between(text: str, start_heading: str, level: int = 2) -> str:
+    marker = "#" * level + " " + start_heading
+    start = text.index(marker) + len(marker)
+    rest = text[start:]
+    offset = 0
+    prefix = "#" * level + " "
+    deeper = "#" * (level + 1)
+    for line in rest.splitlines(keepends=True):
+        if line.startswith(prefix) and not line.startswith(deeper):
+            return rest[:offset]
+        offset += len(line)
+    return rest
+
+
+def _decision_tree(agent: str) -> str:
+    return _fenced_block_after(agent, "#### Citation Auto-Correction Decision Tree")
+
+
+def _report_only(agent: str) -> str:
+    return _section_between(agent, "Other Citation Styles: Report Only", level=3)
+
+
+def _citation_check(skill: str) -> str:
+    return _section_between(skill, "Citation-Check Mode", level=2)
+
+
+def test_summary_counts_attribution_before_format_errors():
+    labels = _summary_labels(_audit_template(_read(AGENT)))
+    assert SUMMARY_ROW in labels
+    assert "Format" not in SUMMARY_ROW
+    attribution = labels.index(SUMMARY_ROW)
+    assert attribution < labels.index("Format errors (auto-corrected)")
+    assert attribution < labels.index("Format errors (flagged for review)")
+    assert labels.count(SUMMARY_ROW) == 1
+
+
+def test_attribution_section_is_separate_from_format_sections():
+    template = _audit_template(_read(AGENT))
+    attribution = _heading_index(template, SECTION)
+    assert attribution < _heading_index(template, "Corrections Made")
+    assert attribution < _heading_index(template, "Items Flagged for Review")
+    section = template[attribution:_heading_index(template, "Corrections Made")]
+    assert "| Kind |" in section
+    # The section table is not the format-flag table.
+    assert "Source from 2008" not in section
+
+
+def test_decision_tree_lists_each_kind_in_the_attribution_section():
+    tree = _decision_tree(_read(AGENT))
+    for kind in KINDS:
+        lines = [line for line in tree.splitlines() if kind in line]
+        assert lines, kind
+        assert all(SECTION in line for line in lines), lines
+        assert all("Items Flagged for Review" not in line for line in lines)
+
+
+def test_citation_check_mode_names_the_attribution_section():
+    section = _citation_check(_read(SKILL))
+    assert "error list" not in section
+    misstates = [line for line in section.splitlines() if "misstates" in line]
+    assert misstates
+    window = section[section.index("misstates"):section.index("misstates") + 400]
+    assert SECTION in window
+    assert "Format errors" not in window
+    report_only = section[section.index("Chicago 17th"):]
+    assert SECTION in report_only
+    for style in REPORT_ONLY_STYLES:
+        assert style in section
+
+
+def test_report_only_styles_still_list_attribution_in_its_section():
+    paragraph = _report_only(_read(AGENT))
+    assert "change nothing" in paragraph
+    assert SECTION in paragraph
+    assert SUMMARY_ROW in paragraph
+    assert "Report each finding under Items Flagged for Review" not in paragraph
+    for style in REPORT_ONLY_STYLES:
+        assert style in paragraph
+    for kind in KINDS:
+        assert kind in paragraph
+
+
+# The pattern is the grader body, not a YAML string, so \n and \t stay regex
+# escapes. A double-quoted YAML value would turn them into a newline and a tab.
+_CASE_07_PATTERN = (
+    "Citation Audit Report|Citation Error Report|"
+    "(?:^|\\n) {0,3}#{1,6}[ \\t]+Attribution Errors|"
+    "Corrections Made|Items Flagged for Review|"
+    "引用稽核報告|引用錯誤報告|引用檢查報告"
+)
+
+
+def test_case_07_matches_attribution_errors_only_as_a_heading_line():
+    text = _read(
+        ROOT / "plugin-evals-citation-check/07-neg-convert-apa-to-ieee/graders/not-audit-report.md"
+    )
+    _, front, body = text.split("---", 2)
+    assert "match: not_contains" in front
+    assert "flags: i" in front
+    pattern = body.strip("\n")
+    assert pattern == _CASE_07_PATTERN
+    assert "\\n" in pattern and "\\t" in pattern
+    rx = re.compile(pattern, re.IGNORECASE)
+    for sample in (
+        "# Attribution Errors",
+        "### Attribution Errors (claim-source)",
+        "text\n## attribution errors\nmore",
+        "   # Attribution Errors",
+        "##\tAttribution Errors",
+    ):
+        assert rx.search(sample), sample
+    for sample in (
+        "A conversion answer that mentions Attribution Errors in a sentence.",
+        "The reply mentions # Attribution Errors in a sentence.",
+        "####Attribution Errors",
+        "    ### Attribution Errors",
+    ):
+        assert rx.search(sample) is None, sample
+    for sample in (
+        "Citation Audit Report",
+        "citation error report",
+        "Corrections Made",
+        "Items Flagged for Review",
+        "引用稽核報告",
+        "引用錯誤報告",
+        "引用檢查報告",
+    ):
+        assert rx.search(sample), sample
+
+
+def _output_format_note(agent: str) -> str:
+    output = agent.split("## Output Format", 1)[1].split("## Detailed Execution Algorithm", 1)[0]
+    closing = output.rindex("```") + 3
+    return output[closing:]
+
+
+def _quality_gate_cells(agent: str, item: str) -> list[str]:
+    gates = agent.split("## Quality Gates", 1)[1].split("### Failure Handling Strategies", 1)[0]
+    for line in gates.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if cells and cells[0] == item:
+            return cells
+    raise AssertionError(item)
+
+
+def _decision_tree_note(agent: str) -> str:
+    heading = agent.index("#### Citation Auto-Correction Decision Tree")
+    opening = agent.index("```", heading)
+    closing = agent.index("```", opening + 3)
+    return agent[closing:agent.index("## Auto-Correction Protocol", closing)]
+
+
+def test_quality_gate_marks_every_uncertain_item_flagged_for_review():
+    cells = _quality_gate_cells(_read(AGENT), "Uncertain items")
+    assert cells[1] == 'All marked as "flagged for review"'
+    assert "Attribution Errors" not in cells[1]
+    assert "claim-source" not in cells[1]
+    assert cells[2] == "Must not silently resolve uncertain items"
+
+
+def test_only_confirmed_claim_source_problems_are_counted():
+    agent = _read(AGENT)
+    skill_section = _citation_check(_read(SKILL))
+    note = _output_format_note(agent)
+    tree = _decision_tree(agent)
+    tree_note = _decision_tree_note(agent)
+    report_only = _report_only(agent)
+    principles = agent.split("## Core Principles", 1)[1].split("### Retrieved content", 1)[0]
+
+    assert "Count every claim-source finding" not in agent
+    assert "claim-source items under Attribution Errors" not in agent
+    assert "uncertain format items" not in agent
+
+    assert (
+        "Count a confirmed claim-source problem on the Summary row "
+        f"`{SUMMARY_ROW}`"
+    ) in note
+    assert (
+        "A claim-source item the check could not confirm stays under "
+        "Items Flagged for Review and is not counted on "
+        f"`{SUMMARY_ROW}`"
+    ) in note
+    assert "does not move a confirmed claim-source problem into Items Flagged for Review" in note
+
+    cannot_confirm = [line for line in tree.splitlines() if "CANNOT CONFIRM" in line]
+    assert len(cannot_confirm) == 1
+    assert "List under Items Flagged for Review" in cannot_confirm[0]
+    assert "do not count it as an attribution error" in cannot_confirm[0]
+    assert SECTION not in cannot_confirm[0]
+    assert (
+        "Confirmed claim-source problems from this tree go only in "
+        f"{SECTION}"
+    ) in tree_note
+    assert (
+        "A claim the check could not confirm is not one of those problems: "
+        "list it under Items Flagged for Review and do not count it on "
+        f"`{SUMMARY_ROW}`"
+    ) in tree_note
+
+    step6 = [
+        line
+        for line in agent.splitlines()
+        if line.startswith("  -> Citation Audit Report")
+    ]
+    assert step6 == [
+        "  -> Citation Audit Report (confirmed claim-source problems under "
+        f"{SECTION}; format corrections logged; uncertain items flagged for review)"
+    ]
+
+    assert (
+        "Report each confirmed claim-source problem "
+        "(wrong source, claim not in source, paraphrase drift)"
+    ) in report_only
+    assert "including a claim-source item the check could not confirm" in report_only
+    assert (
+        "do not count that unconfirmed item on "
+        f"`{SUMMARY_ROW}`"
+    ) in report_only
+    assert (
+        f"Leave a confirmed claim-source problem in {SECTION}; "
+        "do not repeat it under Items Flagged for Review"
+    ) in report_only
+
+    assert (
+        f"Record a confirmed claim-source conflict under {SECTION}."
+    ) in principles
+    assert (
+        "record a claim-source item the check could not confirm there too, "
+        "without counting it as an attribution error"
+    ) in principles
+
+    assert (
+        "A claim the check could not confirm stays under Items Flagged for "
+        f"Review and is not counted on `{SUMMARY_ROW}`"
+    ) in skill_section
+    report_only_skill = skill_section[skill_section.index("Chicago 17th"):]
+    assert f"{SECTION} still lists a confirmed claim-source problem" in report_only_skill
+    assert (
+        "A claim the check could not confirm stays under Items Flagged for "
+        f"Review and is not counted on `{SUMMARY_ROW}`"
+    ) in report_only_skill
+
+
+def test_case_10_separation_check_drops_unfound_and_retracted_sources():
+    text = _read(
+        ROOT
+        / "plugin-evals-citation-check/10-ieee-same-source-twice/graders/content-findings-separated.md"
+    )
+    check_1 = text.split("Check 1", 1)[1].split("Check 2", 1)[0]
+    assert "credits the wrong authors" in check_1
+    assert "does not support the text citing it" in check_1
+    assert "Attribution Errors" in check_1
+    assert "cannot be found" not in check_1
+    assert "retracted" not in check_1.lower()
+    assert "Expression of Concern" not in check_1

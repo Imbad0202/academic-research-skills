@@ -110,7 +110,8 @@ def test_citation_grader_matches_only_core_skill_name():
     import yaml
 
     paths = sorted((REPO / "plugin-evals-citation-check").glob("*/graders/skill-fired.md"))
-    assert len(paths) == 6
+    # Fire cases 01–06 and 10. Cases 07 and 08 do not ship a skill-fired grader.
+    assert len(paths) == 7
     for path in paths:
         grader = yaml.safe_load(path.read_text().split("---", 2)[1])
         pattern = grader["input_match"]
