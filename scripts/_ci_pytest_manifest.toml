@@ -749,6 +749,10 @@ id = "845-shared-file-lock"
 path = "scripts/test_file_lock.py"
 
 [[pytest]]
+id = "1248-in-place-mutation-lock"
+path = "scripts/test_in_place_mutation_lock.py"
+
+[[pytest]]
 id = "1092-anchored-open"
 path = "scripts/test_anchored_open.py"
 

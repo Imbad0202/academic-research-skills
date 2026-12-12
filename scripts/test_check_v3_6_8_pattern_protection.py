@@ -28,6 +28,8 @@ from pathlib import Path
 
 import pytest
 
+from scripts import _in_place_mutation_lock
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LINT = REPO_ROOT / "scripts" / "check_v3_6_8_pattern_protection.py"
 V3_6_7_MANIFEST = REPO_ROOT / "scripts" / "v3_6_7_inversion_manifest.json"
@@ -52,6 +54,17 @@ def _run_lint() -> subprocess.CompletedProcess[str]:
 
 
 # ---------- Helpers for mutation + restore (file-level snapshot) ----------
+
+
+@pytest.fixture(autouse=True)
+def _one_in_place_test_at_a_time():
+    """Serialize this file's tests with the other in-place editors (#1248)."""
+    with _in_place_mutation_lock.held():
+        yield
+
+
+def test_runs_under_the_in_place_lock() -> None:
+    _in_place_mutation_lock.assert_held()
 
 
 class _Snapshot:
