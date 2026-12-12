@@ -42,7 +42,8 @@ A stress test of 68 AI-generated citations found 31% had problems — and all pa
 | Model | API ID | Provider | Best For |
 |-------|--------|----------|----------|
 | Claude (session model) | _(inherited Claude Code session model)_ | Anthropic | Primary model (default for all ARS skills) |
-| GPT-6.2 Astra | `gpt-6.2-astra` | OpenAI | Cross-verification — current OpenAI flagship (released 2026-11-17), recommended OpenAI verifier under the recommendation policy below; **provisional pending ARS validation** on both the first-party API route and the ChatGPT-subscription citation transport (no recorded bakeoff run; entry-gate smoke PASS on the citation transport 2026-11-18, codex-cli 0.170.0; no API-route smoke recorded — see the GPT-6.2 Astra note below) |
+| GPT-6.3 Astra | `gpt-6.3-astra` | OpenAI | Cross-verification — current OpenAI flagship (released 2026-12-11), recommended OpenAI verifier under the recommendation policy below; **provisional pending ARS validation** on both the first-party API route and the ChatGPT-subscription citation transport (no recorded bakeoff run; entry-gate smoke PASS on the citation transport 2026-12-12, codex-cli 0.177.3; no API-route smoke recorded — see the GPT-6.3 Astra note below) |
+| GPT-6.2 Astra | `gpt-6.2-astra` | OpenAI | Cross-verification — previous generation (released 2026-11-17), superseded by GPT-6.3 Astra (2026-12-11) and no longer the recommended OpenAI verifier; no shutdown date announced; **provisional pending ARS validation** on both the first-party API route and the ChatGPT-subscription citation transport (no recorded bakeoff run; entry-gate smoke PASS on the citation transport 2026-11-18, codex-cli 0.170.0; no API-route smoke recorded — see the GPT-6.2 Astra note below) |
 | GPT-6 Astra | `gpt-6-astra` | OpenAI | Cross-verification — previous generation, superseded by GPT-6.2 Astra (2026-11-17); no shutdown date announced; **provisional pending ARS validation** on both the first-party API route and the ChatGPT-subscription citation transport (no recorded bakeoff run; entry-gate smoke PASS on the citation transport 2026-09-05, codex-cli 0.153.4 — see the GPT-6 Astra note below) |
 | GPT-5.6 Sol | `gpt-5.6-sol` | OpenAI | Cross-verification — previous generation, superseded by GPT-6 Astra (2026-09-03); **validated for the ChatGPT-subscription citation transport** (2026-08-19/20 bakeoff, superiority on recall + latency — `audits/bakeoff-gpt-5-6-sol-codex-2026-08-19.md`), the only id validated by a measured ARS run (GPT-5.5 was its comparison baseline in that run); **provisional pending ARS validation** on the first-party API route (same standard rates as GPT-5.5) |
 | Gemini 4 Neon | `gemini-4-neon` | Google | Cross-verification — recommended Google verifier under the recommendation policy below (released 2026-11-18), preferred on cost and latency, not on shown verification accuracy; **provisional pending ARS validation** (no recorded smoke or bakeoff run — see the Gemini 4 Neon note below) |
@@ -62,11 +63,13 @@ A stress test of 68 AI-generated citations found 31% had problems — and all pa
 
 > **Compatible providers are ungrounded.** They expose no hosted web-search tool, so there is no grounding evidence behind a verdict. A positive `VERIFIED` is downgraded to `NOT_SEARCHED` and never counts as agreement in citation verification; a `NOT_FOUND`/`MISMATCH` survives as a disagreement. They ARE first-class for Devil's Advocate critique (which needs no grounding) — but a DA finding from any provider is an adversarial hypothesis, not standalone evidence, unless independently sourced.
 
-**Recommended cross-verification pair:** the inherited Claude session model (primary) + a current-generation second-family verifier — Gemini 4 Neon (provisional) or GPT-6.2 Astra (provisional); see the notes below. Users who want an allowlist-validated Google id can stay on Gemini 3.1 Pro. Users who want a validated OpenAI id can stay on GPT-5.6 Sol for the ChatGPT-subscription citation transport (validated there by a measured run) or on GPT-5.5 for the API route (validated by the allowlist; no API-route bakeoff is recorded).
+**Recommended cross-verification pair:** the inherited Claude session model (primary) + a current-generation second-family verifier — Gemini 4 Neon (provisional) or GPT-6.3 Astra (provisional); see the notes below. Users who want an allowlist-validated Google id can stay on Gemini 3.1 Pro. Users who want a validated OpenAI id can stay on GPT-5.6 Sol for the ChatGPT-subscription citation transport (validated there by a measured run) or on GPT-5.5 for the API route (validated by the allowlist; no API-route bakeoff is recorded).
 
 > The primary row deliberately names no version: the primary is always the session model, so the row cannot go stale on the next Anthropic release. Verifier IDs stay concrete because they are literal API strings the user must export. (`gpt-5.4` / `gpt-5.4-pro` remain accepted for existing setups.)
 
-> **GPT-6.2 Astra is provisional (listed 2026-11-18, one day after its 2026-11-17 release).** OpenAI's [model page](https://developers.openai.com/api/docs/models/gpt-6.2-astra) lists Responses API support and the hosted `web_search` tool, so the § OpenAI call pattern is unchanged; the [migration guide](https://developers.openai.com/api/docs/guides/latest-model) says to omit `temperature`, `top_p`, and `top_logprobs`, which the Responses request already omits. OpenAI's [model catalog](https://developers.openai.com/api/docs/models) lists its reasoning effort as `low|medium|high|xhigh|max`, the same set as GPT-6 Astra, and the [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning) states that it rejects `none`; the effort guard applies the GPT-6 Astra row to it. On the ChatGPT-subscription citation transport it passed the entry-gate smoke (`scripts/cross_model_smoke_test_codex.sh`, 2026-11-18, codex-cli 0.170.0: `VERIFIED` with a bound source on the Vaswani et al. fixture), the precondition for a Promotion Bakeoff, not a bakeoff. No API-route smoke is recorded; run `scripts/cross_model_smoke_test.sh` against your key before relying on it there. The recommendation moves to it under the recommendation policy recorded in the GPT-5.6 Sol note below (#783), a lifecycle decision with no measurement claim. ARS has not yet audited the GPT-6.2 system card; the monitoring and evaluation-awareness notes in this file cite the GPT-6 Astra card. The #1002 part-one held-out audit used `gpt-6-astra` as a judge, and its result does not carry over to `gpt-6.2-astra`; the internal audit scripts that pin `gpt-6-astra` keep it.
+> **GPT-6.3 Astra is provisional (listed 2026-12-12, one day after its 2026-12-11 release per the [API changelog](https://developers.openai.com/api/docs/changelog)).** OpenAI's [model page](https://developers.openai.com/api/docs/models/gpt-6.3-astra) lists Responses API support, the hosted `web_search` tool, and structured outputs, so the § OpenAI call pattern is unchanged. The [migration guide](https://developers.openai.com/api/docs/guides/latest-model) says to change the model id from `gpt-6.2-astra` and keep most other settings, tools, and reasoning effort; the only removals it lists are Pro mode and Ultrafast mode, which the ARS request does not use. The model page and the [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning) list its reasoning effort as `low|medium|high|xhigh|max`, the same set as GPT-6.2 Astra, and the effort guard applies the same row to it; the reasoning guide does not state its default effort. Persistent reasoning, a beta feature of this model that requires omitting the effort, is not used by ARS. On the ChatGPT-subscription citation transport it passed the entry-gate smoke (`scripts/cross_model_smoke_test_codex.sh`, 2026-12-12, codex-cli 0.177.3: `VERIFIED` with a bound source on the Vaswani et al. fixture), the precondition for a Promotion Bakeoff, not a bakeoff. OpenAI's [Help Center](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex) says a Codex CLI signed in with ChatGPT needs version 0.177.1 or later for GPT-6.3 Astra, and the transport's detection step reports `CODEX_VERSION_TOO_OLD` below that version for this id. No API-route smoke is recorded; run `scripts/cross_model_smoke_test.sh` against your key before relying on it there. The recommendation moves to it under the recommendation policy recorded in the GPT-5.6 Sol note below (#783), a lifecycle decision with no measurement claim. ARS has not audited the GPT-6.3 system card. Results measured with `gpt-6-astra` or `gpt-6.2-astra` do not carry over to `gpt-6.3-astra`.
+
+> **GPT-6.2 Astra is provisional (listed 2026-11-18, one day after its 2026-11-17 release; superseded by GPT-6.3 Astra on 2026-12-11).** OpenAI's [model page](https://developers.openai.com/api/docs/models/gpt-6.2-astra) lists Responses API support and the hosted `web_search` tool, so the § OpenAI call pattern is unchanged; the [migration guide](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.2-astra) says to omit `temperature`, `top_p`, and `top_logprobs`, which the Responses request already omits. OpenAI's [model catalog](https://developers.openai.com/api/docs/models) listed its reasoning effort (checked 2026-11-18) as `low|medium|high|xhigh|max`, the same set as GPT-6 Astra, and the [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning) states that it rejects `none`; the effort guard applies the GPT-6 Astra row to it. On the ChatGPT-subscription citation transport it passed the entry-gate smoke (`scripts/cross_model_smoke_test_codex.sh`, 2026-11-18, codex-cli 0.170.0: `VERIFIED` with a bound source on the Vaswani et al. fixture), the precondition for a Promotion Bakeoff, not a bakeoff. No API-route smoke is recorded; run `scripts/cross_model_smoke_test.sh` against your key before relying on it there. The recommendation moved to it under the recommendation policy recorded in the GPT-5.6 Sol note below (#783), a lifecycle decision with no measurement claim, and moved on to GPT-6.3 Astra on 2026-12-12. ARS has not yet audited the GPT-6.2 system card; the monitoring and evaluation-awareness notes in this file cite the GPT-6 Astra card. The #1002 part-one held-out audit used `gpt-6-astra` as a judge, and its result does not carry over to `gpt-6.2-astra`; the internal audit scripts that pin `gpt-6-astra` keep it.
 
 > **GPT-6 Astra is provisional (listed 2026-09-05, two days after its 2026-09-03 release; superseded by GPT-6.2 Astra on 2026-11-17).** Its ARS-specific behavior on the first-party API route — the five Promotion Bakeoff measures below — is unvalidated, while its API effort vocabulary is documented (see § Reasoning effort below; API support is separate from ARS bakeoff validation). On the ChatGPT-subscription citation transport it passed the entry-gate smoke (`scripts/cross_model_smoke_test_codex.sh`, 2026-09-05, codex-cli 0.153.4: `VERIFIED` with a bound source on the Vaswani et al. fixture) — the precondition for a Promotion Bakeoff, not a bakeoff. Under the recommendation policy recorded in the GPT-5.6 Sol note below (#783) the recommendation moves to the current generation on lifecycle grounds; `validated` still requires the sealed bakeoff, on each transport separately. Two vendor-reported facts shape how ARS treats this verifier (GPT-6 Astra system card, 2026-09-03): provider-side misalignment and misuse monitoring can pause, end, or block a call (§ Provider-side monitoring and safety interventions below — never a verdict), and its verbalized evaluation awareness is high (§8.6, §8.8.1 — see the Promotion Bakeoff caveat).
 
@@ -86,7 +89,7 @@ You need API keys from at least one additional provider. ARS itself runs inside 
 
 ### Step 1: Get API Keys
 
-**OpenAI (GPT-6.2 Astra / GPT-6 Astra / GPT-5.6 Sol / GPT-5.5):**
+**OpenAI (GPT-6.3 Astra / GPT-6.2 Astra / GPT-6 Astra / GPT-5.6 Sol / GPT-5.5):**
 1. Go to [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
 2. Create a new API key
 3. Copy the key (starts with `sk-`)
@@ -113,8 +116,9 @@ Add to your shell profile (`~/.zshrc` or `~/.bashrc`):
 export OPENAI_API_KEY="<your-openai-api-key>"
 # Current OpenAI flagship — provisional pending ARS validation (see Supported Models;
 # run scripts/cross_model_smoke_test.sh against your key before relying on it):
-export ARS_CROSS_MODEL="gpt-6.2-astra"
-# Previous generation — provisional on every transport:
+export ARS_CROSS_MODEL="gpt-6.3-astra"
+# Previous generations — provisional on every transport:
+# export ARS_CROSS_MODEL="gpt-6.2-astra"
 # export ARS_CROSS_MODEL="gpt-6-astra"
 # Previous generation — validated on the ChatGPT-subscription citation transport,
 # provisional on this API route:
@@ -123,8 +127,8 @@ export ARS_CROSS_MODEL="gpt-6.2-astra"
 # export ARS_CROSS_MODEL="gpt-5.5"
 # Optional: reasoning effort for OpenAI verifier calls (unset = the provider's own
 # default for the chosen model). GPT-5.6 accepts none|low|medium|high|xhigh|max;
-# GPT-5.5 tops out at xhigh; GPT-6 Astra and GPT-6.2 Astra accept
-# low|medium|high|xhigh|max (the contained Codex citation transport rejects
+# GPT-5.5 tops out at xhigh; GPT-6 Astra, GPT-6.2 Astra, and GPT-6.3 Astra
+# accept low|medium|high|xhigh|max (the contained Codex citation transport rejects
 # ultra: it requests delegation).
 # export ARS_CROSS_MODEL_REASONING_EFFORT="medium"
 
@@ -151,16 +155,19 @@ Then reload: `source ~/.zshrc`
 Users already authenticated to Codex with a ChatGPT subscription may select the
 contained citation adapter without supplying `OPENAI_API_KEY`. This is not a
 general API-key replacement and does not activate any non-citation cross-model
-surface. Codex CLI 0.147.0 or newer is required; `codex login status` must return
+surface. Codex CLI 0.147.0 or newer is required (0.177.1 or newer for `gpt-6.3-astra`); `codex login status` must return
 exactly `Logged in using ChatGPT`. A custom `CODEX_HOME` is honored consistently
 by detection and execution.
 
 ```bash
 # Citation-integrity calls only. General DA/reviewer/judgment calls remain on API transport.
 export ARS_CROSS_MODEL_TRANSPORT="codex"
-# gpt-6.2-astra: current OpenAI flagship — provisional on this transport (entry-gate
-# smoke PASS 2026-11-18 on codex-cli 0.170.0; no bakeoff run yet).
-export ARS_CROSS_MODEL="gpt-6.2-astra"
+# gpt-6.3-astra: current OpenAI flagship — provisional on this transport (entry-gate
+# smoke PASS 2026-12-12 on codex-cli 0.177.3; no bakeoff run yet).
+export ARS_CROSS_MODEL="gpt-6.3-astra"
+# gpt-6.2-astra: previous generation — provisional on this transport (entry-gate
+# smoke PASS 2026-11-18 on codex-cli 0.170.0; no bakeoff run yet):
+# export ARS_CROSS_MODEL="gpt-6.2-astra"
 # gpt-6-astra: previous generation — provisional on this transport (entry-gate
 # smoke PASS 2026-09-05 on codex-cli 0.153.4; no bakeoff run yet):
 # export ARS_CROSS_MODEL="gpt-6-astra"
@@ -211,7 +218,7 @@ If you don't want cross-model verification running all the time, you can enable 
 
 ```bash
 # Enable for this session only
-export ARS_CROSS_MODEL="gpt-6.2-astra"
+export ARS_CROSS_MODEL="gpt-6.3-astra"
 
 # Disable for this session
 unset ARS_CROSS_MODEL
@@ -450,9 +457,9 @@ contract is normative in
 machine-checked by the #630 test suite. The Bash entrypoints use syntax compatible
 with macOS Bash 3.2.
 
-### OpenAI (GPT-6.2 Astra / GPT-6 Astra / GPT-5.6 Sol / GPT-5.5 / GPT-5.5 Pro)
+### OpenAI (GPT-6.3 Astra / GPT-6.2 Astra / GPT-6 Astra / GPT-5.6 Sol / GPT-5.5 / GPT-5.5 Pro)
 
-Use the **Responses API** (`/v1/responses`) — the hosted `web_search` tool lives there. (Chat Completions does not take `tools: [{type: "web_search"}]`; web search on that endpoint requires the separate `gpt-5-search-api` model, so this example targets Responses to stay model-agnostic across `gpt-6.2-astra` / `gpt-6-astra` / `gpt-5.6-sol` / `gpt-5.5` / `gpt-5.5-pro` / the legacy `gpt-5.4*` ids.)
+Use the **Responses API** (`/v1/responses`) — the hosted `web_search` tool lives there. (Chat Completions does not take `tools: [{type: "web_search"}]`; web search on that endpoint requires the separate `gpt-5-search-api` model, so this example targets Responses to stay model-agnostic across `gpt-6.3-astra` / `gpt-6.2-astra` / `gpt-6-astra` / `gpt-5.6-sol` / `gpt-5.5` / `gpt-5.5-pro` / the legacy `gpt-5.4*` ids.)
 
 ```bash
 # PROMPT holds the single-reference verification prompt (step 3). One reference per call.
@@ -542,9 +549,9 @@ else
 fi
 ```
 
-> **Sampling parameters:** the OpenAI Responses request omits `temperature`, `top_p`, and `top_logprobs`; GPT-6 Astra does not support them, and OpenAI's GPT-6.2 migration guide says to omit them. Gemini and compatible-provider examples retain their provider-specific parameters; Gemini 4 Argon ignored `temperature`, `top_p` and `top_k` per its provider documentation, and the Gemini 4 Neon and Carbon model pages do not say how they treat them, so the example's `temperature: 0.1` is known to take effect only on `gemini-3.1-pro-preview`. Grounding guards, rather than a sampling setting, decide whether a response's search evidence is accepted.
+> **Sampling parameters:** the OpenAI Responses request omits `temperature`, `top_p`, and `top_logprobs`; GPT-6 Astra does not support them, and OpenAI's [GPT-6.2 migration guide](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.2-astra) says to omit them (the GPT-6.3 migration guide says most GPT-6.2 settings can stay). Gemini and compatible-provider examples retain their provider-specific parameters; Gemini 4 Argon ignored `temperature`, `top_p` and `top_k` per its provider documentation, and the Gemini 4 Neon and Carbon model pages do not say how they treat them, so the example's `temperature: 0.1` is known to take effect only on `gemini-3.1-pro-preview`. Grounding guards, rather than a sampling setting, decide whether a response's search evidence is accepted.
 
-> **Reasoning effort (OpenAI only):** when `ARS_CROSS_MODEL_REASONING_EFFORT` is set, the payload passes it as `reasoning.effort`, making the effort a verification run uses visible and reproducible. When it is **unset, the field is omitted entirely and the provider's own default for the chosen model applies** — defaults differ across the lineup (GPT-5.6 documents `medium`; other ids carry their own), so forcing one value here would silently change behavior for existing setups. Citation lookup is search-bound, not reasoning-bound, so higher efforts mostly buy latency and cost; set the variable deliberately (never silently run at `xhigh`) if a run shows shallow search behavior. Ids without a row in the per-model table below are passed through unvalidated (the API rejects unknown values): GPT-5.5 accepts up to `xhigh`, GPT-5.6 adds `max`. GPT-6 Astra's API values are `low|medium|high|xhigh|max` per the [official model guide](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6-astra) (`none`/`minimal`/`ultra` are not API values); GPT-6.2 Astra's values are the same five per the [model catalog](https://developers.openai.com/api/docs/models), and it shares that row; the per-model table lives in `scripts/cross_model_verification/openai_effort_guard.sh`, sourced by both the example above and the smoke entrypoint, so an unsupported explicit value fails before any request leaves. **Contained Codex citation transport (#824):** `ultra` is rejected with `REASONING_EFFORT_REQUIRES_DELEGATION` before detection, auth, temporary state, or launch — the codex-cli 0.153.4 schema defines it as the replacement for the deprecated `multiAgentMode` (proactive delegation), outside this single-reference transport's contract; rationale on `ACCEPTED_REASONING_EFFORTS` in `scripts/cross_model_codex_transport.py`. A general Codex research session may still use it.
+> **Reasoning effort (OpenAI only):** when `ARS_CROSS_MODEL_REASONING_EFFORT` is set, the payload passes it as `reasoning.effort`, making the effort a verification run uses visible and reproducible. When it is **unset, the field is omitted entirely and the provider's own default for the chosen model applies** — defaults differ across the lineup (GPT-5.6 documents `medium`; other ids carry their own), so forcing one value here would silently change behavior for existing setups. Citation lookup is search-bound, not reasoning-bound, so higher efforts mostly buy latency and cost; set the variable deliberately (never silently run at `xhigh`) if a run shows shallow search behavior. Ids without a row in the per-model table below are passed through unvalidated (the API rejects unknown values): GPT-5.5 accepts up to `xhigh`, GPT-5.6 adds `max`. GPT-6 Astra's API values are `low|medium|high|xhigh|max` per the [official model guide](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6-astra) (`none`/`minimal`/`ultra` are not API values); GPT-6.2 Astra's values are the same five per the [model catalog](https://developers.openai.com/api/docs/models) (checked 2026-11-18), and so are GPT-6.3 Astra's per its [model page](https://developers.openai.com/api/docs/models/gpt-6.3-astra); both share that row; the per-model table lives in `scripts/cross_model_verification/openai_effort_guard.sh`, sourced by both the example above and the smoke entrypoint, so an unsupported explicit value fails before any request leaves. **Contained Codex citation transport (#824):** `ultra` is rejected with `REASONING_EFFORT_REQUIRES_DELEGATION` before detection, auth, temporary state, or launch — the codex-cli 0.153.4 schema defines it as the replacement for the deprecated `multiAgentMode` (proactive delegation), outside this single-reference transport's contract; rationale on `ACCEPTED_REASONING_EFFORTS` in `scripts/cross_model_codex_transport.py`. A general Codex research session may still use it.
 
 ### OpenAI-Compatible API (MiMo, DeepSeek, self-hosted) — ungrounded
 
@@ -662,11 +669,13 @@ if [ -n "$ARS_CROSS_MODEL" ]; then
     # smoke only, no bakeoff run).
     # gpt-6.2-astra: listed 2026-11-18; provisional on every transport (entry-gate
     # smoke on the codex citation transport only, no bakeoff run).
+    # gpt-6.3-astra: listed 2026-12-12; provisional on every transport (entry-gate
+    # smoke on the codex citation transport only, no bakeoff run).
     # gemini-4-neon, gemini-4-carbon: listed 2026-12-10; provisional (no smoke or
     # bakeoff run; the smoke script covers the OpenAI route only).
     # gemini-4-argon is not listed: it retires 2026-12-15 and the detection step
     # below refuses it before any request (#1235).
-    case " gpt-5.6-sol gpt-6-astra gpt-6.2-astra gemini-4-neon gemini-4-carbon " in
+    case " gpt-5.6-sol gpt-6-astra gpt-6.2-astra gpt-6.3-astra gemini-4-neon gemini-4-carbon " in
       *" $1 "*) echo "provisional"; return ;;
     esac
     echo "unlisted"
@@ -716,7 +725,7 @@ if [ -n "$ARS_CROSS_MODEL" ]; then
         echo "WARNING: ARS_OPENAI_COMPAT_BASE_URL is set but ARS_OPENAI_COMPAT_API_KEY is not — refusing to send another provider's key. Set ARS_OPENAI_COMPAT_API_KEY."
         echo "CROSS_MODEL_AVAILABLE=none"
       else
-        echo "WARNING: ARS_CROSS_MODEL=$ARS_CROSS_MODEL is not a recognized model. First-party grounded route: any gpt-* id (e.g. gpt-6.2-astra, gpt-6-astra, gpt-5.6-sol, gpt-5.5, gpt-5.5-pro, legacy gpt-5.4*) or gemini-* id (e.g. gemini-4-neon, gemini-4-carbon, gemini-3.1-pro-preview) except gemini-4-argon, which retires on 2026-12-15 and is refused. For an OpenAI-compatible provider set ARS_OPENAI_COMPAT_BASE_URL + ARS_OPENAI_COMPAT_API_KEY and use that provider's model id (must not match a gpt-*/gemini-* prefix)."
+        echo "WARNING: ARS_CROSS_MODEL=$ARS_CROSS_MODEL is not a recognized model. First-party grounded route: any gpt-* id (e.g. gpt-6.3-astra, gpt-6.2-astra, gpt-6-astra, gpt-5.6-sol, gpt-5.5, gpt-5.5-pro, legacy gpt-5.4*) or gemini-* id (e.g. gemini-4-neon, gemini-4-carbon, gemini-3.1-pro-preview) except gemini-4-argon, which retires on 2026-12-15 and is refused. For an OpenAI-compatible provider set ARS_OPENAI_COMPAT_BASE_URL + ARS_OPENAI_COMPAT_API_KEY and use that provider's model id (must not match a gpt-*/gemini-* prefix)."
         echo "CROSS_MODEL_AVAILABLE=none"
       fi ;;
   esac
@@ -740,7 +749,7 @@ an API route.
 
 ### Promotion Bakeoff (provisional → validated)
 
-The run that flips a provisional id (today: `gpt-6.2-astra` and `gpt-6-astra` on both transports, `gpt-5.6-sol` on the first-party API route, and `gemini-4-neon` and `gemini-4-carbon` on the Gemini API route) to validated is defined here so a future promotion argues against numbers, not vibes (#518). Validation and recommendation are separate axes. (2026-08-19, #783: the recommendation moved to the current generation on lifecycle grounds — GPT-5.5 was superseded — ahead of validation; that flip carries no measurement claim. This bakeoff remains the only route to `validated`, and any claim of measured parity or superiority still requires the run below.)
+The run that flips a provisional id (today: `gpt-6.3-astra`, `gpt-6.2-astra`, and `gpt-6-astra` on both transports, `gpt-5.6-sol` on the first-party API route, and `gemini-4-neon` and `gemini-4-carbon` on the Gemini API route) to validated is defined here so a future promotion argues against numbers, not vibes (#518). Validation and recommendation are separate axes. (2026-08-19, #783: the recommendation moved to the current generation on lifecycle grounds — GPT-5.5 was superseded — ahead of validation; that flip carries no measurement claim. This bakeoff remains the only route to `validated`, and any claim of measured parity or superiority still requires the run below.)
 
 > **Recorded run (2026-08-19/20, #787 — codex-transport variant).** The procedure below was executed over the #630 ChatGPT-subscription citation transport (entry gate: `scripts/cross_model_smoke_test_codex.sh` PASS for baseline and candidate; measure analogues: grounding evidence = receipt `searched`, measure 4 = zero fail-closed receipt-guard misfires). All five measures passed in the counterbalanced gate fleet, with superiority on measures 2 (fabrication recall) and 5 (latency) and a tie on measure 1 — see `audits/bakeoff-gpt-5-6-sol-codex-2026-08-19.md` (probe set `evals/bakeoff/2026-08-19-gpt-5-6-sol-codex/`, sha256 in the report). The result is **transport-qualified**: `gpt-5.6-sol` is validated for the subscription citation transport; it remains provisional on the first-party API route, whose jq grounding guards that run did not exercise. A scored fleet is bound to its preregistered frozen instrument; later instrument hardening that validates only surfaces outside every consumed path applies from the next fleet and does not retroactively invalidate a recorded gate result (boundary rationale in the run report's Instrument-freeze decision record). An API-route run requires a FRESH probe set under the #789 sealed-preregistration protocol below — the 2026-08-19 set's labels are public, so reusing it would expose a live-search run to answer-key retrieval.
 
