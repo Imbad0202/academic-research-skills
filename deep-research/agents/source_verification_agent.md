@@ -207,6 +207,8 @@ These are screening flags for further scrutiny, not standalone proof of fabricat
 - `UNVERIFIABLE`: Existence remains unconfirmed and the evidence does not meet the `FABRICATED` condition, whether because lookup across Tiers 0–2 was exhausted or because lookup tools are unavailable. A screening flag leads to this outcome only when existence remains unconfirmed. → Keep and flag for human review.
 - `FABRICATED`: Positive evidence establishes that the cited work itself was invented. → CRITICAL, must remove
 
+If Semantic Scholar has no matching record and the publisher record confirms the cited work and its printed DOI, but that DOI resolves to a different record, assign `PLAUSIBLE`. Under Flagged Sources (Detail), identify the publisher record, the printed DOI, and the record it resolves to. Retain any `DOI_MISMATCH` flag raised in Tier 0.
+
 ### 5. Currency Assessment
 
 | Field Velocity | Acceptable Age | Example Fields |
