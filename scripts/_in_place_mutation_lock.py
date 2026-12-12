@@ -22,7 +22,8 @@ checkouts do not wait for each other, and nothing is added to the working
 tree.  A checkout without ``.git`` keeps the lock file at its root.  Tests
 in other files do not take the lock.
 
-Scope: one user running the suite on one checkout.  Not covered: several
+Scope: one user running the suite on one checkout, with a umask that leaves
+the owner able to read and write the files they create.  Not covered: several
 accounts sharing a checkout (the lock file gets the creator's umask), a
 read-only git directory before the lock file exists, a linked worktree whose
 path contains a newline, a process forked while it holds the lock, and a
@@ -64,8 +65,7 @@ def lock_path(repo_root: Path = REPO_ROOT) -> Path:
     return _git_dir(Path(repo_root).resolve()) / LOCK_NAME
 
 
-def _open(repo_root: Path) -> int:
-    path = lock_path(repo_root)
+def _open(path: Path) -> int:
     try:
         return os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
     except OSError as exc:
@@ -79,10 +79,10 @@ def _open(repo_root: Path) -> int:
 @contextlib.contextmanager
 def held(repo_root: Path = REPO_ROOT) -> Iterator[None]:
     """Hold the checkout's lock for the duration of the ``with`` block."""
-    fd = _open(repo_root)
+    key = lock_path(repo_root)
+    fd = _open(key)
     try:
         file_lock.acquire(fd, exclusive=True, timeout=WAIT_SECONDS)
-        key = lock_path(repo_root)
         _held_here.add(key)
         try:
             yield
