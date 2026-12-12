@@ -177,7 +177,7 @@ User Input →
 - No existing citation list (→ full mode)
 - Need to modify paper content (→ revision mode)
 
-**Expected Output**: Citation error report + automatic correction suggestions
+**Expected Output**: Citation error report whose Summary starts with a Style row (the named or confirmed style, or `numbered, venue style unconfirmed: which style does the venue use?` when a numbered list's venue style is unconfirmed) + automatic correction suggestions
 **Expected Duration**: Short
 **Agents Used**: citation_compliance used standalone
 
