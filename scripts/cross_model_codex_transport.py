@@ -35,6 +35,11 @@ RECEIPT_SCHEMA_VERSION = "ars-codex-citation-receipt/1.0"
 TRANSPORT = "codex_subscription"
 AUTH_MODE = "chatgpt_subscription"
 MIN_CODEX_VERSION = (0, 147, 0)
+# Per-model floors for ChatGPT sign-in, which is the only auth this transport
+# accepts. OpenAI Help Center, "ChatGPT Work and Codex" (checked 2026-12-12):
+# "If you sign in to the Codex CLI with ChatGPT, use version 0.177.1 or later
+# for GPT-6.3 Astra." A model without a row needs only MIN_CODEX_VERSION.
+MODEL_MIN_CODEX_VERSION = {"gpt-6.3-astra": (0, 177, 1)}
 # Closed vocabulary of reasoning efforts ARS forwards on turn/start. The
 # app-server schema types ReasoningEffort as any non-empty string the served
 # model advertises (generate-json-schema, codex-cli 0.153.4), and the provider
@@ -475,7 +480,7 @@ def detect_transport(environ: dict[str, str] | None = None) -> tuple[int, dict[s
         base["reason_code"] = "CODEX_VERSION_UNAVAILABLE"
         return 3, base
     version = tuple(int(part) for part in match.groups())
-    if version < MIN_CODEX_VERSION:
+    if version < max(MIN_CODEX_VERSION, MODEL_MIN_CODEX_VERSION.get(model, MIN_CODEX_VERSION)):
         base["reason_code"] = "CODEX_VERSION_TOO_OLD"
         return 3, base
     try:

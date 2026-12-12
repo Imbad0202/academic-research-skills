@@ -848,6 +848,10 @@ def test_both_openai_builders_source_the_canonical_effort_guard():
         ("gpt-6.2-astra", "max", True),
         ("gpt-6.2-astra", "none", False),  # rejected per the reasoning guide
         ("gpt-6.2-astra", "ultra", False),
+        ("gpt-6.3-astra", "max", True),
+        ("gpt-6.3-astra", "low", True),
+        ("gpt-6.3-astra", "none", False),  # not in the model page list
+        ("gpt-6.3-astra", "ultra", False),
         ("gpt-5.5", "minimal", True),      # other ids stay pass-through
     ],
 )

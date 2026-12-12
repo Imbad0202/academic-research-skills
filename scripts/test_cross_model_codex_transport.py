@@ -974,6 +974,18 @@ def test_detection_requires_model_auth_version_and_exact_subscription_status(tmp
     env = _base_env(old_bin, home)
     assert runtime.detect_transport(env)[1]["reason_code"] == "CODEX_VERSION_TOO_OLD"
 
+    # gpt-6.3-astra needs codex-cli 0.177.1 or later on ChatGPT sign-in.
+    for version, available in (("0.177.0", False), ("0.177.1", True)):
+        model_tmp = tmp_path / f"astra-{version}"
+        model_tmp.mkdir()
+        model_bin, _ = _make_fake_codex(model_tmp, version=f"codex-cli {version}")
+        env = _base_env(model_bin, home)
+        env["ARS_CROSS_MODEL"] = "gpt-6.3-astra"
+        _, detection = runtime.detect_transport(env)
+        assert detection["available"] is available, version
+        if not available:
+            assert detection["reason_code"] == "CODEX_VERSION_TOO_OLD"
+
     api_tmp = tmp_path / "api"
     api_tmp.mkdir()
     api_bin, _ = _make_fake_codex(api_tmp, status="Logged in using an API key")
