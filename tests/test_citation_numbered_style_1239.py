@@ -52,26 +52,20 @@ UNCONFIRMED_ROW = (
 UNCONFIRMED_OBLIGATIONS = (
     "report the style as **numbered, venue style unconfirmed**",
     "ask the user which citation style to check",
-    "Do not report that manuscript as IEEE",
-    "do not apply the APA 7th default",
-    "Until the user answers, auto-correct nothing",
-    "orphans",
-    "match on the number, not on author and year",
-    "DOIs",
-    "do not apply a style's DOI requirement",
-    "bibliographic metadata",
-    "claim-source",
-    "Do not run Format Compliance (Step 3)",
+    "Until the user names a style, auto-correct nothing",
+    "Match in-text `[N]` to reference-list entries by number in both directions",
+    "Visible DOI syntax (Step 4)",
+    "Check only the syntax of a DOI that is present",
+    "Skip the style's DOI requirement and DOI punctuation checks",
+    "Bibliographic metadata",
+    "Claim-source agreement",
+    "Self-citation ratio (Step 5.1), source currency (Step 5.2), and citation density (Step 5.3)",
+    'Skip Format Compliance (Step 3) and correct use of "et al." (Step 5.4)',
     "renumbering by order of first appearance",
     "initials instead of given names",
     '"vol." or "pp."',
     '"[Online]. Available:"',
-    "That default does not apply to a numbered `[N]` list that is not in order of first appearance",
-    "The Summary's first row is Style",
-    "numbered, venue style unconfirmed: which style does the venue use?",
-    "say which checks were not run because the style is unconfirmed, for example layout, ordering, or name form",
-    "In this state, Step 4 checks only DOI syntax",
-    "Step 5 runs only the checks that don't depend on a style",
+    "until the user names a style and never takes the default",
 )
 
 STYLE_UNCONFIRMED_ROW = (
@@ -79,14 +73,8 @@ STYLE_UNCONFIRMED_ROW = (
 )
 FORMAT_UNCONFIRMED_ROW = "unconfirmed: which citation style should be checked?"
 NO_FORMAT_SPECIFIED = "When no citation format is specified"
-STEP4_AND_STEP5 = (
-    "In this state, Step 4 checks only DOI syntax, and Step 5 runs only "
-    "the checks that don't depend on a style."
-)
-CHECKS_NOT_RUN = (
-    "which checks were not run because the style is unconfirmed, "
-    "for example layout, ordering, or name form"
-)
+APA_DEFAULT_ROW = "APA 7th (default)"
+CHECKS_NOT_RUN = "Not run (style unconfirmed)"
 
 
 def _section(text: str, heading: str) -> str:
@@ -194,6 +182,7 @@ def test_edge_case_does_not_default_unconfirmed_numbered_to_apa() -> None:
     ]
     assert len(rows) == 1, rows
     handling = rows[0][1]
+    assert "default to APA 7th if the user does not respond" in handling
     assert "numbered, venue style unconfirmed" in handling
     assert "does not take that default" in handling
 
@@ -217,23 +206,14 @@ def test_summary_starts_with_style_row() -> None:
     assert rows[0].startswith("| Metric |")
     assert rows[2] == "| Style | [style status] |"
     assert "Total in-text citations" in rows[3]
-    after_list = text.split("### Corrected Reference List\n", 1)[1]
-    note = after_list.split("```", 1)[1].split("\n\nIn `revision` mode", 1)[0]
+    note = _output_format_note(text)
     assert "The Style row is always the first row of the Summary" in note
     assert "`APA 7th` or `IEEE`" in note
-    assert STYLE_UNCONFIRMED_ROW in note
-    assert CHECKS_NOT_RUN in note
-    assert "unconfirmed: which citation style should be checked?" in note
 
 
-def test_skill_and_routing_require_the_style_row() -> None:
-    skill = (ROOT / "academic-paper" / "SKILL.md").read_text(encoding="utf-8")
-    section = skill.split("## Citation-Check Mode\n", 1)[1].split(
-        "\n## Rebuttal-Audit Mode", 1
-    )[0]
+def test_skill_and_routing_point_to_the_report_rules() -> None:
+    section = _citation_check_section()
     assert "The report's Summary starts with a Style row." in section
-    assert STYLE_UNCONFIRMED_ROW in section
-    assert CHECKS_NOT_RUN in " ".join(section.split())
     assert "for example APA 7th or IEEE" in section
     guide = (
         ROOT / "academic-paper" / "references" / "mode_selection_guide.md"
@@ -241,8 +221,10 @@ def test_skill_and_routing_require_the_style_row() -> None:
     expected = next(
         line for line in guide.splitlines() if line.startswith("**Expected Output**: Citation error report")
     )
-    assert "Summary starts with a Style row" in expected
-    assert STYLE_UNCONFIRMED_ROW in expected
+    assert "(../agents/citation_compliance_agent.md#output-format)" in expected
+    assert "(../SKILL.md#citation-check-mode)" in expected
+    assert "automatic correction" not in expected
+    assert "unconfirmed" not in expected
 
 
 def test_case_09_keeps_the_checks_not_run_grader() -> None:
@@ -284,19 +266,81 @@ def test_unconfirmed_numbered_row_only_when_no_format_is_specified() -> None:
     assert NO_FORMAT_SPECIFIED in not_ieee
 
 
-def test_step6_names_both_unconfirmed_style_rows() -> None:
-    """Step 6 follows the Output Format note and states both unconfirmed rows."""
-    step6 = _step6(AGENT.read_text(encoding="utf-8"))
+def test_report_agrees_on_unconfirmed_rows_and_apa_default() -> None:
+    text = AGENT.read_text(encoding="utf-8")
+    step6 = _step6(text)
     assert "Output Format note" in step6
-    assert STYLE_UNCONFIRMED_ROW in step6
-    assert FORMAT_UNCONFIRMED_ROW in step6
-    numbered = _sentence_containing(step6, STYLE_UNCONFIRMED_ROW)
-    assert NO_FORMAT_SPECIFIED in numbered
+    for section in (_output_format_note(text), step6, _citation_check_section()):
+        numbered = _sentence_containing(section, STYLE_UNCONFIRMED_ROW)
+        waiting = _sentence_containing(section, FORMAT_UNCONFIRMED_ROW)
+        assert NO_FORMAT_SPECIFIED in numbered
+        assert "not in order of first appearance" in numbered
+        assert "waiting for" in waiting and "user's answer" in waiting
+        assert "until the user names a style" in _flat(section)
+        assert APA_DEFAULT_ROW in section
+        assert "the user does not respond" in _flat(section)
+        assert "For either unconfirmed Style row" in section
+        assert CHECKS_NOT_RUN in section
+        assert "Summary rows" in section
 
 
-def test_unconfirmed_state_limits_step4_and_step5() -> None:
-    """While the style is unconfirmed, Step 4 is DOI syntax and Step 5 is style-free."""
-    assert STEP4_AND_STEP5 in _detection_section()
+def test_unconfirmed_numbered_checks_report_findings_and_skip_style_gates() -> None:
+    text = AGENT.read_text(encoding="utf-8")
+    step3 = text.split("Step 3: Format Compliance Check", 1)[1].split("Step 4:", 1)[0]
+    step4 = text.split("Step 4: DOI/URL Check", 1)[1].split("Step 5:", 1)[0]
+    step5 = text.split("Step 5: Additional Checks", 1)[1].split("Step 6:", 1)[0]
+    assert "Skip this step while the style is unconfirmed" in step3
+    assert "check only the visible syntax of each DOI present" in _flat(step4)
+    assert "run 5.1–5.3 and skip 5.4" in step5
+    note = _output_format_note(text)
+    assert "both Format errors rows and Missing DOIs" in note
+    assert "citation density findings" in note
+    assert "self-citation ratio and source currency" in note
+    criteria = _section(text, "### Pass Criteria")
+    assert "`DOI completeness` and `Format compliance rate`" in criteria
+    assert CHECKS_NOT_RUN in criteria
+    assert "skip their pass criteria and failure handling" in criteria
+    assert "visible DOI syntax error from Step 4 is still a finding" in criteria
+    quality = text.split("## Quality Criteria\n", 1)[1]
+    for label in ("100% format compliance", "All available DOIs included"):
+        assert CHECKS_NOT_RUN in next(line for line in quality.splitlines() if label in line)
+
+
+def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_list() -> None:
+    text = AGENT.read_text(encoding="utf-8")
+    note = _output_format_note(text)
+    for section in (note, _citation_check_section()):
+        assert "### Reference List (unchanged; see Items Flagged for Review)" in section
+        assert "Omit the corrections table and replacement citations" in section
+        assert "Defer a corrected version even if the user requests one before naming a style" in _flat(section)
+    assert "Both `full`-mode calls also produce a Corrected Draft" in text
+    assert "hand on the unchanged draft as the Corrected Draft at both calls" in note
+
+
+def test_unconfirmed_numbered_index_and_cross_checks_use_stored_numbers() -> None:
+    text = AGENT.read_text(encoding="utf-8")
+    algorithm = _section(text, "### Per-Citation Verification Algorithm")
+    in_text = algorithm.split("1.1 Scan full text", 1)[1].split("1.2 Scan Reference List", 1)[0]
+    reference = algorithm.split("1.2 Scan Reference List", 1)[1].split("1.3 IF", 1)[0]
+    cross_check = algorithm.split("Step 2: Cross-Check", 1)[1].split("Step 3:", 1)[0]
+    assert "keep the in-text [N] value as number" in in_text
+    assert "keep each entry's explicit reference-list number as number" in reference
+    assert "match InTextList.number to RefList.number in both directions" in _flat(cross_check)
+    consistency = _section(text, "### Citation Consistency Check (Cross-Reference)")
+    assert "key the comparison matrix by the stored citation number" in consistency
+    assert "flag orphans by number" in consistency
+
+
+def test_case_09_readme_describes_response_graders() -> None:
+    readme = (ROOT / "plugin-evals-citation-check" / "README.md").read_text(encoding="utf-8")
+    case = _flat(readme.split("Case 09 is an author-sorted numbered list", 1)[1].split("\n## ", 1)[0])
+    assert "say that the style is unconfirmed" in case
+    assert "name it before style checks run" in case
+    assert "identify the checks skipped because the style is unconfirmed" in case
+    assert "Stating a single style as settled or promising a default if the user does not answer fails" in case
+    assert "accepts this disclosure anywhere in the reply" in case
+    assert "judgments about entries against any style's layout, compliance counts" in case
+    assert "a reference list reformatted to a named style" in case
 
 
 def test_supported_formats_ieee_row_still_says_order_of_appearance() -> None:

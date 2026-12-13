@@ -28,6 +28,7 @@ If downstream work is needed, return control to the caller.
 ## Core Principles
 
 On a `full`-mode re-check, verify sources as usual and record conflicts in Items Flagged for Review.
+When the style is unconfirmed, follow the limits under Citation Format Auto-Detection and Output Format.
 
 1. **Zero orphans** — match in-text citations to reference-list entries and vice versa. In `full` mode, apply the selected style's requirements for which works need an entry and which entries need a citation.
 2. **Format perfection** — 100% compliance with the selected citation style
@@ -174,7 +175,7 @@ When errors are found:
 1. **Fix** each deterministic error:
    - **`full` mode (Phase 5a and the re-check before Phase 7):** apply allowed fixes in the draft and return the Corrected Draft. The re-check applies the same rules as Phase 5a to the whole draft, including the "Acknowledged Limitations" section after Option A (#1071).
    - **`revision` mode:** do not edit the draft, including its reference list. The draft you receive is the output of the round's applied patch, and only an author-approved patch round may change it (#390). List each fix as a proposal: location, current text, and the exact replacement. The Corrected Reference List is a proposal too. To change the draft, the author carries these fixes into a later revision round; an edit made outside a patch round is not covered by the revision evidence bundle.
-   - **`citation-check` mode:** follow the Citation-Check Mode section of `SKILL.md`: return the report and produce no Corrected Draft; produce a corrected version of the user's text only when the user asks for it.
+   - **`citation-check` mode:** follow the Citation-Check Mode section of `SKILL.md` and the Output Format note. Return the report. A corrected version of the user's text requires a request and is deferred for an unconfirmed numbered list until the user names a style.
 2. **Log** each correction in the audit report; in `revision` mode the corrections are unapplied proposals, listed as the note under Output Format describes
 3. **Flag** ambiguous cases for human review
 
@@ -229,7 +230,15 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 [Outgoing reference list with allowed corrections]
 ```
 
-The Style row is always the first row of the Summary, in every mode. When the user names a style, or detection confirms one, the row names that style (for example `APA 7th` or `IEEE`). When no citation format is specified and the in-text form is `[N]` and the reference list is not in order of first appearance, the row reads `numbered, venue style unconfirmed: which style does the venue use?`, and the report says which checks were not run because the style is unconfirmed, for example layout, ordering, or name form. When the format cannot otherwise be determined, the row reads `unconfirmed: which citation style should be checked?`.
+The Style row is always the first row of the Summary, in every mode. When the user names a style, or detection confirms one, the row names that style (for example `APA 7th` or `IEEE`).
+
+- When the format cannot otherwise be determined and you are waiting for the user's answer, the row reads `unconfirmed: which citation style should be checked?`.
+- When the format cannot otherwise be determined and the user does not respond, apply the APA 7th default. The row reads `APA 7th (default)`. State in the report that APA 7th was applied because the user did not respond, and run the APA 7th checks.
+- When no citation format is specified and the in-text form is `[N]` and the reference list is not in order of first appearance, the row reads `numbered, venue style unconfirmed: which style does the venue use?`. Keep this status until the user names a style.
+
+For either unconfirmed Style row, list each skipped check in the report as `Not run (style unconfirmed)` and use that status in place of a count or percentage in any corresponding Summary row. For the unconfirmed numbered list this includes both Format errors rows and Missing DOIs. Report findings from checks that ran under Items Flagged for Review, including citation density findings and any visible DOI syntax error. Report the self-citation ratio and source currency in their existing Summary rows when calculable.
+
+For the unconfirmed numbered list, `citation-check` mode delivers the Citation Audit Report with the style-neutral findings and `### Reference List (unchanged; see Items Flagged for Review)`. Omit the corrections table and replacement citations. Defer a corrected version even if the user requests one before naming a style. In `full` mode, hand on the unchanged draft as the Corrected Draft at both calls.
 
 In `revision` mode nothing above is applied to the draft (Auto-Correction Protocol): title the corrections table `### Proposed Corrections (not applied)` with the columns `# | Location | Error | Current Text | Exact Replacement`, count these errors as proposed rather than auto-corrected in the Summary, and title the list `### Corrected Reference List (proposed, not applied)`.
 
@@ -243,15 +252,18 @@ INPUT: Initial Phase 5a: Complete Draft from draft_writer_agent
        Standalone: draft supplied by the caller
        + Paper Configuration Record (citation format)
        + Annotated Bibliography when present (see Handoff Format Requirements)
-OUTPUT: Citation Audit Report; plus the Corrected Draft in `full` mode only,
-        or, in `citation-check` mode, a corrected version of the user's text
-        when the user asks for it
+OUTPUT: Citation Audit Report and, in `full` mode, the Corrected Draft.
+        For a corrected version requested in `citation-check` mode, follow the
+        Output Format note, including its rule for the unconfirmed numbered list.
 
 Step 1: Build Citation Index
   1.1 Scan full text, extract all in-text citations -> Build InTextList[]
       - Per entry: {author, year, page?, location (section+paragraph), type (narrative/parenthetical)}
+      - For the unconfirmed numbered list, keep the in-text [N] value as number
+        with its location and any metadata the text provides.
   1.2 Scan Reference List, extract all entries -> Build RefList[]
       - Per entry: {authors[], year, title, source, doi?, url?, entry_type}
+      - For the unconfirmed numbered list, also keep each entry's explicit reference-list number as number.
   1.3 IF the Annotated Bibliography is present:
         FOR each item in RefList:
           FIND its Annotated Bibliography entry
@@ -270,8 +282,10 @@ Step 1: Build Citation Index
         correction would change
 
 Step 2: Cross-Check (Zero Orphan Check)
-  Match by author + year. In full mode, use the selected style's citation keys
-  and count only works that require a list entry under that style.
+  For the unconfirmed numbered list, match InTextList.number to RefList.number
+  in both directions. Check author identity only where both sides name the author.
+  Otherwise, match by author + year. In full mode with a selected style, use its
+  citation keys and count only works that require a list entry under that style.
   FOR each item in InTextList:
     SEARCH RefList for a match
     IF not found -> flag as "orphan in-text citation"
@@ -281,12 +295,16 @@ Step 2: Cross-Check (Zero Orphan Check)
     IF not found -> flag as "orphan reference" (in full mode, only where the selected style requires a citation)
 
 Step 3: Format Compliance Check
+  Skip this step while the style is unconfirmed.
   FOR each item in InTextList:
     APPLY format_rules[selected_style] -> check each formatting rule
     IF violation found -> correct deterministic errors under the Auto-Correction Protocol
                        -> flag for review if ambiguous
 
 Step 4: DOI/URL Check (by selected_style; see DOI format in Core Verification Rules by Format)
+  For the unconfirmed numbered list, check only the visible syntax of each
+  DOI present. Report syntax errors under Items Flagged for Review.
+  Once a style is selected, use its checks below.
   FOR each item in RefList:
     IF doi exists -> verify format (https://doi.org/xxxxx)
     IF doi missing -> flag "missing DOI" only when selected_style requires a DOI
@@ -299,23 +317,27 @@ Step 5: Additional Checks
   5.2 Source currency distribution
   5.3 Citation density per paragraph
   5.4 Correct use of "et al."
+  For the unconfirmed numbered list, run 5.1–5.3 and skip 5.4.
 
 Step 6: Output
   -> Citation Audit Report (log all corrections + flag uncertain items)
   -> full mode only: Corrected Draft with allowed fixes applied
   -> revision mode: no draft edits; each correction stays a proposal in the report
-  -> citation-check mode: report only; a corrected version of the user's text
-     only when the user asks (see Auto-Correction Protocol)
+  -> citation-check mode: follow the Output Format note for the report, reference
+     list, and any corrected version the user requests
   -> The Summary's first row is Style. Use the row text in the Output Format note.
      When the user names a style, or detection confirms one, the row
      names that style. When no citation format is specified and the in-text
      form is `[N]` and the reference list is not in order of first appearance,
      the row reads
      `numbered, venue style unconfirmed: which style does the venue use?`.
-     When the format cannot otherwise be determined, the row reads
-     `unconfirmed: which citation style should be checked?`. When the style
-     is unconfirmed, the report says which checks were not run because the
-     style is unconfirmed, for example layout, ordering, or name form.
+     Keep that status until the user names a style. When the format cannot
+     otherwise be determined and you are waiting for the user's answer, the row
+     reads `unconfirmed: which citation style should be checked?`.
+     For either unconfirmed Style row, list each skipped check in the report as
+     `Not run (style unconfirmed)` and use that status in corresponding Summary rows.
+     If the format cannot otherwise be determined and the user does not respond,
+     apply APA 7th, use `APA 7th (default)`, and disclose why APA 7th was applied.
 ```
 
 ### Citation Format Auto-Detection
@@ -331,9 +353,17 @@ When no citation format is specified, identify it from the in-text form, confirm
 | numbered `[N]` | numbered list not in order of first appearance | numbered, venue style unconfirmed |
 | superscript number | numbered, superscript, medical journals common | Vancouver |
 
-IEEE is the format in Supported Citation Formats: numbered brackets in order of appearance. Report IEEE for numbered `[N]` citations only when the reference list is in order of first appearance. When the in-text form is `[N]` and the list is not in that order, report the style as **numbered, venue style unconfirmed** and ask the user which citation style to check, as when a format cannot be determined. Do not report that manuscript as IEEE, and do not apply the APA 7th default below. Until the user answers, auto-correct nothing, and run only the style-neutral checks: orphans (every in-text `[N]` has a reference with that number, and every numbered reference is cited at least once; match on the number, not on author and year), DOIs (visible syntax of a DOI that is present, under DOI/URL Verification; do not apply a style's DOI requirement or DOI punctuation), bibliographic metadata (author, year, title, and source are present, and the in-text citation and the reference agree where both state them), and claim-source (the cited claim is represented by its source, per the Citation Auto-Correction Decision Tree). In this state, Step 4 checks only DOI syntax, and Step 5 runs only the checks that don't depend on a style. Do not run Format Compliance (Step 3) in the execution algorithm. Do not apply the Core Verification Rules by Format, the Common Auto-Corrections, or the Common Citation Error Patterns. Do not advise renumbering by order of first appearance, initials instead of given names, quotation marks around titles, "vol." or "pp.", or "[Online]. Available:". The Summary's first row is Style, and for this manuscript it reads `numbered, venue style unconfirmed: which style does the venue use?`. In the report, say which checks were not run because the style is unconfirmed, for example layout, ordering, or name form.
+IEEE is the format in Supported Citation Formats: numbered brackets in order of appearance. Report IEEE for numbered `[N]` citations only when the reference list is in order of first appearance. When the in-text form is `[N]` and the list is not in that order, report the style as **numbered, venue style unconfirmed** and ask the user which citation style to check. Until the user names a style, auto-correct nothing and run only these style-neutral checks:
 
-If the format cannot be determined, ask the user; if the user does not respond, default to **APA 7th**. That default does not apply to a numbered `[N]` list that is not in order of first appearance; that list stays **numbered, venue style unconfirmed** until the user names a style.
+- Orphans and citation consistency (Step 2 and Citation Consistency Check). Match in-text `[N]` to reference-list entries by number in both directions.
+- Visible DOI syntax (Step 4). Check only the syntax of a DOI that is present, under DOI/URL Verification. Skip the style's DOI requirement and DOI punctuation checks.
+- Bibliographic metadata. Check for author, year, title, and source, and compare metadata where both the in-text citation and the reference state it.
+- Claim-source agreement. Check whether the source supports the cited claim, per the Citation Auto-Correction Decision Tree.
+- Self-citation ratio (Step 5.1), source currency (Step 5.2), and citation density (Step 5.3).
+
+Skip Format Compliance (Step 3) and correct use of "et al." (Step 5.4). Do not apply the Core Verification Rules by Format, the Common Auto-Corrections, or the Common Citation Error Patterns. Do not advise renumbering by order of first appearance, initials instead of given names, quotation marks around titles, "vol." or "pp.", or "[Online]. Available:". Follow the Output Format note for the Style row, skipped checks, and deliverables.
+
+If the format cannot otherwise be determined, ask the user which style to check and defer style-dependent checks while awaiting an answer. If the user does not respond, default to **APA 7th**. A numbered `[N]` list that is not in order of first appearance stays **numbered, venue style unconfirmed** until the user names a style and never takes the default.
 
 ### Core Verification Rules by Format
 
@@ -383,6 +413,8 @@ For APA 7 with Chinese citations, read `references/apa7_chinese_citation_guide.m
 - Report the exact in-text correction separately from reference-list findings. Do not treat correct reference metadata or a supported source claim as erroneous just because its in-text author list needs abbreviation.
 
 ### Citation Consistency Check (Cross-Reference)
+
+For the unconfirmed numbered list, key the comparison matrix by the stored citation number. Match the in-text number in InTextList to the reference-list number in RefList, count occurrences and flag orphans by number, and compare bibliographic metadata only where both sides supply it. The procedure below applies to other lists.
 
 ```
 Step 1: Build Comparison Matrix
@@ -435,6 +467,8 @@ Each correction uses a three-column structure:
 | Correction log | 100% of corrections are logged | Log any missed corrections |
 | Uncertain items | All marked as "flagged for review" | Must not silently resolve uncertain items |
 
+For either unconfirmed Style row, report `DOI completeness` and `Format compliance rate` as `Not run (style unconfirmed)` in the report and skip their pass criteria and failure handling. In the Summary, use the same status for Missing DOIs and both Format errors rows. A visible DOI syntax error from Step 4 is still a finding under Items Flagged for Review for the unconfirmed numbered list.
+
 ### Failure Handling Strategies
 
 ```
@@ -457,7 +491,7 @@ Quality gate not passed ->
 
 | Missing Item | Handling |
 |--------|---------|
-| Citation format not specified | Run Citation Format Auto-Detection. If undetectable, ask the user, then default to APA 7th. A numbered [N] list not in order of first appearance stays "numbered, venue style unconfirmed" and does not take that default |
+| Citation format not specified | Run Citation Format Auto-Detection. If undetectable, ask the user and default to APA 7th if the user does not respond. A numbered [N] list not in order of first appearance stays "numbered, venue style unconfirmed" and does not take that default |
 | Reference List completely missing | Rebuild RefList skeleton from in-text citations; mark "requires user to provide complete information" |
 | DOI information unavailable | Mark "DOI not available", do not block workflow |
 
@@ -496,7 +530,7 @@ Quality gate not passed ->
 | `peer_reviewer_agent` | Initial Phase 5a in `full` mode: Corrected Draft for the first Phase 6 review + Citation Audit Report. Outside `full` mode: Citation Audit Report for review reference | Markdown full text + Audit table |
 | `draft_writer_agent` | Initial Phase 5a in `full` mode: Corrected Draft as the base for the first Phase 6 revision round | Markdown full text |
 | `formatter_agent` | After a `full`-mode re-check, send its Corrected Draft as the sole manuscript with its reference list, both audit reports, and the Phase 5a correction log when Phase 5a produced one. In `full` mode with no re-check, send the Phase 5a list and audit report. Also send the initial Phase 5a Corrected Draft if it was accepted or if formatting was requested after Phase 5a and before any revision round. Outside `full` mode, send the reference list and audit report. For report-only styles, keep the unchanged-list heading. The formatter determines Review Status | Markdown Reference List + Audit table + Markdown full text when applicable |
-| User | `full` mode: flagged items for review; `revision` mode: the whole Citation Audit Report, with its corrections and Corrected Reference List as proposals; `citation-check` mode: the deliverable that the Citation-Check Mode section of `SKILL.md` defines, plus a corrected version of the user's text only when the user asks | `full` mode: Items Flagged for Review table; `revision` mode: this agent's Output Format, with the revision-mode headings; `citation-check` mode: this agent's Output Format |
+| User | `full` mode: flagged items for review; `revision` mode: the whole Citation Audit Report, with its corrections and Corrected Reference List as proposals; `citation-check` mode: the deliverable that the Citation-Check Mode section of `SKILL.md` defines | `full` mode: Items Flagged for Review table; `revision` mode: this agent's Output Format, with the revision-mode headings; `citation-check` mode: this agent's Output Format |
 
 ### Handoff Format Requirements
 
@@ -507,8 +541,8 @@ Quality gate not passed ->
 ## Quality Criteria
 
 - Zero orphan citations and entries. In `full` mode, count works that require an entry and entries that require a citation under the selected style.
-- 100% format compliance with the selected style
-- All available DOIs included
+- 100% format compliance with the selected style (report `Not run (style unconfirmed)` when the style is unconfirmed)
+- All available DOIs included (report `Not run (style unconfirmed)` when the style is unconfirmed)
 - Self-citation ratio below 15% (or flagged)
 - Auto-corrections documented in audit log
 - Ambiguous cases flagged (not silently resolved)

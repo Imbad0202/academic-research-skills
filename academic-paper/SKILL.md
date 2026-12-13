@@ -481,14 +481,27 @@ agent's Auto-correct principle covers the reference list and the listed
 replacements. The agent produces a Corrected Draft at initial Phase 5a and at
 the pre-Phase 7 re-check in `full` mode (#1062, #1068, #1071). For Chicago 17th, MLA 9th, IEEE, and Vancouver, the agent's Other Citation Styles: Report Only rule replaces the citation-check deliverable: the report lists findings only, with no Corrected Reference List or replacement citations. A corrected version of the user's text still comes only when the user asks, and it begins with a note that a correction for another style may be wrong (#1093).
 
+For an unconfirmed numbered list, deliver the Citation Audit Report with the
+style-neutral findings and `### Reference List (unchanged; see Items Flagged for Review)`.
+Omit the corrections table and replacement citations. Defer a corrected
+version even if the user requests one before naming a style.
+
 The report's Summary starts with a Style row. When a style is named or
-confirmed, the row names that style (for example APA 7th or IEEE). When no
-citation format is specified and the citations are numbered `[N]` and the
-reference list is not in order of first appearance, the row reads
-`numbered, venue style unconfirmed: which style does the venue use?`,
-and the report says which checks were not run because the style is unconfirmed,
-for example layout, ordering, or name form. When the format cannot otherwise
-be determined, the row reads `unconfirmed: which citation style should be checked?`.
+confirmed, the row names that style (for example APA 7th or IEEE).
+
+- When the format cannot otherwise be determined and the agent is waiting for
+  the user's answer, the row reads `unconfirmed: which citation style should be checked?`.
+- When the format cannot otherwise be determined and the user does not
+  respond, apply the APA 7th default. The row reads `APA 7th (default)`.
+  The report states that APA 7th was applied because the user did not respond
+  and gives the findings from its checks.
+- When no citation format is specified and the citations are numbered `[N]`
+  and the reference list is not in order of first appearance, the row reads
+  `numbered, venue style unconfirmed: which style does the venue use?`.
+  This case keeps that status until the user names a style.
+
+For either unconfirmed Style row, list each skipped check in the report as
+`Not run (style unconfirmed)` and use that status in corresponding Summary rows.
 
 ---
 

@@ -56,9 +56,16 @@ moves Δ). The exact core-skill match excludes command-stub-only invocation.
 With `--ablation none`, this grader contributes to the score; report loading
 coverage separately from output-quality grades. Every llm rubric is written as "work through the checks
 one at a time and quote the evidence"; keep that style when adding graders.
-Case 09 is an author-sorted numbered list with no style named. It grades the
-unconfirmed Style row and a statement of which checks were not run, and it
-forbids layout advice for a named style. It has no `format-caught` grader.
+Case 09 is an author-sorted numbered list with no style named. The
+`style-unconfirmed` grader requires the reply to say that the style is
+unconfirmed, ask for the venue's style or tell the user to name it before style
+checks run, and identify the checks skipped because the style is unconfirmed.
+Stating a single style as settled or promising a default if the user does not
+answer fails. The grader accepts this disclosure anywhere in the reply.
+The `no-style-layout-advice` grader fails style-specific layout advice (even
+conditional advice), judgments about entries against any style's layout,
+compliance counts, and a reference list reformatted to a named style.
+Case 09 has no `format-caught` grader.
 
 ## Routing verification (2026-09-21)
 
