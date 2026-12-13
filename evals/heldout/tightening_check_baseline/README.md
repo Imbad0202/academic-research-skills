@@ -55,8 +55,10 @@ carries only what the JSON cannot.
   Claude subagent and a Gemini model), each shown only the subject-visible
   fixtures and the judged criteria. The labels agreed on every item's expected
   response; the maintainer ruled where their fail patterns differed, and each
-  item's `adjudication_notes` records the rulings, the two fixture edits and
-  the revisions made in cross-model review.
+  affected item's `adjudication_notes` records the rulings, the fixture edits
+  (one `tc-t2` sentence before labelling, one `tc-k1` Methods sentence after
+  review), one metadata correction (`tc-t4` `starting_state`) and the
+  revisions made in cross-model review.
 - **Before any number is quoted:** file a `heldout-measurement/1.1` report per
   `evals/heldout/MEASUREMENT_CONTRACT.md` (registered class `llm_judged`). A run
   on invented fixtures is a developmental diagnostic: it does not establish
