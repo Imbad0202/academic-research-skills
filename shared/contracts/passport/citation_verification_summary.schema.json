@@ -94,7 +94,7 @@
             "string",
             "null"
           ],
-          "minLength": 1
+          "pattern": "\\S"
         },
         "reason": {
           "type": "string",
@@ -141,24 +141,94 @@
       ]
     }
   },
-  "if": {
-    "required": ["doi_authority"],
-    "properties": {
-      "doi_authority": {"properties": {"index_doi_match": {"const": true}}}
-    }
-  },
-  "then": {
-    "properties": {
-      "resolver_outcomes": {
-        "anyOf": [
-          {"properties": {"crossref": {"$ref": "#/$defs/id_keyed_match"}}},
-          {"properties": {"openalex": {"$ref": "#/$defs/id_keyed_match"}}},
-          {"properties": {"semantic_scholar": {"$ref": "#/$defs/id_keyed_match"}}}
-        ]
+  "allOf": [
+    {
+      "if": {
+        "required": ["doi_authority"],
+        "properties": {
+          "doi_authority": {"properties": {"index_doi_match": {"const": true}}}
+        }
+      },
+      "then": {
+        "properties": {
+          "resolver_outcomes": {
+            "anyOf": [
+              {"properties": {"crossref": {"$ref": "#/$defs/id_keyed_match"}}},
+              {"properties": {"openalex": {"$ref": "#/$defs/id_keyed_match"}}},
+              {"properties": {"semantic_scholar": {
+                "$ref": "#/$defs/id_keyed_match",
+                "required": ["matched_by"],
+                "properties": {"matched_by": {"const": "doi"}}
+              }}}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "$comment": "Verdict precedence mirrors reduce_lookup_verified.",
+      "if": {
+        "required": ["doi_authority"],
+        "properties": {
+          "doi_authority": {"properties": {"reason": {"const": "doi_not_registered"}}}
+        }
+      },
+      "then": {"properties": {"lookup_verified": {"const": "false"}}},
+      "else": {
+        "if": {
+          "required": ["doi_authority"],
+          "properties": {
+            "doi_authority": {
+              "properties": {
+                "agency": {"type": "string"},
+                "reason": {"not": {"const": "index_managed"}}
+              }
+            }
+          }
+        },
+        "then": {
+          "if": {
+            "properties": {
+              "doi_authority": {
+                "anyOf": [
+                  {"properties": {"reason": {"const": "matched"}}},
+                  {"properties": {"index_doi_match": {"const": true}}}
+                ]
+              }
+            }
+          },
+          "then": {"properties": {"lookup_verified": {"const": "true"}}},
+          "else": {"properties": {"lookup_verified": {"const": "unresolvable"}}}
+        },
+        "else": {"$ref": "#/$defs/index_verdict"}
       }
     }
-  },
+  ],
   "$defs": {
+    "index_verdict": {
+      "$comment": "The negated additionalProperties checks require at least one resolver matching the predicate.",
+      "if": {
+        "properties": {
+          "resolver_outcomes": {
+            "not": {"additionalProperties": {"not": {"properties": {"status": {"const": "matched"}}}}}
+          }
+        }
+      },
+      "then": {"properties": {"lookup_verified": {"const": "true"}}},
+      "else": {
+        "if": {
+          "properties": {
+            "resolver_outcomes": {
+              "not": {"additionalProperties": {"not": {
+                "properties": {"status": {"const": "unmatched"}, "queried_by": {"const": "id"}}
+              }}}
+            }
+          }
+        },
+        "then": {"properties": {"lookup_verified": {"const": "false"}}},
+        "else": {"properties": {"lookup_verified": {"const": "unresolvable"}}}
+      }
+    },
     "crossref_agency": {
       "type": "string",
       "pattern": "^[Cc][Rr][Oo][Ss][Ss][Rr][Ee][Ff]$"
@@ -209,7 +279,14 @@
             "null"
           ],
           "description": "Optional human-readable summary of the resolver response (e.g. matched title, error class). Null when not captured."
+        },
+        "matched_by": {
+          "enum": ["doi", "title"],
+          "description": "Match source captured for Semantic Scholar during DOI authority checks. An attempted identifier lookup alone does not establish a DOI match."
         }
+      },
+      "dependentSchemas": {
+        "matched_by": {"properties": {"status": {"const": "matched"}}}
       },
       "allOf": [
         {

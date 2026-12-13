@@ -190,6 +190,53 @@ def test_panel_shares_index_lookup_across_authors_without_authority(tmp_path):
     assert "authors" not in clients["semantic_scholar"].lookup.call_args.args[0]
 
 
+@pytest.mark.parametrize(("agency", "reasons", "calls"), [
+    ("Crossref", ["index_managed", "index_managed"], 1),
+    ("DataCite", ["matched", "author_unconfirmed"], 2),
+])
+def test_panel_keys_on_author_only_when_needed_for_doi_binding(tmp_path, agency, reasons, calls):
+    from doi_authority_client import DoiMetadata
+
+    authority = MagicMock()
+    authority.registration_agency.return_value = agency
+    first = _write(tmp_path, "r2.md", BLOCK)
+    second = _write(tmp_path, "r3.md", BLOCK.replace("Davis, F. D.", "Smith, J."))
+    _, items, _ = vpr.read_report("R2", first)
+    authority.metadata.return_value = DoiMetadata((items[0]["title"],), ("Davis",))
+    clients = _clients(doi_authority=authority)
+
+    report = vpr.build_report([("R2", first), ("R3", second)], _factory(clients))
+
+    assert [item["doi_authority"]["reason"] for item in report["items"]] == reasons
+    assert authority.registration_agency.call_count == calls
+    assert clients["crossref"].doi_lookup_with_title_check.call_count == calls
+
+
+def test_panel_doi_key_folds_ascii_only(tmp_path):
+    text = ("~~~yaml suggested-references\n"
+            "- title: Test paper\n  doi: 10.5555/straße\n"
+            "- title: Test paper\n  doi: 10.5555/STRAßE\n"
+            "- title: Test paper\n  doi: 10.5555/strasse\n~~~\n")
+    clients = _clients()
+
+    vpr.build_report([("R2", _write(tmp_path, "r.md", text))], _factory(clients))
+
+    calls = clients["crossref"].doi_lookup_with_title_check.call_args_list
+    assert [call.args[0] for call in calls] == ["10.5555/straße", "10.5555/strasse"]
+
+
+def test_panel_reverification_clears_stale_authority_evidence(tmp_path):
+    authority = MagicMock()
+    authority.registration_agency.return_value = "Crossref"
+    _, items, _ = vpr.read_report("R2", _write(tmp_path, "r.md", BLOCK))
+    vpr.look_up(items, _clients(doi_authority=authority))
+    assert items[0]["doi_authority"]["reason"] == "index_managed"
+
+    vpr.look_up(items, _clients())
+
+    assert "doi_authority" not in items[0]
+
+
 def test_panel_keeps_distinct_titles_for_authority_binding(tmp_path):
     from doi_authority_client import DoiMetadata
 

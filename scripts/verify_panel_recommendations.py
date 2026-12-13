@@ -55,6 +55,11 @@ from typing import Any, Callable
 import yaml
 
 try:
+    from scripts._doi import fold_doi
+except ModuleNotFoundError:  # pragma: no cover - direct script path
+    from _doi import fold_doi
+
+try:
     from verification_gate import verify_citation
     from verify_passport import _real_clients
 except ImportError:  # pragma: no cover - dual-path import
@@ -281,16 +286,17 @@ def classify(summary: dict[str, Any], has_id: bool) -> str:
 def look_up(items: list[dict[str, Any]], clients: dict[str, Any]) -> None:
     """Add ``result`` and ``resolver_outcomes`` to each item, in place.
 
-    The index lookup key uses the title, DOI, arXiv ID, and year. When DOI
-    authority checks apply, keep the original title and include the first author's family.
+    The lookup key uses the title, DOI, arXiv ID, and year. DOI authority
+    checks keep the original title and also key on the first author's family
+    unless the result is index-managed.
     """
     done: dict[tuple, dict[str, Any]] = {}
     for item in items:
         title = item["title"]
         doi = item["doi"] or ""
         check_authority = bool(doi) and clients.get("doi_authority") is not None
-        key: tuple[Any, ...] = (title if check_authority else title.casefold(), doi.casefold(),
-                                (item["arxiv_id"] or "").casefold(), item["year"])
+        key = (title if check_authority else title.casefold(), fold_doi(doi),
+               (item["arxiv_id"] or "").casefold(), item["year"])
         family = ""
         if check_authority:
             authors = item.get("authors") or []
@@ -299,8 +305,9 @@ def look_up(items: list[dict[str, Any]], clients: dict[str, Any]) -> None:
                 name, separator, _ = authors[0].partition(",")
                 if separator:
                     family = name.strip()
-            key += (family.casefold(),)
-        if key not in done:
+        author_key = (*key, family.casefold()) if check_authority else key
+        result = done.get(key) or done.get(author_key)
+        if result is None:
             slug = f"panel-suggestion-{len(done) + 1}"
             entry: dict[str, Any] = {"citation_key": slug, "title": title, "year": item["year"],
                                      "doi": item["doi"], "arxiv_id": item["arxiv_id"],
@@ -311,13 +318,17 @@ def look_up(items: list[dict[str, Any]], clients: dict[str, Any]) -> None:
                 summary = verify_citation(entry, clients, ref_slug=slug,
                                           cache=None, revalidate_stale=False)
                 has_id = bool(item["doi"] or item["arxiv_id"])
-                done[key] = {"result": classify(summary, has_id),
-                             "resolver_outcomes": summary["resolver_outcomes"]}
+                result = {"result": classify(summary, has_id),
+                          "resolver_outcomes": summary["resolver_outcomes"]}
                 if "doi_authority" in summary:
-                    done[key]["doi_authority"] = summary["doi_authority"]
+                    result["doi_authority"] = summary["doi_authority"]
             except Exception:  # an advisory attachment must not stop on one lookup
-                done[key] = {"result": "no_answer", "resolver_outcomes": None}
-        item.update(done[key])
+                result = {"result": "no_answer", "resolver_outcomes": None}
+            index_managed = result.get("doi_authority", {}).get("reason") == "index_managed"
+            done[key if index_managed else author_key] = result
+        if "doi_authority" not in result:
+            item.pop("doi_authority", None)
+        item.update(result)
 
 
 # ---------------------------------------------------------------------------

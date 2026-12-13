@@ -27,6 +27,11 @@ from datetime import datetime, timezone
 from typing import Any, Mapping, TypeGuard
 
 try:
+    from scripts._doi import DoiAuthorityUnavailable
+except ModuleNotFoundError:  # pragma: no cover - direct script path
+    from _doi import DoiAuthorityUnavailable
+
+try:
     from citation_verification_summary import (
         STATUS_MATCHED,
         STATUS_SKIPPED,
@@ -35,7 +40,6 @@ try:
         reduce_lookup_verified,
     )
     from _text_similarity import _fold_typographic, _normalize_title, exact_normalized_title
-    from doi_authority_client import DoiAuthorityUnavailable
     from crossref_client import CrossrefUnavailable
     from openalex_client import OpenAlexUnavailable
     from arxiv_client import ArxivUnavailable
@@ -57,7 +61,6 @@ except ImportError:  # pragma: no cover - dual-path import
         reduce_lookup_verified,
     )
     from scripts._text_similarity import _fold_typographic, _normalize_title, exact_normalized_title
-    from scripts.doi_authority_client import DoiAuthorityUnavailable
     from scripts.crossref_client import CrossrefUnavailable
     from scripts.openalex_client import OpenAlexUnavailable
     from scripts.arxiv_client import ArxivUnavailable
@@ -299,8 +302,6 @@ def verify_citation(
         any_from_cache = False
     else:
         authority = _authority_evidence(entry, clients.get("doi_authority"))
-        non_crossref = bool(authority and authority["agency"]
-                            and authority["reason"] != "index_managed")
         ran = {
             "crossref": _run_doi_then_title(
                 entry, clients["crossref"], CrossrefUnavailable,
@@ -312,7 +313,7 @@ def verify_citation(
                 bypass_stale=revalidate_stale),
             "semantic_scholar": _run_semantic_scholar(
                 entry, clients["semantic_scholar"], cache=cache,
-                bypass_stale=revalidate_stale, require_match_source=non_crossref),
+                bypass_stale=revalidate_stale, require_match_source=authority is not None),
             "arxiv": _run_arxiv(
                 entry, clients["arxiv"], cache=cache,
                 bypass_stale=revalidate_stale),
@@ -320,6 +321,9 @@ def verify_citation(
         resolver_outcomes = {name: outcome for name, (outcome, _, _) in ran.items()}
         any_from_cache = any(from_cache for _, from_cache, _ in ran.values())
         if authority is not None:
+            s2_outcome, _, s2_source = ran["semantic_scholar"]
+            if s2_outcome["status"] == STATUS_MATCHED and s2_source in ("doi", "title"):
+                s2_outcome["matched_by"] = s2_source
             authority["index_doi_match"] = any(
                 source == "doi" and outcome["status"] == STATUS_MATCHED
                 for outcome, _, source in ran.values()

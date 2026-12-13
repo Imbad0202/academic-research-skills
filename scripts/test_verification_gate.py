@@ -147,6 +147,38 @@ def test_authority_metadata_binding(agency, titles, families, expected, reason):
     Draft202012Validator(json.loads(schema.read_text(encoding="utf-8"))).validate(outcome)
 
 
+@pytest.mark.parametrize(("sequence", "reason", "verdict"), [
+    (1, "matched", "true"),
+    ("1", "matched", "true"),
+    (2, "author_unconfirmed", "unresolvable"),
+    (None, "matched", "true"),
+])
+def test_jalc_first_author_uses_explicit_creator_sequence(monkeypatch, sequence, reason, verdict):
+    from scripts.doi_authority_client import DoiAuthorityClient
+    from verification_gate import verify_citation
+
+    entry = _entry()
+    creator = {"names": [{"last_name": "Vaswani"}]}
+    if sequence is not None:
+        creator["sequence"] = sequence
+    authority = DoiAuthorityClient()
+    monkeypatch.setattr(authority, "_lookup_json", MagicMock(side_effect=[
+        [{"DOI": entry["doi"], "RA": "JaLC"}],
+        {"status": "OK", "data": {
+            "doi": entry["doi"],
+            "title_list": [{"title": entry["title"]}],
+            "creator_list": [creator],
+        }},
+    ]))
+
+    outcome = verify_citation(
+        entry, {**_clients(), "doi_authority": authority}, ref_slug=_DEFAULT_REF_SLUG, cache=None,
+    )
+
+    assert outcome["doi_authority"]["reason"] == reason
+    assert outcome["lookup_verified"] == verdict
+
+
 def test_jalc_japanese_only_title_preserves_openalex_doi_match():
     from doi_authority_client import DoiMetadata
     from verification_gate import verify_citation
@@ -208,12 +240,15 @@ def test_authority_registration_precedence(agency, expected, reason):
     authority.metadata.assert_not_called()
 
 
-def test_authority_outage_preserves_index_match():
-    from doi_authority_client import DoiAuthorityUnavailable
+@pytest.mark.parametrize("module_path", ["doi_authority_client", "scripts.doi_authority_client"])
+def test_authority_outage_preserves_index_match(monkeypatch, module_path):
+    from importlib import import_module
     from verification_gate import verify_citation
 
-    authority = MagicMock()
-    authority.registration_agency.side_effect = DoiAuthorityUnavailable("timeout")
+    authority = import_module(module_path).DoiAuthorityClient()
+    monkeypatch.setattr(authority, "_open", MagicMock(side_effect=TimeoutError("timeout")))
+    metadata = MagicMock()
+    monkeypatch.setattr(authority, "metadata", metadata)
     cr = MagicMock()
     cr.doi_lookup_with_title_check.return_value = {"title": ["Attention Is All You Need"]}
     outcome = verify_citation(
@@ -222,7 +257,7 @@ def test_authority_outage_preserves_index_match():
     )
     assert outcome["lookup_verified"] == "true"
     assert outcome["doi_authority"]["reason"] == "registration_unavailable"
-    authority.metadata.assert_not_called()
+    metadata.assert_not_called()
 
 
 @pytest.mark.parametrize("overrides", [{"doi": None}, {"obtained_via": "manual"}])
@@ -286,7 +321,8 @@ def test_only_doi_keyed_index_hits_bind_a_registered_doi(monkeypatch, s2_doi_mat
     doi_lookup.assert_called_once()
 
 
-def test_s2_lookup_override_keeps_gate_offline(monkeypatch):
+@pytest.mark.parametrize("instance_override", [False, True], ids=["subclass", "instance"])
+def test_s2_lookup_override_keeps_gate_offline(monkeypatch, instance_override):
     from semantic_scholar_client import SemanticScholarClient
     from verification_gate import verify_citation
 
@@ -294,7 +330,13 @@ def test_s2_lookup_override_keeps_gate_offline(monkeypatch):
         def lookup(self, entry):
             return {"matched": True, "paperId": "offline"}
 
-    s2 = OfflineS2()
+    if instance_override:
+        s2 = SemanticScholarClient()
+        monkeypatch.setattr(s2, "lookup", MagicMock(return_value={
+            "matched": True, "paperId": "offline",
+        }))
+    else:
+        s2 = OfflineS2()
     transport = MagicMock(return_value={})
     monkeypatch.setattr(s2, "_request", transport)
     outcome = verify_citation(
@@ -306,9 +348,14 @@ def test_s2_lookup_override_keeps_gate_offline(monkeypatch):
     assert outcome["lookup_verified"] == "true"
 
 
+@pytest.mark.parametrize(("agency", "doi_hit_verdict", "title_hit_verdict"), [
+    ("DataCite", "true", "unresolvable"),
+    ("Crossref", "true", "true"),
+    (None, "false", "false"),
+])
 @pytest.mark.parametrize("s2_doi_match", [False, True])
-def test_registered_doi_requeries_legacy_s2_positive_without_match_source(
-    tmp_path, monkeypatch, s2_doi_match,
+def test_authority_check_requeries_legacy_s2_positive_without_match_source(
+    tmp_path, monkeypatch, agency, doi_hit_verdict, title_hit_verdict, s2_doi_match,
 ):
     from contamination_signals import RESOLVER_DECISION_VERSION
     from semantic_scholar_client import SemanticScholarClient
@@ -321,7 +368,7 @@ def test_registered_doi_requeries_legacy_s2_positive_without_match_source(
         "matched": True, "queried_by": "id", "decision_version": RESOLVER_DECISION_VERSION,
     })
     authority = MagicMock()
-    authority.registration_agency.return_value = "DataCite"
+    authority.registration_agency.return_value = agency
     authority.metadata.return_value = None
     s2 = SemanticScholarClient()
     doi_lookup = MagicMock(return_value={"matched": s2_doi_match, "paperId": "doi-hit"})
@@ -330,16 +377,19 @@ def test_registered_doi_requeries_legacy_s2_positive_without_match_source(
         "matched": True, "paperId": "title-hit",
     }))
 
-    outcome = verify_citation(
-        entry, {**_clients(semantic_scholar=s2), "doi_authority": authority},
-        ref_slug=_DEFAULT_REF_SLUG, cache=cache,
-    )
+    clients = {**_clients(semantic_scholar=s2), "doi_authority": authority}
+    outcome = verify_citation(entry, clients, ref_slug=_DEFAULT_REF_SLUG, cache=cache)
 
     doi_lookup.assert_called_once_with(entry["doi"], entry["title"])
-    assert outcome["lookup_verified"] == ("true" if s2_doi_match else "unresolvable")
-    assert outcome["doi_authority"]["index_doi_match"] is s2_doi_match
     refreshed = cache.get(entry["citation_key"], "semantic_scholar", query_form)
     assert refreshed["matched_by"] == ("doi" if s2_doi_match else "title")
+    cold = verify_citation(entry, clients, ref_slug=_DEFAULT_REF_SLUG, cache=None)
+    expected = doi_hit_verdict if s2_doi_match else title_hit_verdict
+    assert outcome["lookup_verified"] == cold["lookup_verified"] == expected
+    assert outcome["doi_authority"] == cold["doi_authority"]
+    assert cold["doi_authority"]["index_doi_match"] is s2_doi_match
+    assert outcome["resolver_outcomes"] == cold["resolver_outcomes"]
+    assert cold["resolver_outcomes"]["semantic_scholar"]["matched_by"] == refreshed["matched_by"]
 
 
 def test_title_only_unmatched_yields_unresolvable():

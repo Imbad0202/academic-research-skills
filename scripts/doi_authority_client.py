@@ -8,6 +8,12 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Any
 
+# Prefer the package path so script and package callers share the exception.
+try:
+    from scripts._doi import DoiAuthorityUnavailable, fold_doi
+except ModuleNotFoundError:  # pragma: no cover - direct script path
+    from _doi import DoiAuthorityUnavailable, fold_doi
+
 try:
     from chinese_literature_client import (
         ChineseLiteratureUnavailable, _DOI_MIN_INTERVAL, _JsonTransport,
@@ -18,10 +24,6 @@ except ImportError:  # pragma: no cover - package import path
         ChineseLiteratureUnavailable, _DOI_MIN_INTERVAL, _JsonTransport,
         _SafeRedirectHandler, _quote_url_component, _require_api_url,
     )
-
-
-class DoiAuthorityUnavailable(Exception):
-    """Transport failure or an unusable authority response."""
 
 
 _METADATA_APIS = {
@@ -95,8 +97,9 @@ def _jalc_metadata(record: dict[str, Any]) -> DoiMetadata:
             if subtitle:
                 titles.append(f"{title}: {subtitle}")
     creators = _rows(record.get("creator_list"))
-    first = next((row for row in creators if row.get("sequence") in (1, "1")),
-                 creators[0] if creators else {})
+    first = next((row for row in creators if str(row.get("sequence")) == "1"), {})
+    if creators and not any("sequence" in row for row in creators):
+        first = creators[0]
     families = tuple(
         family for name in _rows(first.get("names"))
         if (family := _text(name.get("last_name")))
@@ -135,13 +138,13 @@ class DoiAuthorityClient(_JsonTransport):
 
     def registration_agency(self, doi: str) -> str | None:
         """Return the agency, or None for an explicit full-DOI negative."""
-        if not re.fullmatch(r"10\.[0-9]+/\S+", doi, re.IGNORECASE):
+        if not re.fullmatch(r"10\.[0-9]+(?:\.[0-9]+)*/\S+", doi):
             raise DoiAuthorityUnavailable("Expected a full DOI")
         rows = self._lookup_json("https://doi.org/doiRA/", doi, "_last_ra_at", _DOI_MIN_INTERVAL)
         if not isinstance(rows, list) or len(rows) != 1:
             raise DoiAuthorityUnavailable("Expected one doiRA result")
         row = _object(rows[0])
-        if _text(row.get("DOI")).casefold() != doi.casefold():
+        if fold_doi(_text(row.get("DOI"))) != fold_doi(doi):
             raise DoiAuthorityUnavailable("doiRA returned a different identifier")
         agency = _text(row.get("RA"))
         if "status" not in row and agency:
@@ -158,9 +161,10 @@ class DoiAuthorityClient(_JsonTransport):
             return None
         body = _object(self._lookup_json(api[0], doi, api[1], api[2], allow_404=True))
         data = _object(body.get("data"))
+        doi_key = fold_doi(doi)
         if key == "datacite":
             record = _object(data.get("attributes"))
-            if _text(data.get("id")).casefold() != doi.casefold():
+            if fold_doi(_text(data.get("id"))) != doi_key:
                 return None
             parsed = _datacite_metadata(record)
         else:
@@ -168,6 +172,6 @@ class DoiAuthorityClient(_JsonTransport):
                 return None
             record = data
             parsed = _jalc_metadata(record)
-        if _text(record.get("doi")).casefold() != doi.casefold() or not parsed.titles:
+        if fold_doi(_text(record.get("doi"))) != doi_key or not parsed.titles:
             return None
         return parsed

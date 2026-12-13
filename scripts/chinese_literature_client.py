@@ -680,7 +680,6 @@ class _JsonTransport:
         # text (#495 discipline, mirrors crossref/openalex).
         redacted = _redact_url(url)
         headers = {"User-Agent": self._user_agent, "Accept": accept}
-        req = urllib.request.Request(url, headers=headers)
 
         # Pace once before the first attempt; the 429 branch below re-anchors
         # after its own backoff, so a retry never double-sleeps (mirrors
@@ -689,6 +688,9 @@ class _JsonTransport:
         setattr(self, throttle_attr, time.monotonic())
 
         for attempt in range(_MAX_RETRIES + 1):
+            req = urllib.request.Request(url, headers=headers)
+            # urllib can replace req.host with the proxy host during open().
+            request_host = req.host
             try:
                 # `_safe_urlopen` installs the per-hop redirect guard. The
                 # response URL is checked again because injected transports,
@@ -701,7 +703,7 @@ class _JsonTransport:
                             raise ChineseLiteratureUnavailable(
                                 f"response has no final URL for {redacted}"
                             )
-                        self._validate_response_url(final_url, req.host)
+                        self._validate_response_url(final_url, request_host)
 
                         response_status = getattr(resp, "status", None)
                         if type(response_status) is not int:
@@ -774,7 +776,7 @@ class _JsonTransport:
                             f"HTTP error has no final URL for {redacted}"
                         ) from None
                     try:
-                        self._validate_response_url(error_url, req.host)
+                        self._validate_response_url(error_url, request_host)
                     except ChineseLiteratureUnavailable:
                         raise ChineseLiteratureUnavailable(
                             f"HTTP error final URL refused for {redacted}"

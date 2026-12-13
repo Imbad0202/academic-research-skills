@@ -666,14 +666,16 @@ def resolve_arxiv_detailed(
 
 
 def _resolve_s2(entry: Mapping[str, Any], client) -> tuple[bool, str | None, str]:
-    # A subclass can override lookup to supply offline data. Honor the closest
-    # implementation unless it also supplies match provenance.
-    implementation = next(
-        (cls for cls in type(client).__mro__
-         if "lookup" in vars(cls) or "lookup_with_match_source" in vars(cls)),
-        None,
-    )
-    if implementation is not None and "lookup_with_match_source" in vars(implementation):
+    # Honor instance and subclass overrides, preferring provenance when the
+    # closest implementation supplies it.
+    implementation = getattr(client, "__dict__", {})
+    if "lookup" not in implementation and "lookup_with_match_source" not in implementation:
+        implementation = next(
+            (vars(cls) for cls in type(client).__mro__
+             if "lookup" in vars(cls) or "lookup_with_match_source" in vars(cls)),
+            {},
+        )
+    if "lookup_with_match_source" in implementation:
         result, matched_by = client.lookup_with_match_source(entry)
     else:
         result, matched_by = client.lookup(entry), None

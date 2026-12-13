@@ -4,6 +4,9 @@ from __future__ import annotations
 import io
 import json
 import urllib.error
+import urllib.request
+import urllib.response
+from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 
@@ -43,6 +46,21 @@ def test_registration_requires_the_full_doi(doi, fixture, agency):
         assert client.registration_agency(doi) == agency
     request = opener.call_args.args[0]
     assert request.full_url == "https://doi.org/doiRA/" + doi.replace("/", "%2F")
+
+
+def test_registration_accepts_dotted_prefix_and_ascii_case_variants():
+    client = DoiAuthorityClient()
+    body = b'[{"DOI":"10.1000.10/EXAMPLE","RA":"DataCite"}]'
+    with _respond(client, body) as opener:
+        assert client.registration_agency("10.1000.10/example") == "DataCite"
+    assert opener.call_args.args[0].full_url == "https://doi.org/doiRA/10.1000.10%2Fexample"
+
+
+def test_registration_rejects_a_non_ascii_doi_casefold_collision():
+    client = DoiAuthorityClient()
+    body = b'[{"DOI":"10.1000/strasse","RA":"DataCite"}]'
+    with _respond(client, body), pytest.raises(DoiAuthorityUnavailable, match="different identifier"):
+        client.registration_agency("10.1000/straße")
 
 
 @pytest.mark.parametrize("body", [
@@ -128,15 +146,21 @@ def test_datacite_caps_title_candidates():
 
 @pytest.mark.parametrize("http_error", [False, True], ids=["response", "http-error"])
 @pytest.mark.parametrize("host", ["api.datacite.org", "doi.org", "example.invalid"])
-def test_metadata_transport_requires_final_url_on_queried_host(host, http_error):
+@pytest.mark.parametrize("proxied", [False, True], ids=["direct", "proxy"])
+def test_metadata_transport_requires_final_url_on_queried_host(host, http_error, proxied):
     url = f"https://{host}/canonical-path"
     client = DoiAuthorityClient()
+
+    def open_request(req, **_):
+        if proxied:
+            req.set_proxy("proxy.example.invalid:3128", "http")
+        if http_error:
+            raise urllib.error.HTTPError(url, 404, "test", {}, None)
+        return _Response(url, (_FIXTURES / "datacite.json").read_bytes())
+
     with patch("urllib.request.build_opener") as build_opener:
         opener = build_opener.return_value
-        if http_error:
-            opener.open.side_effect = urllib.error.HTTPError(url, 404, "test", {}, None)
-        else:
-            opener.open.return_value = _Response(url, (_FIXTURES / "datacite.json").read_bytes())
+        opener.open.side_effect = open_request
 
         if host != "api.datacite.org":
             with pytest.raises(DoiAuthorityUnavailable, match="URL"):
@@ -146,6 +170,42 @@ def test_metadata_transport_requires_final_url_on_queried_host(host, http_error)
         else:
             assert client.metadata(_ZENODO, "DataCite") is not None
         opener.open.assert_called_once()
+
+
+def test_real_redirect_handler_refuses_hop_to_another_authority_host():
+    client = DoiAuthorityClient()
+    url = "https://api.datacite.org/dois/10.5281%2Fzenodo.3509134"
+    headers = Message()
+    headers["Location"] = "https://doi.org/other-path"
+    response = urllib.response.addinfourl(io.BytesIO(), headers, url, 302)
+    response.msg = "Found"
+
+    with patch.object(urllib.request.HTTPSHandler, "https_open", return_value=response) as https:
+        with pytest.raises(DoiAuthorityUnavailable, match="Refusing non-allowlisted URL"):
+            client.metadata(_ZENODO, "DataCite")
+
+    https.assert_called_once()
+    assert https.call_args.args[0].full_url == url
+
+
+@pytest.mark.parametrize(("agency", "colliding_field"), [
+    ("DataCite", "id"), ("DataCite", "doi"), ("JaLC", "doi"),
+])
+def test_metadata_rejects_non_ascii_doi_casefold_collisions(agency, colliding_field):
+    client = DoiAuthorityClient()
+    body = json.loads((_FIXTURES / f"{agency.casefold()}.json").read_bytes())
+    data = body["data"]
+    record = data["attributes"] if agency == "DataCite" else data
+    record["doi"] = "10.1000/STRAßE"
+    if agency == "DataCite":
+        data["id"] = record["doi"]
+    with _respond(client, json.dumps(body).encode()):
+        assert client.metadata("10.1000/straße", agency) is not None
+
+    target = data if colliding_field == "id" else record
+    target[colliding_field] = "10.1000/strasse"
+    with patch.object(client, "_throttle"), _respond(client, json.dumps(body).encode()):
+        assert client.metadata("10.1000/straße", agency) is None
 
 
 def test_metadata_from_a_different_record_is_unusable():
