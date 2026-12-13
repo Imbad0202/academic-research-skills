@@ -38,6 +38,10 @@ from pathlib import Path
 #     listed options, must sit on the same line as the option, and must not
 #     start with `-` (so the two branches never match the same token). Values
 #     of options outside the list (e.g. a plugin's `-n 4`) are not skipped.
+#     A same-line value after `--ignore`, `--ignore-glob` or `--deselect` is
+#     always read as that option's value, so the file it excludes is not
+#     reported as a direct run (`pytest --ignore scripts/test_x.py` passes);
+#     a test file right after that value is still reported.
 #   - quoted paths: `pytest "scripts/test_x.py"`, `pytest 'scripts/...'`
 #   - explicit relative prefix: `pytest ./scripts/test_x.py`
 #   - alt invocation: `python -m pytest scripts/...`, `python3 -m pytest scripts/...`,
@@ -54,7 +58,7 @@ DIRECT_PYTEST_RE = re.compile(
             | "(?:[^"\\\r\n]|\\.)*"           # double-quoted text, escapes allowed
             | (?:[^\s;&|<>'"\\-]|\\[^\r\n])(?:[^\s;&|<>'"\\]|\\[^\r\n])*  # bare word
         )
-        | \s+-\S+                          # dash-prefixed token
+        | \s+(?!(?:--ignore(?:-glob)?|--deselect)[ \t]+[^\s-])-\S+  # dash-prefixed token
     )*
     \s+['"]?(?:\./)?scripts/test_[A-Za-z0-9_]+\.py['"]?
     """,
