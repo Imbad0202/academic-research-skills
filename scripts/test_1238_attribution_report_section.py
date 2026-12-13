@@ -242,7 +242,7 @@ def test_only_confirmed_claim_source_problems_are_counted():
     assert (
         "A claim-source item the check could not confirm stays under "
         "Items Flagged for Review and is not counted on "
-        f"`{SUMMARY_ROW}`"
+        f"`{SUMMARY_ROW}` or on either Format errors row."
     ) in note
     assert "does not move a confirmed claim-source problem into Items Flagged for Review" in note
 
@@ -258,7 +258,7 @@ def test_only_confirmed_claim_source_problems_are_counted():
     assert (
         "A claim the check could not confirm is not one of those problems: "
         "list it under Items Flagged for Review and do not count it on "
-        f"`{SUMMARY_ROW}`"
+        f"`{SUMMARY_ROW}` or on either Format errors row."
     ) in tree_note
 
     step6 = [
@@ -278,7 +278,7 @@ def test_only_confirmed_claim_source_problems_are_counted():
     assert "including a claim-source item the check could not confirm" in report_only
     assert (
         "do not count that unconfirmed item on "
-        f"`{SUMMARY_ROW}`"
+        f"`{SUMMARY_ROW}` or on either Format errors row."
     ) in report_only
     assert (
         f"Leave a confirmed claim-source problem in {SECTION}; "

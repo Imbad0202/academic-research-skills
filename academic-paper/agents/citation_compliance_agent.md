@@ -218,7 +218,7 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 ### Attribution Errors (claim-source)
 | # | Location | Kind | Issue | Suggested action |
 |---|----------|------|-------|------------------|
-| 1 | p.2, sentence 1 | Wrong source | Cites [3] for a claim the cited page does not make | Replace the source, or rewrite the sentence |
+| 1 | p.2, sentence 1 | Wrong source | Cites [3] for a 42% survey response rate. Table 2 of the survey report [5] gives that rate. [3] does not report it. | Cite [5] for the response rate |
 | ... | ... | ... | ... | ... |
 
 ### Corrections Made
