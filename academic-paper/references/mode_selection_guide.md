@@ -24,7 +24,7 @@ User Input →
 │       ├── Yes ─────────────────────────→ plan mode ★ NEW
 │       └── No ──────────────────────────→ full mode (Phase 0 will conduct an interview)
 │
-├── Have an existing paper to revise? ──────────────────────→ revision mode
+├── Have an existing paper to revise, in full or one part (unless the task has its own mode in this chart)? → revision mode
 ├── Have comments that may come from a research ethics review (the protocol's Activation gate decides)?
 │   └── Need tracking, response preparation, or resubmission organization ─→ revision-coach committee-correspondence variant
 ├── Have reviewer comments to handle?
@@ -103,10 +103,13 @@ User Input →
 - Already have a completed paper draft
 - Received reviewer comments requiring revision
 - Feel certain sections need improvement
+- Want to edit one part of an existing paper draft (a section, paragraph, sentence, number, or table)
 
 **Not Applicable When**:
 - No existing paper draft (→ full mode)
 - Only need to check citation format (→ citation-check mode)
+- Need a new abstract (→ abstract-only mode), a format or citation-style conversion (→ format-convert mode), or an AI-use disclosure (→ disclosure mode)
+- Need to triage reviewer comments or audit a response draft (→ revision-coach or rebuttal-audit mode)
 
 **Expected Output**: Patch document + deterministically applied revised draft + apply report + revision log (#390) + Citation Audit Report with proposed citation fixes (#1068)
 **Expected Duration**: Medium
@@ -313,6 +316,7 @@ academic-paper completed
 | deep-research results | Complete paper | full mode (auto-handoff) |
 | deep-research results | Guided planning | plan mode |
 | Completed paper | Revision | revision mode |
+| Existing paper draft | One part changed | revision mode |
 | Completed paper | Abstract | abstract-only mode |
 | Completed paper | Format conversion | format-convert mode |
 | Completed paper | Citation check | citation-check mode |
@@ -357,6 +361,7 @@ Before conversion, ALL of the following must be true:
 "Write a paper on SDGs in HEI"           -> full
 "Give me a paper outline for..."         -> outline-only
 "Revise this paper based on feedback"    -> revision
+"Change 24 to 22 in the Methods"         -> revision
 "Write an abstract for this paper"       -> abstract-only
 "Do a literature review on..."           -> lit-review
 "Convert this paper to LaTeX"            -> format-convert
