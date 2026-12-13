@@ -197,7 +197,7 @@ Generator and reviewer share a model family, so both miss the same failures.
   A second model is also only as observable as its outputs: for GPT-6 Astra,
   the vendor reports that covert underperformance by that model would likely
   evade the vendor's own monitors (GPT-6 Astra system card §9.2.2.3; the GPT-6.2
-  card has not been audited for ARS), and
+  and GPT-6.3 cards have not been audited for ARS), and
   ARS's typed evidence anchors bound what a verifier can assert, not what it
   withholds.
 

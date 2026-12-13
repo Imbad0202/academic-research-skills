@@ -4,7 +4,7 @@ Single source of truth for all modes across the ARS suite. **35 modes** across 5
 
 When adding or modifying modes, update this file first — SKILL.md files and CLAUDE.md should reference this registry.
 
-Last updated: v3.24.5 (2026-11-26)
+Last updated: v3.24.6 (2026-12-13)
 
 ---
 
@@ -28,7 +28,7 @@ Last updated: v3.24.5 (2026-11-26)
 | `full` | Balanced | Complete paper draft (IMRaD or domain-appropriate) | High | "write a paper", "academic paper", "research paper" |
 | `plan` | Originality | Chapter Plan + INSIGHT collection (Socratic) | Very High | "guide my paper", "help me plan", "step by step paper" |
 | `outline-only` | Balanced | Detailed outline + evidence map | High | "paper outline", "just need an outline" |
-| `revision` | Fidelity | Revised draft + point-by-point R&R responses | High | "revise paper", "incorporate reviewer feedback" |
+| `revision` | Fidelity | Revised draft + point-by-point R&R responses | High | "revise paper", "edit part of my paper", "incorporate reviewer feedback" |
 | `revision-coach` | Balanced | Reviewer path: Revision Roadmap + Response Letter Skeleton. Explicit research-ethics-review variant: source-accounted concern tracker + placeholder response skeleton | Medium | "parse reviews", "I got reviewer comments", "track these committee comments" |
 | `abstract-only` | Fidelity | Bilingual abstract (zh-TW + EN) + keywords | Medium | "write abstract" |
 | `lit-review` | Fidelity | Annotated bibliography in paper format | Medium | "literature review paper", "write a lit review" |
