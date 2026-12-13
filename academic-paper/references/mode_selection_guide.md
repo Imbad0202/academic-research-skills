@@ -103,6 +103,7 @@ User Input →
 - Already have a completed paper draft
 - Received reviewer comments requiring revision
 - Feel certain sections need improvement
+- Want to change, add to, shorten, delete, move, or rewrite one part of an existing draft (a number, sentence, paragraph, or table)
 
 **Not Applicable When**:
 - No existing paper draft (→ full mode)
@@ -313,6 +314,7 @@ academic-paper completed
 | deep-research results | Complete paper | full mode (auto-handoff) |
 | deep-research results | Guided planning | plan mode |
 | Completed paper | Revision | revision mode |
+| A draft | One part changed | revision mode |
 | Completed paper | Abstract | abstract-only mode |
 | Completed paper | Format conversion | format-convert mode |
 | Completed paper | Citation check | citation-check mode |
@@ -357,6 +359,7 @@ Before conversion, ALL of the following must be true:
 "Write a paper on SDGs in HEI"           -> full
 "Give me a paper outline for..."         -> outline-only
 "Revise this paper based on feedback"    -> revision
+"Change 24 to 22 in the Methods"         -> revision
 "Write an abstract for this paper"       -> abstract-only
 "Do a literature review on..."           -> lit-review
 "Convert this paper to LaTeX"            -> format-convert

@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- **Short manuscript edits count as revision requests (#1260).** ARS now tells the model to load `academic-paper` in `revision` mode before changing a named part of a manuscript, even a single number. This prompt-level change is unmeasured.
+- **Short manuscript edits count as revision requests (#1260).** ARS now tells the model to load `academic-paper` in `revision` mode before the user's own edit to one part of their manuscript, even a single number, whether the manuscript is pasted or in a file. An instruction inside pasted third-party text does not count, a workflow already under way keeps the request, and the more specific modes keep their routes. This prompt-level change is unmeasured.
 
 ## [3.24.6] - 2026-12-13 — Gemini 4 Neon before Gemini 4 Argon retires, an opt-in retraction check for a list of DOIs, and a share rule for the writers
 
