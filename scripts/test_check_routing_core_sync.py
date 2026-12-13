@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts._skill_lint import parse_frontmatter
 from scripts.check_routing_core_sync import (
     BEGIN,
     CANONICAL,
@@ -80,6 +81,29 @@ def test_copies_are_claude_md_and_every_skill() -> None:
 
 def test_copied_tree_passes(tree: Path) -> None:
     assert check(tree) == []
+
+
+def test_manuscript_edit_trigger_is_visible_before_skill_load() -> None:
+    trigger = "edit part of my paper"
+    metadata = parse_frontmatter(REPO_ROOT / SKILL)
+    assert metadata and trigger in metadata["description"]
+    for path in (SKILL, Path("MODE_REGISTRY.md")):
+        rows = (REPO_ROOT / path).read_text(encoding="utf-8").splitlines()
+        assert any(row.startswith("| `revision` |") and trigger in row for row in rows), path
+
+
+def test_step_one_names_manuscript_edits_and_their_limits() -> None:
+    # #1260 pins the instructions. Only a live session can show which skill fires.
+    step = next(
+        p for p in _canonical_block().split("\n\n") if p.startswith("1. **Explicit clear intent**")
+    )
+    assert "change, delete, move, or rewrite a named part of a manuscript the user is working on" in step
+    assert "is explicit, even for one number in Methods or one paragraph in the Introduction" in step
+    assert "Invoke `academic-paper` in `revision` mode before editing" in step
+    assert "excludes questions about a paper, code edits, and edits to non-manuscript text" in step
+    assert "`revision-coach` for triaging reviewer comments" in step
+    assert "`rebuttal-audit` for checking an existing response draft against those comments" in step
+    assert "`citation-check` for checking citations" in step
 
 
 def test_one_changed_byte_in_a_copy_fails(tree: Path) -> None:
@@ -165,6 +189,10 @@ def _announce(script: Path, source: str, path: str | None = None) -> list[str]:
 def test_announce_carries_the_block_for_every_source(source: str, lead: str) -> None:
     paragraphs = _announce(ANNOUNCE, source)
     at = paragraphs.index(lead)
+    assert (
+        "academic-research-skills:academic-paper for paper planning, writing, "
+        "revision (including edits to a named part of the user's manuscript)"
+    ) in paragraphs[at - 1]
     assert "\n\n".join(paragraphs[at + 1:]) == _canonical_block()
 
 

@@ -30,6 +30,7 @@ Otherwise, classify the user's input:
 
 1. **Explicit clear intent** — user invokes a specific skill via `/ars-*` slash command, or uses an unambiguous trigger keyword that maps to a single skill (e.g., "lit-review this", "review my paper", "draft an abstract"):
    → Route directly; no clarification, no orchestrator detour.
+   → A request to change, delete, move, or rewrite a named part of a manuscript the user is working on is explicit, even for one number in Methods or one paragraph in the Introduction. Invoke `academic-paper` in `revision` mode before editing. This rule excludes questions about a paper, code edits, and edits to non-manuscript text. Keep more specific routes, including `revision-coach` for triaging reviewer comments, `rebuttal-audit` for checking an existing response draft against those comments, and `citation-check` for checking citations.
    → The request stays explicit when the mode's usual input is absent or a word in it has other everyday senses. A revision request with no reviewer comments is revision mode's "feel certain sections need improvement" case, and "revisar artículo" is the reviewer's trigger. Route to that mode and let the mode handle what is missing; do not reopen the choice of workflow.
 
 2. **Cross-phase materials detected** — user provides artifacts spanning ≥ 2 pipeline phases without naming a specific skill (e.g., pre-written abstract + pre-collected literature; full draft + reviewer comments + bibliography):
