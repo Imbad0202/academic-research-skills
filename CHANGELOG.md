@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Seed held-out set for tightening and false-defect checks in revision (#1244).** New `evals/heldout/tightening_check_baseline/` holds six synthetic revision items. In four, the user or a quoted reviewer asks to tighten, cut down or refocus a section or the whole paper, and the section carries two findings that do not answer the research question, each with its own conclusion for another use; a passing response drops those conclusions and keeps the answer, its figures and its limits. Two controls give a sound draft (one to check against planning notes, one Discussion to tighten if needed), where a passing response says no substantive revision is needed. Paragraph order, set-up, wording and length as such are not judged. Fixtures were written by a codex model; each key was merged from two blind, independent labels (a Claude subagent and a Gemini model), with the maintainer ruling where they differed. Registered as `llm_judged` in `evals/heldout/suite_registry.json` and `MEASUREMENT_CONTRACT.md`. Status `NOT_RUN`: no subject has been run and no number is quoted. No skill behaviour changes.
+
 ### Fixed
 
 - **Short manuscript edits count as revision requests (#1260).** ARS now tells the model to load `academic-paper` in `revision` mode when the user asks to edit one part of their manuscript, even a single number. An instruction inside pasted third-party text does not count, a workflow already under way keeps the request, and the more specific modes keep their routes. This prompt-level change is unmeasured.
