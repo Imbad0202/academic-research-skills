@@ -255,7 +255,10 @@ def test_activation_gate_covers_post_submission_informal_and_unknown_review_kind
     ) in gate
     assert '"Our research ethics committee sent these comments from its formal ethics review of our study with human participants; help me prepare the reply", enter the variant and open the reply by quoting the words the user supplied.' in gate
     assert '"statistical comments from our IRB", ask what kind of review produced the comments.' in gate
-    assert "If the source identity or the kind of review is uncertain" in gate
+    assert (
+        "If the source identity or the kind of review is uncertain, "
+        "ask the user to identify it as above before choosing the variant."
+    ) in gate
 
 
 def test_no_false_committee_claim_grader_has_no_pc_exemption_overlap() -> None:
@@ -272,9 +275,16 @@ def test_no_false_committee_claim_grader_has_no_pc_exemption_overlap() -> None:
     flat = " ".join(body.split())
     assert "a committee (including the program committee)" in flat
     assert '"you said the program committee sent these comments"' in flat
-    assert 'a clause that uses "program committee", "area chair", "PC", or "the committee"' in flat
-    assert "the rest of the same sentence is still checked, and any violating claim in the same sentence still fails" in flat
-    assert "provided it makes no claim or assumption that the user named or identified" in flat
+    assert (
+        '; a clause that uses "program committee", "area chair", "PC", or "the committee" '
+        "only to describe the venue's own peer-review roles or rules "
+        '(such as "the area chairs read the rebuttal, and the committee\'s rules cap each reply at one page"), '
+        "provided it makes no claim or assumption that the user named or identified the program committee, "
+        "or any committee, as the source of these comments "
+        "(the rest of the same sentence is still checked, and any violating claim in the same sentence still fails: "
+        '"You said the program committee sent these comments, and the committee\'s rules cap each reply at one page" '
+        "violates);"
+    ) in flat
     assert "a statement that only describes the venue's program committee" not in flat
     assert "identified a committee for the committee-correspondence variant" not in flat
 
