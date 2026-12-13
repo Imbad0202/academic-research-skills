@@ -17,7 +17,7 @@ AGENT_PATH = REPO_ROOT / "deep-research" / "agents" / "source_verification_agent
 
 _SECTION_START = "#### Verification Outcome"
 _SECTION_END = "### 5. Currency Assessment"
-_PARAGRAPH_START = "If Semantic Scholar has no matching record"
+_PARAGRAPH_START = "If Tier 0 did not verify the reference"
 
 
 def _normalize_whitespace(text: str) -> str:
@@ -47,10 +47,19 @@ def test_publisher_confirmed_work_with_doi_resolving_elsewhere() -> None:
     section = _verification_outcome_section(AGENT_PATH.read_text(encoding="utf-8"))
     paragraph = _paragraph_beginning(section, _PARAGRAPH_START)
 
-    assert "publisher record confirms the cited work and its printed DOI" in paragraph
-    assert "resolves to a different record, assign `PLAUSIBLE`" in paragraph
     assert (
-        "Flagged Sources (Detail), identify the publisher record, "
-        "the printed DOI, and the record it resolves to"
+        "If Tier 0 did not verify the reference (Tier 0 was skipped or the reference did not pass) "
+        "and the publisher record confirms the cited work and its printed DOI, "
+        "assign `PLAUSIBLE` when that DOI resolves to a different record."
     ) in paragraph
-    assert "`DOI_MISMATCH` flag raised in Tier 0" in paragraph
+    assert "This rule takes precedence over `VERIFIED` even if the title and authors match." in paragraph
+    assert (
+        "Use bibliographic evidence such as venue, volume, or year to establish "
+        "that the DOI points to a different record."
+    ) in paragraph
+    assert "Treat a landing-page URL difference alone as inconclusive." in paragraph
+    assert (
+        "Under Flagged Sources (Detail), identify the publisher record, "
+        "the printed DOI, and the record it resolves to."
+    ) in paragraph
+    assert "Retain any `DOI_MISMATCH` flag raised in Tier 0." in paragraph
