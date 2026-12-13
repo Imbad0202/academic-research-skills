@@ -24,7 +24,7 @@ User Input →
 │       ├── Yes ─────────────────────────→ plan mode ★ NEW
 │       └── No ──────────────────────────→ full mode (Phase 0 will conduct an interview)
 │
-├── Have an existing paper to revise, in full or one part (not a task with its own mode below)? → revision mode
+├── Have an existing paper to revise, in full or one part (unless the task has its own mode in this chart)? → revision mode
 ├── Have comments that may come from a research ethics review (the protocol's Activation gate decides)?
 │   └── Need tracking, response preparation, or resubmission organization ─→ revision-coach committee-correspondence variant
 ├── Have reviewer comments to handle?

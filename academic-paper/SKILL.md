@@ -370,7 +370,7 @@ See `references/mode_selection_guide.md` for details.
 | Starting from scratch with a clear RQ | `full` | balanced |
 | Need help planning before writing | `plan` | originality |
 | Just need an outline | `outline-only` | balanced |
-| Have a draft to revise, or one part of the manuscript to change (not an abstract, citation, format, or disclosure task) | `revision` | fidelity |
+| Have a draft to revise, or one part of the manuscript to change (except for a new abstract, a citation check, a format or citation-style conversion, an AI-use disclosure, or triage of reviewer or committee comments) | `revision` | fidelity |
 | Have unstructured reviewer comments | `revision-coach` | balanced |
 | Have research-ethics review comments to track (the protocol's Activation gate decides which) | `revision-coach` committee-correspondence variant | fidelity |
 | Just need an abstract | `abstract-only` | fidelity |
