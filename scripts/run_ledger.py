@@ -304,6 +304,20 @@ def entry_hash(entry: dict[str, Any]) -> str:
 # ---------------------------------------------------------------------------
 
 
+class _LedgerDumper(yaml.SafeDumper):
+    pass
+
+
+def _represent_str(dumper: yaml.SafeDumper, value: str) -> yaml.ScalarNode:
+    # Written raw, U+0085 reads back as a line break and folds to a space, which
+    # breaks the entry's hash (#1229). Double quoting writes it as the escape \N.
+    style = '"' if "\x85" in value else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", value, style=style)
+
+
+_LedgerDumper.add_representer(str, _represent_str)
+
+
 def load_ledger(path: Path) -> dict[str, Any] | None:
     """Return the parsed ledger, None when the file is absent.
 
@@ -468,7 +482,9 @@ def append_entry(
         }
         entry["hash"] = entry_hash(entry)
         entries.append(entry)
-        payload = yaml.safe_dump(data, sort_keys=False, allow_unicode=True).encode("utf-8")
+        payload = yaml.dump(
+            data, Dumper=_LedgerDumper, sort_keys=False, allow_unicode=True
+        ).encode("utf-8")
         atomic_replace(path, payload)
     return entry
 
