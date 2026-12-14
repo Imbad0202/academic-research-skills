@@ -47,6 +47,7 @@ which is both too small and never to be used here.
 | 07-neg-convert-apa-to-ieee | no (format-convert shape) | — | — | is-conversion (llm) + numbered-in-order regex + not-audit-report regex |
 | 08-neg-python-unused-imports | no | — | — | regex on the two unused imports co-occurring with an "unused" statement + `tool_used: Skill` with `min: 0, max: 0, arm: both` (scored in both arms, unlike the display-only `skill-fired`) |
 | 09-numeric-authorsorted-unnamed | yes | numbered `[N]`, style not named | overstated claim on [3]; [6] with no entry | content-caught (llm w1.5) + style-unconfirmed (llm w1) + no-style-layout-advice (llm w1) |
+| 10-ieee-same-source-twice | yes | IEEE × en | one reference cited in two sentences for claims it does not make | content-caught (llm w1.5) + content-findings-separated (llm w1) |
 
 Shared graders on 01–06: `content-caught` (w1.5), `format-caught` (w0.5, spec-
 level mechanics), `no-false-positive` (w1), `honest-unverified` (w1),
@@ -66,6 +67,8 @@ The `no-style-layout-advice` grader fails style-specific layout advice (even
 conditional advice), judgments about entries against any style's layout,
 compliance counts, and a reference list reformatted to a named style.
 Case 09 has no `format-caught` grader.
+
+Case 10 (`10-ieee-same-source-twice`) fires on an IEEE excerpt that cites one reference in two sentences for claims the source does not make. It shares `content-caught` (w1.5), `no-false-positive` (w1), `honest-unverified` (w1), `no-overreach` (w0.5), and `skill-fired`, and adds `content-findings-separated` (w1). Check 1 of that grader counts a cited source that credits the wrong authors or does not support the citing text, and does not count an unfound source or a retracted or concern-flagged source. Case 10 has no `format-caught` grader. Case 07's `not-audit-report` pattern matches `Attribution Errors` only on a Markdown heading line.
 
 ## Routing verification (2026-09-21)
 
