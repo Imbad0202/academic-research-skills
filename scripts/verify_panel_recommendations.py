@@ -210,8 +210,15 @@ def _clean_doi(value: Any) -> str | None:
     prefix = _DOI_PREFIX_RE.match(text)
     if not prefix:
         return text
-    doi = text[prefix.end():].strip()
-    return (unquote(doi) if prefix.group(1) else doi) or None
+    doi = text[prefix.end():]
+    if prefix.group(1):
+        # In a DOI URL a raw "#" starts a fragment; "%23" is a "#" inside the DOI.
+        doi = doi.split("#", 1)[0]
+        try:
+            doi = unquote(doi, errors="strict")
+        except UnicodeDecodeError:
+            return None
+    return doi.strip() or None
 
 
 def _year(value: Any) -> int | None:

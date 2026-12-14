@@ -255,6 +255,22 @@ def test_panel_doi_url_and_plain_form_send_same_authority_query(tmp_path, monkey
     assert report["items"][0]["doi_authority"]["reason"] == "index_managed"
 
 
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("https://doi.org/10.5555/a#sec", "10.5555/a"),
+        ("https://doi.org/10.5555/a%23sec", "10.5555/a#sec"),
+        ("10.5555/a#sec", "10.5555/a#sec"),
+        ("doi:10.5555/a#sec", "10.5555/a#sec"),
+        ("https://doi.org/10.5555/a%FF", None),
+        ("https://doi.org/10.5555/abc%20", "10.5555/abc"),
+        ("https://doi.org/%20", None),
+    ],
+)
+def test_clean_doi_url_fragment_invalid_utf8_and_encoded_space(value, expected):
+    assert vpr._clean_doi(value) == expected
+
 def test_panel_reverification_clears_stale_authority_evidence(tmp_path):
     authority = MagicMock()
     authority.registration_agency.return_value = "Crossref"
