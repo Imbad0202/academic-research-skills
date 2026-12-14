@@ -439,5 +439,24 @@ def test_architecture_tier0_row_names_title_and_first_author(
         assert row == exact
 
 
+def test_all_tiers_failed_lookup_matches_the_agent_outcome() -> None:
+    """#1270: a reference that every tier fails to find is ``UNVERIFIABLE``
+    in the agent, kept and flagged for human review. The protocol must not
+    send it to ``NOT_FOUND``, the word the pipeline uses for a suspected
+    fabrication."""
+    protocol = PROTOCOL.read_text(encoding="utf-8")
+    no_match = _between(protocol, "### On no match", "### On API failure")
+    all_fail = _line_starting(no_match, "- If ALL tiers fail")
+    assert "`UNVERIFIABLE`" in all_fail
+    assert "`FABRICATED`" in all_fail
+    assert "not evidence of fabrication" in all_fail
+    assert "`NOT_FOUND`" not in all_fail
+
+    agent = AGENT.read_text(encoding="utf-8")
+    unverifiable = _line_starting(agent, "- `UNVERIFIABLE`:")
+    assert "lookup across Tiers 0–2 was exhausted" in unverifiable
+    assert "Keep and flag for human review" in unverifiable
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
