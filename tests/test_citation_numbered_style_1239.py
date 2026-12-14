@@ -331,11 +331,45 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
         "While the style is unconfirmed, use the unchanged-list title above instead and "
         "propose no corrections."
     ) in _flat(text.split("In `revision` mode nothing above is applied to the draft", 1)[1].split("\n\n", 1)[0])
+    assert "`citation-check` mode delivers the Citation Audit Report with the style-neutral findings and that list." in note
     assert (
-        "A corrected version of the user's text requires a request and is deferred while "
-        "the style is unconfirmed, as the Output Format note says."
-    ) in _flat(text)
-    assert "Output Format note, including its rule for an unconfirmed style." in _flat(text)
+        "While the style is unconfirmed, auto-correct nothing and propose no change to the draft "
+        "or the reference list: in `full` mode hand on the unchanged draft as the Corrected Draft, "
+        "and list each field that differs from the Annotated Bibliography (Step 1.3) under Items "
+        "Flagged for Review with both values."
+    ) in note
+    assert (
+        "An Attribution Errors (claim-source) row keeps its Suggested action, including suggested "
+        "wording for paraphrase drift, but names no replacement citation."
+    ) in note
+    protocol = _flat(text.split("When errors are found:", 1)[1].split("2. **Log**", 1)[0])
+    assert (
+        "**`citation-check` mode:** follow the Citation-Check Mode section of `SKILL.md` and the "
+        "Output Format note. Return the report. A corrected version of the user's text requires "
+        "a request and is deferred while the style is unconfirmed, as the Output Format note says."
+    ) in protocol
+    assert "While the style is unconfirmed, apply nothing and follow the Output Format note." in protocol
+    assert "While the style is unconfirmed, propose nothing and follow the Output Format note." in protocol
+    algorithm_head = _flat(text.split("OUTPUT: Citation Audit Report", 1)[1].split("Step 1: Build Citation Index", 1)[0])
+    assert (
+        "For a corrected version requested in `citation-check` mode, follow the Output Format "
+        "note, including its rule for an unconfirmed style."
+    ) in algorithm_head
+    step13 = _flat(text.split("1.3 IF the Annotated Bibliography is present:", 1)[1].split("Step 2:", 1)[0])
+    assert (
+        "While the style is unconfirmed, apply and propose nothing: list the differing field "
+        "under Items Flagged for Review with both values (Output Format note)."
+    ) in step13
+    assert "While the style is unconfirmed, run Step 2 on the entries as they are." in step13
+    step6 = _step6(text)
+    assert "Corrected Draft with allowed fixes applied (the unchanged draft while the style is unconfirmed)" in step6
+    assert "each correction stays a proposal in the report (no proposals while the style is unconfirmed)" in step6
+    user_row = next(line for line in text.splitlines() if line.startswith("| User |"))
+    assert (
+        "`revision` mode: the whole Citation Audit Report, with its corrections and Corrected "
+        "Reference List as proposals, or, while the style is unconfirmed, with the unchanged list "
+        "and no proposals (Output Format note)"
+    ) in user_row
     assert "While the style is unconfirmed (either unconfirmed Style row below), deliver" in _flat(
         _citation_check_section()
     )

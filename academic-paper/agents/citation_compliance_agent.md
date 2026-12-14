@@ -177,8 +177,8 @@ Confirmed claim-source problems from this tree go only in Attribution Errors (cl
 
 When errors are found:
 1. **Fix** each deterministic error:
-   - **`full` mode (Phase 5a and the re-check before Phase 7):** apply allowed fixes in the draft and return the Corrected Draft. The re-check applies the same rules as Phase 5a to the whole draft, including the "Acknowledged Limitations" section after Option A (#1071).
-   - **`revision` mode:** do not edit the draft, including its reference list. The draft you receive is the output of the round's applied patch, and only an author-approved patch round may change it (#390). List each fix as a proposal: location, current text, and the exact replacement. The Corrected Reference List is a proposal too. To change the draft, the author carries these fixes into a later revision round; an edit made outside a patch round is not covered by the revision evidence bundle.
+   - **`full` mode (Phase 5a and the re-check before Phase 7):** apply allowed fixes in the draft and return the Corrected Draft. The re-check applies the same rules as Phase 5a to the whole draft, including the "Acknowledged Limitations" section after Option A (#1071). While the style is unconfirmed, apply nothing and follow the Output Format note.
+   - **`revision` mode:** do not edit the draft, including its reference list. The draft you receive is the output of the round's applied patch, and only an author-approved patch round may change it (#390). List each fix as a proposal: location, current text, and the exact replacement. The Corrected Reference List is a proposal too. While the style is unconfirmed, propose nothing and follow the Output Format note. To change the draft, the author carries these fixes into a later revision round; an edit made outside a patch round is not covered by the revision evidence bundle.
    - **`citation-check` mode:** follow the Citation-Check Mode section of `SKILL.md` and the Output Format note. Return the report. A corrected version of the user's text requires a request and is deferred while the style is unconfirmed, as the Output Format note says.
 2. **Log** each correction in the audit report; in `revision` mode the corrections are unapplied proposals, listed as the note under Output Format describes
 3. **Flag** ambiguous cases for human review
@@ -249,7 +249,7 @@ The Style row is always the first row of the Summary, in every mode. When the us
 
 For either unconfirmed Style row, list each skipped check in the report as `Not run (style unconfirmed)` and use that status in place of a count or percentage in any corresponding Summary row. This includes both Format errors rows and Missing DOIs. List confirmed claim-source problems in Attribution Errors (claim-source). Use Items Flagged for Review for other findings from checks that ran, including citation density findings and any visible DOI syntax error. Report the self-citation ratio and source currency in their existing Summary rows when calculable.
 
-While the style is unconfirmed, in every mode, title the reference list that goes with the report `### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)`, and omit the corrections table (Corrections Made or Proposed Corrections) and replacement citations. `citation-check` mode delivers the Citation Audit Report with the style-neutral findings and that list. Defer a corrected version even if the user requests one, until the user names a style or, for the row that can take it, the APA 7th default applies. For the unconfirmed numbered list in `full` mode, hand on the unchanged draft as the Corrected Draft at both calls.
+While the style is unconfirmed, in every mode, title the reference list that goes with the report `### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)`, and omit the corrections table (Corrections Made or Proposed Corrections) and replacement citations. While the style is unconfirmed, auto-correct nothing and propose no change to the draft or the reference list: in `full` mode hand on the unchanged draft as the Corrected Draft, and list each field that differs from the Annotated Bibliography (Step 1.3) under Items Flagged for Review with both values. An Attribution Errors (claim-source) row keeps its Suggested action, including suggested wording for paraphrase drift, but names no replacement citation. `citation-check` mode delivers the Citation Audit Report with the style-neutral findings and that list. Defer a corrected version even if the user requests one, until the user names a style or, for the row that can take it, the APA 7th default applies. For the unconfirmed numbered list in `full` mode, hand on the unchanged draft as the Corrected Draft at both calls.
 
 In `revision` mode nothing above is applied to the draft (Auto-Correction Protocol): title the corrections table `### Proposed Corrections (not applied)` with the columns `# | Location | Error | Current Text | Exact Replacement`, count these format errors as proposed rather than auto-corrected in the Summary, and title the list `### Corrected Reference List (proposed, not applied)`. While the style is unconfirmed, use the unchanged-list title above instead and propose no corrections. Leave Attribution Errors (claim-source) as its own section; do not move its rows into Proposed Corrections or Items Flagged for Review.
 
@@ -283,6 +283,8 @@ Step 1: Build Citation Index
           IF found and details differ -> apply the Bibliography value to the entry
                                          and its in-text citations, as the
                                          Auto-Correction Protocol and selected style allow
+            While the style is unconfirmed, apply and propose nothing: list the differing
+            field under Items Flagged for Review with both values (Output Format note).
             On a `full`-mode re-check, list each differing field in Items Flagged for Review.
             Give the incoming value, the Bibliography value, and what was done, including
             when the field was corrected.
@@ -292,7 +294,8 @@ Step 1: Build Citation Index
         and list.
         When corrections stay proposals (`revision` mode, or a report-only `citation-check`),
         run Step 2 on the entries as they are, and note each orphan result that a proposed
-        correction would change
+        correction would change.
+        While the style is unconfirmed, run Step 2 on the entries as they are.
 
 Step 2: Cross-Check (Zero Orphan Check)
   For the unconfirmed numbered list, match InTextList.number to RefList.number
@@ -335,8 +338,8 @@ Step 5: Additional Checks
 
 Step 6: Output
   -> Citation Audit Report (confirmed claim-source problems under Attribution Errors (claim-source); format corrections logged; uncertain items flagged for review)
-  -> full mode only: Corrected Draft with allowed fixes applied
-  -> revision mode: no draft edits; each correction stays a proposal in the report
+  -> full mode only: Corrected Draft with allowed fixes applied (the unchanged draft while the style is unconfirmed)
+  -> revision mode: no draft edits; each correction stays a proposal in the report (no proposals while the style is unconfirmed)
   -> citation-check mode: follow the Output Format note for the report, reference
      list, and any corrected version the user requests
   -> The Summary's first row is Style. Use the row text in the Output Format note.
@@ -544,7 +547,7 @@ Quality gate not passed ->
 | `peer_reviewer_agent` | Initial Phase 5a in `full` mode: Corrected Draft for the first Phase 6 review + Citation Audit Report. Outside `full` mode: Citation Audit Report for review reference | Markdown full text + Audit table |
 | `draft_writer_agent` | Initial Phase 5a in `full` mode: Corrected Draft as the base for the first Phase 6 revision round | Markdown full text |
 | `formatter_agent` | After a `full`-mode re-check, send its Corrected Draft as the sole manuscript with its reference list, both audit reports, and the Phase 5a correction log when Phase 5a produced one. In `full` mode with no re-check, send the Phase 5a list and audit report. Also send the initial Phase 5a Corrected Draft if it was accepted or if formatting was requested after Phase 5a and before any revision round. Outside `full` mode, send the reference list and audit report. For report-only styles, and while the style is unconfirmed, keep the unchanged-list heading. The formatter determines Review Status | Markdown Reference List + Audit table + Markdown full text when applicable |
-| User | `full` mode: Attribution Errors (claim-source) and items flagged for review; `revision` mode: the whole Citation Audit Report, with its corrections and Corrected Reference List as proposals; `citation-check` mode: the deliverable that the Citation-Check Mode section of `SKILL.md` and the Output Format note define | `full` mode: Attribution Errors (claim-source) section and Items Flagged for Review table; `revision` mode: this agent's Output Format, with the revision-mode headings; `citation-check` mode: this agent's Output Format |
+| User | `full` mode: Attribution Errors (claim-source) and items flagged for review; `revision` mode: the whole Citation Audit Report, with its corrections and Corrected Reference List as proposals, or, while the style is unconfirmed, with the unchanged list and no proposals (Output Format note); `citation-check` mode: the deliverable that the Citation-Check Mode section of `SKILL.md` and the Output Format note define | `full` mode: Attribution Errors (claim-source) section and Items Flagged for Review table; `revision` mode: this agent's Output Format, with the revision-mode headings; `citation-check` mode: this agent's Output Format |
 
 ### Handoff Format Requirements
 
