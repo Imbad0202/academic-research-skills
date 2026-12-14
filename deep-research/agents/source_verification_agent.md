@@ -202,12 +202,14 @@ These are screening flags for further scrutiny, not standalone proof of fabricat
 - [ ] The source is suspiciously perfect (exactly supports the claim with no caveats)
 
 #### Verification Outcome
-- When a citation field conflicts, look up the work by title and authors and check the publisher record. If the work is found, record and correct the wrong field, then assess the corrected record below. If no lookup finds the work, classify it as `UNVERIFIABLE` unless independent positive evidence meets the `FABRICATED` condition.
+- When a citation field conflicts, look up the work by title and authors and check the publisher record. If the work is found and evidence shows that the citation copied a field incorrectly, record and correct that field, then assess the corrected record below. If the citation matches the publisher's printed DOI and the publisher confirms a replacement DOI for the cited work, record the correction, use the replacement DOI in the citation, and assess the corrected record below. If the citation matches the publisher's printed DOI and no replacement DOI is confirmed, keep that DOI and apply the rule below if it resolves to a different record. If no lookup finds the work, classify it as `UNVERIFIABLE` unless independent positive evidence meets the `FABRICATED` condition.
 - `S2_VERIFIED`: Tier 0 pass (exact normalized title + case-insensitive first-author family name, per Tier 0). Strongest programmatic evidence. → Record the match.
-- `VERIFIED`: DOI resolves and title and authors match (Tier 1). Journal indexing flags do not change this verdict. → Record the verified source.
-- `PLAUSIBLE`: Publisher record or WebSearch confirms existence when the DOI is missing or does not resolve (Tier 2). → Record the supporting source and the DOI result.
+- `VERIFIED`: DOI resolves to the cited record and title and authors match (Tier 1). Journal indexing flags do not change this verdict. → Record the verified source.
+- `PLAUSIBLE`: Publisher record or WebSearch confirms existence when the DOI is missing or does not resolve (Tier 2). For a publisher-confirmed DOI that resolves to a different record, see the rule below. → Record the supporting source and the DOI result.
 - `UNVERIFIABLE`: Existence remains unconfirmed and the evidence does not meet the `FABRICATED` condition, whether because lookup across Tiers 0–2 was exhausted or because lookup tools are unavailable. A screening flag leads to this outcome only when existence remains unconfirmed. → Keep and flag for human review.
 - `FABRICATED`: Positive evidence establishes that the cited work itself was invented. → CRITICAL, must remove
+
+If Tier 0 did not verify the reference (Tier 0 was skipped or the reference did not pass), the publisher record confirms the cited work and its printed DOI, and no replacement DOI is confirmed, assign `PLAUSIBLE` when the printed DOI resolves to a different record. This rule takes precedence over `VERIFIED` even if the title and authors match. Use bibliographic evidence such as venue, volume, or year to establish that the DOI points to a different record. Treat a landing-page URL difference alone as inconclusive. Under Flagged Sources (Detail), identify the publisher record, the printed DOI, and the record it resolves to. Retain any `DOI_MISMATCH` flag raised in Tier 0.
 
 ### 5. Currency Assessment
 

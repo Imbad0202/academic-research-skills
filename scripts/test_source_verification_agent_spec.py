@@ -112,7 +112,11 @@ def test_unverifiable_and_fabricated_outcomes_do_not_overlap() -> None:
     )
     assert "publisher record" in conditions["PLAUSIBLE"].lower()
     assert "missing or does not resolve" in conditions["PLAUSIBLE"]
+    assert (
+        "For a publisher-confirmed DOI that resolves to a different record, see the rule below."
+    ) in conditions["PLAUSIBLE"]
     assert "DOI result" in actions["PLAUSIBLE"]
+    assert "DOI resolves to the cited record and title and authors match (Tier 1)." in conditions["VERIFIED"]
     assert "Journal indexing flags do not change this verdict" in conditions["VERIFIED"]
 
 
@@ -126,7 +130,17 @@ def test_field_conflict_is_unverifiable_only_when_no_lookup_finds_the_work() -> 
     assert len(conflict) == 1
     sentences = [s.strip() for s in re.split(r"(?<=\.)\s+", conflict[0])]
     assert (
-        "If the work is found, record and correct the wrong field, then assess the corrected record below."
+        "If the work is found and evidence shows that the citation copied a field incorrectly, "
+        "record and correct that field, then assess the corrected record below."
+    ) in sentences
+    assert (
+        "If the citation matches the publisher's printed DOI and the publisher confirms a "
+        "replacement DOI for the cited work, record the correction, use the replacement DOI "
+        "in the citation, and assess the corrected record below."
+    ) in sentences
+    assert (
+        "If the citation matches the publisher's printed DOI and no replacement DOI is confirmed, "
+        "keep that DOI and apply the rule below if it resolves to a different record."
     ) in sentences
     fallbacks = [s for s in sentences if "classify it as `UNVERIFIABLE`" in s]
     assert fallbacks == [
