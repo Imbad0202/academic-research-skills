@@ -315,12 +315,27 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
             in section
         )
         assert "see Items Flagged for Review)" not in section
-        assert "Omit the corrections table and replacement citations" in section
+        assert "corrections table" in section and "replacement citations" in section
         assert (
             "Defer a corrected version even if the user requests one, until the user "
-            "names a style or the APA 7th default applies"
+            "names a style or, for the row that can take it, the APA 7th default applies"
         ) in _flat(section)
-    assert "For either unconfirmed Style row, `citation-check` mode delivers" in note
+    assert "Omit the corrections table and replacement citations" in _citation_check_section()
+    assert (
+        "While the style is unconfirmed, in every mode, title the reference list that goes "
+        "with the report `### Reference List (unchanged; see Attribution Errors and Items "
+        "Flagged for Review)`, and omit the corrections table (Corrections Made or Proposed "
+        "Corrections) and replacement citations."
+    ) in note
+    assert (
+        "While the style is unconfirmed, use the unchanged-list title above instead and "
+        "propose no corrections."
+    ) in _flat(text.split("In `revision` mode nothing above is applied to the draft", 1)[1].split("\n\n", 1)[0])
+    assert (
+        "A corrected version of the user's text requires a request and is deferred while "
+        "the style is unconfirmed, as the Output Format note says."
+    ) in _flat(text)
+    assert "Output Format note, including its rule for an unconfirmed style." in _flat(text)
     assert "While the style is unconfirmed (either unconfirmed Style row below), deliver" in _flat(
         _citation_check_section()
     )
@@ -335,11 +350,30 @@ def test_either_unconfirmed_row_skips_style_checks_and_keeps_the_list() -> None:
     text = AGENT.read_text(encoding="utf-8")
     step4 = text.split("Step 4: DOI/URL Check", 1)[1].split("Step 5:", 1)[0]
     step5 = text.split("Step 5: Additional Checks", 1)[1].split("Step 6:", 1)[0]
-    assert "While the style is unconfirmed, check only the visible syntax" in _flat(step4)
+    assert (
+        "While the style is unconfirmed, check only the visible syntax of each DOI present. "
+        "Report syntax errors under Items Flagged for Review."
+    ) in _flat(step4)
     assert "While the style is unconfirmed, run 5.1–5.3 and skip 5.4" in step5
     assert "For the unconfirmed numbered list, run" not in step5
     note = _output_format_note(text)
-    assert "This includes both Format errors rows and Missing DOIs." in note
+    assert (
+        "For either unconfirmed Style row, list each skipped check in the report as "
+        "`Not run (style unconfirmed)` and use that status in place of a count or "
+        "percentage in any corresponding Summary row. This includes both Format errors "
+        "rows and Missing DOIs."
+    ) in note
+    criteria = _section(text, "### Pass Criteria")
+    assert (
+        "A visible DOI syntax error from Step 4 is still a finding under Items Flagged "
+        "for Review while the style is unconfirmed."
+    ) in _flat(criteria)
+    checklist = _flat(text.split("### 1. In-Text <-> Reference List Cross-Check", 1)[1].split("### 2.", 1)[0])
+    assert '"et al." used correctly (3+ authors for APA 7; skipped while the style is unconfirmed)' in checklist
+    assert (
+        "Cited at least once in text (in full mode, where the selected style requires it; "
+        "for the unconfirmed numbered list, every entry)"
+    ) in checklist
     formatter_row = next(
         line for line in text.splitlines() if line.startswith("| `formatter_agent` |")
     )
@@ -378,7 +412,11 @@ def test_skill_doi_rule_names_the_unconfirmed_style_exception() -> None:
         "While the citation style is unconfirmed, `citation_compliance_agent` reports DOI "
         "completeness as `Not run (style unconfirmed)`"
     ) in rule
-    assert "once a style is named or the APA 7th default applies" in rule
+    assert (
+        "applies the DOI inclusion requirement once a style is selected (named by the user, "
+        "confirmed by detection, or the APA 7th default). This exception does not defer "
+        "source verification"
+    ) in rule
 
 
 def test_unconfirmed_numbered_index_and_cross_checks_use_stored_numbers() -> None:

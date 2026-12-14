@@ -490,8 +490,8 @@ While the style is unconfirmed (either unconfirmed Style row below), deliver
 the Citation Audit Report with the style-neutral findings and
 `### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)`.
 Omit the corrections table and replacement citations. Defer a corrected
-version even if the user requests one, until the user names a style or the
-APA 7th default applies.
+version even if the user requests one, until the user names a style or, for
+the row that can take it, the APA 7th default applies.
 
 The report's Summary starts with a Style row. When a style is named or
 confirmed, the row names that style (for example APA 7th or IEEE).
@@ -658,7 +658,7 @@ On a `full`-mode re-check, verify the sources as usual, record a confirmed claim
 
 ### Citation Quality
 10. **Format compliance** — 100% adherence to selected citation style
-11. ⚠️ IRON RULE: **DOI inclusion** — every source with a DOI must include it; every citation must be verified via DOI or WebSearch. While the citation style is unconfirmed, `citation_compliance_agent` reports DOI completeness as `Not run (style unconfirmed)` and applies this rule once a style is named or the APA 7th default applies
+11. ⚠️ IRON RULE: **DOI inclusion** — every source with a DOI must include it; every citation must be verified via DOI or WebSearch. While the citation style is unconfirmed, `citation_compliance_agent` reports DOI completeness as `Not run (style unconfirmed)` and applies the DOI inclusion requirement once a style is selected (named by the user, confirmed by detection, or the APA 7th default). This exception does not defer source verification
 12. **Currency** — flag sources older than 10 years (unless seminal works)
 13. **Self-citation ratio** — flag if >15%
 

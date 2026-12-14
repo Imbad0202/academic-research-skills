@@ -77,10 +77,11 @@ For each in-text citation (in full mode, each cited work that requires an entry 
   ✓ Appears in reference list
   ✓ Author name(s) match exactly
   ✓ Year matches exactly
-  ✓ "et al." used correctly (3+ authors for APA 7)
+  ✓ "et al." used correctly (3+ authors for APA 7; skipped while the style is unconfirmed)
 
 For each reference list entry:
-  ✓ Cited at least once in text (in full mode, where the selected style requires it)
+  ✓ Cited at least once in text (in full mode, where the selected style requires it;
+    for the unconfirmed numbered list, every entry)
 ```
 
 ### 2. Format Compliance (APA 7th — Default)
@@ -248,9 +249,9 @@ The Style row is always the first row of the Summary, in every mode. When the us
 
 For either unconfirmed Style row, list each skipped check in the report as `Not run (style unconfirmed)` and use that status in place of a count or percentage in any corresponding Summary row. This includes both Format errors rows and Missing DOIs. List confirmed claim-source problems in Attribution Errors (claim-source). Use Items Flagged for Review for other findings from checks that ran, including citation density findings and any visible DOI syntax error. Report the self-citation ratio and source currency in their existing Summary rows when calculable.
 
-For either unconfirmed Style row, `citation-check` mode delivers the Citation Audit Report with the style-neutral findings and `### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)`. Omit the corrections table and replacement citations. Defer a corrected version even if the user requests one, until the user names a style or the APA 7th default applies. For the unconfirmed numbered list in `full` mode, hand on the unchanged draft as the Corrected Draft at both calls.
+While the style is unconfirmed, in every mode, title the reference list that goes with the report `### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)`, and omit the corrections table (Corrections Made or Proposed Corrections) and replacement citations. `citation-check` mode delivers the Citation Audit Report with the style-neutral findings and that list. Defer a corrected version even if the user requests one, until the user names a style or, for the row that can take it, the APA 7th default applies. For the unconfirmed numbered list in `full` mode, hand on the unchanged draft as the Corrected Draft at both calls.
 
-In `revision` mode nothing above is applied to the draft (Auto-Correction Protocol): title the corrections table `### Proposed Corrections (not applied)` with the columns `# | Location | Error | Current Text | Exact Replacement`, count these format errors as proposed rather than auto-corrected in the Summary, and title the list `### Corrected Reference List (proposed, not applied)`. Leave Attribution Errors (claim-source) as its own section; do not move its rows into Proposed Corrections or Items Flagged for Review.
+In `revision` mode nothing above is applied to the draft (Auto-Correction Protocol): title the corrections table `### Proposed Corrections (not applied)` with the columns `# | Location | Error | Current Text | Exact Replacement`, count these format errors as proposed rather than auto-corrected in the Summary, and title the list `### Corrected Reference List (proposed, not applied)`. While the style is unconfirmed, use the unchanged-list title above instead and propose no corrections. Leave Attribution Errors (claim-source) as its own section; do not move its rows into Proposed Corrections or Items Flagged for Review.
 
 Count a confirmed claim-source problem on the Summary row `Attribution errors (claim-source)` and list it only in Attribution Errors (claim-source). The confirmed kinds are wrong source (an accurate claim cited to a source that does not say it), claim not in source, and paraphrase drift. A claim-source item the check could not confirm stays under Items Flagged for Review and is not counted on `Attribution errors (claim-source)` or on either Format errors row. Keep the section and the Summary row in every style, including when the style is unconfirmed and when the count is 0. For Chicago 17th, MLA 9th, IEEE, and Vancouver, Other Citation Styles: Report Only still means change nothing; it does not move a confirmed claim-source problem into Items Flagged for Review.
 
@@ -480,7 +481,7 @@ Each correction uses a three-column structure:
 | Correction log | 100% of corrections are logged | Log any missed corrections |
 | Uncertain items | All marked as "flagged for review" | Must not silently resolve uncertain items |
 
-For either unconfirmed Style row, report `DOI completeness` and `Format compliance rate` as `Not run (style unconfirmed)` in the report and skip their pass criteria and failure handling. In the Summary, use the same status for Missing DOIs and both Format errors rows. A visible DOI syntax error from Step 4 is still a finding under Items Flagged for Review for the unconfirmed numbered list.
+For either unconfirmed Style row, report `DOI completeness` and `Format compliance rate` as `Not run (style unconfirmed)` in the report and skip their pass criteria and failure handling. In the Summary, use the same status for Missing DOIs and both Format errors rows. A visible DOI syntax error from Step 4 is still a finding under Items Flagged for Review while the style is unconfirmed.
 
 ### Failure Handling Strategies
 
