@@ -205,6 +205,10 @@ id = "v3.10-182-verification-gate"
 path = "scripts/test_verification_gate.py"
 
 [[pytest]]
+id = "1232-doi-authority-client"
+path = "scripts/test_doi_authority_client.py"
+
+[[pytest]]
 id = "v3.10-182-arxiv-client"
 path = "scripts/test_arxiv_client.py"
 

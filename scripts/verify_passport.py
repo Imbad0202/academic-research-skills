@@ -36,17 +36,19 @@ except ImportError:  # pragma: no cover
 
 
 def _real_clients() -> dict:
-    """Construct the four production resolver clients. Imported lazily so the
+    """Construct the production index and DOI authority clients. Imported lazily so the
     CLI module loads without network deps and tests can inject a stub factory.
     Dual-path import: under `python -m scripts.verify_passport` the repo root is
     on sys.path (not scripts/), so the bare imports fall back to scripts.*."""
     try:
         from crossref_client import CrossrefClient
+        from doi_authority_client import DoiAuthorityClient
         from openalex_client import OpenAlexClient
         from arxiv_client import ArxivClient
         from semantic_scholar_client import SemanticScholarClient
     except ImportError:  # pragma: no cover - exercised via `python -m`
         from scripts.crossref_client import CrossrefClient
+        from scripts.doi_authority_client import DoiAuthorityClient
         from scripts.openalex_client import OpenAlexClient
         from scripts.arxiv_client import ArxivClient
         from scripts.semantic_scholar_client import SemanticScholarClient
@@ -55,6 +57,7 @@ def _real_clients() -> dict:
         "openalex": OpenAlexClient(),
         "semantic_scholar": SemanticScholarClient(),
         "arxiv": ArxivClient(),
+        "doi_authority": DoiAuthorityClient(),
     }
 
 
