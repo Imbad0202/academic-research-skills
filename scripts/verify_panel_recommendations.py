@@ -22,12 +22,14 @@ the index and DOI authority clients that ``verify_passport.py`` builds, so the r
 citation gate (C-V6(a)):
 
   found           the gate verified the work;
-  id_not_found    the gate returned a negative verdict for the identifier,
-                  including a DOI that identifies a different work;
+  id_not_found    the gate returned a negative verdict for the identifier;
   title_not_found no identifier was given and at least one index answered
                   that it holds no title match;
   no_answer       the gate could not verify the identifier, no index answered
                   for a title-only item, or the lookup failed.
+
+Inconclusive DataCite or JaLC titles without a DOI match from an index
+yield ``unresolvable`` at the gate and appear here as ``no_answer``.
 
 ``found`` shows only that a record exists. It does not show that the work
 supports the recommendation, or that the given authors and year are right.
@@ -51,6 +53,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import unquote
 
 import yaml
 
@@ -71,7 +74,7 @@ BLOCK_TAG = ("yaml", "suggested-references")
 LANGS = ("en", "zh-TW")
 _SEAT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$")
 _FENCE_RE = re.compile(r"^(?P<indent>[ \t]*)(?P<fence>`{3,}|~{3,})(?P<info>.*)$")
-_DOI_PREFIX_RE = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", re.IGNORECASE)
+_DOI_PREFIX_RE = re.compile(r"^(?:(https?://(?:dx\.)?doi\.org/)|doi:\s*)", re.IGNORECASE)
 _ARXIV_PREFIX_RE = re.compile(r"^(?:https?://arxiv\.org/abs/|arxiv:\s*)", re.IGNORECASE)
 
 _TEXT = {
@@ -200,17 +203,29 @@ def _clean_id(value: Any, prefix_re: re.Pattern[str]) -> str | None:
     return (prefix_re.sub("", text).strip() or None) if text else None
 
 
+def _clean_doi(value: Any) -> str | None:
+    text = _scalar(value)
+    if not text:
+        return None
+    prefix = _DOI_PREFIX_RE.match(text)
+    if not prefix:
+        return text
+    doi = text[prefix.end():].strip()
+    return (unquote(doi) if prefix.group(1) else doi) or None
+
+
 def _year(value: Any) -> int | None:
     text = _scalar(value)
     return int(text) if text and re.fullmatch(r"[0-9]{4}", text) else None
 
 
-def _authors(value: Any) -> list[str]:
+def _authors(value: Any) -> list[str | None]:
     if isinstance(value, str):
         value = [value]
     if not isinstance(value, list):
         return []
-    return [a for a in (_scalar(v) for v in value) if a]
+    # Keep the first author's position even when the value is unreadable.
+    return [_scalar(author) for author in value]
 
 
 def read_report(seat: str, path: Path) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
@@ -258,7 +273,7 @@ def read_report(seat: str, path: Path) -> tuple[dict[str, Any], list[dict[str, A
                 "title": title,
                 "authors": _authors(entry.get("authors")),
                 "year": _year(entry.get("year")),
-                "doi": _clean_id(entry.get("doi"), _DOI_PREFIX_RE),
+                "doi": _clean_doi(entry.get("doi")),
                 "arxiv_id": _clean_id(entry.get("arxiv_id"), _ARXIV_PREFIX_RE),
             })
     return record, items, item_problems
@@ -300,7 +315,7 @@ def look_up(items: list[dict[str, Any]], clients: dict[str, Any]) -> None:
         family = ""
         if check_authority:
             authors = item.get("authors") or []
-            if authors:
+            if authors and isinstance(authors[0], str):
                 # The recommendation format supports "Family, Given".
                 name, separator, _ = authors[0].partition(",")
                 if separator:
@@ -371,8 +386,8 @@ def _cell(text: str) -> str:
 
 def _reference(item: dict[str, Any]) -> str:
     parts = []
-    if item["authors"]:
-        parts.append(item["authors"][0] + (" et al." if len(item["authors"]) > 1 else ""))
+    if item["authors"] and item["authors"][0]:
+        parts.append(item["authors"][0] + (" et al." if any(item["authors"][1:]) else ""))
     if item["year"]:
         parts.append(f"({item['year']})")
     parts.append(f"\"{item['title']}\"")

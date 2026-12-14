@@ -131,6 +131,26 @@ def test_authority_index_doi_match_requires_an_id_keyed_index_match(validator, o
     assert validator.is_valid(entry) is valid
 
 
+def test_s2_doi_match_requires_authority_index_doi_match(validator):
+    s2 = {"status": "matched", "queried_by": "id", "matched_by": "doi"}
+    evidence = {"doi": "10.5555/a", "agency": "DataCite", "reason": "matched",
+                "index_doi_match": False}
+    entry = _entry(resolver_outcomes=_full_ro(semantic_scholar=s2), doi_authority=evidence)
+    assert not validator.is_valid(entry)
+    evidence["index_doi_match"] = True
+    validator.validate(entry)
+
+
+@pytest.mark.parametrize(("doi", "valid"), [
+    ("10.5281", False),
+    ("10.1234.56/a", True),
+])
+def test_authority_non_registration_requires_full_doi(validator, doi, valid):
+    evidence = {"doi": doi, "agency": None, "reason": "doi_not_registered",
+                "index_doi_match": False}
+    assert validator.is_valid(_entry(doi_authority=evidence, lookup_verified="false")) is valid
+
+
 def test_lookup_verified_enum_is_three_class(validator):
     assert any(validator.iter_errors(_entry(lookup_verified="maybe")))
     # The string "true" not a boolean — guard against boolean coercion.

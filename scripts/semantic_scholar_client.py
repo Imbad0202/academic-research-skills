@@ -149,6 +149,9 @@ class SemanticScholarClient:
         result, _ = self.lookup_with_match_source(entry)
         return result
 
+    # Keep the original adapter identifiable when callers replace lookup.
+    _default_lookup = lookup
+
     def lookup_with_match_source(
         self, entry: Mapping[str, Any]
     ) -> tuple[Mapping[str, Any], str | None]:

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -147,20 +147,19 @@ def test_authority_metadata_binding(agency, titles, families, expected, reason):
     Draft202012Validator(json.loads(schema.read_text(encoding="utf-8"))).validate(outcome)
 
 
-@pytest.mark.parametrize(("sequence", "reason", "verdict"), [
-    (1, "matched", "true"),
-    ("1", "matched", "true"),
-    (2, "author_unconfirmed", "unresolvable"),
-    (None, "matched", "true"),
+@pytest.mark.parametrize(("creator_fields", "reason", "verdict"), [
+    ({"sequence": 1}, "matched", "true"),
+    ({"sequence": "1"}, "matched", "true"),
+    ({"sequence": 2}, "author_unconfirmed", "unresolvable"),
+    ({"sequence": None}, "matched", "true"),
+    ({}, "matched", "true"),
 ])
-def test_jalc_first_author_uses_explicit_creator_sequence(monkeypatch, sequence, reason, verdict):
+def test_jalc_first_author_uses_explicit_creator_sequence(monkeypatch, creator_fields, reason, verdict):
     from scripts.doi_authority_client import DoiAuthorityClient
     from verification_gate import verify_citation
 
     entry = _entry()
-    creator = {"names": [{"last_name": "Vaswani"}]}
-    if sequence is not None:
-        creator["sequence"] = sequence
+    creator = {"names": [{"last_name": "Vaswani"}], **creator_fields}
     authority = DoiAuthorityClient()
     monkeypatch.setattr(authority, "_lookup_json", MagicMock(side_effect=[
         [{"DOI": entry["doi"], "RA": "JaLC"}],
@@ -348,6 +347,24 @@ def test_s2_lookup_override_keeps_gate_offline(monkeypatch, instance_override):
     assert outcome["lookup_verified"] == "true"
 
 
+def test_s2_class_lookup_patch_keeps_gate_offline(monkeypatch):
+    from semantic_scholar_client import SemanticScholarClient
+    from verification_gate import verify_citation
+
+    s2 = SemanticScholarClient()
+    transport = MagicMock(return_value={})
+    monkeypatch.setattr(s2, "_request", transport)
+    entry = _entry()
+    with patch.object(SemanticScholarClient, "lookup", return_value={"matched": True}) as lookup:
+        outcome = verify_citation(
+            entry, _clients(semantic_scholar=s2), ref_slug=_DEFAULT_REF_SLUG, cache=None,
+        )
+
+    lookup.assert_called_once_with(entry)
+    transport.assert_not_called()
+    assert outcome["lookup_verified"] == "true"
+
+
 @pytest.mark.parametrize(("agency", "doi_hit_verdict", "title_hit_verdict"), [
     ("DataCite", "true", "unresolvable"),
     ("Crossref", "true", "true"),
@@ -390,6 +407,33 @@ def test_authority_check_requeries_legacy_s2_positive_without_match_source(
     assert cold["doi_authority"]["index_doi_match"] is s2_doi_match
     assert outcome["resolver_outcomes"] == cold["resolver_outcomes"]
     assert cold["resolver_outcomes"]["semantic_scholar"]["matched_by"] == refreshed["matched_by"]
+
+
+def test_authority_check_requeries_s2_doi_match_cached_as_title_query(tmp_path, monkeypatch):
+    import json
+    from jsonschema import Draft202012Validator
+    from contamination_signals import RESOLVER_DECISION_VERSION
+    from verification_gate import verify_citation
+
+    cache = _tmp_cache(tmp_path, monkeypatch)
+    entry = _entry()
+    query_form = f"doi:{entry['doi']}|title:{entry['title']}"
+    cache.put(entry["citation_key"], "semantic_scholar", query_form, {
+        "matched": True, "matched_by": "doi", "queried_by": "title",
+        "decision_version": RESOLVER_DECISION_VERSION,
+    })
+    authority = MagicMock()
+    authority.registration_agency.return_value = "DataCite"
+    authority.metadata.return_value = None
+    clients = {**_clients(), "doi_authority": authority}
+
+    outcome = verify_citation(entry, clients, ref_slug=_DEFAULT_REF_SLUG, cache=cache)
+
+    clients["semantic_scholar"].lookup.assert_called_once_with(entry)
+    assert outcome["doi_authority"]["index_doi_match"] is False
+    assert outcome["lookup_verified"] == "unresolvable"
+    schema = REPO_ROOT / "shared/contracts/passport/citation_verification_summary.schema.json"
+    Draft202012Validator(json.loads(schema.read_text(encoding="utf-8"))).validate(outcome)
 
 
 def test_title_only_unmatched_yields_unresolvable():

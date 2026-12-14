@@ -98,7 +98,7 @@ def _jalc_metadata(record: dict[str, Any]) -> DoiMetadata:
                 titles.append(f"{title}: {subtitle}")
     creators = _rows(record.get("creator_list"))
     first = next((row for row in creators if str(row.get("sequence")) == "1"), {})
-    if creators and not any("sequence" in row for row in creators):
+    if creators and not any(row.get("sequence") is not None for row in creators):
         first = creators[0]
     families = tuple(
         family for name in _rows(first.get("names"))

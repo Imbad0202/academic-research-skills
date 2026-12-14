@@ -225,9 +225,10 @@ def _agency_binding(entry: Mapping[str, Any], client: Any, doi: str, agency: str
     if not _normalize_title(_fold_typographic(title)) or not titles:
         return "metadata_unavailable"
     if any(exact_normalized_title(title, candidate) for candidate in titles):
-        authors = entry.get("authors") or []
-        first = authors[0] if authors else {}
-        family = first.get("family", "").strip().casefold()
+        authors = entry.get("authors")
+        first = authors[0] if isinstance(authors, (list, tuple)) and authors else None
+        value = first.get("family") if isinstance(first, Mapping) else None
+        family = value.strip().casefold() if isinstance(value, str) else ""
         if family and any(family == name.casefold() for name in metadata.first_author_families):
             return "matched"
         return "author_unconfirmed"

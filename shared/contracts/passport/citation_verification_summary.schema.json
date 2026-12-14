@@ -108,7 +108,14 @@
       "oneOf": [
         {
           "properties": {
-            "reason": {"enum": ["registration_unavailable", "doi_not_registered"]},
+            "reason": {"const": "registration_unavailable"},
+            "agency": {"type": "null"}
+          }
+        },
+        {
+          "properties": {
+            "reason": {"const": "doi_not_registered"},
+            "doi": {"pattern": "^10\\.[0-9]+(?:\\.[0-9]+)*/\\S+$"},
             "agency": {"type": "null"}
           }
         },
@@ -162,6 +169,24 @@
               }}}
             ]
           }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["doi_authority"],
+        "properties": {
+          "resolver_outcomes": {
+            "properties": {"semantic_scholar": {
+              "required": ["matched_by"],
+              "properties": {"matched_by": {"const": "doi"}}
+            }}
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "doi_authority": {"properties": {"index_doi_match": {"const": true}}}
         }
       }
     },
