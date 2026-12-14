@@ -253,7 +253,9 @@ def test_only_confirmed_claim_source_problems_are_counted():
     assert SECTION not in cannot_confirm[0]
     assert (
         "Confirmed claim-source problems from this tree go only in "
-        f"{SECTION}"
+        f"{SECTION}. Do not count them on either Format errors row, and do not "
+        "list them under Corrections Made, Proposed Corrections, or Items Flagged "
+        "for Review."
     ) in tree_note
     assert (
         "A claim the check could not confirm is not one of those problems: "
@@ -284,6 +286,9 @@ def test_only_confirmed_claim_source_problems_are_counted():
         f"Leave a confirmed claim-source problem in {SECTION}; "
         "do not repeat it under Items Flagged for Review"
     ) in report_only
+    assert (
+        "`### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)`"
+    ) in report_only
 
     assert (
         f"Record a confirmed claim-source conflict under {SECTION}."
@@ -293,16 +298,16 @@ def test_only_confirmed_claim_source_problems_are_counted():
         "without counting it as an attribution error"
     ) in principles
 
-    assert (
+    unconfirmed_rule = (
         "A claim the check could not confirm stays under Items Flagged for "
-        f"Review and is not counted on `{SUMMARY_ROW}`"
-    ) in skill_section
-    report_only_skill = skill_section[skill_section.index("Chicago 17th"):]
+        f"Review and is not counted on `{SUMMARY_ROW}` or on either Format errors row."
+    )
+    split_at = skill_section.index("Chicago 17th")
+    general_skill = " ".join(skill_section[:split_at].split())
+    report_only_skill = " ".join(skill_section[split_at:].split())
+    assert unconfirmed_rule in general_skill
     assert f"{SECTION} still lists a confirmed claim-source problem" in report_only_skill
-    assert (
-        "A claim the check could not confirm stays under Items Flagged for "
-        f"Review and is not counted on `{SUMMARY_ROW}`"
-    ) in report_only_skill
+    assert unconfirmed_rule in report_only_skill
 
 
 def test_case_10_separation_check_drops_unfound_and_retracted_sources():
@@ -317,3 +322,31 @@ def test_case_10_separation_check_drops_unfound_and_retracted_sources():
     assert "cannot be found" not in check_1
     assert "retracted" not in check_1.lower()
     assert "Expression of Concern" not in check_1
+
+
+def test_full_mode_recheck_lists_confirmed_claim_source_conflicts_in_their_section():
+    skill = " ".join(_read(SKILL).split())
+    workflow = " ".join(
+        _read(ROOT / "academic-paper" / "references" / "workflow_phase_details.md").split()
+    )
+    assert "records conflicts in Items Flagged for Review" not in skill + workflow
+    assert "record conflicts in Items Flagged for Review" not in skill
+    for text in (skill, workflow):
+        assert (
+            "The re-check verifies sources as usual, records a confirmed claim-source "
+            f"conflict under {SECTION}, and records any other conflict in Items "
+            "Flagged for Review."
+        ) in text
+    assert (
+        "On a `full`-mode re-check, verify the sources as usual, record a confirmed "
+        f"claim-source conflict under {SECTION}, and record any other conflict in "
+        "Items Flagged for Review."
+    ) in skill
+
+
+def test_wrong_source_example_gives_no_replacement_citation():
+    agent = _read(AGENT)
+    row = next(line for line in agent.splitlines() if "| Wrong source |" in line)
+    action = row.strip().strip("|").split("|")[-1].strip()
+    assert "[" not in action
+    assert action == "Check which source reports this rate and cite that source"

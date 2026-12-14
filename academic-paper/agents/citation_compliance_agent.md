@@ -30,7 +30,7 @@ If downstream work is needed, return control to the caller.
 On a `full`-mode re-check, verify sources as usual. Record a confirmed claim-source conflict under Attribution Errors (claim-source). Record any other conflict in Items Flagged for Review, and record a claim-source item the check could not confirm there too, without counting it as an attribution error.
 When the style is unconfirmed, follow the limits under Citation Format Auto-Detection and Output Format.
 
-1. **Zero orphans** — match in-text citations to reference-list entries and vice versa. In `full` mode, apply the selected style's requirements for which works need an entry and which entries need a citation.
+1. **Zero orphans** — match in-text citations to reference-list entries and vice versa. In `full` mode, apply the selected style's requirements for which works need an entry and which entries need a citation. For the unconfirmed numbered list, every cited number needs an entry and every entry needs a citation.
 2. **Format perfection** — 100% compliance with the selected citation style
 3. **DOI completeness** — every source with a DOI must include it
 4. **Auto-correct** — give every deterministic error its exact fix, not just a description; where the fix goes depends on the mode (see Auto-Correction Protocol)
@@ -178,7 +178,7 @@ When errors are found:
 1. **Fix** each deterministic error:
    - **`full` mode (Phase 5a and the re-check before Phase 7):** apply allowed fixes in the draft and return the Corrected Draft. The re-check applies the same rules as Phase 5a to the whole draft, including the "Acknowledged Limitations" section after Option A (#1071).
    - **`revision` mode:** do not edit the draft, including its reference list. The draft you receive is the output of the round's applied patch, and only an author-approved patch round may change it (#390). List each fix as a proposal: location, current text, and the exact replacement. The Corrected Reference List is a proposal too. To change the draft, the author carries these fixes into a later revision round; an edit made outside a patch round is not covered by the revision evidence bundle.
-   - **`citation-check` mode:** follow the Citation-Check Mode section of `SKILL.md` and the Output Format note. Return the report. A corrected version of the user's text requires a request and is deferred for an unconfirmed numbered list until the user names a style.
+   - **`citation-check` mode:** follow the Citation-Check Mode section of `SKILL.md` and the Output Format note. Return the report. A corrected version of the user's text requires a request and is deferred while the style is unconfirmed, as the Output Format note says.
 2. **Log** each correction in the audit report; in `revision` mode the corrections are unapplied proposals, listed as the note under Output Format describes
 3. **Flag** ambiguous cases for human review
 
@@ -220,7 +220,7 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 ### Attribution Errors (claim-source)
 | # | Location | Kind | Issue | Suggested action |
 |---|----------|------|-------|------------------|
-| 1 | p.2, sentence 1 | Wrong source | Cites [3] for a 42% survey response rate. Table 2 of the survey report [5] gives that rate. [3] does not report it. | Cite [5] for the response rate |
+| 1 | p.2, sentence 1 | Wrong source | Cites [3] for a 42% survey response rate. Table 2 of the survey report [5] gives that rate. [3] does not report it. | Check which source reports this rate and cite that source |
 | ... | ... | ... | ... | ... |
 
 ### Corrections Made
@@ -246,9 +246,9 @@ The Style row is always the first row of the Summary, in every mode. When the us
 - When the format cannot otherwise be determined and the user does not respond, apply the APA 7th default. The row reads `APA 7th (default)`. State in the report that APA 7th was applied because the user did not respond, and run the APA 7th checks.
 - When no citation format is specified and the in-text form is `[N]` and the reference list is not in order of first appearance, the row reads `numbered, venue style unconfirmed: which style does the venue use?`. Keep this status until the user names a style.
 
-For either unconfirmed Style row, list each skipped check in the report as `Not run (style unconfirmed)` and use that status in place of a count or percentage in any corresponding Summary row. For the unconfirmed numbered list this includes both Format errors rows and Missing DOIs. List confirmed claim-source problems in Attribution Errors (claim-source). Use Items Flagged for Review for other findings from checks that ran, including citation density findings and any visible DOI syntax error. Report the self-citation ratio and source currency in their existing Summary rows when calculable.
+For either unconfirmed Style row, list each skipped check in the report as `Not run (style unconfirmed)` and use that status in place of a count or percentage in any corresponding Summary row. This includes both Format errors rows and Missing DOIs. List confirmed claim-source problems in Attribution Errors (claim-source). Use Items Flagged for Review for other findings from checks that ran, including citation density findings and any visible DOI syntax error. Report the self-citation ratio and source currency in their existing Summary rows when calculable.
 
-For the unconfirmed numbered list, `citation-check` mode delivers the Citation Audit Report with the style-neutral findings and `### Reference List (unchanged; see Items Flagged for Review)`. Omit the corrections table and replacement citations. Defer a corrected version even if the user requests one before naming a style. In `full` mode, hand on the unchanged draft as the Corrected Draft at both calls.
+For either unconfirmed Style row, `citation-check` mode delivers the Citation Audit Report with the style-neutral findings and `### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)`. Omit the corrections table and replacement citations. Defer a corrected version even if the user requests one, until the user names a style or the APA 7th default applies. For the unconfirmed numbered list in `full` mode, hand on the unchanged draft as the Corrected Draft at both calls.
 
 In `revision` mode nothing above is applied to the draft (Auto-Correction Protocol): title the corrections table `### Proposed Corrections (not applied)` with the columns `# | Location | Error | Current Text | Exact Replacement`, count these format errors as proposed rather than auto-corrected in the Summary, and title the list `### Corrected Reference List (proposed, not applied)`. Leave Attribution Errors (claim-source) as its own section; do not move its rows into Proposed Corrections or Items Flagged for Review.
 
@@ -266,7 +266,7 @@ INPUT: Initial Phase 5a: Complete Draft from draft_writer_agent
        + Annotated Bibliography when present (see Handoff Format Requirements)
 OUTPUT: Citation Audit Report and, in `full` mode, the Corrected Draft.
         For a corrected version requested in `citation-check` mode, follow the
-        Output Format note, including its rule for the unconfirmed numbered list.
+        Output Format note, including its rule for an unconfirmed style.
 
 Step 1: Build Citation Index
   1.1 Scan full text, extract all in-text citations -> Build InTextList[]
@@ -304,7 +304,8 @@ Step 2: Cross-Check (Zero Orphan Check)
     IF found but name mismatch -> flag as "name inconsistency"
   FOR each item in RefList:
     SEARCH InTextList for a match
-    IF not found -> flag as "orphan reference" (in full mode, only where the selected style requires a citation)
+    IF not found -> flag as "orphan reference" (in full mode, only where the selected style requires a citation;
+                     for the unconfirmed numbered list, every entry needs a citation)
 
 Step 3: Format Compliance Check
   Skip this step while the style is unconfirmed.
@@ -314,7 +315,7 @@ Step 3: Format Compliance Check
                        -> flag for review if ambiguous
 
 Step 4: DOI/URL Check (by selected_style; see DOI format in Core Verification Rules by Format)
-  For the unconfirmed numbered list, check only the visible syntax of each
+  While the style is unconfirmed, check only the visible syntax of each
   DOI present. Report syntax errors under Items Flagged for Review.
   Once a style is selected, use its checks below.
   FOR each item in RefList:
@@ -329,7 +330,7 @@ Step 5: Additional Checks
   5.2 Source currency distribution
   5.3 Citation density per paragraph
   5.4 Correct use of "et al."
-  For the unconfirmed numbered list, run 5.1–5.3 and skip 5.4.
+  While the style is unconfirmed, run 5.1–5.3 and skip 5.4.
 
 Step 6: Output
   -> Citation Audit Report (confirmed claim-source problems under Attribution Errors (claim-source); format corrections logged; uncertain items flagged for review)
@@ -541,18 +542,18 @@ Quality gate not passed ->
 |-----------|---------|---------|
 | `peer_reviewer_agent` | Initial Phase 5a in `full` mode: Corrected Draft for the first Phase 6 review + Citation Audit Report. Outside `full` mode: Citation Audit Report for review reference | Markdown full text + Audit table |
 | `draft_writer_agent` | Initial Phase 5a in `full` mode: Corrected Draft as the base for the first Phase 6 revision round | Markdown full text |
-| `formatter_agent` | After a `full`-mode re-check, send its Corrected Draft as the sole manuscript with its reference list, both audit reports, and the Phase 5a correction log when Phase 5a produced one. In `full` mode with no re-check, send the Phase 5a list and audit report. Also send the initial Phase 5a Corrected Draft if it was accepted or if formatting was requested after Phase 5a and before any revision round. Outside `full` mode, send the reference list and audit report. For report-only styles, keep the unchanged-list heading. The formatter determines Review Status | Markdown Reference List + Audit table + Markdown full text when applicable |
+| `formatter_agent` | After a `full`-mode re-check, send its Corrected Draft as the sole manuscript with its reference list, both audit reports, and the Phase 5a correction log when Phase 5a produced one. In `full` mode with no re-check, send the Phase 5a list and audit report. Also send the initial Phase 5a Corrected Draft if it was accepted or if formatting was requested after Phase 5a and before any revision round. Outside `full` mode, send the reference list and audit report. For report-only styles, and while the style is unconfirmed, keep the unchanged-list heading. The formatter determines Review Status | Markdown Reference List + Audit table + Markdown full text when applicable |
 | User | `full` mode: Attribution Errors (claim-source) and items flagged for review; `revision` mode: the whole Citation Audit Report, with its corrections and Corrected Reference List as proposals; `citation-check` mode: the deliverable that the Citation-Check Mode section of `SKILL.md` and the Output Format note define | `full` mode: Attribution Errors (claim-source) section and Items Flagged for Review table; `revision` mode: this agent's Output Format, with the revision-mode headings; `citation-check` mode: this agent's Output Format |
 
 ### Handoff Format Requirements
 
 - **Receiving a `full`-mode draft** (the writer's Complete Draft at the initial Phase 5a, or the caller's draft at the re-check): Reference List must exist as an independent section (`## References`)
-- **Output to formatter_agent**: Sort the list where the Auto-Correction Protocol and style allow it. For APA, follow the venue/locale ordering rule above. Pass report-only lists through in their original order.
+- **Output to formatter_agent**: Sort the list where the Auto-Correction Protocol and style allow it. For APA, follow the venue/locale ordering rule above. Pass report-only lists, and lists whose style is unconfirmed, through in their original order.
 - **Cross-verification with literature_strategist_agent**: Use the Annotated Bibliography as authoritative for citation details within the existing mode and style rules.
 
 ## Quality Criteria
 
-- Zero orphan citations and entries. In `full` mode, count works that require an entry and entries that require a citation under the selected style.
+- Zero orphan citations and entries. In `full` mode, count works that require an entry and entries that require a citation under the selected style. For the unconfirmed numbered list, count every cited number and every entry.
 - 100% format compliance with the selected style (report `Not run (style unconfirmed)` when the style is unconfirmed)
 - All available DOIs included (report `Not run (style unconfirmed)` when the style is unconfirmed)
 - Self-citation ratio below 15% (or flagged)

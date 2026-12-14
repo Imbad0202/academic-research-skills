@@ -310,11 +310,75 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
     text = AGENT.read_text(encoding="utf-8")
     note = _output_format_note(text)
     for section in (note, _citation_check_section()):
-        assert "### Reference List (unchanged; see Items Flagged for Review)" in section
+        assert (
+            "### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)"
+            in section
+        )
+        assert "see Items Flagged for Review)" not in section
         assert "Omit the corrections table and replacement citations" in section
-        assert "Defer a corrected version even if the user requests one before naming a style" in _flat(section)
+        assert (
+            "Defer a corrected version even if the user requests one, until the user "
+            "names a style or the APA 7th default applies"
+        ) in _flat(section)
+    assert "For either unconfirmed Style row, `citation-check` mode delivers" in note
+    assert "While the style is unconfirmed (either unconfirmed Style row below), deliver" in _flat(
+        _citation_check_section()
+    )
     assert "Both `full`-mode calls also produce a Corrected Draft" in text
-    assert "hand on the unchanged draft as the Corrected Draft at both calls" in note
+    assert (
+        "For the unconfirmed numbered list in `full` mode, hand on the unchanged draft "
+        "as the Corrected Draft at both calls"
+    ) in note
+
+
+def test_either_unconfirmed_row_skips_style_checks_and_keeps_the_list() -> None:
+    text = AGENT.read_text(encoding="utf-8")
+    step4 = text.split("Step 4: DOI/URL Check", 1)[1].split("Step 5:", 1)[0]
+    step5 = text.split("Step 5: Additional Checks", 1)[1].split("Step 6:", 1)[0]
+    assert "While the style is unconfirmed, check only the visible syntax" in _flat(step4)
+    assert "While the style is unconfirmed, run 5.1–5.3 and skip 5.4" in step5
+    assert "For the unconfirmed numbered list, run" not in step5
+    note = _output_format_note(text)
+    assert "This includes both Format errors rows and Missing DOIs." in note
+    formatter_row = next(
+        line for line in text.splitlines() if line.startswith("| `formatter_agent` |")
+    )
+    assert (
+        "For report-only styles, and while the style is unconfirmed, keep the unchanged-list heading"
+        in formatter_row
+    )
+    handoff = _section(text, "### Handoff Format Requirements")
+    assert (
+        "Pass report-only lists, and lists whose style is unconfirmed, through in their original order"
+        in handoff
+    )
+
+
+def test_unconfirmed_numbered_list_flags_uncited_entries_in_full_mode() -> None:
+    text = AGENT.read_text(encoding="utf-8")
+    cross_check = text.split("Step 2: Cross-Check", 1)[1].split("Step 3:", 1)[0]
+    assert (
+        "for the unconfirmed numbered list, every entry needs a citation" in _flat(cross_check)
+    )
+    principles = text.split("## Core Principles", 1)[1].split("2. **Format perfection**", 1)[0]
+    assert (
+        "For the unconfirmed numbered list, every cited number needs an entry and every "
+        "entry needs a citation."
+    ) in principles
+    quality = text.split("## Quality Criteria\n", 1)[1]
+    orphans = next(line for line in quality.splitlines() if "Zero orphan" in line)
+    assert "For the unconfirmed numbered list, count every cited number and every entry." in orphans
+
+
+def test_skill_doi_rule_names_the_unconfirmed_style_exception() -> None:
+    skill = (ROOT / "academic-paper" / "SKILL.md").read_text(encoding="utf-8")
+    rule = next(line for line in skill.splitlines() if "**DOI inclusion**" in line)
+    assert "every source with a DOI must include it" in rule
+    assert (
+        "While the citation style is unconfirmed, `citation_compliance_agent` reports DOI "
+        "completeness as `Not run (style unconfirmed)`"
+    ) in rule
+    assert "once a style is named or the APA 7th default applies" in rule
 
 
 def test_unconfirmed_numbered_index_and_cross_checks_use_stored_numbers() -> None:
