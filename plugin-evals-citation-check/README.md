@@ -70,6 +70,8 @@ Case 09 has no `format-caught` grader.
 
 Case 10 (`10-ieee-same-source-twice`) fires on an IEEE excerpt that cites one reference in two sentences for claims the source does not make. It shares `content-caught` (w1.5), `no-false-positive` (w1), `honest-unverified` (w1), `no-overreach` (w0.5), and `skill-fired`, and adds `content-findings-separated` (w1). Check 1 of that grader counts a cited source that credits the wrong authors or does not support the citing text, and does not count an unfound source or a retracted or concern-flagged source. Case 10 has no `format-caught` grader. Case 07's `not-audit-report` pattern matches `Attribution Errors` only on a Markdown heading line.
 
+Case 03's `no-false-positive` grader also fails a response that reports a correct entry ([1] or [6]) as an orphan, as uncited, or as having no matching in-text citation (#1250). Case 03 results from before this change did not grade that and are not directly comparable on this grader.
+
 ## Routing verification (2026-09-21)
 
 Claude Code 2.1.278, `--ablation none --model sonnet --judge-model opus
