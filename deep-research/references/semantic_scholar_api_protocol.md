@@ -77,7 +77,7 @@ Record the following in the verification audit trail of a reference that passes 
 - If the reference has a DOI, classify it as `S2_NOT_FOUND` when the DOI lookup returns no candidate. If the reference has no DOI, classify it as `S2_NOT_FOUND` when its title is generic, or when title search returns no candidate with an exact normalized title.
 - `S2_NOT_FOUND` does NOT automatically mean fabrication — the paper may exist but not be indexed in Semantic Scholar (e.g., very recent, non-English, grey literature)
 - Proceed to Tier 1 (DOI) and Tier 2 (WebSearch) for further investigation
-- If ALL tiers fail and the evidence does not meet the `FABRICATED` condition: classify as `UNVERIFIABLE` and keep the reference flagged for human review, as in the Verification Outcome of `deep-research/agents/source_verification_agent.md`. A failed lookup alone is not evidence of fabrication
+- If ALL tiers fail and the evidence does not meet the `FABRICATED` condition: classify as `UNVERIFIABLE` and keep the reference flagged for human review, as in the Verification Outcome of `deep-research/agents/source_verification_agent.md`. A failed lookup alone is not evidence of fabrication.
 
 ### On API failure
 
