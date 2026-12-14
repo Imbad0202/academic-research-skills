@@ -75,8 +75,8 @@ When the selected style is Chicago 17th, MLA 9th, IEEE, or Vancouver, change not
 ```
 For each in-text citation (in full mode, each cited work that requires an entry under the selected style):
   ✓ Appears in reference list
-  ✓ Author name(s) match exactly
-  ✓ Year matches exactly
+  ✓ Author name(s) match exactly (where both sides name the author)
+  ✓ Year matches exactly (author-date styles)
   ✓ "et al." used correctly (3+ authors for APA 7; skipped while the style is unconfirmed)
 
 For each reference list entry:
@@ -274,7 +274,15 @@ Step 1: Build Citation Index
       - Per entry: {author, year, page?, location (section+paragraph), type (narrative/parenthetical)}
       - For a numbered style (IEEE, Vancouver, another numbered style, or the
         unconfirmed numbered list), keep the in-text [N] value as number
-        with its location and any metadata the text provides.
+        with its location and any metadata the text provides. [3], (3), and a
+        superscript 3 all give number = 3. A range or list such as [2]–[4] or
+        superscript 1,3 gives one entry per number.
+      - For a note style, keep each note's number, author, and title or short
+        title. Resolve "Ibid." and a short form to the note it refers back to.
+        List a note whose source cannot be resolved under Items Flagged for
+        Review, not as an orphan.
+      - For MLA 9th, keep the title or short title when the in-text citation
+        gives one.
   1.2 Scan Reference List, extract all entries -> Build RefList[]
       - Per entry: {authors[], year, title, source, doi?, url?, entry_type}
       - For a numbered style, including the unconfirmed numbered list, also keep each entry's explicit reference-list number as number.
@@ -308,7 +316,7 @@ Step 2: Cross-Check (Zero Orphan Check)
     or short title, to its bibliography entry.
   - Author-date styles (APA 7th, Chicago author-date): match by author + year.
   - MLA 9th: match by author, and add the title where the list has several works
-    by that author.
+    by that author. Match a work with no author by its title.
   In full mode with a selected style, count only works that require a list entry
   under that style.
   FOR each item in InTextList:
@@ -441,12 +449,12 @@ For APA 7 with Chinese citations, read `references/apa7_chinese_citation_guide.m
 
 ### Citation Consistency Check (Cross-Reference)
 
-For a numbered style (IEEE, Vancouver, another numbered style, or the unconfirmed numbered list), key the comparison matrix by the stored citation number. Match the in-text number in InTextList to the reference-list number in RefList, count occurrences and flag orphans by number, and compare bibliographic metadata only where both sides supply it. The procedure below applies to other lists.
+Key the comparison matrix by the Step 2 citation key of the style in use. For a numbered style (IEEE, Vancouver, another numbered style, or the unconfirmed numbered list), key the comparison matrix by the stored citation number. Match the in-text number in InTextList to the reference-list number in RefList, count occurrences and flag orphans by number, and compare bibliographic metadata only where both sides supply it. For a note style, key it by author and title; for MLA 9th, by author, adding the title where needed. The example below uses an author-date key. Compare years and check a/b labels only for author-date styles. Run the other Step 3 checks, including the page-range check, for every style where they apply.
 
 ```
 Step 1: Build Comparison Matrix
-  -> List all (Author, Year) combinations
-  -> Check each pair's occurrence in InTextList and RefList
+  -> List each citation key (Author, Year in this author-date example)
+  -> Check each key's occurrence in InTextList and RefList
 
   | Author, Year | In-Text Count | In RefList? | Status |
   |-------------|---------------|-------------|--------|
@@ -456,8 +464,8 @@ Step 1: Build Comparison Matrix
 
 Step 2: Cross-Check Consistency
   FOR each matched pair:
-    COMPARE author spelling (InText vs Ref) -> flag mismatch
-    COMPARE year (InText vs Ref) -> flag mismatch
+    COMPARE author spelling (InText vs Ref), where both sides name the author -> flag mismatch
+    COMPARE year (InText vs Ref), for author-date styles -> flag mismatch
     IF APA 7 and Ref has 3+ authors -> verify InText abbreviates from first use
       ("et al." / Chinese 「等」 or 「等人」), unless names are needed to disambiguate
     IF InText uses an abbreviation -> verify author count and unambiguous source identity
