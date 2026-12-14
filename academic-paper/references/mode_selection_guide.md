@@ -180,7 +180,7 @@ User Input →
 - No existing citation list (→ full mode)
 - Need to modify paper content (→ revision mode)
 
-**Expected Output**: Citation error report + automatic correction suggestions
+**Expected Output**: Citation error report. Follow the [agent's Output Format note](../agents/citation_compliance_agent.md#output-format) and the [Citation-Check Mode rules](../SKILL.md#citation-check-mode) for what to include.
 **Expected Duration**: Short
 **Agents Used**: citation_compliance used standalone
 
