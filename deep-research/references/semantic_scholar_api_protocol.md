@@ -84,7 +84,7 @@ Record the following in the verification audit trail of a reference that passes 
 - HTTP 429 (rate limit): back off 2 seconds, retry up to 3 times
 - HTTP 5xx: skip S2 for this reference, proceed to Tier 1
 - Network error: keep all completed Tier 0 results, skip S2 for the rest of the batch, and log `[S2-API-UNAVAILABLE]`.
-- Apply the skipped-Tier-0 rule only to references whose Tier 0 checks were skipped or interrupted. The outage produces no Tier 0 referral for those references. Apply the Tier 2 selection rules above to the whole bibliography, using the completed results where available.
+- The outage produces no Tier 0 referral for references whose Tier 0 checks were skipped or interrupted. Apply the Tier 2 selection rules above to the whole bibliography, using the completed results where available.
 - **Never block the pipeline on S2 API failure** — continue with Tier 1 + Tier 2.
 
 ---

@@ -60,6 +60,7 @@ MANDATORY = (
     "every tier_3 and tier_4 source, and every reference flagged for another reason."
 )
 VERIFY_ONCE = "Verify each selected reference once, even if more than one rule selects it."
+FLAG_SCOPE = "Flags here concern reference existence or bibliographic accuracy"
 INELIGIBLE_PASS = (
     "A tier_1 or tier_2 reference that passed Tier 0 and is not flagged "
     "is not eligible and skips Tier 2."
@@ -81,9 +82,9 @@ COVERAGE = (
     "was performed on, divided by all bibliography references."
 )
 UNCHECKED = "A selected reference that was not checked adds nothing to actual coverage."
-SKIPPED_TIER_0 = (
-    "Apply the skipped-Tier-0 rule only to references whose Tier 0 checks "
-    "were skipped or interrupted. The outage produces no Tier 0 referral for those references."
+OUTAGE_NO_REFERRAL = (
+    "The outage produces no Tier 0 referral for references whose Tier 0 checks "
+    "were skipped or interrupted."
 )
 
 
@@ -130,6 +131,10 @@ def test_tier2_includes_mandatory_references_before_the_sample() -> None:
         "A reference flagged for another reason remains mandatory even if it passed Tier 0."
         in section
     )
+    assert (
+        FLAG_SCOPE + ", such as a Tier 1 DOI 404 or the hallucinated-reference red flags below. "
+        "Conflict-of-interest flags belong to the separate conflict-of-interest assessment."
+    ) in section
     assert INELIGIBLE_PASS in section
     assert COVERAGE in section
     assert UNCHECKED in section
@@ -159,6 +164,9 @@ def test_protocol_pins_the_same_mandatory_set_and_denominator() -> None:
         "even if Tier 0 passed it or did not produce a result."
     ) in paragraph
     assert (
+        FLAG_SCOPE + ", such as a Tier 1 DOI 404 or a hallucinated-reference red flag."
+    ) in paragraph
+    assert (
         "References that FAIL Tier 0 proceed to Tier 1 + Tier 2 for manual investigation."
         in paragraph
     )
@@ -174,6 +182,7 @@ def test_quality_definition_keeps_the_ethics_minimum_separate() -> None:
     _assert_selection_rules(row)
     assert row.endswith("| source_verification_agent, ethics_review_agent |")
     assert "100% DOI check" in row
+    assert FLAG_SCOPE + "." in row
     assert INELIGIBLE_PASS in row
     assert COVERAGE in row
     assert UNCHECKED in row
@@ -187,7 +196,7 @@ def test_quality_definition_keeps_the_ethics_minimum_separate() -> None:
 def test_tier2_keeps_flags_mandatory_without_a_tier0_result() -> None:
     """An outage and a Tier 1 DOI 404 have different effects on selection."""
     section = _tier2_section()
-    assert SKIPPED_TIER_0 in section
+    assert OUTAGE_NO_REFERRAL in section
     assert (
         "Among them, include every tier_3 and tier_4 source plus any reference flagged "
         "for another reason (for example, a DOI that returns 404 in Tier 1) "
@@ -204,12 +213,12 @@ def test_mid_batch_outage_preserves_completed_tier0_results() -> None:
         AGENT.read_text(encoding="utf-8"), "#### Tier 0:", "#### Tier 1:"
     )
     assert (
-        "If the S2 API is unavailable for the batch, keep completed Tier 0 results "
-        "and skip Tier 0 for the rest of the batch."
+        "If the Semantic Scholar API is unavailable before or during the batch, "
+        "keep all completed Tier 0 results and skip Tier 0 for the rest of the batch."
     ) in agent_tier0
     assert (
         "If the Semantic Scholar API is unavailable before or during the batch, "
-        "keep all completed Tier 0 results. " + SKIPPED_TIER_0
+        "keep all completed Tier 0 results. " + OUTAGE_NO_REFERRAL
     ) in _tier2_section()
 
     api_failure = _between(
@@ -219,13 +228,13 @@ def test_mid_batch_outage_preserves_completed_tier0_results() -> None:
         "Network error: keep all completed Tier 0 results, skip S2 for the rest "
         "of the batch, and log `[S2-API-UNAVAILABLE]`."
     ) in api_failure
-    assert SKIPPED_TIER_0 in api_failure
+    assert OUTAGE_NO_REFERRAL in api_failure
     assert (
         "Apply the Tier 2 selection rules above to the whole bibliography, "
         "using the completed results where available."
     ) in api_failure
     row = _quality_row()
-    assert "After an outage, keep all completed Tier 0 results. " + SKIPPED_TIER_0 in row
+    assert "After an outage, keep all completed Tier 0 results. " + OUTAGE_NO_REFERRAL in row
 
 
 if __name__ == "__main__":
