@@ -134,6 +134,11 @@ def test_field_conflict_is_unverifiable_only_when_no_lookup_finds_the_work() -> 
         "record and correct that field, then assess the corrected record below."
     ) in sentences
     assert (
+        "If the citation matches the publisher's printed DOI and the publisher confirms a "
+        "replacement DOI for the cited work, record the correction, use the replacement DOI "
+        "in the citation, and assess the corrected record below."
+    ) in sentences
+    assert (
         "If the citation matches the publisher's printed DOI and no replacement DOI is confirmed, "
         "keep that DOI and apply the rule below if it resolves to a different record."
     ) in sentences

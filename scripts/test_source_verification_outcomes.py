@@ -48,9 +48,9 @@ def test_publisher_confirmed_work_with_doi_resolving_elsewhere() -> None:
     paragraph = _paragraph_beginning(section, _PARAGRAPH_START)
 
     assert (
-        "If Tier 0 did not verify the reference (Tier 0 was skipped or the reference did not pass) "
-        "and the publisher record confirms the cited work and its printed DOI, "
-        "assign `PLAUSIBLE` when that DOI resolves to a different record."
+        "If Tier 0 did not verify the reference (Tier 0 was skipped or the reference did not pass), "
+        "the publisher record confirms the cited work and its printed DOI, and no replacement DOI "
+        "is confirmed, assign `PLAUSIBLE` when the printed DOI resolves to a different record."
     ) in paragraph
     assert "This rule takes precedence over `VERIFIED` even if the title and authors match." in paragraph
     assert (
