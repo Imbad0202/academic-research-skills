@@ -549,11 +549,13 @@ If you still want to upload the skills, build and upload the zips as in [Method 
 
 Anthropic's [migration FAQ](https://claude.com/docs/claude-science/migration-faq) says that [claude.ai/move-claude-science](https://claude.ai/move-claude-science) can bring over custom skills, including GitHub imports, when you choose them. The points below come from that FAQ. ARS has not run the move.
 
-- A moved skill keeps its instructions. It is a copy of the version you imported, not a link to this repository, so it does not pick up later ARS releases.
+- Moving uploads a copy to your Claude account. The original stays where it is.
+- A moved skill keeps its instructions. Steps that used tools only the app had may not run.
 - It may arrive turned off. Turn it on in Plugins or Customize.
-- Steps that used tools only the app had may not run.
 - On Team and Enterprise, an admin may need to allow the move. If your admin blocks custom skills, they do not move.
-- The move is optional. To use the current release, install ARS by one of the new-install routes below.
+- The move is optional. You choose what to bring over.
+
+ARS's own note (not from the FAQ): in the app, a GitHub import was a point-in-time snapshot that did not track this repository. ARS has not checked whether a moved copy can pick up later ARS releases. To use the current release, install ARS by one of the new-install routes below.
 
 **New installs**
 

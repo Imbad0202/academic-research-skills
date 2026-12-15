@@ -543,11 +543,13 @@ Anthropic 目前的 [Project file limits](https://support.claude.com/en/articles
 
 Anthropic 的[遷移 FAQ](https://claude.com/docs/claude-science/migration-faq) 說明，[claude.ai/move-claude-science](https://claude.ai/move-claude-science) 可依你的選擇搬入自訂 skill，含 GitHub 匯入的 skill。以下各點出自該 FAQ，ARS 沒有實際跑過搬移。
 
-- 搬過去的 skill 保留原本的指示。它是你當時匯入版本的副本，不連到本 repo，所以不會跟著 ARS 後續發版更新。
+- 搬移會把一份副本上傳到你的 Claude 帳號，原本的檔案留在原處。
+- 搬過去的 skill 保留原本的指示。用到應用程式才有的工具的步驟，可能不能執行。
 - 它可能處於關閉狀態，請到 Plugins 或 Customize 開啟。
-- 只靠應用程式專屬工具的步驟可能不能執行。
 - Team 與 Enterprise 可能需要管理員允許搬移。管理員封鎖自訂 skill 時，這些 skill 不會搬過去。
-- 搬移可做可不做。要用目前的版本，請改用下方的新裝方式。
+- 搬移可做可不做，要搬哪些由你選。
+
+ARS 自己的說明（不出自 FAQ）：在應用程式裡，GitHub 匯入是當時版本的快照，不會追蹤本 repo。ARS 沒有查證搬過去的副本能否跟著 ARS 後續發版更新。要用目前的版本，請改用下方的新裝方式。
 
 **新裝**
 

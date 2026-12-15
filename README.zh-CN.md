@@ -59,13 +59,13 @@ v3.3 的灵感来自 [**PaperOrchestra**](https://arxiv.org/abs/2604.05018)（So
 
 **验证可用：** 运行 `/ars-plan` 并描述你正在写的论文，ARS 会用苏格拉底式对话帮你规划章节结构。如果想做单次测试，可以运行 `/ars-lit-review "你的主题"`。
 
-**👉 [docs/SETUP.md](docs/SETUP.md)** — 完整指南：安装 Claude Code、设置 API key、选用的 Pandoc/tectonic（DOCX/PDF）、跨模型验证（`ARS_CROSS_MODEL`），以及六种安装方式（Plugin、项目 skills、全局 skills、claude.ai Project、repo clone、Claude Science 应用导入的迁移）。
+**👉 [docs/SETUP.md](docs/SETUP.md)** — 完整指南：安装 Claude Code、设置 API key、选用的 Pandoc/tectonic（DOCX/PDF）、跨模型验证（`ARS_CROSS_MODEL`）、五种安装方式（Plugin、项目 skills、全局 skills、claude.ai Project、repo clone），以及 Claude Science 应用导入的说明。
 
 > **你的安装渠道实际启用哪些控制机制？** 可用性因安装渠道而异，请查逐渠道对照表：[docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)（英文）。
 
 **👉 [docs/DATA_FLOWS.md](docs/DATA_FLOWS.md)** — 哪些数据会离开你的电脑（书目 resolver、可选且需明确同意的跨模型调用、更新检查）、本地缓存存什么与存多久、每条路径怎么关闭。（英文）
 
-**用过独立版 Claude Science 应用？** Anthropic 将于 2026 年 12 月 16 日（Enterprise 为 2027 年 1 月 8 日）结束该应用的访问。Claude Science 会在 Claude 里继续提供。如果你曾在应用里从 GitHub 导入 ARS 的 skill，可以选择在 [claude.ai/move-claude-science](https://claude.ai/move-claude-science) 把它们搬过去。Anthropic 的[迁移 FAQ](https://claude.com/docs/claude-science/migration-faq) 把 GitHub 导入列在会搬过去的自定义 skill 里。搬过去的 skill 是你当时导入版本的副本，可能处于关闭状态。ARS 没有测试过这次迁移，也没有测试过在 Claude 里的 Claude Science 运行 ARS。要在 claude.ai 或 Claude Desktop 新装，请用 [docs/SETUP.md](docs/SETUP.md) Method 0 的账号市集。细节见 Method 5。
+**用过独立版 Claude Science 应用？** Anthropic 将于 2026 年 12 月 16 日（Enterprise 为 2027 年 1 月 8 日）结束该应用的访问。Claude Science 会在 Claude 里继续提供。如果你曾在应用里从 GitHub 导入 ARS 的 skill，可以选择在 [claude.ai/move-claude-science](https://claude.ai/move-claude-science) 把它们搬过去。在 Team 与 Enterprise，可能需要管理员允许。Anthropic 的[迁移 FAQ](https://claude.com/docs/claude-science/migration-faq) 把 GitHub 导入列在会搬过去的自定义 skill 里。搬过去的 skill 保留原本的指示，可能处于关闭状态。ARS 没有测试过这次迁移，也没有测试过 ARS 能否在 Claude 里的 Claude Science 加载或运行。要在 claude.ai 或 Claude Desktop 新装，请用 [docs/SETUP.md](docs/SETUP.md) Method 0 的账号 marketplace。细节见 Method 5。
 
 **使用 Pi？** 运行 `pi install git:github.com/Imbad0202/academic-research-skills` 安装仓库内的社区维护 wrapper。它继续以原始 ARS 内容为准，并记录 Pi 在编排和 hooks 方面的限制。详见 [`pi/README.md`](pi/README.md)。
 
