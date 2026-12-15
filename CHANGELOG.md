@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **An Indonesian README, `README.id-ID.md` (translated by @Student-060195229; PR #1279).** It is translated from the v3.24.6 `README.md` and keeps code blocks, example prompts, file paths, mode names, and schema and field names in English. The seven other READMEs link to it from their language bars. `check_readme_id_sections()` in `scripts/check_spec_consistency.py` pins its version badge, mode and skill headings, DOCX line, and three-release changelog section, `scripts/check_reviewer_role_label.py` pins its Journal-Fit Reviewer wording, and `tests/test_formatter_1198.py` covers its CJK font install sentence. id-ID was added after the 2026-09-15 README slimming, so it has no frozen `docs/changelog-archive/` copy. No skill, agent, trigger keyword, or locale pack changes.
+
 ### Fixed
 
 - **The citation gate distinguishes DOI registration from index coverage (#1232).** The gate sends every nonmanual full DOI to doi.org (doiRA) and sends DataCite- or JaLC-registered DOIs to the corresponding agency's metadata API. Explicit non-registration now yields `lookup_verified: "false"` even if an index matches. A registered non-Crossref DOI yields `"true"` when agency metadata exactly matches a non-empty normalized title and matches the first author's family name, or when an independent index matches by DOI. Other non-Crossref registrations yield `"unresolvable"` for human verification, including inconclusive titles. Crossref registrations and registration outages use the existing index rules. Offline regression tests cover these cases with mocked responses.

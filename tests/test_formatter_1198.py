@@ -207,6 +207,12 @@ README_CJK_SENTENCES = (
         "[CJK 글꼴](docs/SETUP.md)도 필요합니다.",
         id="ko-KR",
     ),
+    pytest.param(
+        "README.id-ID.md",
+        "Artikel yang memuat teks CJK juga memerlukan "
+        "[font CJK](docs/SETUP.md) untuk keluaran PDF.",
+        id="id-ID",
+    ),
 )
 
 
