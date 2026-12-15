@@ -334,8 +334,8 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
     assert "`citation-check` mode delivers the Citation Audit Report with the style-neutral findings and that list." in note
     assert (
         "While the style is unconfirmed, auto-correct nothing and propose no change to the draft "
-        "or the reference list: in `full` mode hand on the unchanged draft as the Corrected Draft, "
-        "and list each field that differs from the Annotated Bibliography (Step 1.3) under Items "
+        "or the reference list: in `full` mode hand on the unchanged draft as the Corrected Draft "
+        "at both calls (Phase 5a and the re-check before Phase 7), and list each field that differs from the Annotated Bibliography (Step 1.3) under Items "
         "Flagged for Review with both values."
     ) in note
     assert (
@@ -348,8 +348,12 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
         "Output Format note. Return the report. A corrected version of the user's text requires "
         "a request and is deferred while the style is unconfirmed, as the Output Format note says."
     ) in protocol
-    assert "While the style is unconfirmed, apply nothing and follow the Output Format note." in protocol
-    assert "While the style is unconfirmed, propose nothing and follow the Output Format note." in protocol
+    full_branch = protocol.split("**`full` mode", 1)[1].split("**`revision` mode:**", 1)[0]
+    revision_branch = protocol.split("**`revision` mode:**", 1)[1].split("**`citation-check` mode:**", 1)[0]
+    assert "While the style is unconfirmed, apply nothing and follow the Output Format note." in full_branch
+    assert "propose nothing" not in full_branch
+    assert "While the style is unconfirmed, propose nothing and follow the Output Format note." in revision_branch
+    assert "apply nothing" not in revision_branch
     algorithm_head = _flat(text.split("OUTPUT: Citation Audit Report", 1)[1].split("Step 1: Build Citation Index", 1)[0])
     assert (
         "For a corrected version requested in `citation-check` mode, follow the Output Format "
@@ -362,22 +366,64 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
     ) in step13
     assert "While the style is unconfirmed, run Step 2 on the entries as they are." in step13
     step6 = _step6(text)
-    assert "Corrected Draft with allowed fixes applied (the unchanged draft while the style is unconfirmed)" in step6
-    assert "each correction stays a proposal in the report (no proposals while the style is unconfirmed)" in step6
+    assert (
+        "-> full mode only: Corrected Draft with allowed fixes applied (the unchanged draft while the style is unconfirmed)"
+    ) in step6
+    assert (
+        "-> revision mode: no draft edits; each correction stays a proposal in the report "
+        "(no proposals while the style is unconfirmed)"
+    ) in step6
     user_row = next(line for line in text.splitlines() if line.startswith("| User |"))
     assert (
         "`revision` mode: the whole Citation Audit Report, with its corrections and Corrected "
         "Reference List as proposals, or, while the style is unconfirmed, with the unchanged list "
         "and no proposals (Output Format note)"
     ) in user_row
+    user_format = user_row.rstrip(" |").rsplit(" | ", 1)[1]
+    assert (
+        "`revision` mode: this agent's Output Format, with the revision-mode headings, or, while "
+        "the style is unconfirmed, the unchanged-list heading;"
+    ) in user_format
     assert "While the style is unconfirmed (either unconfirmed Style row below), deliver" in _flat(
         _citation_check_section()
     )
     assert "Both `full`-mode calls also produce a Corrected Draft" in text
     assert (
-        "For the unconfirmed numbered list in `full` mode, hand on the unchanged draft "
-        "as the Corrected Draft at both calls"
+        "in `full` mode hand on the unchanged draft as the Corrected Draft at both calls "
+        "(Phase 5a and the re-check before Phase 7)"
     ) in note
+
+
+def test_unconfirmed_style_rule_comes_before_every_correction_step() -> None:
+    text = AGENT.read_text(encoding="utf-8")
+    note = _output_format_note(text)
+    assert (
+        "While the style is unconfirmed, the rule against auto-correcting and proposing changes "
+        "comes before every correction, conversion, sorting, or rebuilding step in this file, "
+        "including the Common Auto-Corrections, the Citation Auto-Correction Decision Tree, the "
+        "Annotated Bibliography corrections in Step 1.3, the Failure Handling column of the Pass "
+        "Criteria table, the Failure Handling Strategies (adding or removing a reference-list entry "
+        "or an in-text citation, converting or unifying formats), the Edge Case Handling (rebuilding "
+        "a reference list, converting formats, adding a year), and the sorting rule in the handoff "
+        "to `formatter_agent`. Run the checks, and list what such a step would change under Items "
+        "Flagged for Review as a suggestion for the author."
+    ) in note
+    gates = _flat(text.split("### Pass Criteria", 1)[1].split("### Failure Handling Strategies", 1)[0])
+    assert (
+        "For the other rows, report the result and give the Failure Handling as a suggestion under "
+        "Items Flagged for Review; apply none of it (Output Format note)."
+    ) in gates
+    strategies = text.split("### Failure Handling Strategies", 1)[1].split("```", 1)[0]
+    assert (
+        "While the style is unconfirmed, each strategy below is a suggestion for the author under "
+        "Items Flagged for Review, and nothing is added, removed, or converted (Output Format note)."
+    ) in _flat(strategies)
+    edge = text.split("## Edge Case Handling", 1)[1].split("### Incomplete Input", 1)[0]
+    assert (
+        "While the style is unconfirmed, a handling below that adds, rebuilds, or converts is a "
+        "suggestion for the author under Items Flagged for Review, and nothing is changed "
+        "(Output Format note)."
+    ) in _flat(edge)
 
 
 def test_either_unconfirmed_row_skips_style_checks_and_keeps_the_list() -> None:
