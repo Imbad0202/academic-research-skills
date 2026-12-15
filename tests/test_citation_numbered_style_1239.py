@@ -310,11 +310,196 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
     text = AGENT.read_text(encoding="utf-8")
     note = _output_format_note(text)
     for section in (note, _citation_check_section()):
-        assert "### Reference List (unchanged; see Items Flagged for Review)" in section
-        assert "Omit the corrections table and replacement citations" in section
-        assert "Defer a corrected version even if the user requests one before naming a style" in _flat(section)
+        assert (
+            "### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)"
+            in section
+        )
+        assert "see Items Flagged for Review)" not in section
+        assert "corrections table" in section and "replacement citations" in section
+        assert (
+            "Defer a corrected version even if the user requests one, until the user "
+            "names a style or, for the row that can take it, the APA 7th default applies"
+        ) in _flat(section)
+    assert "Omit the corrections table and replacement citations" in _citation_check_section()
+    assert (
+        "While the style is unconfirmed, in every mode, title the reference list that goes "
+        "with the report `### Reference List (unchanged; see Attribution Errors and Items "
+        "Flagged for Review)`, and omit the corrections table (Corrections Made or Proposed "
+        "Corrections) and replacement citations."
+    ) in note
+    assert (
+        "While the style is unconfirmed, use the unchanged-list title above instead and "
+        "propose no corrections."
+    ) in _flat(text.split("In `revision` mode nothing above is applied to the draft", 1)[1].split("\n\n", 1)[0])
+    assert "`citation-check` mode delivers the Citation Audit Report with the style-neutral findings and that list." in note
+    assert (
+        "While the style is unconfirmed, auto-correct nothing and propose no change to the draft "
+        "or the reference list: in `full` mode hand on the unchanged draft as the Corrected Draft "
+        "at both calls (Phase 5a and the re-check before Phase 7), and list each field that differs from the Annotated Bibliography (Step 1.3) under Items "
+        "Flagged for Review with both values."
+    ) in note
+    assert (
+        "An Attribution Errors (claim-source) row keeps its Suggested action, including suggested "
+        "wording for paraphrase drift, but names no replacement citation."
+    ) in note
+    protocol = _flat(text.split("When errors are found:", 1)[1].split("2. **Log**", 1)[0])
+    assert (
+        "**`citation-check` mode:** follow the Citation-Check Mode section of `SKILL.md` and the "
+        "Output Format note. Return the report. A corrected version of the user's text requires "
+        "a request and is deferred while the style is unconfirmed, as the Output Format note says."
+    ) in protocol
+    full_branch = protocol.split("**`full` mode", 1)[1].split("**`revision` mode:**", 1)[0]
+    revision_branch = protocol.split("**`revision` mode:**", 1)[1].split("**`citation-check` mode:**", 1)[0]
+    assert "While the style is unconfirmed, apply nothing and follow the Output Format note." in full_branch
+    assert "propose nothing" not in full_branch
+    assert "While the style is unconfirmed, propose nothing and follow the Output Format note." in revision_branch
+    assert "apply nothing" not in revision_branch
+    algorithm_head = _flat(text.split("OUTPUT: Citation Audit Report", 1)[1].split("Step 1: Build Citation Index", 1)[0])
+    assert (
+        "For a corrected version requested in `citation-check` mode, follow the Output Format "
+        "note, including its rule for an unconfirmed style."
+    ) in algorithm_head
+    step13 = _flat(text.split("1.3 IF the Annotated Bibliography is present:", 1)[1].split("Step 2:", 1)[0])
+    assert (
+        "While the style is unconfirmed, apply and propose nothing: list the differing field "
+        "under Items Flagged for Review with both values (Output Format note)."
+    ) in step13
+    assert "While the style is unconfirmed, run Step 2 on the entries as they are." in step13
+    step6 = _step6(text)
+    assert (
+        "-> full mode only: Corrected Draft with allowed fixes applied (the unchanged draft while the style is unconfirmed)"
+    ) in step6
+    assert (
+        "-> revision mode: no draft edits; each correction stays a proposal in the report "
+        "(no proposals while the style is unconfirmed)"
+    ) in step6
+    user_row = next(line for line in text.splitlines() if line.startswith("| User |"))
+    assert (
+        "`revision` mode: the whole Citation Audit Report, with its corrections and Corrected "
+        "Reference List as proposals, or, while the style is unconfirmed, with the unchanged list "
+        "and no proposals (Output Format note)"
+    ) in user_row
+    user_format = user_row.rstrip(" |").rsplit(" | ", 1)[1]
+    assert (
+        "`revision` mode: this agent's Output Format, with the revision-mode headings, or, while "
+        "the style is unconfirmed, the unchanged-list heading and no corrections table;"
+    ) in user_format
+    assert "While the style is unconfirmed (either unconfirmed Style row below), deliver" in _flat(
+        _citation_check_section()
+    )
     assert "Both `full`-mode calls also produce a Corrected Draft" in text
-    assert "hand on the unchanged draft as the Corrected Draft at both calls" in note
+
+
+def test_unconfirmed_style_rule_comes_before_every_correction_step() -> None:
+    text = AGENT.read_text(encoding="utf-8")
+    note = _flat(_output_format_note(text))
+    assert (
+        "While the style is unconfirmed, skip every correction, conversion, sorting, or rebuilding "
+        "step in this file. This rule comes before each of those steps, including the Common "
+        "Auto-Corrections, the auto-correct branch of the Citation Auto-Correction Decision Tree, "
+        "the Annotated Bibliography corrections in Step 1.3, the Failure Handling column of the Pass "
+        "Criteria table, the Failure Handling Strategies, the Edge Case Handling steps that add, "
+        "remove, rebuild, or convert, and the sorting rule in the handoff to `formatter_agent`. "
+        "Report only the findings of the checks that run while the style is unconfirmed, and give "
+        "no replacement entry, citation, year, or format for the author to copy. Confirmed "
+        "claim-source problems still go to Attribution Errors (claim-source) with their Suggested "
+        "action, as stated above. The reporting duties still apply, such as flagging each uncertain "
+        "item for review."
+    ) in note
+    assert "as a suggestion for the author" not in note
+    gates = _flat(text.split("### Pass Criteria", 1)[1].split("### Failure Handling Strategies", 1)[0])
+    assert (
+        "For the other rows, report the result, and list each failed gate under Items Flagged for "
+        "Review without its Failure Handling. The Correction log and Uncertain items rows still "
+        "apply (Output Format note)."
+    ) in gates
+    strategies = _flat(text.split("### Failure Handling Strategies", 1)[1].split("```", 1)[0])
+    assert (
+        "While the style is unconfirmed, skip these strategies: add, remove, convert, and unify "
+        "nothing, and suggest none of these steps. Report the findings of the checks that ran "
+        "(Output Format note)."
+    ) in strategies
+    edge = _flat(text.split("## Edge Case Handling", 1)[1].split("### Incomplete Input", 1)[0])
+    assert (
+        "While the style is unconfirmed, skip each handling below that adds, removes, rebuilds, or "
+        "converts, and do not suggest it. Report the gap the check found instead, for example that "
+        "the reference list is missing or that an in-text citation matches no entry (Output Format "
+        "note)."
+    ) in edge
+    for section in (gates, strategies, edge):
+        assert "suggestion for the author" not in section
+
+def test_either_unconfirmed_row_skips_style_checks_and_keeps_the_list() -> None:
+    text = AGENT.read_text(encoding="utf-8")
+    step4 = text.split("Step 4: DOI/URL Check", 1)[1].split("Step 5:", 1)[0]
+    step5 = text.split("Step 5: Additional Checks", 1)[1].split("Step 6:", 1)[0]
+    assert (
+        "While the style is unconfirmed, check only the visible syntax of each DOI present. "
+        "Report syntax errors under Items Flagged for Review."
+    ) in _flat(step4)
+    assert "While the style is unconfirmed, run 5.1–5.3 and skip 5.4" in step5
+    assert "For the unconfirmed numbered list, run" not in step5
+    note = _output_format_note(text)
+    assert (
+        "For either unconfirmed Style row, list each skipped check in the report as "
+        "`Not run (style unconfirmed)` and use that status in place of a count or "
+        "percentage in any corresponding Summary row. This includes both Format errors "
+        "rows and Missing DOIs."
+    ) in note
+    criteria = _section(text, "### Pass Criteria")
+    assert (
+        "A visible DOI syntax error from Step 4 is still a finding under Items Flagged "
+        "for Review while the style is unconfirmed."
+    ) in _flat(criteria)
+    checklist = _flat(text.split("### 1. In-Text <-> Reference List Cross-Check", 1)[1].split("### 2.", 1)[0])
+    assert '"et al." used correctly (3+ authors for APA 7; skipped while the style is unconfirmed)' in checklist
+    assert (
+        "Cited at least once in text (in full mode, where the selected style requires it; "
+        "for the unconfirmed numbered list, every entry)"
+    ) in checklist
+    formatter_row = next(
+        line for line in text.splitlines() if line.startswith("| `formatter_agent` |")
+    )
+    assert (
+        "For report-only styles, and while the style is unconfirmed, keep the unchanged-list heading"
+        in formatter_row
+    )
+    handoff = _section(text, "### Handoff Format Requirements")
+    assert (
+        "Pass report-only lists, and lists whose style is unconfirmed, through in their original order"
+        in handoff
+    )
+
+
+def test_unconfirmed_numbered_list_flags_uncited_entries_in_full_mode() -> None:
+    text = AGENT.read_text(encoding="utf-8")
+    cross_check = text.split("Step 2: Cross-Check", 1)[1].split("Step 3:", 1)[0]
+    assert (
+        "for the unconfirmed numbered list, every entry needs a citation" in _flat(cross_check)
+    )
+    principles = text.split("## Core Principles", 1)[1].split("2. **Format perfection**", 1)[0]
+    assert (
+        "For the unconfirmed numbered list, every cited number needs an entry and every "
+        "entry needs a citation."
+    ) in principles
+    quality = text.split("## Quality Criteria\n", 1)[1]
+    orphans = next(line for line in quality.splitlines() if "Zero orphan" in line)
+    assert "For the unconfirmed numbered list, count every cited number and every entry." in orphans
+
+
+def test_skill_doi_rule_names_the_unconfirmed_style_exception() -> None:
+    skill = (ROOT / "academic-paper" / "SKILL.md").read_text(encoding="utf-8")
+    rule = next(line for line in skill.splitlines() if "**DOI inclusion**" in line)
+    assert "every source with a DOI must include it" in rule
+    assert (
+        "While the citation style is unconfirmed, `citation_compliance_agent` reports DOI "
+        "completeness as `Not run (style unconfirmed)`"
+    ) in rule
+    assert (
+        "applies the DOI inclusion requirement once a style is selected (named by the user, "
+        "confirmed by detection, or the APA 7th default). This exception does not defer "
+        "source verification"
+    ) in rule
 
 
 def test_unconfirmed_numbered_index_and_cross_checks_use_stored_numbers() -> None:

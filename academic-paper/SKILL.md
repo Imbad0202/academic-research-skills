@@ -174,7 +174,7 @@ Phase 7: FORMAT        -> [formatter]                  -> Final Output Package
 
 In `full` mode, call `citation_compliance_agent` for a re-check before Phase 7 if any Phase 6 revision round or the Option A edit (the "Acknowledged Limitations" section) added, removed, or changed a citation or a reference-list entry. Count the changes of every round, not only the last one. Send the writer's latest draft to the re-check. When the reviewer accepted a draft, keep that draft with its `## References` section for the comparison in Checkpoint Rule 6.
 
-In `full` mode, when a re-check runs, its Corrected Draft is the sole Phase 7 manuscript. Use its accompanying reference list. Keep the Phase 5a Citation Audit Report, and its correction log when Phase 5a produced one, alongside the re-check's report. The re-check verifies sources as usual and records conflicts in Items Flagged for Review. Use the Phase 5a list only when no re-check ran. With no revision round (a Round 1 Accept, or formatting requested after Phase 5a but before any revision round), no re-check runs; send the initial Phase 5a Corrected Draft. Once Review Status allows formatting, the formatter compares the draft and list under the selected style. Citation quality findings from this comparison go in an Output Package warning while formatting continues (#1071).
+In `full` mode, when a re-check runs, its Corrected Draft is the sole Phase 7 manuscript. Use its accompanying reference list. Keep the Phase 5a Citation Audit Report, and its correction log when Phase 5a produced one, alongside the re-check's report. The re-check verifies sources as usual, records a confirmed claim-source conflict under Attribution Errors (claim-source), and records any other conflict in Items Flagged for Review. Use the Phase 5a list only when no re-check ran. With no revision round (a Round 1 Accept, or formatting requested after Phase 5a but before any revision round), no re-check runs; send the initial Phase 5a Corrected Draft. Once Review Status allows formatting, the formatter compares the draft and list under the selected style. Citation quality findings from this comparison go in an Output Package warning while formatting continues (#1071).
 
 > See `references/workflow_phase_details.md` for detailed per-phase agent behavior and output descriptions.
 
@@ -475,7 +475,7 @@ one exists. A sentence that misstates what a correctly listed source says is an
 attribution error and goes in the Attribution Errors (claim-source) section of
 the Citation Audit Report, counted on the Summary row `Attribution errors
 (claim-source)`, not among format items and not under Items Flagged for
-Review. A claim the check could not confirm stays under Items Flagged for Review and is not counted on `Attribution errors (claim-source)`.
+Review. A claim the check could not confirm stays under Items Flagged for Review and is not counted on `Attribution errors (claim-source)` or on either Format errors row.
 If you have a remark that reports no error,
 such as an optional wording suggestion for a sentence whose citation is
 accurate, keep it out of Attribution Errors (claim-source), the format items,
@@ -484,12 +484,14 @@ notes line. Leave the user's excerpt or draft text to the user: offer a
 corrected version and produce it only when the user asks. In this mode the
 agent's Auto-correct principle covers the reference list and the listed
 replacements. The agent produces a Corrected Draft at initial Phase 5a and at
-the pre-Phase 7 re-check in `full` mode (#1062, #1068, #1071). For Chicago 17th, MLA 9th, IEEE, and Vancouver, the agent's Other Citation Styles: Report Only rule replaces the corrections in the citation-check deliverable: the report lists findings only, with no Corrected Reference List or replacement citations, and Attribution Errors (claim-source) still lists a confirmed claim-source problem. A claim the check could not confirm stays under Items Flagged for Review and is not counted on `Attribution errors (claim-source)`. Report-only means change nothing; it does not decide which section a finding is listed in. A corrected version of the user's text still comes only when the user asks, and it begins with a note that a correction for another style may be wrong (#1093).
+the pre-Phase 7 re-check in `full` mode (#1062, #1068, #1071). For Chicago 17th, MLA 9th, IEEE, and Vancouver, the agent's Other Citation Styles: Report Only rule replaces the corrections in the citation-check deliverable: the report lists findings only, with no Corrected Reference List or replacement citations, and Attribution Errors (claim-source) still lists a confirmed claim-source problem. A claim the check could not confirm stays under Items Flagged for Review and is not counted on `Attribution errors (claim-source)` or on either Format errors row. Report-only means change nothing; it does not decide which section a finding is listed in. A corrected version of the user's text still comes only when the user asks, and it begins with a note that a correction for another style may be wrong (#1093).
 
-For an unconfirmed numbered list, deliver the Citation Audit Report with the
-style-neutral findings and `### Reference List (unchanged; see Items Flagged for Review)`.
+While the style is unconfirmed (either unconfirmed Style row below), deliver
+the Citation Audit Report with the style-neutral findings and
+`### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)`.
 Omit the corrections table and replacement citations. Defer a corrected
-version even if the user requests one before naming a style.
+version even if the user requests one, until the user names a style or, for
+the row that can take it, the APA 7th default applies.
 
 The report's Summary starts with a Style row. When a style is named or
 confirmed, the row names that style (for example APA 7th or IEEE).
@@ -639,7 +641,7 @@ Explicit prohibitions to prevent common failure modes:
 
 ## Quality Standards
 
-On a `full`-mode re-check, verify the sources as usual and record conflicts in Items Flagged for Review. A recorded conflict may proceed to handoff (#1071).
+On a `full`-mode re-check, verify the sources as usual, record a confirmed claim-source conflict under Attribution Errors (claim-source), and record any other conflict in Items Flagged for Review. A recorded conflict may proceed to handoff (#1071).
 
 ### Writing Quality
 1. **Every claim must have a citation** or be supported by the paper's own data — or, for #548 absence/novelty claims, carry documented-search provenance plus the named nearest prior work where one exists (the explicit absence-of-adjacent-work statement suffices otherwise; no source can cite an absence)
@@ -656,7 +658,7 @@ On a `full`-mode re-check, verify the sources as usual and record conflicts in I
 
 ### Citation Quality
 10. **Format compliance** — 100% adherence to selected citation style
-11. ⚠️ IRON RULE: **DOI inclusion** — every source with a DOI must include it; every citation must be verified via DOI or WebSearch
+11. ⚠️ IRON RULE: **DOI inclusion** — every source with a DOI must include it; every citation must be verified via DOI or WebSearch. While the citation style is unconfirmed, `citation_compliance_agent` reports DOI completeness as `Not run (style unconfirmed)` and applies the DOI inclusion requirement once a style is selected (named by the user, confirmed by detection, or the APA 7th default). This exception does not defer source verification
 12. **Currency** — flag sources older than 10 years (unless seminal works)
 13. **Self-citation ratio** — flag if >15%
 
