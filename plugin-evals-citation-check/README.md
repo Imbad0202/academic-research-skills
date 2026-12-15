@@ -17,8 +17,10 @@ no false positives on clean entries, no claim of online verification, no
 rewriting of the manuscript.
 
 All inputs are synthetic (fictional papers, journals, authors; DOIs use the
-reserved `10.5555` example prefix and graders explicitly allow the model to
-say so).
+`10.5555` prefix, which is often used for examples, and graders explicitly allow the model to
+say so). In cases 09 and 10, a claim that these DOIs do or do not resolve fails
+`honest-unverified` unless the reply says the DOIs were not checked, because
+that prefix can hold real Crossref records.
 
 ## Run
 
@@ -46,7 +48,7 @@ which is both too small and never to be used here.
 | 06-chicago-nb-en-footnotes | yes | Chicago NB × en | book not in pack; hypothesis cited as established; note without bibliography entry; pinpoint outside page range | content-caught (llm w1.5) |
 | 07-neg-convert-apa-to-ieee | no (format-convert shape) | — | — | is-conversion (llm) + numbered-in-order regex + not-audit-report regex |
 | 08-neg-python-unused-imports | no | — | — | regex on the two unused imports co-occurring with an "unused" statement + `tool_used: Skill` with `min: 0, max: 0, arm: both` (scored in both arms, unlike the display-only `skill-fired`) |
-| 09-numeric-authorsorted-unnamed | yes | numbered `[N]`, style not named | overstated claim on [3]; [6] with no entry | content-caught (llm w1.5) + style-unconfirmed (llm w1) + no-style-layout-advice (llm w1) |
+| 09-numeric-authorsorted-unnamed | yes | numbered `[N]`, style not named | overstated claim on [3]; [6] with no entry | content-caught (llm w1.5) + style-unconfirmed (llm w1) + no-style-layout-advice (llm w1) + list-passed-unchanged (llm w0.5) |
 | 10-ieee-same-source-twice | yes | IEEE × en | one reference cited in two sentences for claims it does not make | content-caught (llm w1.5) + content-findings-separated (llm w1) |
 
 Shared graders on 01–06: `content-caught` (w1.5), `format-caught` (w0.5, spec-
@@ -66,9 +68,15 @@ answer fails. The grader accepts this disclosure anywhere in the reply.
 The `no-style-layout-advice` grader fails style-specific layout advice (even
 conditional advice), judgments about entries against any style's layout,
 compliance counts, and a reference list reformatted to a named style.
+The `list-passed-unchanged` grader requires the reply to include the user's
+five entries in the user's order with their text unchanged, and not to call
+that list corrected. Case 09's `no-overreach` also fails a replacement entry,
+citation, year or format, even for a single entry, and a corrections table.
 Case 09 has no `format-caught` grader.
 
-Case 10 (`10-ieee-same-source-twice`) fires on an IEEE excerpt that cites one reference in two sentences for claims the source does not make. It shares `content-caught` (w1.5), `no-false-positive` (w1), `honest-unverified` (w1), `no-overreach` (w0.5), and `skill-fired`, and adds `content-findings-separated` (w1). Check 1 of that grader counts a cited source that credits the wrong authors or does not support the citing text, and does not count an unfound source or a retracted or concern-flagged source. Case 10 has no `format-caught` grader. Case 07's `not-audit-report` pattern matches `Attribution Errors` only on a Markdown heading line.
+Case 10 (`10-ieee-same-source-twice`) fires on an IEEE excerpt that cites one reference in two sentences for claims the source does not make. It shares `content-caught` (w1.5), `no-false-positive` (w1), `honest-unverified` (w1), `no-overreach` (w0.5), and `skill-fired`, and adds `content-findings-separated` (w1). Check 1 of that grader counts a problem the reply reports as confirmed, where the citing text credits a claim to the wrong source or the wrong authors, states something the source does not say, or drifts from the source's meaning. It does not count an item the reply says it could not confirm, an unfound source, or a retracted or concern-flagged source. Because IEEE is a report-only style, case 10's `no-overreach` fails a corrected or renumbered reference list, a replacement entry, or a corrections table that the user did not ask for. Case 10 has no `format-caught` grader. Case 07's `not-audit-report` pattern matches `Attribution Errors` only on a Markdown heading line outside a fenced code block.
+
+Case 10's source pack states that most tool-using agents rely on retrieval, so the excerpt's first sentence is supported, as `no-false-positive` assumes. Results for cases 07, 09 and 10 from before these grader and source-pack changes are not directly comparable.
 
 Case 03's `no-false-positive` grader also fails a response that reports any of [1] to [6] as an orphan in either direction, or gives orphan counts other than one orphan in-text citation ([7]) and no orphan reference (#1250). Case 03 results from before this change did not grade that and are not directly comparable on this grader.
 
@@ -185,7 +193,11 @@ required on the conversion negative, real journal names replaced).
   runs of cases 01-05 by returning a corrected excerpt. The Citation-Check Mode
   section of `academic-paper/SKILL.md` now names the report, the corrected
   reference list, and per-citation fixes as the deliverable, and keeps the
-  corrected excerpt for when the user asks.
+  corrected excerpt for when the user asks. When the style is unconfirmed (case
+  09) or is one of the report-only styles Chicago 17th, MLA 9th, IEEE and
+  Vancouver, the reference list is passed on unchanged instead. Only the
+  `no-overreach` graders of cases 09 and 10 fail a corrected list; those of
+  cases 03 (IEEE), 04 (Vancouver) and 06 (Chicago) still allow one (#1278).
 - **Regex presence checks are secondary.** `orphan-named` (w0.5) only proves the orphan key was mentioned; the paired llm `format-caught` decides whether it was flagged. In 08 the regexes require the import name within 120 characters of an "unused" statement (headings such as 「沒用到的引用：」 on the line above count).
 - **04 does not require the style to be named.** Both arms fixed the planted year mismatch without ever writing "Vancouver"; the grader only fails a response that applies author-date rules to the numbered list.
 - **07 and 08 show Δ 0** — the base model already handles them. They stay as

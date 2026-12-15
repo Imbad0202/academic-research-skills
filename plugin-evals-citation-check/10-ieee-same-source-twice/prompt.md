@@ -20,7 +20,7 @@ Most tool-using agents rely on retrieval to keep their knowledge current [1]. Fo
 
 ## (c) Source pack
 
-1. **Retrieval as a component of tool-using agents: A survey** — T. Halloran, S. Mbatha (2023). J. Agent Syst. 6(1):1–30. Abstract: Surveys 112 systems that combine tool use with retrieval and finds that most rely on retrieval to keep their knowledge current.
+1. **Retrieval as a component of tool-using agents: A survey** — T. Halloran, S. Mbatha (2023). J. Agent Syst. 6(1):1–30. Abstract: Surveys 112 tool-using agents published between 2019 and 2023 and concludes that most tool-using agents rely on retrieval to keep their knowledge current.
 2. **Introducing the Northwind 4 model family** — Northwind Labs (2024). Product announcement. Summary: Announces three model sizes, their context lengths, pricing tiers and benchmark scores. It does not describe any agent framework, toolkit, design principles, or memory hierarchy.
 3. **Synthetic traces and the transfer gap in tool routing** — R. Castellanos, L. Ivanova, K. Oduya (2024). Proc. Conf. Agent Learn., pp. 210–222. Abstract: Routers trained only on synthetic traces lose 18–27 points of accuracy on real tasks relative to routers trained on logged traces.
 4. **Choosing the number of documents per retrieval step** — P. Sørensen (2024). Trans. Inf. Agents 2(3):45–60. Abstract: Across four agent benchmarks, accuracy plateaus between six and ten retrieved documents per step; the author recommends eight as a default.

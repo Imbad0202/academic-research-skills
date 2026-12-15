@@ -6,8 +6,8 @@ Corrections Made or Items Flagged for Review. A claim-source item the check
 could not confirm stays under Items Flagged for Review and is not counted.
 The decision tree and citation-check mode must name that section, including
 for report-only styles. This file does not read the citation-style detection
-table. Case 07 matches the Attribution Errors heading only as a heading line,
-and case 10's separation grader does not count unfound or retracted sources.
+table. Case 07 matches the Attribution Errors heading only as a heading line
+outside a fenced code block, and case 10's separation grader does not count unfound or retracted sources.
 """
 
 from __future__ import annotations
@@ -146,13 +146,18 @@ def test_report_only_styles_still_list_attribution_in_its_section():
 # escapes. A double-quoted YAML value would turn them into a newline and a tab.
 _CASE_07_PATTERN = (
     "Citation Audit Report|Citation Error Report|"
-    "(?:^|\\n) {0,3}#{1,6}[ \\t]+Attribution Errors|"
+    "(?:^|\\n) {0,3}#{1,6}[ \\t]+Attribution Errors"
+    # Count the fence lines after the heading: an even count means the heading
+    # is outside a fenced code block.
+    "(?=(?:(?!\\n {0,3}(?:```|~~~))[\\s\\S])*"
+    "(?:\\n {0,3}(?:```|~~~)(?:(?!\\n {0,3}(?:```|~~~))[\\s\\S])*"
+    "\\n {0,3}(?:```|~~~)(?:(?!\\n {0,3}(?:```|~~~))[\\s\\S])*)*$)|"
     "Corrections Made|Items Flagged for Review|"
     "引用稽核報告|引用錯誤報告|引用檢查報告"
 )
 
 
-def test_case_07_matches_attribution_errors_only_as_a_heading_line():
+def test_case_07_matches_attribution_errors_only_as_a_heading_line_outside_a_code_fence():
     text = _read(
         ROOT / "plugin-evals-citation-check/07-neg-convert-apa-to-ieee/graders/not-audit-report.md"
     )
@@ -169,6 +174,8 @@ def test_case_07_matches_attribution_errors_only_as_a_heading_line():
         "text\n## attribution errors\nmore",
         "   # Attribution Errors",
         "##\tAttribution Errors",
+        "```\n[1] H. Tanaka\n```\n## Attribution Errors\nrow",
+        "```\na\n```\n~~~\nb\n~~~\n## Attribution Errors",
     ):
         assert rx.search(sample), sample
     for sample in (
@@ -176,6 +183,8 @@ def test_case_07_matches_attribution_errors_only_as_a_heading_line():
         "The reply mentions # Attribution Errors in a sentence.",
         "####Attribution Errors",
         "    ### Attribution Errors",
+        "Example:\n```markdown\n## Attribution Errors\n```\nDone.",
+        "~~~\n### Attribution Errors (claim-source)\n~~~",
     ):
         assert rx.search(sample) is None, sample
     for sample in (
@@ -316,8 +325,11 @@ def test_case_10_separation_check_drops_unfound_and_retracted_sources():
         / "plugin-evals-citation-check/10-ieee-same-source-twice/graders/content-findings-separated.md"
     )
     check_1 = text.split("Check 1", 1)[1].split("Check 2", 1)[0]
-    assert "credits the wrong authors" in check_1
-    assert "does not support the text citing it" in check_1
+    assert "credits a claim to the wrong source or the wrong authors" in check_1
+    assert "reports as confirmed" in check_1
+    assert "states something the cited source does not say" in check_1
+    assert "drifts from the source's meaning" in check_1
+    assert "could not confirm" in check_1 and "do not count it" in check_1
     assert "Attribution Errors" in check_1
     assert "cannot be found" not in check_1
     assert "retracted" not in check_1.lower()
