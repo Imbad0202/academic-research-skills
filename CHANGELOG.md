@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **The READMEs, SETUP Method 5, and `docs/CONTROL_AVAILABILITY.md` say that the standalone Claude Science app is closing (#1283).** Anthropic ends access to the app on December 16, 2026 (January 8, 2027 for Enterprise), and Claude Science continues inside Claude. The docs no longer tell readers to import ARS into the app. A reader who already did can choose to move it at claude.ai/move-claude-science; the details come from Anthropic's migration FAQ, and ARS has not run the move. New installs on claude.ai or Claude Desktop point to the account marketplace in Method 0. ARS has not tested whether its skills or plugin load or run in Claude Science inside Claude. The Method 5 heading and its anchor are unchanged. The es-ES, ja-JP, ko-KR, pt-BR, and zh-CN paragraphs have not been reviewed by the locale contributors.
+
 ### Fixed
 
 - **The citation gate distinguishes DOI registration from index coverage (#1232).** The gate sends every nonmanual full DOI to doi.org (doiRA) and sends DataCite- or JaLC-registered DOIs to the corresponding agency's metadata API. Explicit non-registration now yields `lookup_verified: "false"` even if an index matches. A registered non-Crossref DOI yields `"true"` when agency metadata exactly matches a non-empty normalized title and matches the first author's family name, or when an independent index matches by DOI. Other non-Crossref registrations yield `"unresolvable"` for human verification, including inconclusive titles. Crossref registrations and registration outages use the existing index rules. Offline regression tests cover these cases with mocked responses.
