@@ -546,7 +546,7 @@ Anthropic 的[遷移 FAQ](https://claude.com/docs/claude-science/migration-faq) 
 - 搬移會把一份副本上傳到你的 Claude 帳號，原本的檔案留在原處。
 - 搬過去的 skill 保留原本的指示。用到應用程式才有的工具的步驟，可能不能執行。
 - 它可能處於關閉狀態，請到 Plugins 或 Customize 開啟。
-- Team 與 Enterprise 可能需要管理員允許搬移。管理員封鎖自訂 skill 時，這些 skill 不會搬過去。
+- Team 與 Enterprise 可能需要管理員允許搬移，你的組織也可能還不能使用。管理員封鎖自訂 skill 時，這些 skill 不會搬過去。啟用 HIPAA 合規的組織，2027 年 3 月 31 日之後不能再搬移。
 - 搬移可做可不做，要搬哪些由你選。
 
 ARS 自己的說明（不出自 FAQ）：在應用程式裡，GitHub 匯入是當時版本的快照，不會追蹤本 repo。ARS 沒有查證搬過去的副本能否跟著 ARS 後續發版更新。要用目前的版本，請改用下方的新裝方式。

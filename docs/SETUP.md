@@ -552,7 +552,7 @@ Anthropic's [migration FAQ](https://claude.com/docs/claude-science/migration-faq
 - Moving uploads a copy to your Claude account. The original stays where it is.
 - A moved skill keeps its instructions. Steps that used tools only the app had may not run.
 - It may arrive turned off. Turn it on in Plugins or Customize.
-- On Team and Enterprise, an admin may need to allow the move. If your admin blocks custom skills, they do not move.
+- On Team and Enterprise, an admin may need to allow the move, and it may not yet be available for your organization. If your admin blocks custom skills, they do not move. Organizations with HIPAA compliance enabled cannot move work after March 31, 2027.
 - The move is optional. You choose what to bring over.
 
 ARS's own note (not from the FAQ): in the app, a GitHub import was a point-in-time snapshot that did not track this repository. ARS has not checked whether a moved copy can pick up later ARS releases. To use the current release, install ARS by one of the new-install routes below.

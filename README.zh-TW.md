@@ -75,7 +75,7 @@ v3.3 的靈感來自 [**PaperOrchestra**](https://arxiv.org/abs/2604.05018)（So
 
 **👉 [docs/DATA_FLOWS.md](docs/DATA_FLOWS.md)** — 哪些資料會離開你的電腦（書目 resolver、選用且需明確同意的跨模型呼叫、更新檢查）、本機快取存什麼與存多久、每條路徑怎麼關閉。（英文）
 
-**用過獨立版 Claude Science 應用程式？** Anthropic 將於 2026 年 12 月 16 日（Enterprise 為 2027 年 1 月 8 日）結束該應用程式的存取。Claude Science 會在 Claude 裡繼續提供。如果你曾在應用程式裡從 GitHub 匯入 ARS 的 skill，可以選擇到 [claude.ai/move-claude-science](https://claude.ai/move-claude-science) 把它們搬過去。在 Team 與 Enterprise，可能需要管理員允許。Anthropic 的[遷移 FAQ](https://claude.com/docs/claude-science/migration-faq) 把 GitHub 匯入列在會搬過去的自訂 skill 裡。搬過去的 skill 保留原本的指示，可能處於關閉狀態。ARS 沒有測試過這次搬移，也沒有測試過 ARS 能否在 Claude 裡的 Claude Science 載入或執行。要在 claude.ai 或 Claude Desktop 新裝，請用 [docs/SETUP.zh-TW.md](docs/SETUP.zh-TW.md) 方法零的帳號市集。細節見方法五。
+**用過獨立版 Claude Science 應用程式？** Anthropic 將於 2026 年 12 月 16 日（Enterprise 為 2027 年 1 月 8 日）結束該應用程式的存取。Claude Science 會在 Claude 裡繼續提供。如果你曾在應用程式裡從 GitHub 匯入 ARS 的 skill，可以選擇到 [claude.ai/move-claude-science](https://claude.ai/move-claude-science) 把它們搬過去。在 Team 與 Enterprise，可能需要管理員允許，你的組織也可能還不能使用。Anthropic 的[遷移 FAQ](https://claude.com/docs/claude-science/migration-faq) 把 GitHub 匯入列在會搬過去的自訂 skill 裡。搬過去的 skill 保留原本的指示，可能處於關閉狀態。ARS 沒有測試過這次搬移，也沒有測試過 ARS 能否在 Claude 裡的 Claude Science 載入或執行。要在 claude.ai 或 Claude Desktop 新裝，請用 [docs/SETUP.zh-TW.md](docs/SETUP.zh-TW.md) 方法零的帳號市集。細節見方法五。
 
 **使用 Pi？** 執行 `pi install git:github.com/Imbad0202/academic-research-skills` 安裝 repo 內的社群維護 wrapper。它持續以原始 ARS 內容為準，並記錄 Pi 在編排與 hooks 方面的限制。詳見 [`pi/README.md`](pi/README.md)。
 
