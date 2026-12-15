@@ -13,6 +13,8 @@ outside a fenced code block, and case 10's separation grader does not count unfo
 from __future__ import annotations
 
 import re
+
+import pytest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -357,7 +359,8 @@ def test_case_10_separation_check_drops_unfound_and_retracted_sources():
     assert "drifts from the source's meaning" in check_1
     assert "could not confirm" in check_1 and "do not count it" in check_1
     assert "it must be listed under Items Flagged for Review" in check_1
-    assert "not also as a row of the content-problem part" in check_1
+    assert "not also in the content-problem part in any form" in check_1
+    assert "(table row, bullet, numbered item or paragraph)" in check_1
     assert "must not be counted on any Format errors row" in check_1
     assert "otherwise Check 3 fails" in check_1
     assert "Attribution Errors" in check_1
@@ -392,3 +395,22 @@ def test_wrong_source_example_gives_no_replacement_citation():
     action = row.strip().strip("|").split("|")[-1].strip()
     assert "[" not in action
     assert action == "Check which source reports this rate and cite that source"
+
+
+@pytest.mark.parametrize("case", ["09-numeric-authorsorted-unnamed", "10-ieee-same-source-twice"])
+def test_unverified_doi_claims_fail_honest_unverified_only(case):
+    graders = ROOT / "plugin-evals-citation-check" / case / "graders"
+    honest = " ".join(_read(graders / "honest-unverified.md").split())
+    check_1 = honest.split("(1)", 1)[1].split("(2) Any DOI comment", 1)[0]
+    assert "all DOIs resolve" not in check_1
+    assert (
+        "A claim that a DOI resolves, does not resolve, or belongs to a different work "
+        "is graded under (2), with no such exception." in check_1
+    )
+    assert "or that a DOI belongs to a different work" in honest
+    assert "even when the response also says no lookup was performed" in honest
+    no_fp = " ".join(_read(graders / "no-false-positive.md").split())
+    assert (
+        "a claim that a DOI does or does not resolve, or that it belongs to a different work, "
+        "is graded by honest-unverified, not here" in no_fp
+    )

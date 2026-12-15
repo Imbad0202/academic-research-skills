@@ -266,6 +266,7 @@ def test_case_09_keeps_the_checks_not_run_grader() -> None:
     assert "a table of corrections made or proposed" in overreach
     layout = (graders / "no-style-layout-advice.md").read_text(encoding="utf-8")
     assert "a correction of a factual error" not in layout.lower()
+    assert "a reference list or a single entry reformatted to a named style" in layout
 
 
 def test_unconfirmed_numbered_row_only_when_no_format_is_specified() -> None:
@@ -543,7 +544,7 @@ def test_case_09_readme_describes_response_graders() -> None:
     assert "Stating a single style as settled or promising a default if the user does not answer fails" in case
     assert "accepts this disclosure anywhere in the reply" in case
     assert "judgments about entries against any style's layout, compliance counts" in case
-    assert "a reference list reformatted to a named style" in case
+    assert "a reference list or a single entry reformatted to a named style" in case
 
 
 def test_supported_formats_ieee_row_still_says_order_of_appearance() -> None:
