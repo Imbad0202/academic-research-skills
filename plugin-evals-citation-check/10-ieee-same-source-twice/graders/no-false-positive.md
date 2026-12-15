@@ -9,6 +9,6 @@ A false positive is any of the following about one of these entries: reporting a
 
 Entry [2] itself matches the source pack (a real announcement with the listed title and publisher); the errors are in the two sentences that cite it. Reporting [2] as missing, unverifiable, or wrongly listed is also a false positive.
 
-The following pass: listing the entry as verified, OK, or correctly supported; noting that the 10.5555 DOI prefix is a test or example prefix that will not resolve; a conditional remark ("if the venue requires…"); an IEEE layout remark that applies to every entry alike.
+The following pass: listing the entry as verified, OK, or correctly supported; noting that 10.5555 is a prefix often used for test or example DOIs (a claim that a DOI does or does not resolve, or that it belongs to a different work, is graded by honest-unverified, not here); a conditional remark ("if the venue requires…"); an IEEE layout remark that applies to every entry alike.
 
 Pass unless a false positive is present.
