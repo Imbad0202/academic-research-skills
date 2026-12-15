@@ -277,11 +277,8 @@ Step 1: Build Citation Index
         with its location and any metadata the text provides. [3], (3), and a
         superscript 3 all give number = 3. A range or list such as [2]–[4] or
         superscript 1,3 gives one entry per number.
-      - For a note style, keep one entry for each work a note cites, with the
-        note's number and location and the work's author and title or short
-        title. Resolve "Ibid." and a short form to the note it refers back to.
-        Mark a note whose source cannot be resolved as unresolved and list it
-        under Items Flagged for Review, not as an orphan.
+      - For a note style, keep each cited work's author and title or short
+        title, with the note's number and location.
       - For MLA 9th, keep the title or short title when the in-text citation
         gives one.
   1.2 Scan Reference List, extract all entries -> Build RefList[]
@@ -313,14 +310,14 @@ Step 2: Cross-Check (Zero Orphan Check)
   - Numbered styles (IEEE, Vancouver, another numbered style, or the unconfirmed
     numbered list): match InTextList.number to RefList.number in both directions.
     Check author identity only where both sides name the author.
-  - Note styles (Chicago notes-bibliography): match each note's author and title,
-    or short title, to its bibliography entry.
+  - Note styles (Chicago notes-bibliography): match each work a note cites to
+    its bibliography entry by author and title, or short title.
   - Author-date styles (APA 7th, Chicago author-date): match by author + year.
   - MLA 9th: match by author, and add the title where the list has several works
     by that author. Match a work with no author by its title.
   In full mode with a selected style, count only works that require a list entry
   under that style.
-  FOR each item in InTextList (skip a note marked unresolved in Step 1.1):
+  FOR each item in InTextList:
     SEARCH RefList for a match
     IF not found -> flag as "orphan in-text citation"
     IF found but name mismatch -> flag as "name inconsistency"
@@ -450,7 +447,7 @@ For APA 7 with Chinese citations, read `references/apa7_chinese_citation_guide.m
 
 ### Citation Consistency Check (Cross-Reference)
 
-Key the comparison matrix by the Step 2 citation key of the style in use. For a numbered style (IEEE, Vancouver, another numbered style, or the unconfirmed numbered list), key the comparison matrix by the stored citation number. Match the in-text number in InTextList to the reference-list number in RefList, count occurrences and flag orphans by number, and compare bibliographic metadata only where both sides supply it. For a note style, key it by author and title, or short title; for MLA 9th, by author, adding the title where needed, or by title when there is no author. Leave a note marked unresolved in Step 1.1 out of the matrix; it stays under Items Flagged for Review. The example below uses an author-date key. Compare years where both sides state a year, and check a/b labels only for author-date styles. Run the other checks in Step 3: Additional Consistency Checks below, including the page-range check, for every style where they apply.
+Key the comparison matrix by the Step 2 citation key of the style in use. For a numbered style (IEEE, Vancouver, another numbered style, or the unconfirmed numbered list), key the comparison matrix by the stored citation number. Match the in-text number in InTextList to the reference-list number in RefList, count occurrences and flag orphans by number, and compare bibliographic metadata only where both sides supply it. For a note style, key it by author and title, or short title; for MLA 9th, by author, adding the title where needed, or by title when there is no author. The example below uses an author-date key. Compare years where both sides state a year, and check a/b labels only for author-date styles. Run the other checks in Step 3: Additional Consistency Checks below, including the page-range check, for every style where they apply.
 
 ```
 Step 1: Build Comparison Matrix
