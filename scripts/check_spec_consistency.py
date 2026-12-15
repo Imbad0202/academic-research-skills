@@ -678,6 +678,36 @@ def check_readme_pt_sections() -> None:
     check_relative_markdown_links(rel_path)
 
 
+def check_readme_id_sections() -> None:
+    rel_path = "README.id-ID.md"
+    text = read(rel_path)
+
+    expect_contains(rel_path, "version-v3.24.6-blue")
+    expect_contains(rel_path, "releases/tag/v3.24.6")
+    check_readme_changelog_section(rel_path, text, "## Catatan Perubahan", "ascii")
+    for heading in (
+        "#### Deep Research (8 mode)",
+        "#### Academic Paper (11 mode)",
+        "#### Academic Paper Reviewer (6 mode)",
+        "#### Academic Pipeline (orkestrator)",
+        "### Deep Research (v2.12.1)",
+        "### Academic Paper (v3.3.1)",
+        "### Academic Paper Reviewer (v1.11.1)",
+        "### Academic Pipeline (v3.24.6)",
+    ):
+        if heading not in text:
+            fail(f"{rel_path}: missing heading {heading!r}")
+
+    for forbidden in (
+        "6th independent reviewer",
+        "Peer review gains 6th independent reviewer",
+    ):
+        expect_absent(rel_path, forbidden)
+
+    expect_contains(rel_path, "DOCX (melalui Pandoc bila tersedia)")
+    check_relative_markdown_links(rel_path)
+
+
 def check_setup_docs() -> None:
     expect_contains("docs/SETUP.md", "Direct `.docx` generation uses [Pandoc]")
     expect_contains(
@@ -1981,6 +2011,7 @@ def main() -> int:
     check_readme_ko_sections()
     check_readme_es_sections()
     check_readme_pt_sections()
+    check_readme_id_sections()
     check_setup_docs()
     check_docx_contract()
     check_reference_docs()
