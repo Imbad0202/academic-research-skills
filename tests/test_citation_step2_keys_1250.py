@@ -45,7 +45,7 @@ def test_step2_names_a_key_for_each_style_family_in_every_mode() -> None:
     ) in step2
     assert (
         "Note styles (Chicago notes-bibliography): match each work a note cites to its "
-        "bibliography entry by author and title, or short title."
+        "bibliography entry by author plus either the full title or the short title."
     ) in step2
     assert "Author-date styles (APA 7th, Chicago author-date): match by author + year." in step2
     assert (
@@ -82,7 +82,7 @@ def test_citation_index_stores_numbers_and_note_keys() -> None:
     assert "[3], (3), and a superscript 3 all give number = 3." in in_text
     assert "A range or list such as [2]–[4] or superscript 1,3 gives one entry per number." in in_text
     assert (
-        "For a note style, keep each cited work's author and title or short title, with the "
+        "For a note style, keep each cited work's author and its full title or short title, with the "
         "note's number and location."
     ) in in_text
     assert "For MLA 9th, keep the title or short title when the in-text citation gives one." in in_text
@@ -102,7 +102,7 @@ def test_consistency_check_uses_the_step2_key_and_keeps_page_ranges() -> None:
         "both sides supply it."
     ) in consistency
     assert (
-        "For a note style, key it by author and title, or short title; for MLA 9th, by author, "
+        "For a note style, key it by author plus either the full title or the short title; for MLA 9th, by author, "
         "adding the title where needed, or by title when there is no author."
     ) in consistency
     assert (
