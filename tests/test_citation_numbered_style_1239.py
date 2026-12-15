@@ -382,49 +382,52 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
     user_format = user_row.rstrip(" |").rsplit(" | ", 1)[1]
     assert (
         "`revision` mode: this agent's Output Format, with the revision-mode headings, or, while "
-        "the style is unconfirmed, the unchanged-list heading;"
+        "the style is unconfirmed, the unchanged-list heading and no corrections table;"
     ) in user_format
     assert "While the style is unconfirmed (either unconfirmed Style row below), deliver" in _flat(
         _citation_check_section()
     )
     assert "Both `full`-mode calls also produce a Corrected Draft" in text
-    assert (
-        "in `full` mode hand on the unchanged draft as the Corrected Draft at both calls "
-        "(Phase 5a and the re-check before Phase 7)"
-    ) in note
 
 
 def test_unconfirmed_style_rule_comes_before_every_correction_step() -> None:
     text = AGENT.read_text(encoding="utf-8")
-    note = _output_format_note(text)
+    note = _flat(_output_format_note(text))
     assert (
-        "While the style is unconfirmed, the rule against auto-correcting and proposing changes "
-        "comes before every correction, conversion, sorting, or rebuilding step in this file, "
-        "including the Common Auto-Corrections, the Citation Auto-Correction Decision Tree, the "
-        "Annotated Bibliography corrections in Step 1.3, the Failure Handling column of the Pass "
-        "Criteria table, the Failure Handling Strategies (adding or removing a reference-list entry "
-        "or an in-text citation, converting or unifying formats), the Edge Case Handling (rebuilding "
-        "a reference list, converting formats, adding a year), and the sorting rule in the handoff "
-        "to `formatter_agent`. Run the checks, and list what such a step would change under Items "
-        "Flagged for Review as a suggestion for the author."
+        "While the style is unconfirmed, skip every correction, conversion, sorting, or rebuilding "
+        "step in this file. This rule comes before each of those steps, including the Common "
+        "Auto-Corrections, the auto-correct branch of the Citation Auto-Correction Decision Tree, "
+        "the Annotated Bibliography corrections in Step 1.3, the Failure Handling column of the Pass "
+        "Criteria table, the Failure Handling Strategies, the Edge Case Handling steps that add, "
+        "remove, rebuild, or convert, and the sorting rule in the handoff to `formatter_agent`. "
+        "Report only the findings of the checks that run while the style is unconfirmed, and give "
+        "no replacement entry, citation, year, or format for the author to copy. Confirmed "
+        "claim-source problems still go to Attribution Errors (claim-source) with their Suggested "
+        "action, as stated above. The reporting duties still apply, such as flagging each uncertain "
+        "item for review."
     ) in note
+    assert "as a suggestion for the author" not in note
     gates = _flat(text.split("### Pass Criteria", 1)[1].split("### Failure Handling Strategies", 1)[0])
     assert (
-        "For the other rows, report the result and give the Failure Handling as a suggestion under "
-        "Items Flagged for Review; apply none of it (Output Format note)."
+        "For the other rows, report the result, and list each failed gate under Items Flagged for "
+        "Review without its Failure Handling. The Correction log and Uncertain items rows still "
+        "apply (Output Format note)."
     ) in gates
-    strategies = text.split("### Failure Handling Strategies", 1)[1].split("```", 1)[0]
+    strategies = _flat(text.split("### Failure Handling Strategies", 1)[1].split("```", 1)[0])
     assert (
-        "While the style is unconfirmed, each strategy below is a suggestion for the author under "
-        "Items Flagged for Review, and nothing is added, removed, or converted (Output Format note)."
-    ) in _flat(strategies)
-    edge = text.split("## Edge Case Handling", 1)[1].split("### Incomplete Input", 1)[0]
-    assert (
-        "While the style is unconfirmed, a handling below that adds, rebuilds, or converts is a "
-        "suggestion for the author under Items Flagged for Review, and nothing is changed "
+        "While the style is unconfirmed, skip these strategies: add, remove, convert, and unify "
+        "nothing, and suggest none of these steps. Report the findings of the checks that ran "
         "(Output Format note)."
-    ) in _flat(edge)
-
+    ) in strategies
+    edge = _flat(text.split("## Edge Case Handling", 1)[1].split("### Incomplete Input", 1)[0])
+    assert (
+        "While the style is unconfirmed, skip each handling below that adds, removes, rebuilds, or "
+        "converts, and do not suggest it. Report the gap the check found instead, for example that "
+        "the reference list is missing or that an in-text citation matches no entry (Output Format "
+        "note)."
+    ) in edge
+    for section in (gates, strategies, edge):
+        assert "suggestion for the author" not in section
 
 def test_either_unconfirmed_row_skips_style_checks_and_keeps_the_list() -> None:
     text = AGENT.read_text(encoding="utf-8")
