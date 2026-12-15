@@ -537,15 +537,24 @@ Anthropic 目前的 [Project file limits](https://support.claude.com/en/articles
 - 直接產出 `.docx` 需要 Pandoc，LaTeX/PDF 輸出需要 Claude Code 搭配 `tectonic`；claude.ai 仍可產出 Markdown 與 DOCX 轉換說明。
 ### 方法五：Claude Science 匯入（v3.14.0+）
 
-Claude Science 可直接從 GitHub 匯入五個 ARS skill：
+> **獨立版 Claude Science 應用程式即將停止。** Anthropic 於 2026 年 12 月 16 日（Enterprise 為 2027 年 1 月 8 日）結束它的存取。Claude Science 會在 Claude 裡繼續提供，網址是 [claude.ai/science](https://claude.ai/science)。不要再透過獨立版應用程式新裝 ARS。本節寫給已經在那裡匯入 ARS 的人。
 
-1. 開啟 **Customize → Capabilities → Skills → Import from GitHub**。
-2. 貼上 `https://github.com/Imbad0202/academic-research-skills`，按 **Preview**。
-3. 五個 skill（`academic-paper`、`academic-paper-reviewer`、`academic-pipeline`、`deep-research`、`sr-screener`）全部出現後，按 **Import**（v3.14.0 驗證時、加入 `sr-screener` 之前，按鈕顯示 **Import 4 skills**）。
+**已在應用程式匯入 ARS（可選擇搬移）**
 
-**注意事項：**
+Anthropic 的[遷移 FAQ](https://claude.com/docs/claude-science/migration-faq) 說明，[claude.ai/move-claude-science](https://claude.ai/move-claude-science) 可依你的選擇搬入自訂 skill，含 GitHub 匯入的 skill。以下各點出自該 FAQ，ARS 沒有實際跑過搬移。
 
-- 需要 repo 狀態為 v3.14.0+，因為匯入器讀取 `.claude-plugin/marketplace.json` 中明列的 skill 路徑。更早的 tag 只透過 symlink 的 `skills/` 目錄暴露 skill，GitHub-API 匯入器無法穿越（會回報「no skills/ dirs with SKILL.md」）。
-- 匯入是**單次快照**：Claude Science 不會追蹤 repo。ARS 發版後需重新匯入才能取得更新。
-- **會轉移的**：方法論層，即各 skill 的 `SKILL.md` 與其協定（研究／寫作／審查），Claude Science 的 agent 會在相關時讀取。
-- **不會轉移的**：Claude Code 專屬機制，包括 `/ars-*` slash commands、hooks（含 write-scope guard）、跨模型驗證 scripts、Task-tool subagent 編排。Claude Science 有自己的 specialist agent 系統與內建引用查核 reviewer；把 Claude Science 上的執行視為「ARS 方法論 + Claude Science 自家機制」，而非 1:1 的 pipeline 移植。
+- 搬過去的 skill 保留原本的指示。它是你當時匯入版本的副本，不連到本 repo，所以不會跟著 ARS 後續發版更新。
+- 它可能處於關閉狀態，請到 Plugins 或 Customize 開啟。
+- 只靠應用程式專屬工具的步驟可能不能執行。
+- Team 與 Enterprise 可能需要管理員允許搬移。管理員封鎖自訂 skill 時，這些 skill 不會搬過去。
+- 搬移可做可不做。要用目前的版本，請改用下方的新裝方式。
+
+**新裝**
+
+在 claude.ai 或 Claude Desktop，請用方法零的[帳號市集](#從-claudeai-或-claude-desktop-安裝帳號市集)。在 Claude Code，請用方法零、方法一或方法二。ARS 沒有測試過它的 skill 或 plugin 能否在 Claude 裡的 Claude Science 對話載入或執行。
+
+**應用程式匯入當時帶了什麼（供參考）**
+
+- 只有方法論層：各 skill 的 `SKILL.md` 與其協定（研究、寫作、審查）。
+- 不含 Claude Code 機制：`/ars-*` slash commands、hooks（含 write-scope guard）、跨模型驗證 scripts、Task-tool subagent 編排。
+- 應用程式用自己的 specialist agent 與內建引用查核 reviewer。在那裡的執行是 ARS 方法論加上應用程式自家機制，不是 1:1 的 pipeline 移植。
