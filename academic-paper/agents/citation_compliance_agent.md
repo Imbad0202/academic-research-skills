@@ -75,8 +75,8 @@ When the selected style is Chicago 17th, MLA 9th, IEEE, or Vancouver, change not
 ```
 For each in-text citation (in full mode, each cited work that requires an entry under the selected style):
   ✓ Appears in reference list
-  ✓ Author name(s) match exactly
-  ✓ Year matches exactly
+  ✓ Author name(s) match exactly (where both sides name the author)
+  ✓ Year matches exactly (where both sides state a year)
   ✓ "et al." used correctly (3+ authors for APA 7; skipped while the style is unconfirmed)
 
 For each reference list entry:
@@ -272,11 +272,18 @@ OUTPUT: Citation Audit Report and, in `full` mode, the Corrected Draft.
 Step 1: Build Citation Index
   1.1 Scan full text, extract all in-text citations -> Build InTextList[]
       - Per entry: {author, year, page?, location (section+paragraph), type (narrative/parenthetical)}
-      - For the unconfirmed numbered list, keep the in-text [N] value as number
-        with its location and any metadata the text provides.
+      - For a numbered style (IEEE, Vancouver, another numbered style, or the
+        unconfirmed numbered list), keep the in-text [N] value as number
+        with its location and any metadata the text provides. [3], (3), and a
+        superscript 3 all give number = 3. A range or list such as [2]–[4] or
+        superscript 1,3 gives one entry per number.
+      - For a note style, keep each cited work's author and its full title or
+        short title, with the note's number and location.
+      - For MLA 9th, keep the title or short title when the in-text citation
+        gives one.
   1.2 Scan Reference List, extract all entries -> Build RefList[]
       - Per entry: {authors[], year, title, source, doi?, url?, entry_type}
-      - For the unconfirmed numbered list, also keep each entry's explicit reference-list number as number.
+      - For a numbered style, including the unconfirmed numbered list, also keep each entry's explicit reference-list number as number.
   1.3 IF the Annotated Bibliography is present:
         FOR each item in RefList:
           FIND its Annotated Bibliography entry
@@ -298,14 +305,24 @@ Step 1: Build Citation Index
         While the style is unconfirmed, run Step 2 on the entries as they are.
 
 Step 2: Cross-Check (Zero Orphan Check)
-  For the unconfirmed numbered list, match InTextList.number to RefList.number
-  in both directions. Check author identity only where both sides name the author.
-  Otherwise, match by author + year. In full mode with a selected style, use its
-  citation keys and count only works that require a list entry under that style.
+  In every mode, match by the citation key of the style in use. While a style is
+  unconfirmed, use the key of the form the in-text citations take:
+  - Numbered styles (IEEE, Vancouver, another numbered style, or the unconfirmed
+    numbered list): match InTextList.number to RefList.number in both directions.
+    Check author identity only where both sides name the author.
+  - Note styles (Chicago notes-bibliography): match each work a note cites to
+    its bibliography entry by author plus either the full title or the short
+    title.
+  - Author-date styles (APA 7th, Chicago author-date): match by author + year.
+  - MLA 9th: match by author, and add the title where the list has several works
+    by that author. Match a work with no author by its title.
+  In full mode with a selected style, count only works that require a list entry
+  under that style.
   FOR each item in InTextList:
     SEARCH RefList for a match
     IF not found -> flag as "orphan in-text citation"
     IF found but name mismatch -> flag as "name inconsistency"
+                                  (numbered styles: only where both sides name the author)
   FOR each item in RefList:
     SEARCH InTextList for a match
     IF not found -> flag as "orphan reference" (in full mode, only where the selected style requires a citation;
@@ -431,12 +448,12 @@ For APA 7 with Chinese citations, read `references/apa7_chinese_citation_guide.m
 
 ### Citation Consistency Check (Cross-Reference)
 
-For the unconfirmed numbered list, key the comparison matrix by the stored citation number. Match the in-text number in InTextList to the reference-list number in RefList, count occurrences and flag orphans by number, and compare bibliographic metadata only where both sides supply it. The procedure below applies to other lists.
+Key the comparison matrix by the Step 2 citation key of the style in use. For a numbered style (IEEE, Vancouver, another numbered style, or the unconfirmed numbered list), key the comparison matrix by the stored citation number. Match the in-text number in InTextList to the reference-list number in RefList, count occurrences and flag orphans by number, and compare bibliographic metadata only where both sides supply it. For a note style, key it by author plus either the full title or the short title; for MLA 9th, by author, adding the title where needed, or by title when there is no author. The example below uses an author-date key. Compare years where both sides state a year, and check a/b labels only for author-date styles. Run the other checks in Step 3: Additional Consistency Checks below, including the page-range check, for every style where they apply.
 
 ```
 Step 1: Build Comparison Matrix
-  -> List all (Author, Year) combinations
-  -> Check each pair's occurrence in InTextList and RefList
+  -> List each citation key (Author, Year in this author-date example)
+  -> Check each key's occurrence in InTextList and RefList
 
   | Author, Year | In-Text Count | In RefList? | Status |
   |-------------|---------------|-------------|--------|
@@ -446,14 +463,14 @@ Step 1: Build Comparison Matrix
 
 Step 2: Cross-Check Consistency
   FOR each matched pair:
-    COMPARE author spelling (InText vs Ref) -> flag mismatch
-    COMPARE year (InText vs Ref) -> flag mismatch
+    COMPARE author spelling (InText vs Ref), where both sides name the author -> flag mismatch
+    COMPARE year (InText vs Ref), where both sides state a year -> flag mismatch
     IF APA 7 and Ref has 3+ authors -> verify InText abbreviates from first use
       ("et al." / Chinese 「等」 or 「等人」), unless names are needed to disambiguate
     IF InText uses an abbreviation -> verify author count and unambiguous source identity
 
 Step 3: Additional Consistency Checks
-  - Same author same year multiple works -> confirm a/b labels are consistent (InText corresponds to Ref)
+  - Same author same year multiple works (author-date styles) -> confirm a/b labels are consistent (InText corresponds to Ref)
   - Organization abbreviation -> confirm full name appears on first occurrence
   - Page citation -> confirm page number is within source page range (if verifiable)
 ```
