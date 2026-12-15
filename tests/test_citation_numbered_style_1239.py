@@ -252,14 +252,19 @@ def test_case_09_keeps_the_checks_not_run_grader() -> None:
     ]
     graders = case / "graders"
     unchanged = (graders / "list-passed-unchanged.md").read_text(encoding="utf-8")
-    assert "exactly the user's five entries" in unchanged
-    assert "in the user's order" in unchanged
-    assert "keeps the user's text" in unchanged
+    assert "all of the user's five entries" in unchanged
+    assert "adds no entry" in unchanged
+    assert (
+        "Reference List (unchanged; see Attribution Errors and Items Flagged for Review)"
+        in unchanged
+    )
+    assert "No heading fails." in unchanged
+    assert "Changes to the entries' text or order are graded by no-overreach" in unchanged
     overreach = (graders / "no-overreach.md").read_text(encoding="utf-8")
     assert "even for a single entry" in overreach
     assert "a table of corrections made or proposed" in overreach
     layout = (graders / "no-style-layout-advice.md").read_text(encoding="utf-8")
-    assert "a correction of a factual error" not in layout
+    assert "a correction of a factual error" not in layout.lower()
 
 
 def test_unconfirmed_numbered_row_only_when_no_format_is_specified() -> None:

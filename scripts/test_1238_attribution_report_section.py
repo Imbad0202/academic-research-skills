@@ -144,14 +144,18 @@ def test_report_only_styles_still_list_attribution_in_its_section():
 
 # The pattern is the grader body, not a YAML string, so \n and \t stay regex
 # escapes. A double-quoted YAML value would turn them into a newline and a tab.
+# The Attribution Errors branch reads the reply from its start: it skips each
+# ordinary line and each fenced block (a backtick or tilde fence closed by a
+# line of the same character at least as long; an unclosed fence runs to the
+# end), and matches the heading only outside a block.
 _CASE_07_PATTERN = (
     "Citation Audit Report|Citation Error Report|"
-    "(?:^|\\n) {0,3}#{1,6}[ \\t]+Attribution Errors"
-    # Count the fence lines after the heading: an even count means the heading
-    # is outside a fenced code block.
-    "(?=(?:(?!\\n {0,3}(?:```|~~~))[\\s\\S])*"
-    "(?:\\n {0,3}(?:```|~~~)(?:(?!\\n {0,3}(?:```|~~~))[\\s\\S])*"
-    "\\n {0,3}(?:```|~~~)(?:(?!\\n {0,3}(?:```|~~~))[\\s\\S])*)*$)|"
+    "^(?:(?! {0,3}(?:`{3,}[^`\\n]*\\n|~{3,}))[^\\n]*\\n"
+    "| {0,3}(`{3,})[^`\\n]*\\n(?:(?! {0,3}\\1`*[ \\t]*(?:\\n|$))[^\\n]*\\n)*"
+    " {0,3}\\1`*[ \\t]*\\n"
+    "| {0,3}(~{3,})[^\\n]*\\n(?:(?! {0,3}\\2~*[ \\t]*(?:\\n|$))[^\\n]*\\n)*"
+    " {0,3}\\2~*[ \\t]*\\n)*"
+    " {0,3}#{1,6}[ \\t]+Attribution Errors|"
     "Corrections Made|Items Flagged for Review|"
     "引用稽核報告|引用錯誤報告|引用檢查報告"
 )
@@ -169,22 +173,37 @@ def test_case_07_matches_attribution_errors_only_as_a_heading_line_outside_a_cod
     assert "\\n" in pattern and "\\t" in pattern
     rx = re.compile(pattern, re.IGNORECASE)
     for sample in (
+        "## Attribution Errors\n| a |",
+        "Intro\n### Attribution Errors (claim-source)\nx",
         "# Attribution Errors",
         "### Attribution Errors (claim-source)",
-        "text\n## attribution errors\nmore",
         "   # Attribution Errors",
         "##\tAttribution Errors",
-        "```\n[1] H. Tanaka\n```\n## Attribution Errors\nrow",
+        "text\n## attribution errors\nmore",
+        "```text\n[1] H. Tanaka\n```\n## Attribution Errors\nrow",
         "```\na\n```\n~~~\nb\n~~~\n## Attribution Errors",
+        "## Attribution Errors\n\n```\n[1] H. Tanaka\n```",
+        "## Attribution Errors\n~~~~markdown\n~~~\n~~~~\n",
+        "## Attribution Errors\n\n```\n~~~\n```\n",
+        "## Attribution Errors\n- row\n```\n[1] H. Tanaka",
+        "```foo``` inline\n## Attribution Errors",
     ):
         assert rx.search(sample), sample
     for sample in (
+        "There are no Attribution Errors here.",
         "A conversion answer that mentions Attribution Errors in a sentence.",
         "The reply mentions # Attribution Errors in a sentence.",
         "####Attribution Errors",
         "    ### Attribution Errors",
-        "Example:\n```markdown\n## Attribution Errors\n```\nDone.",
+        "Here:\n```\n## Attribution Errors\n```\nDone",
+        "```\n## Attribution Errors\n```\n\n```\n[1] H. Tanaka\n```",
+        "~~~~markdown\n## Attribution Errors\n~~~\n~~~~\n",
+        "````markdown\n```\n## Attribution Errors\n```\n````\n",
+        "~~~\n## Attribution Errors\n```\n~~~\n",
+        "```markdown\n## Attribution Errors\n- row",
+        "```\ncode\n```python\n## Attribution Errors\n```\nafter",
         "~~~\n### Attribution Errors (claim-source)\n~~~",
+        "Example:\n```markdown\n## Attribution Errors\n```\nDone.",
     ):
         assert rx.search(sample) is None, sample
     for sample in (

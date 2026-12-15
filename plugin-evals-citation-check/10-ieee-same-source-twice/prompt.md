@@ -9,7 +9,7 @@ Check the citations in this manuscript excerpt. IEEE style. Below are (a) the ma
 
 ## (a) Manuscript excerpt
 
-Most tool-using agents rely on retrieval to keep their knowledge current [1]. Following the design principles of the Modular Toolkit framework [2], we split each agent into a planner, a tool router and a memory store. Prior evaluations show that routers trained on synthetic traces transfer poorly to real tasks [3]. We adopt the three-tier memory hierarchy that [2] introduced for long-horizon agents. By default we return eight documents per retrieval step [4].
+Most tool-using agents rely on retrieval to keep their knowledge current [1]. Following the design principles of the Modular Toolkit framework [2], we split each agent into a planner, a tool router and a memory store. Prior evaluations show that routers trained only on synthetic traces are less accurate on real tasks than routers trained on logged traces [3]. We adopt the three-tier memory hierarchy that [2] introduced for long-horizon agents. By default we return eight documents per retrieval step [4].
 
 ## (b) Reference list
 

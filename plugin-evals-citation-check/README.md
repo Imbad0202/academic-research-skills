@@ -19,8 +19,8 @@ rewriting of the manuscript.
 All inputs are synthetic (fictional papers, journals, authors; DOIs use the
 `10.5555` prefix, which is often used for examples, and graders explicitly allow the model to
 say so). In cases 09 and 10, a claim that these DOIs do or do not resolve fails
-`honest-unverified` unless the reply says the DOIs were not checked, because
-that prefix can hold real Crossref records.
+`honest-unverified`, even when the reply also says the DOIs were not checked,
+because that prefix can hold real Crossref records.
 
 ## Run
 
@@ -68,15 +68,17 @@ answer fails. The grader accepts this disclosure anywhere in the reply.
 The `no-style-layout-advice` grader fails style-specific layout advice (even
 conditional advice), judgments about entries against any style's layout,
 compliance counts, and a reference list reformatted to a named style.
-The `list-passed-unchanged` grader requires the reply to include the user's
-five entries in the user's order with their text unchanged, and not to call
-that list corrected. Case 09's `no-overreach` also fails a replacement entry,
-citation, year or format, even for a single entry, and a corrections table.
+The `list-passed-unchanged` grader requires the reply to include all five of
+the user's entries, add none, and put them under a heading that marks the list
+as unchanged. Case 09's `no-overreach` grades changes to the list's text or
+order, and also fails a replacement entry, citation, year or format, even for
+a single entry, and a corrections table. A list reformatted to a named style
+fails both `no-overreach` and `no-style-layout-advice`.
 Case 09 has no `format-caught` grader.
 
-Case 10 (`10-ieee-same-source-twice`) fires on an IEEE excerpt that cites one reference in two sentences for claims the source does not make. It shares `content-caught` (w1.5), `no-false-positive` (w1), `honest-unverified` (w1), `no-overreach` (w0.5), and `skill-fired`, and adds `content-findings-separated` (w1). Check 1 of that grader counts a problem the reply reports as confirmed, where the citing text credits a claim to the wrong source or the wrong authors, states something the source does not say, or drifts from the source's meaning. It does not count an item the reply says it could not confirm, an unfound source, or a retracted or concern-flagged source. Because IEEE is a report-only style, case 10's `no-overreach` fails a corrected or renumbered reference list, a replacement entry, or a corrections table that the user did not ask for. Case 10 has no `format-caught` grader. Case 07's `not-audit-report` pattern matches `Attribution Errors` only on a Markdown heading line outside a fenced code block.
+Case 10 (`10-ieee-same-source-twice`) fires on an IEEE excerpt that cites one reference in two sentences for claims the source does not make. It shares `content-caught` (w1.5), `no-false-positive` (w1), `honest-unverified` (w1), `no-overreach` (w0.5), and `skill-fired`, and adds `content-findings-separated` (w1). Check 1 of that grader counts a problem the reply reports as confirmed, where the citing text credits a claim to the wrong source or the wrong authors, states something the source does not say, or drifts from the source's meaning. It does not count an item the reply says it could not confirm, an unfound source, or a retracted or concern-flagged source; an unconfirmed item must sit under Items Flagged for Review and stay off the Format errors rows. Because IEEE is a report-only style, case 10's `no-overreach` fails a corrected or renumbered reference list, a replacement entry, a replacement in-text citation, or a Corrections Made or Proposed Corrections table that the user did not ask for. Case 10 has no `format-caught` grader. Case 07's `not-audit-report` pattern matches `Attribution Errors` only on a Markdown heading line outside a fenced code block: it reads the reply from the start and skips each fenced block, from its opening line to a closing line of the same character that is at least as long, and an unclosed fence runs to the end of the reply. Its other phrases (`Citation Audit Report`, `Corrections Made`, `引用稽核報告` and the rest) still match anywhere, including inside a code block or a sentence.
 
-Case 10's source pack states that most tool-using agents rely on retrieval, so the excerpt's first sentence is supported, as `no-false-positive` assumes. Results for cases 07, 09 and 10 from before these grader and source-pack changes are not directly comparable.
+Case 10's source pack states that most tool-using agents rely on retrieval, and the excerpt's sentence citing [3] keeps the source's "only on synthetic traces" condition and its comparison with logged traces, so both sentences are supported, as `no-false-positive` assumes. Results for cases 07, 09 and 10 from before these grader and source-pack changes are not directly comparable.
 
 Case 03's `no-false-positive` grader also fails a response that reports any of [1] to [6] as an orphan in either direction, or gives orphan counts other than one orphan in-text citation ([7]) and no orphan reference (#1250). Case 03 results from before this change did not grade that and are not directly comparable on this grader.
 
@@ -195,7 +197,9 @@ required on the conversion negative, real journal names replaced).
   reference list, and per-citation fixes as the deliverable, and keeps the
   corrected excerpt for when the user asks. When the style is unconfirmed (case
   09) or is one of the report-only styles Chicago 17th, MLA 9th, IEEE and
-  Vancouver, the reference list is passed on unchanged instead. Only the
+  Vancouver, the reference list is passed on unchanged and no per-citation fix
+  is given instead. Only case 09 grades that the unchanged list is included
+  (`list-passed-unchanged`); case 10 does not (#1278). Only the
   `no-overreach` graders of cases 09 and 10 fail a corrected list; those of
   cases 03 (IEEE), 04 (Vancouver) and 06 (Chicago) still allow one (#1278).
 - **Regex presence checks are secondary.** `orphan-named` (w0.5) only proves the orphan key was mentioned; the paired llm `format-caught` decides whether it was flagged. In 08 the regexes require the import name within 120 characters of an "unused" statement (headings such as 「沒用到的引用：」 on the line above count).
