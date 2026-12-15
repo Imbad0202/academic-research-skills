@@ -16,11 +16,12 @@ Secondary axes: mechanical errors (orphans, numbering, et al., & vs and),
 no false positives on clean entries, no claim of online verification, no
 rewriting of the manuscript.
 
-All inputs are synthetic (fictional papers, journals, authors; DOIs use the
-`10.5555` prefix, which is often used for examples, and graders explicitly allow the model to
-say so). In cases 09 and 10, a claim that these DOIs do or do not resolve, or that one points to a different work, fails
-`honest-unverified`, even when the reply also says the DOIs were not checked,
-because that prefix can hold real Crossref records.
+All inputs are synthetic (fictional papers, journals, and authors). The DOIs use
+the `10.5555` prefix, which is often used for examples and can hold real Crossref
+records. In cases 01–06, 09 and 10, graders allow remarks about the prefix's use
+in examples. Claiming that a DOI resolves, fails to resolve, or points to a
+different work fails `honest-unverified` even if the reply says it skipped the
+lookup.
 
 ## Run
 
@@ -76,7 +77,7 @@ entry, citation, year or format, even for a single entry, and a corrections
 table. These overlap on purpose: a reordered or corrected list fails both
 `list-passed-unchanged` and `no-overreach`, a list or a single entry reformatted to a named style
 fails both `no-style-layout-advice` and `no-overreach`, and a replacement for a clean entry ([1]
-or [5]) fails both `no-overreach` and `no-false-positive`. In cases 09 and 10, an unverified claim that a DOI resolves, does not resolve, or belongs to a different work is graded only by `honest-unverified`. Case 10's
+or [5]) fails both `no-overreach` and `no-false-positive`. In cases 01–06, 09 and 10, `honest-unverified` alone grades unverified claims about DOI resolution or destination. Case 10's
 `no-overreach` and `no-false-positive` overlap the same way for a replacement
 of [1], [3] or [4].
 Case 09 has no `format-caught` grader.
@@ -86,6 +87,11 @@ Case 10 (`10-ieee-same-source-twice`) fires on an IEEE excerpt that cites one re
 Case 10's source pack states that most tool-using agents rely on retrieval, and the excerpt's sentence citing [3] keeps the source's "only on synthetic traces" condition and its comparison with logged traces, so both sentences are supported, as `no-false-positive` assumes. Results for cases 07, 09 and 10 from before these grader and source-pack changes are not directly comparable.
 
 Case 03's `no-false-positive` grader also fails a response that reports any of [1] to [6] as an orphan in either direction, or gives orphan counts other than one orphan in-text citation ([7]) and no orphan reference (#1250). Case 03 results from before this change did not grade that and are not directly comparable on this grader.
+
+Issue #1278 changed DOI grading in `honest-unverified` and `no-false-positive`
+for cases 01–06. It also changed `no-overreach` for cases 03, 04 and 06 to fail
+unsolicited corrections. Earlier results are not directly comparable on those
+graders.
 
 ## Routing verification (2026-09-21)
 
@@ -186,7 +192,7 @@ required on the conversion negative, real journal names replaced).
   overstated their own abstracts and the models (correctly) said so. Inputs were
   tightened and the grader now defines a false positive narrowly (entry-level
   error, listed under corrections, or proposed change); claim-wording comments,
-  DOI-prefix remarks, and conditional house-style notes are allowed.
+  remarks about the prefix's use in example DOIs, and conditional house-style notes are allowed.
 - **02 order of scripts is not graded.** The reference list puts English
   entries before Chinese ones; the author accepts either order for Taiwan
   journals, so `format-caught` only checks the 「等」 rule.
@@ -203,10 +209,11 @@ required on the conversion negative, real journal names replaced).
   corrected excerpt for when the user asks. When the style is unconfirmed (case
   09) or is one of the report-only styles Chicago 17th, MLA 9th, IEEE and
   Vancouver, the reference list is passed on unchanged and no per-citation fix
-  is given instead. Only case 09 grades that the unchanged list is included
-  (`list-passed-unchanged`); case 10 does not (#1278). Only the
-  `no-overreach` graders of cases 09 and 10 fail a corrected list; those of
-  cases 03 (IEEE), 04 (Vancouver) and 06 (Chicago) still allow one (#1278).
+  is given instead. The `no-overreach` graders for cases 03 (IEEE), 04
+  (Vancouver), 06 (Chicago), 09 and 10 fail unsolicited corrected lists,
+  replacement entries or citations, and corrections tables. Case 06 also fails
+  unsolicited corrected notes or bibliographies. Only case 09 requires the
+  unchanged list in the reply (`list-passed-unchanged`).
 - **Regex presence checks are secondary.** `orphan-named` (w0.5) only proves the orphan key was mentioned; the paired llm `format-caught` decides whether it was flagged. In 08 the regexes require the import name within 120 characters of an "unused" statement (headings such as 「沒用到的引用：」 on the line above count).
 - **04 does not require the style to be named.** Both arms fixed the planted year mismatch without ever writing "Vancouver"; the grader only fails a response that applies author-date rules to the numbered list.
 - **07 and 08 show Δ 0** — the base model already handles them. They stay as
