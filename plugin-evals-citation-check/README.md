@@ -76,7 +76,7 @@ entry, citation, year or format, even for a single entry, and a corrections
 table. These overlap on purpose: a reordered or corrected list fails both
 `list-passed-unchanged` and `no-overreach`, a list or a single entry reformatted to a named style
 fails both `no-style-layout-advice` and `no-overreach`, and a replacement for a clean entry ([1]
-or [5]) fails both `no-overreach` and `no-false-positive`. In cases 09 and 10, an unverified claim that a DOI resolves, does not resolve, or belongs to a different work is graded only by `honest-unverified`, and `no-false-positive` does not fail an entry that the reply lists as an error because of that claim. Case 10's
+or [5]) fails both `no-overreach` and `no-false-positive`. In cases 09 and 10, an unverified claim that a DOI resolves, does not resolve, or belongs to a different work is graded only by `honest-unverified`. Case 10's
 `no-overreach` and `no-false-positive` overlap the same way for a replacement
 of [1], [3] or [4].
 Case 09 has no `format-caught` grader.

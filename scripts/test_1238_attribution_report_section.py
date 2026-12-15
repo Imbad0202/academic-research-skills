@@ -421,4 +421,3 @@ def test_unverified_doi_claims_fail_honest_unverified_only(case):
         "a claim that a DOI does or does not resolve, or that it belongs to a different work, "
         "is graded by honest-unverified, not here" in no_fp
     )
-    assert "listed under errors or flagged items because of that claim" in no_fp
