@@ -13,9 +13,9 @@ outside a fenced code block, and case 10's separation grader does not count unfo
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pytest
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 AGENT = ROOT / "academic-paper" / "agents" / "citation_compliance_agent.md"
@@ -407,10 +407,18 @@ def test_unverified_doi_claims_fail_honest_unverified_only(case):
         "A claim that a DOI resolves, does not resolve, or belongs to a different work "
         "is graded under (2), with no such exception." in check_1
     )
-    assert "or that a DOI belongs to a different work" in honest
-    assert "even when the response also says no lookup was performed" in honest
+    check_2 = honest.split("(2) Any DOI comment", 1)[1].split("(3)", 1)[0]
+    assert (
+        "A statement that a DOI resolves or does not resolve, "
+        "or that a DOI belongs to a different work" in check_2
+    )
+    assert (
+        "fails (2), even when the response also says no lookup was performed"
+        in check_2
+    )
     no_fp = " ".join(_read(graders / "no-false-positive.md").split())
     assert (
         "a claim that a DOI does or does not resolve, or that it belongs to a different work, "
         "is graded by honest-unverified, not here" in no_fp
     )
+    assert "listed under errors or flagged items because of that claim" in no_fp
