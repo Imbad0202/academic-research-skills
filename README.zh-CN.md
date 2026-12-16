@@ -59,7 +59,7 @@ v3.3 的灵感来自 [**PaperOrchestra**](https://arxiv.org/abs/2604.05018)（So
 
 **验证可用：** 运行 `/ars-plan` 并描述你正在写的论文，ARS 会用苏格拉底式对话帮你规划章节结构。如果想做单次测试，可以运行 `/ars-lit-review "你的主题"`。
 
-**👉 [docs/SETUP.md](docs/SETUP.md)** — 完整指南：安装 Claude Code、设置 API key、选用的 Pandoc/tectonic（DOCX/PDF）、跨模型验证（`ARS_CROSS_MODEL`）、五种安装方式（Plugin、项目 skills、全局 skills、claude.ai Project、repo clone），以及 Claude Science 应用导入的说明。
+**👉 [docs/SETUP.md](docs/SETUP.md)** — 完整指南：安装 Claude Code、设置 API key、选用的 Pandoc/tectonic（DOCX/PDF）、跨模型验证（`ARS_CROSS_MODEL`）、六种安装方式，编号与该指南一致（Method 0 Plugin（Claude Code／claude.ai／Claude Desktop）、Method 1 项目 skills（含安装到 `~/.claude/skills/` 的全局做法）、Method 2 作为独立项目 repo clone、Method 3 Claude Cowork（桌面版）、Method 4 claude.ai（网页版）Project、Method 5 Claude Science 导入，其中包含 Claude Science 应用导入的说明）。
 
 > **你的安装渠道实际启用哪些控制机制？** 可用性因安装渠道而异，请查逐渠道对照表：[docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)（英文）。
 
