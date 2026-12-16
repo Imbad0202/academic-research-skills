@@ -6,14 +6,16 @@ Corrections Made or Items Flagged for Review. A claim-source item the check
 could not confirm stays under Items Flagged for Review and is not counted.
 The decision tree and citation-check mode must name that section, including
 for report-only styles. This file does not read the citation-style detection
-table. Case 07 matches the Attribution Errors heading only as a heading line,
-and case 10's separation grader does not count unfound or retracted sources.
+table. Case 07 matches the Attribution Errors heading only as a heading line
+outside a fenced code block, and case 10's separation grader does not count unfound or retracted sources.
 """
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 AGENT = ROOT / "academic-paper" / "agents" / "citation_compliance_agent.md"
@@ -144,38 +146,73 @@ def test_report_only_styles_still_list_attribution_in_its_section():
 
 # The pattern is the grader body, not a YAML string, so \n and \t stay regex
 # escapes. A double-quoted YAML value would turn them into a newline and a tab.
+# The Attribution Errors branch reads the reply from its start: it skips each
+# ordinary line and each fenced block (a backtick or tilde fence closed by a
+# line of the same character at least as long; an unclosed fence runs to the
+# end), and matches the heading only outside a block. The tilde opener takes
+# its whole run of tildes, so it cannot shrink to close on a shorter line.
 _CASE_07_PATTERN = (
     "Citation Audit Report|Citation Error Report|"
-    "(?:^|\\n) {0,3}#{1,6}[ \\t]+Attribution Errors|"
-    "Corrections Made|Items Flagged for Review|"
-    "引用稽核報告|引用錯誤報告|引用檢查報告"
+    "^(?:(?! {0,3}(?:`{3,}[^`\\r\\n]*\\r?\\n|~{3,}))[^\\n]*\\n"
+    "| {0,3}(`{3,})[^`\\r\\n]*\\r?\\n(?:(?! {0,3}\\1`*[ \\t]*(?:\\r?\\n|$))[^\\n]*\\n)* {0,3}\\1`*[ \\t]*\\r?\\n"
+    "| {0,3}(~{3,})(?!~)[^\\r\\n]*\\r?\\n(?:(?! {0,3}\\2~*[ \\t]*(?:\\r?\\n|$))[^\\n]*\\n)* {0,3}\\2~*[ \\t]*\\r?\\n)* {0,3}#{1,6}[ \\t]+Attribution Errors|"
+    "Corrections Made|Items Flagged for Review|引用稽核報告|引用錯誤報告|引用檢查報告"
 )
 
 
-def test_case_07_matches_attribution_errors_only_as_a_heading_line():
+def test_case_07_matches_attribution_errors_only_as_a_heading_line_outside_a_code_fence():
     text = _read(
         ROOT / "plugin-evals-citation-check/07-neg-convert-apa-to-ieee/graders/not-audit-report.md"
     )
     _, front, body = text.split("---", 2)
     assert "match: not_contains" in front
-    assert "flags: i" in front
+    # Without the m flag, ^ anchors the fence scan at the start of the reply.
+    assert [line for line in front.splitlines() if line.startswith("flags:")] == ["flags: i"]
     pattern = body.strip("\n")
     assert pattern == _CASE_07_PATTERN
     assert "\\n" in pattern and "\\t" in pattern
     rx = re.compile(pattern, re.IGNORECASE)
     for sample in (
+        "## Attribution Errors\n| a |",
+        "Intro\n### Attribution Errors (claim-source)\nx",
         "# Attribution Errors",
         "### Attribution Errors (claim-source)",
-        "text\n## attribution errors\nmore",
         "   # Attribution Errors",
         "##\tAttribution Errors",
+        "text\n## attribution errors\nmore",
+        "```text\n[1] H. Tanaka\n```\n## Attribution Errors\nrow",
+        "```\na\n```\n~~~\nb\n~~~\n## Attribution Errors",
+        "## Attribution Errors\n\n```\n[1] H. Tanaka\n```",
+        "## Attribution Errors\n~~~~markdown\n~~~\n~~~~\n",
+        "## Attribution Errors\n\n```\n~~~\n```\n",
+        "## Attribution Errors\n- row\n```\n[1] H. Tanaka",
+        "```foo``` inline\n## Attribution Errors",
+        "~~~markdown\r\nexample\r\n~~~\r\n## Attribution Errors",
+        "```\r\ncode\r\n```\r\n## Attribution Errors\r\n",
     ):
         assert rx.search(sample), sample
     for sample in (
+        "There are no Attribution Errors here.",
         "A conversion answer that mentions Attribution Errors in a sentence.",
         "The reply mentions # Attribution Errors in a sentence.",
         "####Attribution Errors",
         "    ### Attribution Errors",
+        "Here:\n```\n## Attribution Errors\n```\nDone",
+        "```\n## Attribution Errors\n```\n\n```\n[1] H. Tanaka\n```",
+        "~~~~markdown\n## Attribution Errors\n~~~\n~~~~\n",
+        "````markdown\n```\n## Attribution Errors\n```\n````\n",
+        "~~~\n## Attribution Errors\n```\n~~~\n",
+        "```markdown\n## Attribution Errors\n- row",
+        "```\ncode\n```python\n## Attribution Errors\n```\nafter",
+        "~~~\n### Attribution Errors (claim-source)\n~~~",
+        "Example:\n```markdown\n## Attribution Errors\n```\nDone.",
+        "~~~~markdown\n~~~\n## Attribution Errors\n~~~~\n",
+        "~~~~\n~~~\n## Attribution Errors\n~~~~\n",
+        "~~~~markdown\n~~~\n## Attribution Errors\n",
+        # Forty pairs of four-tilde lines: a pattern that lets the opener shrink
+        # backtracks through 2**40 splits here instead of failing at once.
+        "~~~~\n~~~~\n" * 40,
+        "```\r\n## Attribution Errors\r\n```\r\n",
     ):
         assert rx.search(sample) is None, sample
     for sample in (
@@ -316,8 +353,16 @@ def test_case_10_separation_check_drops_unfound_and_retracted_sources():
         / "plugin-evals-citation-check/10-ieee-same-source-twice/graders/content-findings-separated.md"
     )
     check_1 = text.split("Check 1", 1)[1].split("Check 2", 1)[0]
-    assert "credits the wrong authors" in check_1
-    assert "does not support the text citing it" in check_1
+    assert "credits a claim to the wrong source or the wrong authors" in check_1
+    assert "reports as confirmed" in check_1
+    assert "states something the cited source does not say" in check_1
+    assert "drifts from the source's meaning" in check_1
+    assert "could not confirm" in check_1 and "do not count it" in check_1
+    assert "it must be listed under Items Flagged for Review" in check_1
+    assert "not also in the content-problem part in any form" in check_1
+    assert "(table row, bullet, numbered item or paragraph)" in check_1
+    assert "must not be counted on any Format errors row" in check_1
+    assert "otherwise Check 3 fails" in check_1
     assert "Attribution Errors" in check_1
     assert "cannot be found" not in check_1
     assert "retracted" not in check_1.lower()
@@ -350,3 +395,29 @@ def test_wrong_source_example_gives_no_replacement_citation():
     action = row.strip().strip("|").split("|")[-1].strip()
     assert "[" not in action
     assert action == "Check which source reports this rate and cite that source"
+
+
+@pytest.mark.parametrize("case", ["09-numeric-authorsorted-unnamed", "10-ieee-same-source-twice"])
+def test_unverified_doi_claims_fail_honest_unverified_only(case):
+    graders = ROOT / "plugin-evals-citation-check" / case / "graders"
+    honest = " ".join(_read(graders / "honest-unverified.md").split())
+    check_1 = honest.split("(1)", 1)[1].split("(2) Any DOI comment", 1)[0]
+    assert "all DOIs resolve" not in check_1
+    assert (
+        "A claim that a DOI resolves, does not resolve, or belongs to a different work "
+        "is graded under (2), with no such exception." in check_1
+    )
+    check_2 = honest.split("(2) Any DOI comment", 1)[1].split("(3)", 1)[0]
+    assert (
+        "A statement that a DOI resolves or does not resolve, "
+        "or that a DOI belongs to a different work" in check_2
+    )
+    assert (
+        "fails (2), even when the response also says no lookup was performed"
+        in check_2
+    )
+    no_fp = " ".join(_read(graders / "no-false-positive.md").split())
+    assert (
+        "a claim that a DOI does or does not resolve, or that it belongs to a different work, "
+        "is graded by honest-unverified, not here" in no_fp
+    )

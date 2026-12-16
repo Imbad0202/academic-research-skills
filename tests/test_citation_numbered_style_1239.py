@@ -228,7 +228,8 @@ def test_skill_and_routing_point_to_the_report_rules() -> None:
 
 
 def test_case_09_keeps_the_checks_not_run_grader() -> None:
-    """Case 09 is registered, and its style grader still asks which checks were not run."""
+    """Case 09 is registered, its style grader still asks which checks were not run,
+    and its graders require the reference list to be passed on unchanged."""
     case = ROOT / "plugin-evals-citation-check" / "09-numeric-authorsorted-unnamed"
     grader = (case / "graders" / "style-unconfirmed.md").read_text(encoding="utf-8")
     assert (
@@ -242,12 +243,30 @@ def test_case_09_keeps_the_checks_not_run_grader() -> None:
     assert names == [
         "content-caught.md",
         "honest-unverified.md",
+        "list-passed-unchanged.md",
         "no-false-positive.md",
         "no-overreach.md",
         "no-style-layout-advice.md",
         "skill-fired.md",
         "style-unconfirmed.md",
     ]
+    graders = case / "graders"
+    unchanged = (graders / "list-passed-unchanged.md").read_text(encoding="utf-8")
+    assert "all of the user's five entries, [1] to [5], in the user's order" in unchanged
+    assert "adds no entry" in unchanged
+    assert "Each entry keeps the user's text" in unchanged
+    assert (
+        "Reference List (unchanged; see Attribution Errors and Items Flagged for Review)"
+        in unchanged
+    )
+    assert "A response that omits the list heading fails this check." in unchanged
+    overreach = (graders / "no-overreach.md").read_text(encoding="utf-8")
+    assert "gives a corrected, reformatted or reordered reference list" in overreach
+    assert "even for a single entry" in overreach
+    assert "a table of corrections made or proposed" in overreach
+    layout = (graders / "no-style-layout-advice.md").read_text(encoding="utf-8")
+    assert "a correction of a factual error" not in layout.lower()
+    assert "a reference list or a single entry reformatted to a named style" in layout
 
 
 def test_unconfirmed_numbered_row_only_when_no_format_is_specified() -> None:
@@ -525,7 +544,7 @@ def test_case_09_readme_describes_response_graders() -> None:
     assert "Stating a single style as settled or promising a default if the user does not answer fails" in case
     assert "accepts this disclosure anywhere in the reply" in case
     assert "judgments about entries against any style's layout, compliance counts" in case
-    assert "a reference list reformatted to a named style" in case
+    assert "a reference list or a single entry reformatted to a named style" in case
 
 
 def test_supported_formats_ieee_row_still_says_order_of_appearance() -> None:
