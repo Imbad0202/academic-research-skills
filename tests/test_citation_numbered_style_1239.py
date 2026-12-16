@@ -347,8 +347,9 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
         "Corrections) and replacement citations."
     ) in note
     assert (
-        "While the style is unconfirmed, use the unchanged-list title above instead and "
-        "propose no corrections."
+        "For report-only styles (Chicago 17th, MLA 9th, IEEE, Vancouver), and while "
+        "the style is unconfirmed, use the unchanged-list title above instead, omit "
+        "the corrections table, and propose no corrections."
     ) in _flat(text.split("In `revision` mode nothing above is applied to the draft", 1)[1].split("\n\n", 1)[0])
     assert "`citation-check` mode delivers the Citation Audit Report with the style-neutral findings and that list." in note
     assert (
@@ -371,7 +372,10 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
     revision_branch = protocol.split("**`revision` mode:**", 1)[1].split("**`citation-check` mode:**", 1)[0]
     assert "While the style is unconfirmed, apply nothing and follow the Output Format note." in full_branch
     assert "propose nothing" not in full_branch
-    assert "While the style is unconfirmed, propose nothing and follow the Output Format note." in revision_branch
+    assert (
+        "For report-only styles (Chicago 17th, MLA 9th, IEEE, Vancouver), and while "
+        "the style is unconfirmed, propose nothing and follow the Output Format note."
+    ) in revision_branch
     assert "apply nothing" not in revision_branch
     algorithm_head = _flat(text.split("OUTPUT: Citation Audit Report", 1)[1].split("Step 1: Build Citation Index", 1)[0])
     assert (
@@ -390,18 +394,19 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
     ) in step6
     assert (
         "-> revision mode: no draft edits; each correction stays a proposal in the report "
-        "(no proposals while the style is unconfirmed)"
+        "(no proposals for report-only styles or while the style is unconfirmed)"
     ) in step6
     user_row = next(line for line in text.splitlines() if line.startswith("| User |"))
     assert (
         "`revision` mode: the whole Citation Audit Report, with its corrections and Corrected "
-        "Reference List as proposals, or, while the style is unconfirmed, with the unchanged list "
-        "and no proposals (Output Format note)"
+        "Reference List as proposals, or, for report-only styles and while the style is "
+        "unconfirmed, with the unchanged list and no proposals (Output Format note)"
     ) in user_row
     user_format = user_row.rstrip(" |").rsplit(" | ", 1)[1]
     assert (
-        "`revision` mode: this agent's Output Format, with the revision-mode headings, or, while "
-        "the style is unconfirmed, the unchanged-list heading and no corrections table;"
+        "`revision` mode: this agent's Output Format, with the revision-mode headings, or, "
+        "for report-only styles and while the style is unconfirmed, the unchanged-list "
+        "heading and no corrections table;"
     ) in user_format
     assert "While the style is unconfirmed (either unconfirmed Style row below), deliver" in _flat(
         _citation_check_section()
