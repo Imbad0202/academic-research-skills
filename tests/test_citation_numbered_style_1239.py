@@ -347,7 +347,7 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
         "Corrections) and replacement citations."
     ) in note
     assert (
-        "For report-only styles (Chicago 17th, MLA 9th, IEEE, Vancouver), and while "
+        "For report-only styles (Chicago 17th, MLA 9th, IEEE, Vancouver), or while "
         "the style is unconfirmed, use the unchanged-list title above instead, omit "
         "the corrections table, and propose no corrections."
     ) in _flat(text.split("In `revision` mode nothing above is applied to the draft", 1)[1].split("\n\n", 1)[0])
@@ -373,7 +373,7 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
     assert "While the style is unconfirmed, apply nothing and follow the Output Format note." in full_branch
     assert "propose nothing" not in full_branch
     assert (
-        "For report-only styles (Chicago 17th, MLA 9th, IEEE, Vancouver), and while "
+        "For report-only styles (Chicago 17th, MLA 9th, IEEE, Vancouver), or while "
         "the style is unconfirmed, propose nothing and follow the Output Format note."
     ) in revision_branch
     assert "apply nothing" not in revision_branch
@@ -399,13 +399,13 @@ def test_unconfirmed_numbered_citation_check_delivers_findings_and_unchanged_lis
     user_row = next(line for line in text.splitlines() if line.startswith("| User |"))
     assert (
         "`revision` mode: the whole Citation Audit Report, with its corrections and Corrected "
-        "Reference List as proposals, or, for report-only styles and while the style is "
+        "Reference List as proposals, or, for report-only styles or while the style is "
         "unconfirmed, with the unchanged list and no proposals (Output Format note)"
     ) in user_row
     user_format = user_row.rstrip(" |").rsplit(" | ", 1)[1]
     assert (
         "`revision` mode: this agent's Output Format, with the revision-mode headings, or, "
-        "for report-only styles and while the style is unconfirmed, the unchanged-list "
+        "for report-only styles or while the style is unconfirmed, the unchanged-list "
         "heading and no corrections table;"
     ) in user_format
     assert "While the style is unconfirmed (either unconfirmed Style row below), deliver" in _flat(
@@ -485,7 +485,7 @@ def test_either_unconfirmed_row_skips_style_checks_and_keeps_the_list() -> None:
         line for line in text.splitlines() if line.startswith("| `formatter_agent` |")
     )
     assert (
-        "For report-only styles, and while the style is unconfirmed, keep the unchanged-list heading"
+        "For report-only styles, or while the style is unconfirmed, keep the unchanged-list heading"
         in formatter_row
     )
     handoff = _section(text, "### Handoff Format Requirements")

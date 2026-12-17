@@ -59,7 +59,7 @@ def test_output_format_revision_paragraph_exempts_report_only_styles() -> None:
         )[0]
     )
     assert (
-        "For report-only styles (Chicago 17th, MLA 9th, IEEE, Vancouver), and while "
+        "For report-only styles (Chicago 17th, MLA 9th, IEEE, Vancouver), or while "
         "the style is unconfirmed, use the unchanged-list title above instead, omit "
         "the corrections table, and propose no corrections."
     ) in paragraph
@@ -86,13 +86,13 @@ def test_output_destinations_user_row_exempts_report_only_styles_in_revision_mod
 
     assert (
         "`revision` mode: the whole Citation Audit Report, with its corrections and "
-        "Corrected Reference List as proposals, or, for report-only styles and while "
+        "Corrected Reference List as proposals, or, for report-only styles or while "
         "the style is unconfirmed, with the unchanged list and no proposals "
         "(Output Format note);"
     ) in output_content
     assert (
         "`revision` mode: this agent's Output Format, with the revision-mode headings, "
-        "or, for report-only styles and while the style is unconfirmed, the "
+        "or, for report-only styles or while the style is unconfirmed, the "
         "unchanged-list heading and no corrections table;"
     ) in data_format
     assert "or, while the style is unconfirmed," not in output_content
@@ -104,7 +104,7 @@ def test_auto_correction_protocol_and_step6_exempt_report_only_styles_in_revisio
     protocol = _flat(_between(text, "When errors are found:", "2. **Log**"))
     revision_branch = _between(protocol, "**`revision` mode:**", "**`citation-check` mode:**")
     assert (
-        "For report-only styles (Chicago 17th, MLA 9th, IEEE, Vancouver), and while "
+        "For report-only styles (Chicago 17th, MLA 9th, IEEE, Vancouver), or while "
         "the style is unconfirmed, propose nothing and follow the Output Format note."
     ) in revision_branch
     assert "apply nothing" not in revision_branch
