@@ -1365,3 +1365,9 @@ def test_parse_csv_reads_a_quoted_header_field_with_a_line_break() -> None:
     assert len(records) == 1
     assert records[0]["AB"] == ["Plain abstract"]
     assert records[0]["PY"] == ["2022"]
+
+
+def test_parse_csv_reads_the_covidence_year_column() -> None:
+    """Covidence CSV exports name the year column "Published Year"."""
+    records = LIB.parse_csv('"Title","Abstract","Published Year"\n"Study","Plain abstract","2019"\n')
+    assert records[0]["PY"] == ["2019"]
