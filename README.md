@@ -72,7 +72,7 @@ The architecture doc supersedes the sprawling pipeline description that used to 
 
 **Verify it works:** run `/ars-plan` and describe a paper you're working on — ARS will start a Socratic dialogue to map out chapter structure. For a single-shot test instead, try `/ars-lit-review "your topic"`.
 
-**👉 [docs/SETUP.md](docs/SETUP.md)** — full guide: install Claude Code, set up API keys, optional Pandoc/tectonic for DOCX/PDF, cross-model verification (`ARS_CROSS_MODEL`), five installation methods, numbered as in the guide (Method 0 Plugin for Claude Code / claude.ai / Claude Desktop, 1 project or global skills, 2 standalone repo clone, 3 Claude Cowork, 4 claude.ai Project or skill upload), and a note on Claude Science app imports (Method 5).
+**👉 [docs/SETUP.md](docs/SETUP.md)** — full guide: install Claude Code, set up API keys, optional Pandoc/tectonic for DOCX/PDF, cross-model verification (`ARS_CROSS_MODEL`), five installation methods, numbered as in the guide (Method 0 Plugin for Claude Code / claude.ai / Claude Desktop, 1 project or global skills, 2 standalone repo clone, 3 Claude Cowork, 4 claude.ai Project or skill upload), and a note on existing Claude Science app imports and optional migration (Method 5).
 
 **👉 [docs/DATA_FLOWS.md](docs/DATA_FLOWS.md)** — what leaves your machine (bibliographic resolvers, optional consent-gated cross-model calls, the plugin update check), what is cached locally, for how long, and how to turn each path off.
 
