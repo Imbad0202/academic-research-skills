@@ -60,7 +60,7 @@ v3.3은 [**PaperOrchestra**](https://arxiv.org/abs/2604.05018) (Song, Song, Pfis
 
 **동작 확인:** `/ars-plan`을 실행하고 작업 중인 논문을 설명하세요 — ARS가 소크라테스식 대화를 시작해 논문의 장 구조를 함께 그려 줍니다. 단발성 테스트를 원하면 `/ars-lit-review "your topic"`을 시도하세요.
 
-**👉 [docs/SETUP.md](docs/SETUP.md)** — 전체 가이드: Claude Code 설치, API 키 설정, DOCX/PDF용 선택적 Pandoc/tectonic, 교차 모델 검증(`ARS_CROSS_MODEL`), 다섯 가지 설치 방법(Plugin, project skills, global skills, claude.ai Project, repo-cloned), Claude Science 앱 가져오기에 대한 안내.
+**👉 [docs/SETUP.md](docs/SETUP.md)** — 전체 가이드: Claude Code 설치, API 키 설정, DOCX/PDF용 선택적 Pandoc/tectonic, 교차 모델 검증(`ARS_CROSS_MODEL`), 다섯 가지 설치 방법(가이드와 같은 번호: Method 0 Plugin(Claude Code/claude.ai/Claude Desktop), 1 project skills 또는 global skills, 2 저장소를 클론한 독립 프로젝트, 3 Claude Cowork, 4 claude.ai Project 또는 스킬 업로드), Claude Science 앱 가져오기에 대한 안내(Method 5).
 
 > **사용 중인 설치 채널에서 어떤 제어 메커니즘이 실제로 작동하나요?** 가용성은 설치 채널에 따라 다릅니다. 채널별 대조표를 참조하세요: [docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)(영어).
 

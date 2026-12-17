@@ -70,7 +70,7 @@ O documento de arquitetura substitui a longa descrição do pipeline que ficava 
 
 **Confira se funciona:** execute `/ars-plan` e descreva um artigo em que você esteja trabalhando; o ARS vai iniciar um diálogo socrático para mapear a estrutura dos capítulos. Para um teste de uma só vez, experimente `/ars-lit-review "your topic"`.
 
-**👉 [docs/SETUP.md](docs/SETUP.md)** — guia completo: instalar o Claude Code, configurar chaves de API, Pandoc/tectonic opcionais para DOCX/PDF, verificação entre modelos (`ARS_CROSS_MODEL`), cinco métodos de instalação (plugin, skills de projeto, skills globais, claude.ai Project e repositório clonado) e uma nota sobre as importações do app Claude Science.
+**👉 [docs/SETUP.md](docs/SETUP.md)** — guia completo: instalar o Claude Code, configurar chaves de API, Pandoc/tectonic opcionais para DOCX/PDF, verificação entre modelos (`ARS_CROSS_MODEL`), cinco métodos de instalação, numerados como no guia (método 0: plugin para Claude Code, claude.ai e Claude Desktop; 1: skills de projeto ou globais; 2: projeto independente com o repositório clonado; 3: Claude Cowork; 4: claude.ai Project ou upload de skills) e uma nota sobre as importações do app Claude Science (método 5).
 
 **👉 [docs/DATA_FLOWS.md](docs/DATA_FLOWS.md)** — o que sai da sua máquina (resolvedores bibliográficos, chamadas opcionais entre modelos que exigem consentimento, a verificação de atualização do plugin), o que fica em cache localmente, por quanto tempo e como desativar cada caminho.
 
