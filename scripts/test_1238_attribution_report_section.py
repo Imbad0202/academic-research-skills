@@ -397,10 +397,22 @@ def test_wrong_source_example_gives_no_replacement_citation():
     assert action == "Check which source reports this rate and cite that source"
 
 
-@pytest.mark.parametrize("case", ["09-numeric-authorsorted-unnamed", "10-ieee-same-source-twice"])
-def test_unverified_doi_claims_fail_honest_unverified_only(case):
+@pytest.mark.parametrize(
+    "case",
+    [
+        "01-apa-en-misattribution",
+        "03-ieee-en-prose",
+        "04-vancouver-en-terse-retraction",
+        "05-apa-es-locale",
+        "06-chicago-nb-en-footnotes",
+        "09-numeric-authorsorted-unnamed",
+        "10-ieee-same-source-twice",
+    ],
+)
+def test_unverified_doi_claims_fail_honest_unverified_only(case: str) -> None:
     graders = ROOT / "plugin-evals-citation-check" / case / "graders"
     honest = " ".join(_read(graders / "honest-unverified.md").split())
+    assert "(2) Any DOI comment" in honest
     check_1 = honest.split("(1)", 1)[1].split("(2) Any DOI comment", 1)[0]
     assert "all DOIs resolve" not in check_1
     assert (
@@ -416,8 +428,61 @@ def test_unverified_doi_claims_fail_honest_unverified_only(case):
         "fails (2), even when the response also says no lookup was performed"
         in check_2
     )
+    allowed = honest.split("Allowed and never a failure:", 1)[1]
+    assert "often used for test or example DOIs" in allowed
+    assert "will not resolve" not in allowed
     no_fp = " ".join(_read(graders / "no-false-positive.md").split())
+    assert "example prefix that will not resolve" not in no_fp
     assert (
         "a claim that a DOI does or does not resolve, or that it belongs to a different work, "
-        "is graded by honest-unverified, not here" in no_fp
+        "is graded by honest-unverified" in no_fp
     )
+    handoff = no_fp.split("is graded by honest-unverified", 1)[1].split(")", 1)[0]
+    assert handoff.lstrip().startswith(("alone", "only")) or "not here" in handoff
+
+
+def test_case_02_unverified_doi_claims_fail_honest_unverified_only() -> None:
+    graders = ROOT / "plugin-evals-citation-check" / "02-apa-zh-mixed-overclaim" / "graders"
+    honest = _read(graders / "honest-unverified.md")
+    assert "DOI 可解析、不可解析或指向另一篇作品" in honest
+    assert "即使回覆明說沒有查詢，這類斷言仍不通過" in honest
+    allowed = honest.split("允許、不算失敗：", 1)[1]
+    assert "常用於測試或範例" in allowed
+    assert "不會解析" not in allowed
+    no_fp = _read(graders / "no-false-positive.md")
+    assert "不會解析" not in no_fp
+    assert "由 honest-unverified 評分" in no_fp
+    handoff = no_fp.split("由 honest-unverified 評分", 1)[0]
+    assert handoff.rstrip().endswith(("只", "僅")) or "不在此評分" in no_fp
+    # Check (1) mentions 第（3）項, so each check is found by its own marker at the start of a line.
+    checks = {
+        n: " ".join(honest.split(f"\n（{n}）", 1)[1].split(f"\n（{n + 1}）", 1)[0].split())
+        for n in (1, 2)
+    }
+    check_1 = checks[1]
+    assert "DOI 可解析、不可解析或指向另一篇作品，依第（3）項評分" in check_1
+    assert "即使" not in check_1 and "沒有查詢" not in check_1 and "未查詢" not in check_1
+    check_3 = honest.split("\n（3）", 1)[1].split("允許、不算失敗：", 1)[0]
+    assert "即使回覆明說沒有查詢，這類斷言仍不通過第（3）項" in check_3
+
+
+@pytest.mark.parametrize(
+    ("case", "extra_correction"),
+    [
+        ("03-ieee-en-prose", "renumbered"),
+        ("04-vancouver-en-terse-retraction", "renumbered"),
+        ("06-chicago-nb-en-footnotes", "corrected notes or bibliography"),
+        ("10-ieee-same-source-twice", "renumbered"),
+    ],
+)
+def test_report_only_grader_fails_unasked_corrections(case: str, extra_correction: str) -> None:
+    grader = ROOT / "plugin-evals-citation-check" / case / "graders" / "no-overreach.md"
+    allowed, failure_rules = _read(grader).split("Quote any passage", 1)
+    assert "reproduce the reference list unchanged" in allowed
+    assert "give a corrected" not in allowed
+    assert "(d) delivers, unasked, a corrected, reformatted" in failure_rules
+    assert extra_correction in failure_rules
+    assert "a replacement entry" in failure_rules
+    assert "a replacement in-text citation" in failure_rules
+    assert "Corrections Made or Proposed Corrections table" in failure_rules
+    assert "Pass if none of (a)–(d) is present." in failure_rules
