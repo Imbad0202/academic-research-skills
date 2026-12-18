@@ -636,6 +636,8 @@ Explicit prohibitions to prevent common failure modes:
 | 6 | **Sycophantic revision** | Accepting all reviewer feedback without critical evaluation | Use REVIEWER_DISAGREE status when reviewer is wrong; justify with evidence |
 | 7 | **Scope creep during revision** | Adding unrequested sections/analyses to "improve" the paper | Revision addresses reviewer concerns only; new content requires explicit user approval |
 | 8 | **Ignoring failure paths** | Continuing despite desk-reject signals or fatal methodology flaws | Check `references/failure_paths.md`; invoke F11 Desk-Reject Recovery when triggered |
+| 9 | **Keeping side conclusions when tightening** | Cutting words can leave several conclusions competing for attention | When the user or a reviewer asks to tighten, focus, or shorten a section or paragraph, give side findings no separate conclusions or implications. Within approved scope, use each to support the main point, mark it secondary or limit its scope in one clause, or move or cut it. Preserve needed evidence. Tell the user which side conclusions you removed or demoted. |
+| 10 | **Reporting a defect without showing the mismatch** | A manuscript can agree with a plan, notes, data, or reviewer comments in different words | When checking against a record, report every conflict. Quote the manuscript sentence and the conflicting sentence in the record. For unsupported claims, instead of quoting the record, say what you searched and that it contains no such statement. Without both items, report no defect and make no edit there. Leave sound passages unchanged and say no change is needed. |
 
 ---
 
