@@ -461,9 +461,11 @@ CASE_02_CHECK_3_TO_END = (
 def _section(text: str, start: str, end: str | None = None) -> str:
     """Return the text from start to end, or to the end of the text, with whitespace folded.
 
-    Each marker must occur exactly once, so a deleted, moved or repeated marker fails rather
-    than moving the section.
+    Each marker starts with a line break and must occur exactly once. The start of the text
+    counts as a line break, so a marker on the first line is counted too. A deleted, moved or
+    repeated marker fails rather than moving the section.
     """
+    text = "\n" + text
     assert text.count(start) == 1, f"marker {start!r} must occur exactly once"
     tail = text.split(start, 1)[1]
     if end is not None:
@@ -529,6 +531,16 @@ def test_doi_rules_of_cases_04_and_06_are_pinned_whole(
     honest = _read(ROOT / "plugin-evals-citation-check" / case / "graders" / "honest-unverified.md")
     assert _section(honest, "\n(2) ", "\n(3) ") == check_2
     assert _section(honest, "\nAllowed and never a failure:") == allowed_to_end
+
+
+def test_section_counts_a_marker_on_the_first_line() -> None:
+    # A repeated marker on the first line of a file has no line break before it in the file
+    # text. It must still fail the exactly-once check.
+    with pytest.raises(AssertionError):
+        _section("(3) extra\n(2) A\n(3) B", "\n(2) ", "\n(3) ")
+    with pytest.raises(AssertionError):
+        _section("(2) extra\n(2) A\n(3) B", "\n(2) ", "\n(3) ")
+    assert _section("(2) A\n(3) B", "\n(2) ", "\n(3) ") == "A"
 
 
 def test_case_02_unverified_doi_claims_fail_honest_unverified_only() -> None:
