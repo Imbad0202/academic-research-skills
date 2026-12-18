@@ -88,7 +88,7 @@ For each reference list entry:
 
 **In-text citations**:
 - [ ] One author: (Smith, 2024)
-- [ ] Two authors: (Smith & Jones, 2024) — "&" in parenthetical, "and" in narrative
+- [ ] Two authors: For Latin-script citations, use "&" in parenthetical citations (Smith & Jones, 2024) and "and" in narrative citations. For Chinese-script citations, apply the Chinese Citation Special Checks below.
 - [ ] Three+ authors: (Smith et al., 2024), from the first citation; expand names only as needed to disambiguate same-year works. For Chinese names, apply the Chinese Citation Special Checks below.
 - [ ] Multiple works: (Chen, 2023; Smith, 2024) — alphabetical, semicolon
 - [ ] Same author same year: (Smith, 2024a, 2024b)
@@ -438,7 +438,7 @@ For APA 7 with Chinese citations, read `references/apa7_chinese_citation_guide.m
 | 4 | Translated works | If an edition is supplied, include it in the post-title parentheses, e.g., (Translator, Trans.; 5th ed.). Format: Original Author (Publication Year). *Book title* (Translator, Trans.). Publisher. (Original work published YYYY) |
 | 5 | Reference ordering | Under the Taiwan default, check Chinese surname stroke count within the Chinese entries and alphabetical order within Latin-script entries. Chinese/English group placement is venue-dependent; without a supplied rule, do not mark either group-first arrangement wrong. Do not replace stroke order with pinyin/alphabetical order unless the venue explicitly requires romanization. |
 | 6 | Page number notation | Chinese uses "page" instead of "p.": (Wang Daming, 2024, page 45) |
-| 7 | Multiple author connector | Join the names with the enumeration comma `、` in a two-author Chinese-script parenthetical citation, e.g., （許雅雯、周怡君，2024）. |
+| 7 | Multiple author connector | Join the names with the enumeration comma `、` in a two-author Chinese-script parenthetical citation, e.g., （許雅雯、周怡君，2024）. Use `與` in a two-author Chinese-script narrative citation, e.g., 許雅雯與周怡君（2024）. |
 | 8 | Three or more authors | Count authors in the matched reference: from the first in-text citation use the first Chinese author’s full name plus 「等」 or the venue’s 「等人」 (e.g., 許雅雯等（2024） / （許雅雯等，2024）). Explicitly report a fully listed 3+ author citation as a format error unless expansion is needed for disambiguation. This is an in-text rule, not permission to shorten the reference-list author field. |
 
 **Before reporting Chinese format findings:**

@@ -186,7 +186,7 @@ Ministry of Education (2024). Publication title. https://url
 **In-text citations**:
 - Chinese uses full-width parentheses: (Author, Year)
 - English uses half-width parentheses: (Author, Year)
-- Chinese multiple authors use enumeration comma; English uses &
+- Use the enumeration comma `、` for two-author Chinese-script parenthetical citations and `與` for two-author Chinese-script narrative citations. For two-author Latin-script citations, including romanized names, use `&` in parenthetical citations and `and` in narrative citations.
 
 **Reference list ordering**:
 

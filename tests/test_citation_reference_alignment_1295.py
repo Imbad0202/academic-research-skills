@@ -54,12 +54,29 @@ def test_translated_book_places_year_after_author_and_translator_after_title() -
     assert "(Trans. Translator, Publication Year)" not in rule
 
 
-def test_chinese_script_two_author_parenthetical_citation_uses_enumeration_comma() -> None:
+def test_apa_two_author_connectors_agree_across_citation_checks() -> None:
     section = _section(AGENT, "Chinese Citation Special Checks")
     rule = _row(section, "7")["Rule"]
 
     assert "（許雅雯、周怡君，2024）" in rule
     assert "two-author Chinese-script parenthetical citation" in rule
+    assert "Use `與` in a two-author Chinese-script narrative citation" in rule
+    assert "許雅雯與周怡君（2024）" in rule
+
+    checklist = _section(AGENT, "2. Format Compliance (APA 7th — Default)")
+    assert (
+        '- [ ] Two authors: For Latin-script citations, use "&" in parenthetical '
+        'citations (Smith & Jones, 2024) and "and" in narrative citations. '
+        "For Chinese-script citations, apply the Chinese Citation Special Checks below."
+    ) in checklist.splitlines()
+
+    switcher = _section(SWITCHER, "Mixed Chinese-English Reference Handling")
+    assert (
+        "- Use the enumeration comma `、` for two-author Chinese-script parenthetical "
+        "citations and `與` for two-author Chinese-script narrative citations. "
+        "For two-author Latin-script citations, including romanized names, use `&` in "
+        "parenthetical citations and `and` in narrative citations."
+    ) in switcher.splitlines()
 
 
 def test_chicago_17th_author_date_shortens_four_or_more_authors() -> None:
