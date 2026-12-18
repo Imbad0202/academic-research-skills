@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **An Indonesian README, `README.id-ID.md` (translated by @Student-060195229; PR #1279).** It is translated from the v3.24.6 `README.md` and keeps non-example code blocks, file paths, mode names, and schema and field names in English, while translating the prompts inside the six usage example code blocks (including comments and speaker labels in the first block, and `topik Anda` on line 73) into Indonesian, and keeping the text after the arrows in those blocks in English. The seven other READMEs link to it from their language bars. `check_readme_id_sections()` in `scripts/check_spec_consistency.py` pins its version badge, mode and skill headings, DOCX line, and three-release changelog section, `scripts/check_reviewer_role_label.py` pins its Journal-Fit Reviewer wording, and `tests/test_formatter_1198.py` covers its CJK font install sentence. id-ID was added after the 2026-09-15 README slimming, so it has no frozen `docs/changelog-archive/` copy. No skill, agent, trigger keyword, or locale pack changes.
+
 ### Changed
 
 - **The install-method list in the seven READMEs follows the method numbers in `docs/SETUP.md` (#1285).** The list named Plugin, project skills, global skills, claude.ai Project and repo clone, which did not map to the SETUP methods and left out Claude Cowork. It now names Method 0 to Method 4 by number, Cowork included (PR #1289 by @TanmayShah29). The last item is a note on existing Claude Science app imports and optional migration (Method 5), worded after a suggestion by @pinjun99. The count stays at five, since moving an app import is not a new install.

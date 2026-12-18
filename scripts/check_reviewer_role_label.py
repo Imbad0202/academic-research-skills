@@ -50,6 +50,11 @@ REQUIRED = {
         "full mode (Journal-Fit Reviewer + R1/R2/R3 + Devil's Advocate)",
         "Fronteira entre o painel da primeira rodada e o acionamento da re-revisão regido por contrato",
     ),
+    "README.id-ID.md": (
+        "(Journal-Fit Reviewer + 3 penelaah dinamis + Devil's Advocate)",
+        "full mode (Journal-Fit Reviewer + R1/R2/R3 + Devil's Advocate)",
+        "Batas antara panel tinjauan putaran pertama dan pengiriman re-review yang diatur kontrak",
+    ),
     "MODE_REGISTRY.md": (
         "Journal-Fit Reviewer quick assessment + key issues list",
     ),
