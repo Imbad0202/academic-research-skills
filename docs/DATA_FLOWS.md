@@ -66,6 +66,7 @@ check did not run.
 | `scripts/openalex_client.py` | `api.openalex.org` | `OPENALEX_API_KEY` | Polite-pool email sent if you configure one |
 | `scripts/crossref_client.py` | `api.crossref.org` | none (polite email optional) | Polite-pool email rides the `User-Agent` header |
 | `scripts/arxiv_client.py` | `export.arxiv.org` | none | ToU-aligned ≥3 s pacing |
+| `scripts/doi_authority_client.py` (#1232) | `doi.org` (doiRA), `api.datacite.org`, `api.japanlinkcenter.org` | none | Not an index: the full DOI of each nonmanual entry goes to doiRA; DataCite or JaLC metadata is fetched only for DOIs those agencies register |
 
 ### Everything else
 

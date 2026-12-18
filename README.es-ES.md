@@ -5,7 +5,7 @@
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)](https://creativecommons.org/licenses/by-nc/4.0/)
 [![Sponsor](https://img.shields.io/badge/sponsor-Buy%20Me%20a%20Coffee-orange?logo=buy-me-a-coffee)](https://buymeacoffee.com/crucify020v)
 
-[English](README.md) | [简体中文版](README.zh-CN.md) | [繁體中文版](README.zh-TW.md) | [日本語版](README.ja-JP.md) | [한국어](README.ko-KR.md) | [Português](README.pt-BR.md)
+[English](README.md) | [简体中文版](README.zh-CN.md) | [繁體中文版](README.zh-TW.md) | [日本語版](README.ja-JP.md) | [한국어](README.ko-KR.md) | [Português](README.pt-BR.md) | [Bahasa Indonesia](README.id-ID.md)
 
 Un conjunto completo de skills para Claude Code dedicadas a la investigación académica, que cubre todo el flujo desde la investigación hasta la publicación.
 
@@ -70,13 +70,13 @@ El documento de arquitectura sustituye a la extensa descripción del pipeline qu
 
 **Comprueba que funciona:** ejecuta `/ars-plan` y describe un artículo en el que estés trabajando; ARS iniciará un diálogo socrático para definir la estructura de los capítulos. Como prueba de un solo disparo, prueba `/ars-lit-review "your topic"`.
 
-**👉 [docs/SETUP.md](docs/SETUP.md)** — guía completa: instalar Claude Code, configurar claves de API, Pandoc/tectonic opcionales para DOCX/PDF, verificación entre modelos (`ARS_CROSS_MODEL`) y seis métodos de instalación (plugin, skills de proyecto, skills globales, claude.ai Project, repositorio clonado e importación en Claude Science).
+**👉 [docs/SETUP.md](docs/SETUP.md)** — guía completa: instalar Claude Code, configurar claves de API, Pandoc/tectonic opcionales para DOCX/PDF, verificación entre modelos (`ARS_CROSS_MODEL`), cinco métodos de instalación, numerados como en la guía (método 0: plugin para Claude Code, claude.ai y Claude Desktop; 1: skills de proyecto o globales; 2: proyecto independiente con el repositorio clonado; 3: Claude Cowork; 4: claude.ai Project o subida de skills) y una nota sobre las importaciones existentes de la app Claude Science y su traslado opcional (método 5).
 
 **👉 [docs/DATA_FLOWS.md](docs/DATA_FLOWS.md)** — qué sale de tu máquina (resolutores bibliográficos, llamadas entre modelos opcionales con consentimiento explícito, la comprobación de actualizaciones del plugin), qué se guarda en caché localmente y durante cuánto tiempo, y cómo desactivar cada camino.
 
 **👉 [docs/RISK_REGISTER.md](docs/RISK_REGISTER.md)** — los riesgos permanentes que el conjunto conoce, qué controles existentes abordan cada uno, cuál es el estado de la evidencia detrás de esos controles y qué queda abierto.
 
-**¿Usas Claude Science?** Las cinco skills se importan directamente: **Skills → Import from GitHub**, pega `https://github.com/Imbad0202/academic-research-skills`, **Preview** y después **Import** (requiere la v3.14.0+ de este repositorio: el importador lee las rutas explícitas de skill en el manifiesto del marketplace). Las importaciones son capturas puntuales; vuelve a importar cuando ARS se actualice. Las skills importadas conservan la metodología de ARS (protocolos de investigación / escritura / revisión); la maquinaria específica de Claude Code —comandos de barra, hooks, orquestación de subagentes— no se transfiere. Consulta [docs/SETUP.md](docs/SETUP.md), Método 5, para más detalle.
+**¿Usabas la app independiente de Claude Science?** Anthropic cierra el acceso a esa app el 16 de diciembre de 2026 (el 8 de enero de 2027 para Enterprise). Claude Science continúa dentro de Claude. Si importaste las skills de ARS en la app desde GitHub, puedes trasladarlas, si lo deseas, en [claude.ai/move-claude-science](https://claude.ai/move-claude-science). En Team y Enterprise, puede que un administrador tenga que permitirlo, y puede que aún no esté disponible para tu organización. La [FAQ de migración](https://claude.com/docs/claude-science/migration-faq) de Anthropic incluye las importaciones de GitHub entre las skills personalizadas que se trasladan. Una skill trasladada conserva sus instrucciones y puede llegar desactivada. ARS no ha probado el traslado ni si ARS se carga o se ejecuta en Claude Science dentro de Claude. Para una instalación nueva en claude.ai o Claude Desktop, usa el marketplace de la cuenta del Método 0 en [docs/SETUP.md](docs/SETUP.md). El Método 5 da los detalles.
 
 **¿Usas Pi?** Instala el wrapper comunitario mantenido dentro del árbol con `pi install git:github.com/Imbad0202/academic-research-skills`. Mantiene el contenido original de ARS como autoritativo y documenta la orquestación específica de Pi y las limitaciones de hooks. Consulta [`pi/README.md`](pi/README.md).
 

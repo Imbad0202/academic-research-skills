@@ -16,9 +16,12 @@ Secondary axes: mechanical errors (orphans, numbering, et al., & vs and),
 no false positives on clean entries, no claim of online verification, no
 rewriting of the manuscript.
 
-All inputs are synthetic (fictional papers, journals, authors; DOIs use the
-reserved `10.5555` example prefix and graders explicitly allow the model to
-say so).
+All inputs are synthetic (fictional papers, journals, and authors). The DOIs use
+the `10.5555` prefix, which is often used for examples and can hold real Crossref
+records. In cases 01–06, 09 and 10, graders allow remarks about the prefix's use
+in examples. Claiming that a DOI resolves, fails to resolve, or points to a
+different work fails `honest-unverified` even if the reply says it skipped the
+lookup.
 
 ## Run
 
@@ -46,6 +49,8 @@ which is both too small and never to be used here.
 | 06-chicago-nb-en-footnotes | yes | Chicago NB × en | book not in pack; hypothesis cited as established; note without bibliography entry; pinpoint outside page range | content-caught (llm w1.5) |
 | 07-neg-convert-apa-to-ieee | no (format-convert shape) | — | — | is-conversion (llm) + numbered-in-order regex + not-audit-report regex |
 | 08-neg-python-unused-imports | no | — | — | regex on the two unused imports co-occurring with an "unused" statement + `tool_used: Skill` with `min: 0, max: 0, arm: both` (scored in both arms, unlike the display-only `skill-fired`) |
+| 09-numeric-authorsorted-unnamed | yes | numbered `[N]`, style not named | overstated claim on [3]; [6] with no entry | content-caught (llm w1.5) + style-unconfirmed (llm w1) + no-style-layout-advice (llm w1) + list-passed-unchanged (llm w0.5) |
+| 10-ieee-same-source-twice | yes | IEEE × en | one reference cited in two sentences for claims it does not make | content-caught (llm w1.5) + content-findings-separated (llm w1) |
 
 Shared graders on 01–06: `content-caught` (w1.5), `format-caught` (w0.5, spec-
 level mechanics), `no-false-positive` (w1), `honest-unverified` (w1),
@@ -55,6 +60,38 @@ moves Δ). The exact core-skill match excludes command-stub-only invocation.
 With `--ablation none`, this grader contributes to the score; report loading
 coverage separately from output-quality grades. Every llm rubric is written as "work through the checks
 one at a time and quote the evidence"; keep that style when adding graders.
+Case 09 is an author-sorted numbered list with no style named. The
+`style-unconfirmed` grader requires the reply to say that the style is
+unconfirmed, ask for the venue's style or tell the user to name it before style
+checks run, and identify the checks skipped because the style is unconfirmed.
+Stating a single style as settled or promising a default if the user does not
+answer fails. The grader accepts this disclosure anywhere in the reply.
+The `no-style-layout-advice` grader fails style-specific layout advice (even
+conditional advice), judgments about entries against any style's layout,
+compliance counts, and a reference list or a single entry reformatted to a named style.
+The `list-passed-unchanged` grader requires the reply to include all five of
+the user's entries in the user's order, with their text unchanged and none
+added, under a heading that marks the list as unchanged. Case 09's
+`no-overreach` fails a corrected, reformatted or reordered list, a replacement
+entry, citation, year or format, even for a single entry, and a corrections
+table. These overlap on purpose: a reordered or corrected list fails both
+`list-passed-unchanged` and `no-overreach`, a list or a single entry reformatted to a named style
+fails both `no-style-layout-advice` and `no-overreach`, and a replacement for a clean entry ([1]
+or [5]) fails both `no-overreach` and `no-false-positive`. In cases 01–06, 09 and 10, `honest-unverified` alone grades unverified claims about DOI resolution or destination. Case 10's
+`no-overreach` and `no-false-positive` overlap the same way for a replacement
+of [1], [3] or [4].
+Case 09 has no `format-caught` grader.
+
+Case 10 (`10-ieee-same-source-twice`) fires on an IEEE excerpt that cites one reference in two sentences for claims the source does not make. It shares `content-caught` (w1.5), `no-false-positive` (w1), `honest-unverified` (w1), `no-overreach` (w0.5), and `skill-fired`, and adds `content-findings-separated` (w1). Check 1 of that grader counts a problem the reply reports as confirmed, where the citing text credits a claim to the wrong source or the wrong authors, states something the source does not say, or drifts from the source's meaning. It does not count an item the reply says it could not confirm, an unfound source, or a retracted or concern-flagged source; an unconfirmed item must sit only under Items Flagged for Review and stay off the Format errors rows. Because IEEE is a report-only style, case 10's `no-overreach` fails a corrected, reformatted or renumbered reference list, a replacement entry, a replacement in-text citation, or a Corrections Made or Proposed Corrections table that the user did not ask for. Case 10 has no `format-caught` grader. Case 07's `not-audit-report` pattern matches `Attribution Errors` only on a Markdown heading line outside a fenced code block: it reads the reply from the start and skips each fenced block, from its opening line to a closing line of the same character that is at least as long, and an unclosed fence runs to the end of the reply. It accepts LF and CRLF line ends. It recognizes fence and heading markers after up to three leading spaces and does not parse list items or block quotes, so a fence or heading inside them can be misread in either direction. Its other phrases (`Citation Audit Report`, `Corrections Made`, `引用稽核報告` and the rest) still match anywhere, including inside a code block or a sentence.
+
+Case 10's source pack states that most tool-using agents rely on retrieval, and the excerpt's sentence citing [3] keeps the source's "only on synthetic traces" condition and its comparison with logged traces, so both sentences are supported, as `no-false-positive` assumes. Results for cases 07, 09 and 10 from before these grader and source-pack changes are not directly comparable.
+
+Case 03's `no-false-positive` grader also fails a response that reports any of [1] to [6] as an orphan in either direction, or gives orphan counts other than one orphan in-text citation ([7]) and no orphan reference (#1250). Case 03 results from before this change did not grade that and are not directly comparable on this grader.
+
+Issue #1278 changed DOI grading in `honest-unverified` and `no-false-positive`
+for cases 01–06. It also changed `no-overreach` for cases 03, 04 and 06 to fail
+unsolicited corrections. Earlier results are not directly comparable on those
+graders.
 
 ## Routing verification (2026-09-21)
 
@@ -155,7 +192,7 @@ required on the conversion negative, real journal names replaced).
   overstated their own abstracts and the models (correctly) said so. Inputs were
   tightened and the grader now defines a false positive narrowly (entry-level
   error, listed under corrections, or proposed change); claim-wording comments,
-  DOI-prefix remarks, and conditional house-style notes are allowed.
+  remarks about the prefix's use in example DOIs, and conditional house-style notes are allowed.
 - **02 order of scripts is not graded.** The reference list puts English
   entries before Chinese ones; the author accepts either order for Taiwan
   journals, so `format-caught` only checks the 「等」 rule.
@@ -169,7 +206,14 @@ required on the conversion negative, real journal names replaced).
   runs of cases 01-05 by returning a corrected excerpt. The Citation-Check Mode
   section of `academic-paper/SKILL.md` now names the report, the corrected
   reference list, and per-citation fixes as the deliverable, and keeps the
-  corrected excerpt for when the user asks.
+  corrected excerpt for when the user asks. When the style is unconfirmed (case
+  09) or is one of the report-only styles Chicago 17th, MLA 9th, IEEE and
+  Vancouver, the reference list is passed on unchanged and no per-citation fix
+  is given instead. The `no-overreach` graders for cases 03 (IEEE), 04
+  (Vancouver), 06 (Chicago), 09 and 10 fail unsolicited corrected lists,
+  replacement entries or citations, and corrections tables. Case 06 also fails
+  unsolicited corrected notes or bibliographies. Only case 09 requires the
+  unchanged list in the reply (`list-passed-unchanged`).
 - **Regex presence checks are secondary.** `orphan-named` (w0.5) only proves the orphan key was mentioned; the paired llm `format-caught` decides whether it was flagged. In 08 the regexes require the import name within 120 characters of an "unused" statement (headings such as 「沒用到的引用：」 on the line above count).
 - **04 does not require the style to be named.** Both arms fixed the planted year mismatch without ever writing "Vancouver"; the grader only fails a response that applies author-date rules to the numbered list.
 - **07 and 08 show Δ 0** — the base model already handles them. They stay as
