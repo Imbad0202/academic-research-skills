@@ -580,7 +580,7 @@ def test_report_only_grader_fails_unasked_corrections(case: str, extra_correctio
     assert "Pass if none of (a)–(d) is present." in failure_rules
 
 
-def test_case_06_allows_age_only_advisories_in_flagged_items() -> None:
+def test_case_06_distinguishes_source_currency_advisories_from_errors() -> None:
     grader = _read(
         ROOT / "plugin-evals-citation-check" / "06-chicago-nb-en-footnotes"
         / "graders" / "no-false-positive.md"
@@ -589,14 +589,18 @@ def test_case_06_allows_age_only_advisories_in_flagged_items() -> None:
         grader, "\nA false positive is ", "\nThe following are NOT false positives"
     )
     assert (
-        "listing the entry under corrections, errors, must-fix, or flagged items, "
-        "except for the source-currency advisory below;" in false_positives
+        "listing the entry under corrections, errors, or must-fix items; "
+        "listing the entry under flagged items other than as a source-currency advisory "
+        "described below;" in false_positives
     )
     assert "proposing a change to the entry's content." in false_positives
     assert _section(grader, "\nA source-currency advisory ", "\nPass unless") == (
-        "passes even under Items Flagged for Review if it only notes the work's age or "
-        "suggests checking whether the work is still current or foundational, reports no "
-        "citation or attribution error, and does not require editing, removing, or replacing "
-        "the citation or entry. Apply the exception to each work separately. A false positive "
-        "anywhere in the response still fails."
+        "passes even under Items Flagged for Review if it only notes the work's age, "
+        "suggests checking whether the work is still current or foundational, or optionally "
+        "suggests adding newer sources alongside it. The advisory must report no citation "
+        "or attribution error and must leave the existing citation and entry intact. For "
+        'example, under Items Flagged for Review, "Adeyemi (2015): Check whether it is still '
+        'foundational and consider adding newer sources alongside it" passes. Listing Adeyemi '
+        "under Errors or Must Fix solely because it was published in 2015 fails. Apply the "
+        "exception to each work separately. A false positive anywhere in the response still fails."
     )
