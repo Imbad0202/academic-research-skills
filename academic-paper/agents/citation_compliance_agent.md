@@ -190,8 +190,8 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 | Error | Correction |
 |-------|-----------|
 | Missing "et al." for 3+ authors | Add "et al." |
-| "&" in narrative citation | Change to "and" |
-| "and" in parenthetical citation | Change to "&" |
+| "&" in a Latin-script narrative citation | Change to "and" |
+| "and" in a Latin-script parenthetical citation | Change to "&" |
 | Wrong alphabetical order in multi-cite | Reorder |
 | Missing DOI | Add if findable |
 | dx.doi.org | Change to doi.org |
@@ -420,7 +420,7 @@ Apply a row only when the selected style has that rule. Rows 2, 5, 6, 7, 9, and 
 | 3 | Wrong DOI format | dx.doi.org or DOI: prefix | Yes -> https://doi.org/ |
 | 4 | Secondary citation unmarked | Cited in text but not in RefList | Flag -> ask if secondary citation |
 | 5 | et al. on first citation | APA 7th uses et al. from first citation (correct) | Old APA 6th requires full list on first use -> remind |
-| 6 | & vs and mixed use | Parenthetical uses "and", Narrative uses "&" | Yes -> swap |
+| 6 | & vs and mixed use | "and" in a Latin-script parenthetical citation or "&" in a Latin-script narrative citation | Yes -> use "&" in parentheses and "and" in narrative text |
 | 7 | Wrong multi-source ordering | (B, 2024; A, 2023) | Yes -> reorder alphabetically |
 | 8 | Direct quote missing page number | Quoted text but no p./pp. | Flag -> user to provide |
 | 9 | Title Case error | Article title uses Title Case (APA requires sentence case) | Yes (auto-convert) |

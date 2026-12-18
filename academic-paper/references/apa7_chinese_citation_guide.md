@@ -294,8 +294,9 @@ Some Taiwan Social Sciences Citation Index (TSSCI) journals have their own citat
 | Error | Correct | Explanation |
 |------|------|------|
 | Da-Ming Wang (2024) | Wang, Da-Ming (2024) | Chinese names should follow the citation format conventions |
-| Wang, Da-Ming (2024) in English format | Use Chinese name in Chinese references | Use Chinese names for Chinese references |
 | Wang, Li (2024) without separator | Wang & Li (2024) | Use appropriate connector between authors |
+
+If only a romanized name is available, retain the supplied romanization (e.g., `Wang, Da-Ming (2024)` in a Chinese reference). If the venue requires Chinese characters, flag the name for verification.
 
 ### 2. Year Format
 

@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "academic-paper"
 AGENT = ROOT / "agents" / "citation_compliance_agent.md"
+CHINESE_GUIDE = ROOT / "references" / "apa7_chinese_citation_guide.md"
 SWITCHER = ROOT / "references" / "citation_format_switcher.md"
 
 
@@ -41,6 +42,14 @@ def test_apa_author_errors_distinguish_romanized_and_chinese_script_references()
     assert "Apply any supplied venue override first" in correction
     assert "Rows 2, 5, 6, 7, 9, and 10 are APA 7th rules." in section
 
+    guide = _section(CHINESE_GUIDE, "1. Author Name Format")
+    assert (
+        "If only a romanized name is available, retain the supplied romanization "
+        "(e.g., `Wang, Da-Ming (2024)` in a Chinese reference)."
+    ) in guide
+    assert "If the venue requires Chinese characters, flag the name for verification." in guide
+    assert "\n| Wang, Da-Ming (2024)" not in guide
+
 
 def test_translated_book_places_year_after_author_and_translator_after_title() -> None:
     section = _section(AGENT, "Chinese Citation Special Checks")
@@ -62,6 +71,24 @@ def test_apa_two_author_connectors_agree_across_citation_checks() -> None:
     assert "two-author Chinese-script parenthetical citation" in rule
     assert "Use `與` in a two-author Chinese-script narrative citation" in rule
     assert "許雅雯與周怡君（2024）" in rule
+
+    auto_corrections = _section(AGENT, "Common Auto-Corrections")
+    assert _row(auto_corrections, '"&" in a Latin-script narrative citation')[
+        "Correction"
+    ] == 'Change to "and"'
+    assert _row(auto_corrections, '"and" in a Latin-script parenthetical citation')[
+        "Correction"
+    ] == 'Change to "&"'
+
+    patterns = _section(AGENT, "Common Citation Error Patterns")
+    connector_row = _row(patterns, "6")
+    assert connector_row["Detection Rule"] == (
+        '"and" in a Latin-script parenthetical citation or '
+        '"&" in a Latin-script narrative citation'
+    )
+    assert connector_row["Auto-correctable?"] == (
+        'Yes -> use "&" in parentheses and "and" in narrative text'
+    )
 
     checklist = _section(AGENT, "2. Format Compliance (APA 7th — Default)")
     assert (
