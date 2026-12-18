@@ -411,12 +411,12 @@ If the format cannot otherwise be determined, ask the user which style to check 
 
 ### Common Citation Error Patterns
 
-Apply a row only when the selected style has that rule. Rows 5, 6, 7, 9, and 10 are APA 7th rules. Row 1 applies only to author-date styles (APA, Chicago author-date); MLA, IEEE, and Vancouver in-text citations carry no year. For another style, follow the guard under Common Auto-Corrections above.
+Apply a row only when the selected style has that rule. Rows 2, 5, 6, 7, 9, and 10 are APA 7th rules. Row 1 applies only to author-date styles (APA, Chicago author-date); MLA, IEEE, and Vancouver in-text citations carry no year. For another style, follow the guard under Common Auto-Corrections above.
 
 | # | Error Pattern | Detection Rule | Auto-correctable? |
 |---|---------|---------|----------|
 | 1 | Missing year | In-text has author but no year | Look up from RefList -> Yes |
-| 2 | Wrong author format | Chinese author uses Last, First format | Yes (Chinese authors use full name) |
+| 2 | Wrong author format | A Chinese author's name is given-name-first `Da-Ming Wang` in a romanized reference or split by a comma as in `許，雅雯` in a Chinese-script reference. | Apply any supplied venue override first. When the surname is known, correct `Da-Ming Wang` to `Wang, Da-Ming` or `許，雅雯` to `許雅雯`. Always preserve the supplied script and flag uncertain surnames for review. |
 | 3 | Wrong DOI format | dx.doi.org or DOI: prefix | Yes -> https://doi.org/ |
 | 4 | Secondary citation unmarked | Cited in text but not in RefList | Flag -> ask if secondary citation |
 | 5 | et al. on first citation | APA 7th uses et al. from first citation (correct) | Old APA 6th requires full list on first use -> remind |
@@ -435,10 +435,10 @@ For APA 7 with Chinese citations, read `references/apa7_chinese_citation_guide.m
 | 1 | Author name | Preserve Chinese full names and script; do not split or romanize them to apply an English-name rule. |
 | 2 | Book title format | Chinese book titles use angle brackets or italics (per journal requirements) |
 | 3 | Journal name format | Chinese journal names use full names (no abbreviations) |
-| 4 | Translated works | Format: Original Author (Trans. Translator, Publication Year). *Book Title*. Publisher. (Original work published YYYY) |
+| 4 | Translated works | If an edition is supplied, include it in the post-title parentheses, e.g., (Translator, Trans.; 5th ed.). Format: Original Author (Publication Year). *Book title* (Translator, Trans.). Publisher. (Original work published YYYY) |
 | 5 | Reference ordering | Under the Taiwan default, check Chinese surname stroke count within the Chinese entries and alphabetical order within Latin-script entries. Chinese/English group placement is venue-dependent; without a supplied rule, do not mark either group-first arrangement wrong. Do not replace stroke order with pinyin/alphabetical order unless the venue explicitly requires romanization. |
 | 6 | Page number notation | Chinese uses "page" instead of "p.": (Wang Daming, 2024, page 45) |
-| 7 | Multiple author connector | Chinese uses enumeration comma instead of regular comma: (Wang Daming, Li Xiaohua, 2024) |
+| 7 | Multiple author connector | Join the names with the enumeration comma `、` in a two-author Chinese-script parenthetical citation, e.g., （許雅雯、周怡君，2024）. |
 | 8 | Three or more authors | Count authors in the matched reference: from the first in-text citation use the first Chinese author’s full name plus 「等」 or the venue’s 「等人」 (e.g., 許雅雯等（2024） / （許雅雯等，2024）). Explicitly report a fully listed 3+ author citation as a format error unless expansion is needed for disambiguation. This is an in-text rule, not permission to shorten the reference-list author field. |
 
 **Before reporting Chinese format findings:**

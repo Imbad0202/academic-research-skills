@@ -1,0 +1,72 @@
+"""#1295: Citation checks agree with the APA guide and Chicago 17th."""
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1] / "academic-paper"
+AGENT = ROOT / "agents" / "citation_compliance_agent.md"
+SWITCHER = ROOT / "references" / "citation_format_switcher.md"
+
+
+def _section(path: Path, heading: str) -> str:
+    _, marker, body = path.read_text(encoding="utf-8").partition(f"\n### {heading}\n")
+    assert marker, f"Missing heading: {heading}"
+    return re.split(r"\n#{1,6} ", body, maxsplit=1)[0]
+
+
+def _row(section: str, label: str) -> dict[str, str]:
+    rows = [
+        [cell.strip() for cell in line.strip()[1:-1].split("|")]
+        for line in section.splitlines()
+        if line.strip().startswith("|") and line.strip().endswith("|")
+    ]
+    assert rows, "Missing table"
+    matches = [cells for cells in rows[2:] if cells[0] == label]
+    assert len(matches) == 1, f"Expected one row for {label}"
+    return dict(zip(rows[0], matches[0], strict=True))
+
+
+def test_apa_author_errors_distinguish_romanized_and_chinese_script_references() -> None:
+    section = _section(AGENT, "Common Citation Error Patterns")
+    row = _row(section, "2")
+    detection = row["Detection Rule"]
+    correction = row["Auto-correctable?"]
+
+    assert "given-name-first `Da-Ming Wang` in a romanized reference" in detection
+    assert "`許，雅雯` in a Chinese-script reference" in detection
+    assert "`Da-Ming Wang` to `Wang, Da-Ming`" in correction
+    assert "`許，雅雯` to `許雅雯`" in correction
+    assert "flag uncertain surnames" in correction
+    assert "preserve the supplied script" in correction
+    assert "Apply any supplied venue override first" in correction
+    assert "Rows 2, 5, 6, 7, 9, and 10 are APA 7th rules." in section
+
+
+def test_translated_book_places_year_after_author_and_translator_after_title() -> None:
+    section = _section(AGENT, "Chinese Citation Special Checks")
+    rule = _row(section, "4")["Rule"]
+
+    assert (
+        "Original Author (Publication Year). *Book title* (Translator, Trans.). "
+        "Publisher. (Original work published YYYY)"
+    ) in rule
+    assert "(Translator, Trans.; 5th ed.)" in rule
+    assert "(Trans. Translator, Publication Year)" not in rule
+
+
+def test_chinese_script_two_author_parenthetical_citation_uses_enumeration_comma() -> None:
+    section = _section(AGENT, "Chinese Citation Special Checks")
+    rule = _row(section, "7")["Rule"]
+
+    assert "（許雅雯、周怡君，2024）" in rule
+    assert "two-author Chinese-script parenthetical citation" in rule
+
+
+def test_chicago_17th_author_date_shortens_four_or_more_authors() -> None:
+    patterns = _section(SWITCHER, "In-Text Citation Patterns")
+    example = _row(patterns, "3+ authors")["Chicago (Author-Date)"]
+    rules = _section(AGENT, "Core Verification Rules by Format")
+    threshold = _row(rules, "Multiple author threshold")["Chicago 17th"]
+
+    assert example == "3 authors: (Smith, Jones, and Lee 2024); 4+: (Smith et al. 2024)"
+    assert threshold == "4+ -> et al."

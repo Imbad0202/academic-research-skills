@@ -10,7 +10,7 @@ Quick-reference for switching between 5 citation formats. Used by `citation_comp
 |----------|---------|-----------------|----------------------|---------|------|-----------|
 | Single author | (Smith, 2024) | ¹ (footnote) | (Smith 2024) | (Smith 45) | [1] | ¹ (superscript) |
 | Two authors | (Smith & Jones, 2024) | ¹ | (Smith and Jones 2024) | (Smith and Jones 45) | [1] | ¹ |
-| 3+ authors | (Smith et al., 2024) | ¹ | (Smith et al. 2024) | (Smith et al. 45) | [1] | ¹ |
+| 3+ authors | (Smith et al., 2024) | ¹ | 3 authors: (Smith, Jones, and Lee 2024); 4+: (Smith et al. 2024) | (Smith et al. 45) | [1] | ¹ |
 | Direct quote | (Smith, 2024, p. 45) | ¹ | (Smith 2024, 45) | (Smith 45) | [1, p. 45] | ¹⁽ᵖ⁴⁵⁾ |
 | Multiple works | (Chen, 2023; Smith, 2024) | ¹ ² | (Chen 2023; Smith 2024) | (Chen 12; Smith 45) | [1], [2] | ¹˒² |
 | Order | Alphabetical | Order of appearance | Alphabetical | Alphabetical | Order of appearance | Order of appearance |

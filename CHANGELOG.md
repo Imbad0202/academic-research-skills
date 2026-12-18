@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Citation checks agree with the Chinese APA 7 guide and Chicago 17th (#1295, contributed by @pinjun99).** Corrected author-name formatting, translated-book references, and the two-author Chinese-script parenthetical connector. The Chicago author-date example now lists all three surnames for a three-author work and uses `et al.` from four authors.
 - **`sr-screener` reads the year from a Covidence CSV export.** Covidence names that column `Published Year`, which `srlib.parse_csv` didn't map, so every record from the export had no year: batch headers showed `n/a` for it, and none of the records could go into the literature corpus that `build_outputs.py` writes. Code and test change.
 - **The citation gate distinguishes DOI registration from index coverage (#1232).** The gate sends every nonmanual full DOI to doi.org (doiRA) and sends DataCite- or JaLC-registered DOIs to the corresponding agency's metadata API. Explicit non-registration now yields `lookup_verified: "false"` even if an index matches. A registered non-Crossref DOI yields `"true"` when agency metadata exactly matches a non-empty normalized title and matches the first author's family name, or when an independent index matches by DOI. Other non-Crossref registrations yield `"unresolvable"` for human verification, including inconclusive titles. Crossref registrations and registration outages use the existing index rules. Offline regression tests cover these cases with mocked responses.
 
