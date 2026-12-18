@@ -17,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ["deep-research", "academic-paper", "academic-paper-reviewer", "academic-pipeline"]
+LIMIT = 24000  # bytes of a skill body that Antigravity loads
 MARKER = ".ars-antigravity-wrapper"  # proves a directory is ours before we replace it
 
 LOADER = """
@@ -59,11 +60,17 @@ def build(dest):
         "version": version,
         "homepage": "https://github.com/Imbad0202/academic-research-skills",
     }
+    for name, text in out.items():  # the limit this wrapper exists to avoid; checked before writing anything
+        size = len(text.encode("utf-8"))
+        if size >= LIMIT:
+            raise SystemExit(f"error: generated skill {name} is {size} bytes; Antigravity loads only the first {LIMIT}")
+    git = subprocess.run(["git", "-C", root, "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
+    commit = git.stdout.strip() if git.returncode == 0 else "unknown"
     dest.mkdir(parents=True)
-    (dest / MARKER).write_text(root + "\n", encoding="utf-8")
+    # line 1 is the checkout path; the rest lets a user see when the install is older than the checkout
+    (dest / MARKER).write_text(f"{root}\nars_version: {version}\nars_commit: {commit}\n", encoding="utf-8")
     (dest / "plugin.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     for name, text in out.items():
-        assert len(text.encode("utf-8")) < 24000, name  # the limit this wrapper exists to avoid
         skill = dest / "skills" / name
         skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text(text, encoding="utf-8")
@@ -78,7 +85,8 @@ def main():
     if dest.exists():
         shutil.rmtree(dest)
     count = build(dest)
-    print(f"Installed {count} skills to {dest}\nARS files are read from {ROOT}\n"
+    stamp = (dest / MARKER).read_text(encoding="utf-8").splitlines()[1:]
+    print(f"Installed {count} skills to {dest}\nARS files are read from {ROOT} ({', '.join(stamp)})\n"
           "Start a new agy session and check /skills.")
     py = shutil.which("python3")
     if not py or subprocess.run([py, "-c", "import yaml"], capture_output=True).returncode != 0:

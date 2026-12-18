@@ -45,7 +45,7 @@ This writes `~/.gemini/config/plugins/academic-research-skills/` with 20 skills:
 
 The installer refuses to replace a directory it did not create. If you previously ran `agy plugin install` or `agy plugin import` for ARS, remove that copy first with `agy plugin uninstall academic-research-skills`.
 
-Run the installer again after `git pull` (skill descriptions and commands may have changed) or after moving the checkout. Uninstall with `agy plugin uninstall academic-research-skills`.
+Run the installer again after `git pull` (skill descriptions and commands may have changed) or after moving the checkout. The installer records the ARS version and commit it was generated from in `~/.gemini/config/plugins/academic-research-skills/.ars-antigravity-wrapper`; if that commit differs from `git rev-parse --short HEAD` in the checkout, the install is stale. Uninstall with `agy plugin uninstall academic-research-skills`.
 
 ## Use
 

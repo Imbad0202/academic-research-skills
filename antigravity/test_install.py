@@ -21,6 +21,10 @@ class InstallTest(unittest.TestCase):
             commands = sorted(p.stem for p in (ROOT / "commands").glob("ars-*.md"))
             self.assertEqual(skills, sorted(install.SKILLS + commands))
             self.assertEqual(count, len(skills))
+            stamp = (dest / install.MARKER).read_text(encoding="utf-8").splitlines()
+            self.assertEqual(stamp[0], ROOT.as_posix())
+            self.assertRegex(stamp[1], r"^ars_version: \d+\.\d+\.\d+$")
+            self.assertRegex(stamp[2], r"^ars_commit: \S+$")
             for name in skills:
                 text = (dest / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
                 self.assertLess(len(text.encode("utf-8")), 24000, name)
@@ -34,6 +38,17 @@ class InstallTest(unittest.TestCase):
                 loader = (dest / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
                 self.assertTrue(loader.startswith(front), name)
                 self.assertIn(f"{ROOT.as_posix()}/{name}/SKILL.md", loader)
+
+    def test_oversized_skill_is_an_error_not_an_assert(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "plugin"
+            limit, install.LIMIT = install.LIMIT, 10
+            try:
+                with self.assertRaises(SystemExit):
+                    install.build(dest)
+            finally:
+                install.LIMIT = limit
+            self.assertFalse(dest.exists())  # nothing written
 
     def test_refuses_foreign_directory_and_replaces_own(self):
         with tempfile.TemporaryDirectory() as home:
