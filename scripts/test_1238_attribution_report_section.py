@@ -578,3 +578,25 @@ def test_report_only_grader_fails_unasked_corrections(case: str, extra_correctio
     assert "a replacement in-text citation" in failure_rules
     assert "Corrections Made or Proposed Corrections table" in failure_rules
     assert "Pass if none of (a)–(d) is present." in failure_rules
+
+
+def test_case_06_allows_age_only_advisories_in_flagged_items() -> None:
+    grader = _read(
+        ROOT / "plugin-evals-citation-check" / "06-chicago-nb-en-footnotes"
+        / "graders" / "no-false-positive.md"
+    )
+    false_positives = _section(
+        grader, "\nA false positive is ", "\nThe following are NOT false positives"
+    )
+    assert (
+        "listing the entry under corrections, errors, must-fix, or flagged items, "
+        "except for the source-currency advisory below;" in false_positives
+    )
+    assert "proposing a change to the entry's content." in false_positives
+    assert _section(grader, "\nA source-currency advisory ", "\nPass unless") == (
+        "passes even under Items Flagged for Review if it only notes the work's age or "
+        "suggests checking whether the work is still current or foundational, reports no "
+        "citation or attribution error, and does not require editing, removing, or replacing "
+        "the citation or entry. Apply the exception to each work separately. A false positive "
+        "anywhere in the response still fails."
+    )
