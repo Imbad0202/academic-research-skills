@@ -22,7 +22,7 @@ anchors to ISO/IEC 42001) — not an ISO-mandated artifact.
 | **Repo clone** — Claude Code run inside a clone of this repository | [SETUP Method 2](SETUP.md#method-2-as-a-standalone-project) | Nothing wired by the plugin manifest runs (note 3). |
 | **Cowork** — skills uploaded to Claude Cowork (desktop) | [SETUP Method 3](SETUP.md#method-3-claude-cowork-desktop) | Each skill is uploaded on its own; the upload registers none of ARS's agents, commands or hooks, and `deep-research` is uploaded as `ars-deep-research` (note 12). Two checks saw a built-in sub-agent dispatched; whether the coordinated pipeline and its staged checkpoints run as designed has not been tested. |
 | **claude.ai Project** — repo attached to a claude.ai Project as retrievable knowledge | [SETUP Method 4](SETUP.md#method-4-use-with-claudeai-web) | Read-only knowledge: Claude can read and cite the skill bodies, but nothing executes — no activation, routing, hooks, scripts, or orchestration. (The Method 4a upload path is documented but not recommended; see SETUP § Method 4a.) Anthropic lists "Add from GitHub" as not yet supported in the merged chat and Cowork experience. |
-| **Claude Science** — skills imported via "Import from GitHub" | [SETUP Method 5](SETUP.md#method-5-claude-science-import-v3140) | Methodology layer only; Claude Code-specific machinery does not transfer, and Claude Science substitutes its own agent system (details: SETUP Method 5). Imports are point-in-time snapshots. |
+| **Claude Science app** — skills imported via "Import from GitHub" into the standalone app, which Anthropic closes on December 16, 2026 (January 8, 2027 for Enterprise) | [SETUP Method 5](SETUP.md#method-5-claude-science-import-v3140) | Methodology layer only; Claude Code-specific machinery does not transfer, and the app substitutes its own agent system (details: SETUP Method 5). Imports are point-in-time snapshots. This column covers only the standalone app. ARS has not tested the move to a Claude account or whether its skills or plugin load or run in Claude Science inside Claude. |
 | **Pi port** — community-maintained wrapper for the Pi coding agent | [`pi/README.md`](../pi/README.md) | Two documented boundaries: the wrapper itself supplies no agent isolation or orchestration — an installed Pi orchestration capability is used when available, otherwise roles run sequentially (degraded execution, disclosed, not independent multi-agent review) — and no Claude hooks (write-scope enforcement stays prompt-level). `/ars-pi-doctor` reports what the local environment supplies. |
 
 ## Availability matrix
@@ -33,7 +33,7 @@ in this channel · **Untested** = not yet run in this channel; do not rely on it
 where its row says Active — or Conditional with the linked note's conditions met — after
 applying your channel's channel-wide limitation above.
 
-| Mechanism | Plugin | Plain chat | Desktop project/folder | Skills copy | Repo clone | Cowork | claude.ai Project | Claude Science | Pi port |
+| Mechanism | Plugin | Plain chat | Desktop project/folder | Skills copy | Repo clone | Cowork | claude.ai Project | Claude Science app | Pi port |
 |---|---|---|---|---|---|---|---|---|---|
 | Methodology layer (the five skills' `SKILL.md` protocols) | Active | Active | Active | Active | Active | Active | Conditional | Active | Active ⁽¹⁰⁾ |
 | Skill auto-routing (trigger keywords → skill activation) | Active | Active | Active | Active | Active | Active | Absent | Conditional | Conditional |
@@ -46,7 +46,7 @@ applying your channel's channel-wide limitation above.
 | Python-backed opt-in features (repo `scripts/`) | Conditional ⁽⁵⁾ | Conditional ⁽⁵⁾ ⁽¹¹⁾ | Conditional ⁽⁵⁾ ⁽¹¹⁾ | Conditional ⁽⁵⁾ | Conditional ⁽⁵⁾ | Absent | Absent | Absent | Conditional ⁽⁵⁾ |
 | Cross-model verification (consent-gated second model) | Conditional ⁽⁶⁾ | Untested ⁽¹¹⁾ | Untested ⁽¹¹⁾ | Conditional ⁽⁶⁾ | Conditional ⁽⁶⁾ | Absent | Absent | Absent | Absent |
 | Prompt-level checkpoints and integrity gates | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Conditional | Absent | Conditional | Conditional |
-| sr-screener dual blinded screening (two reviewer subagents + adjudicator) | Active ⁽¹⁰⁾ | Untested ⁽¹⁰⁾ | Untested ⁽¹⁰⁾ | Conditional ⁽¹⁰⁾ | Conditional ⁽¹⁰⁾ | Untested ⁽¹⁰⁾ | Absent | Absent ⁽¹⁰⁾ | Absent ⁽¹⁰⁾ |
+| sr-screener dual blinded screening (two reviewer subagents + adjudicator) | Active ⁽¹⁰⁾ | Untested ⁽¹⁰⁾ | Untested ⁽¹⁰⁾ | Conditional ⁽¹⁰⁾ | Conditional ⁽¹⁰⁾ | Untested ⁽¹⁰⁾ | Absent | Absent ⁽¹⁰⁾ | Untested ⁽¹⁰⁾ |
 
 CI-side checks (mutation-tested lints, content locks, changelog gates) are deliberately
 not a matrix row: they run in this repository's GitHub Actions, protecting the
@@ -123,7 +123,7 @@ runtime graceful-degradation mechanisms is
    session start from the project's `.claude/CLAUDE.md` when it carries the merged ARS
    text, as SETUP Method 1 instructs for a project install (a merged copy does not update
    with ARS). **Skills copy without that text (a global install, or the step skipped),
-   Cowork, Claude Science, Pi port:** only after a skill has loaded, from its `SKILL.md`: a
+   Cowork, Claude Science app, Pi port:** only after a skill has loaded, from its `SKILL.md`: a
    request that no skill picks up gets no routing guard, and a clarifying question can
    come only after a skill call. As with note 7, these are prompt-level instructions, not
    runtime enforcement. The #133 routing fixtures were run with the plugin loaded, in
@@ -144,14 +144,26 @@ runtime graceful-degradation mechanisms is
    and named in `screening_config.json`; with an empty `agent_type` the default
    workflow subagent runs the reviewers, which works but carries more tools than
    Read and Grep. **Cowork:** the upload does not install the reviewer agent; whether the
-   reviewers run on a built-in subagent (note 12) has not been tested. **Claude Science:**
+   reviewers run on a built-in subagent (note 12) has not been tested. **Claude Science app:**
    no Task-tool subagent dispatch of this skill's reviewer, so only `quick` mode runs,
    disclosed as single-reviewer triage (one model reading twice is not two independent
    reviewers). **claude.ai plugin:** plain chat
    does not list the plugin's reviewer agent; whether the reviewers run on a general
    subagent there, and whether the dual review runs in project or folder work, has not
-   been tested. **Pi port:** the community-maintained wrapper does
-   not yet package this skill.
+   been tested. **Pi port:** the wrapper packages this skill. One 6-record
+   synthetic batch ran end to end with each reviewer and the adjudicator in a
+   separate Pi process; dispatching them as subagents inside one Pi session has not
+   been run. Without an isolated subagent capability, dual blinded screening does
+   not run: only `quick` mode applies, labelled single-reviewer triage, with a person
+   as the second reviewer (`sr-screener/references/orchestration.md` §2, "Single
+   session"). Pi does not enforce the reviewer agent's `tools: Read, Grep` list. The
+   generated methods draft says the skill ran "in Claude Code"
+   (`sr-screener/scripts/build_outputs.py:451-452`), so a Pi user must correct that
+   sentence. Untested on this channel: `ta-screen` at scale over several batches,
+   `ft-screen`, `adjudicate`, `audit` and `report` modes; RIS, PubMed `.nbib`, Web of
+   Science and TSV imports and de-duplication of real exports; the `literature_corpus`
+   handoff into `academic-paper`; the QC recheck, which `merge_decisions.py` queued
+   but which was not executed; and any Windows, macOS or ARM run.
 11. The two claude.ai plugin columns rest on Anthropic's
    [Use plugins in Claude](https://support.claude.com/en/articles/13837440-use-plugins-in-claude)
    (skills and commands work in chat; hooks and sub-agents run in Cowork and Claude Code,

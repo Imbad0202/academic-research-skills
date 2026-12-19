@@ -71,6 +71,9 @@ brew install pandoc
 # Linux (Debian/Ubuntu)
 sudo apt-get install pandoc
 
+# Linux (openSUSE Tumbleweed)
+sudo zypper install pandoc-cli
+
 # Windows — download from https://pandoc.org/installing.html
 ```
 
@@ -204,19 +207,21 @@ ARS works with the inherited Claude session model alone. For higher confidence, 
 
 ```bash
 # Step 1: Set your API key (choose one or both)
-export OPENAI_API_KEY="sk-your-key-here"        # For GPT-6.2 Astra / GPT-6 Astra / GPT-5.6 Sol / GPT-5.5
-export GOOGLE_AI_API_KEY="AIza-your-key-here"    # For Gemini 4 Argon / Gemini 3.1 Pro
+export OPENAI_API_KEY="sk-your-key-here"        # For GPT-6.3 Astra / GPT-6.2 Astra / GPT-6 Astra / GPT-5.6 Sol / GPT-5.5
+export GOOGLE_AI_API_KEY="AIza-your-key-here"    # For Gemini 4 Neon / Gemini 4 Carbon / Gemini 3.1 Pro
 
 # Step 2: Choose your cross-verification model
-export ARS_CROSS_MODEL="gpt-6.2-astra"          # Current OpenAI flagship — provisional pending ARS validation (run scripts/cross_model_smoke_test.sh)
-# or: export ARS_CROSS_MODEL="gpt-6-astra"      # Previous OpenAI generation — provisional pending ARS validation
-# or: export ARS_CROSS_MODEL="gemini-4-argon"  # Current Google flagship — provisional pending ARS validation (no Gemini smoke script; check one known citation first)
+export ARS_CROSS_MODEL="gpt-6.3-astra"          # Current OpenAI flagship — provisional pending ARS validation (run scripts/cross_model_smoke_test.sh)
+# or: export ARS_CROSS_MODEL="gpt-6.2-astra"    # Previous OpenAI generation — provisional pending ARS validation
+# or: export ARS_CROSS_MODEL="gpt-6-astra"      # Older OpenAI generation — provisional pending ARS validation
+# or: export ARS_CROSS_MODEL="gemini-4-neon"   # Recommended Google verifier — provisional pending ARS validation (no Gemini smoke script; check one known citation first)
+# or: export ARS_CROSS_MODEL="gemini-4-carbon" # Optional reasoning-heavy Google candidate — provisional pending ARS validation
 # or: export ARS_CROSS_MODEL="gemini-3.1-pro-preview"  # Previous Google generation — validated, strong at factual verification
 # or: export ARS_CROSS_MODEL="gpt-5.6-sol"      # Previous generation — validated on the ChatGPT-subscription citation transport, provisional on this API route
 # or: export ARS_CROSS_MODEL="gpt-5.5"          # Previous generation — validated (designated API-route bakeoff baseline)
 
 # Optional: reasoning effort for OpenAI verifier calls (unset = provider default)
-# GPT-6 Astra and GPT-6.2 Astra API: low|medium|high|xhigh|max (the Codex citation transport rejects ultra)
+# GPT-6 Astra, GPT-6.2 Astra, and GPT-6.3 Astra API: low|medium|high|xhigh|max (the Codex citation transport rejects ultra)
 # export ARS_CROSS_MODEL_REASONING_EFFORT="medium"
 
 # Step 3: Run Claude Code as normal — cross-verification activates automatically
@@ -242,16 +247,19 @@ Without `ARS_CROSS_MODEL` set, everything works exactly as before. The cross-mod
 
 ### ChatGPT subscription transport (citation integrity only)
 
-If Codex CLI 0.147.0+ is logged in through a ChatGPT subscription, citation-integrity
+If Codex CLI 0.147.0+ (0.177.1+ for `gpt-6.3-astra`) is logged in through a ChatGPT subscription, citation-integrity
 calls can use that subscription without an OpenAI API key. This does not cover
 Devil's Advocate, Reviewer 2, calibration, re-review, or checkpoint judgments.
 
 ```bash
 # Citation-integrity calls only. General DA/reviewer/judgment calls remain on API transport.
 export ARS_CROSS_MODEL_TRANSPORT="codex"
-# gpt-6.2-astra: current OpenAI flagship — provisional on this transport (entry-gate
-# smoke PASS 2026-11-18 on codex-cli 0.170.0; no bakeoff run yet).
-export ARS_CROSS_MODEL="gpt-6.2-astra"
+# gpt-6.3-astra: current OpenAI flagship — provisional on this transport (entry-gate
+# smoke PASS 2026-12-12 on codex-cli 0.177.3; no bakeoff run yet).
+export ARS_CROSS_MODEL="gpt-6.3-astra"
+# gpt-6.2-astra: previous generation — provisional on this transport (entry-gate
+# smoke PASS 2026-11-18 on codex-cli 0.170.0; no bakeoff run yet):
+# export ARS_CROSS_MODEL="gpt-6.2-astra"
 # gpt-6-astra: previous generation — provisional on this transport (entry-gate
 # smoke PASS 2026-09-05 on codex-cli 0.153.4; no bakeoff run yet):
 # export ARS_CROSS_MODEL="gpt-6-astra"
@@ -538,15 +546,26 @@ If you still want to upload the skills, build and upload the zips as in [Method 
 - Direct `.docx` generation requires Pandoc, and LaTeX/PDF output requires Claude Code with `tectonic`; claude.ai can still produce Markdown and DOCX conversion instructions.
 ### Method 5: Claude Science import (v3.14.0+)
 
-Claude Science imports the five ARS skills straight from GitHub:
+> **The standalone Claude Science app is closing.** Anthropic ends access to it on December 16, 2026 (January 8, 2027 for Enterprise). Claude Science continues inside Claude, at [claude.ai/science](https://claude.ai/science). Do not start a new ARS install in the standalone app. This section is for people who already imported ARS there.
 
-1. Open **Customize → Capabilities → Skills → Import from GitHub**.
-2. Paste `https://github.com/Imbad0202/academic-research-skills` and click **Preview**.
-3. All five skills (`academic-paper`, `academic-paper-reviewer`, `academic-pipeline`, `deep-research`, `sr-screener`) appear — click **Import** (the v3.14.0 check, before `sr-screener` was added, showed **Import 4 skills**).
+**If you imported ARS into the app (optional move)**
 
-**Notes:**
+Anthropic's [migration FAQ](https://claude.com/docs/claude-science/migration-faq) says that [claude.ai/move-claude-science](https://claude.ai/move-claude-science) can bring over custom skills, including GitHub imports, when you choose them. The points below come from that FAQ. ARS has not run the move.
 
-- Requires repo state v3.14.0+ — the importer reads the explicit skill paths declared in `.claude-plugin/marketplace.json`. Earlier tags exposed skills only through the symlinked `skills/` directory, which GitHub-API importers cannot traverse (they report "no skills/ dirs with SKILL.md").
-- Imports are **point-in-time snapshots**: Claude Science does not track the repo. Re-import after an ARS release to pick up changes.
-- **What transfers:** the methodology layer — each skill's `SKILL.md` and its protocols (research / writing / review), which Claude Science's agent reads when relevant.
-- **What does not transfer:** Claude Code-specific machinery — the `/ars-*` slash commands, hooks (including the write-scope guard), cross-model verification scripts, and Task-tool subagent orchestration. Claude Science runs its own specialist-agent system and a built-in citation-checking reviewer; treat a Claude Science run as "ARS methodology + Claude Science's own machinery", not a 1:1 pipeline port.
+- Moving uploads a copy to your Claude account. The original stays where it is.
+- A moved skill keeps its instructions. Steps that used tools only the app had may not run.
+- It may arrive turned off. Turn it on in Plugins or Customize.
+- On Team and Enterprise, an admin may need to allow the move, and it may not yet be available for your organization. If your admin blocks custom skills, they do not move. Organizations with HIPAA compliance enabled cannot move work after March 31, 2027.
+- The move is optional. You choose what to bring over.
+
+ARS's own note (not from the FAQ): in the app, a GitHub import was a point-in-time snapshot that did not track this repository. ARS has not checked whether a moved copy can pick up later ARS releases. To use the current release, install ARS by one of the new-install routes below.
+
+**New installs**
+
+On claude.ai or Claude Desktop, use the [account marketplace](#install-from-claudeai-or-claude-desktop-account-marketplace) in Method 0. In Claude Code, use Method 0, Method 1 or Method 2. ARS has not tested whether its skills or plugin load or run in Claude Science chats inside Claude.
+
+**What the app import carried (for reference)**
+
+- The methodology layer only: each skill's `SKILL.md` and its protocols (research, writing, review).
+- Not the Claude Code machinery: the `/ars-*` slash commands, hooks (including the write-scope guard), cross-model verification scripts, and Task-tool subagent orchestration.
+- The app ran its own specialist agents and a built-in citation-checking reviewer. A run there was ARS methodology plus the app's own machinery, not a 1:1 pipeline port.

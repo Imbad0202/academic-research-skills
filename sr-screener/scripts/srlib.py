@@ -659,7 +659,7 @@ def wos_to_ris(r):
 CSV_FIELDS = {
     "TI": ["title", "articletitle", "documenttitle", "ti", "primarytitle"],
     "AB": ["abstract", "ab", "abstractnote"],
-    "PY": ["year", "publicationyear", "py", "pubyear", "date", "publicationdate"],
+    "PY": ["year", "publicationyear", "py", "pubyear", "date", "publicationdate", "publishedyear"],
     "DO": ["doi", "di"],
     "C2": ["pmid", "pubmedid", "pubmed"],
     "T2": ["sourcetitle", "journal", "journaltitle", "publicationtitle", "source", "so", "t2", "secondarytitle"],

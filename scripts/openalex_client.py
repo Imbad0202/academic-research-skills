@@ -150,7 +150,7 @@ class OpenAlexClient:
                     # not abort the whole backfill).
                     try:
                         body = resp.read()
-                        return json.loads(body.decode("utf-8"))
+                        data = json.loads(body.decode("utf-8"))
                     except (
                         OSError,
                         http.client.HTTPException,
@@ -164,6 +164,14 @@ class OpenAlexClient:
                         raise OpenAlexUnavailable(
                             f"OpenAlex response read/parse failed: {e}"
                         ) from e
+                    # Callers read the body as an object (#1184 item 3). A 200
+                    # is never an empty one, and `{}` is what a 404 returns.
+                    if not isinstance(data, dict) or not data:
+                        kind = "an empty JSON object" if data == {} else f"a JSON {type(data).__name__}"
+                        raise OpenAlexUnavailable(
+                            f"OpenAlex response is {kind}, not a usable object"
+                        )
+                    return data
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     return {}
@@ -195,6 +203,11 @@ class OpenAlexClient:
         """DOI lookup with mandatory Levenshtein 0.70 title cross-check."""
         quoted_doi = urllib.parse.quote(doi, safe="")
         data = self._get(f"/works/doi:{quoted_doi}", {"select": _FIELDS})
+        # A 404 comes back as {} and is a miss. A 200 without a title field,
+        # such as {"error": "..."}, is not a work record (#1184 item 19). A
+        # null title is a work without one, which the blank check below handles.
+        if data and "title" not in data:
+            raise OpenAlexUnavailable("OpenAlex DOI response has no title field")
         title = data.get("title") or ""
         # A blank title on either side was not cross-checked. Two empty
         # strings score 1.0, so require text before scoring (#1163).
@@ -226,7 +239,14 @@ class OpenAlexClient:
             "per-page": "5",
             "select": _FIELDS,
         })
+        # A 404 comes back as {} and is a miss. A 200 without a results list,
+        # such as {"error": "maintenance"}, is not (#1184 item 4).
+        if data and not isinstance(data.get("results"), list):
+            raise OpenAlexUnavailable("OpenAlex search response has no results list")
         candidates = data.get("results", [])
+        # A result that is not an object is not a work record (#1184 item 20).
+        if not all(isinstance(cand, dict) for cand in candidates):
+            raise OpenAlexUnavailable("OpenAlex search results hold a non-object entry")
         scored = []
         for cand in candidates:
             cand_title = cand.get("title") or ""

@@ -205,6 +205,10 @@ id = "v3.10-182-verification-gate"
 path = "scripts/test_verification_gate.py"
 
 [[pytest]]
+id = "1232-doi-authority-client"
+path = "scripts/test_doi_authority_client.py"
+
+[[pytest]]
 id = "v3.10-182-arxiv-client"
 path = "scripts/test_arxiv_client.py"
 
@@ -471,6 +475,10 @@ path = "scripts/test_ars_update_check.py"
 [[pytest]]
 id = "570-revision-token-conservation"
 path = "scripts/test_check_revision_token_conservation.py"
+
+[[pytest]]
+id = "1244-located-tokens"
+path = "scripts/test_located_tokens.py"
 
 [[pytest]]
 id = "574-seeded-defect-fixtures"
@@ -745,6 +753,10 @@ id = "845-shared-file-lock"
 path = "scripts/test_file_lock.py"
 
 [[pytest]]
+id = "1248-in-place-mutation-lock"
+path = "scripts/test_in_place_mutation_lock.py"
+
+[[pytest]]
 id = "1092-anchored-open"
 path = "scripts/test_anchored_open.py"
 
@@ -789,8 +801,16 @@ id = "1002-dispatch-panel-claim-audit"
 path = "scripts/test_dispatch_panel_claim_audit.py"
 
 [[pytest]]
+id = "1159-source-verification-outcomes"
+path = "scripts/test_source_verification_outcomes.py"
+
+[[pytest]]
 id = "1078-author-letter"
 path = "scripts/test_check_author_letter.py"
+
+[[pytest]]
+id = "1149-tier2-sampling-prompt-sync"
+path = "scripts/test_tier2_sampling_prompt_sync.py"
 
 [[pytest]]
 id = "1198-formatter"
@@ -803,3 +823,31 @@ path = "tests/test_formatter_1187.py"
 [[pytest]]
 id = "1192-1194-formatter"
 path = "tests/test_formatter_1192_1194.py"
+
+[[pytest]]
+id = "1184-pipeline-pdf-cjk"
+path = "tests/test_pipeline_pdf_cjk_1184.py"
+
+[[pytest]]
+id = "1238-attribution-report-section"
+path = "scripts/test_1238_attribution_report_section.py"
+
+[[pytest]]
+id = "1239-numbered-style-unconfirmed"
+path = "tests/test_citation_numbered_style_1239.py"
+
+[[pytest]]
+id = "1250-step2-citation-keys"
+path = "tests/test_citation_step2_keys_1250.py"
+
+[[pytest]]
+id = "1274-report-only-revision-deliverables"
+path = "tests/test_citation_report_only_revision_1274.py"
+
+[[pytest]]
+id = "1137-source-verification-agent-spec"
+path = "scripts/test_source_verification_agent_spec.py"
+
+[[pytest]]
+id = "1108-manuscript-retraction-check"
+path = "scripts/test_check_manuscript_retractions.py"

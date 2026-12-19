@@ -73,6 +73,15 @@ def test_a_clean_letter_passes():
     assert cal.check(LETTER, PACKAGE, MANUSCRIPT) == []
 
 
+def test_template_roadmap_headings_pass():
+    package = PACKAGE.replace(
+        "### Required Revisions (Must Fix)", "## Required Revisions * (Must Fix)"
+    ).replace(
+        "### Suggested Revisions (Should Fix)", "## Suggested Revisions (Should Fix)"
+    )
+    assert cal.check(LETTER, package, MANUSCRIPT) == []
+
+
 def test_a_quote_not_in_the_manuscript_fails():
     letter = LETTER.replace("本研究以虛構的三所學校為例", "本研究以三所學校為例")
     problems = cal.check(letter, PACKAGE, MANUSCRIPT)

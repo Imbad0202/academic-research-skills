@@ -50,9 +50,9 @@ Used when re-verifying a reference that was previously resolved to a Semantic Sc
 |------|--------|----------|---------|
 | **Tier 0 (NEW)** | Semantic Scholar API | 100% of references | Programmatic existence check + metadata extraction |
 | Tier 1 | DOI resolution | 100% of DOI-bearing refs | URL-level existence check |
-| Tier 2 | WebSearch spot-check | 50% of sources | Human-readable verification |
+| Tier 2 | WebSearch spot-check | First include every reference Tier 0 requires to proceed to Tier 2, every tier_3 and tier_4 source, and every reference flagged for another reason. Verify each selected reference once, even if more than one rule selects it. Then randomly select from the remaining eligible tier_1 and tier_2 sources until the selection includes at least half of all bibliography references, rounding a fraction up. If the mandatory set already meets that minimum, verify the entire mandatory set. If too few eligible references remain to reach half, verify every remaining eligible reference, and do not add an unflagged Tier 0 pass to fill the half. | Human-readable verification |
 
-**Execution order**: Tier 0 first (batch, 1 req/sec). References that PASS Tier 0 skip Tier 2 unless flagged for other reasons. References that FAIL Tier 0 proceed to Tier 1 + Tier 2 for manual investigation.
+**Execution order**: Tier 0 first (batch, 1 req/sec). References that PASS Tier 0 skip Tier 2 unless they are tier_3 or tier_4 or flagged for another reason. A tier_1 or tier_2 reference that passed Tier 0 and is not flagged is not eligible and skips Tier 2. A flagged reference is in the mandatory set before the random sample, even if Tier 0 passed it or did not produce a result. Flags here concern reference existence or bibliographic accuracy, such as a Tier 1 DOI 404 or a hallucinated-reference red flag. References that FAIL Tier 0 proceed to Tier 1 + Tier 2 for manual investigation. Actual coverage is the number of distinct references a WebSearch check was performed on, divided by all bibliography references. A selected reference that was not checked adds nothing to actual coverage.
 
 **Tier 0 pass (`S2_VERIFIED`)**: A candidate passes Tier 0 (`S2_VERIFIED`) only when its returned title is an exact normalized match for the reference title and its first author's family name matches the reference's first author's family name case-insensitively. If either side has no author, the check fails. This applies to both a DOI lookup and a title search, subject to the generic-title exclusion on title search. A candidate that fails only the prompt-level title or author requirement is rejected without being classified as `S2_NOT_FOUND` or `DOI_MISMATCH`. If no candidate passes Tier 0, the reference proceeds to Tier 1 + Tier 2. A failed candidate does not by itself send on a reference that another candidate passes. Both the first-author comparison on either path and exact-title verification on a DOI candidate are prompt-level requirements. The scripts do not compare authors. `_lookup_by_doi` returns `matched: True` once the DOI title cross-check clears its threshold (`scripts/semantic_scholar_client.py`). Year is not a pass condition. Matching year is only a tie-break among title-search candidates that pass both checks.
 
@@ -77,14 +77,15 @@ Record the following in the verification audit trail of a reference that passes 
 - If the reference has a DOI, classify it as `S2_NOT_FOUND` when the DOI lookup returns no candidate. If the reference has no DOI, classify it as `S2_NOT_FOUND` when its title is generic, or when title search returns no candidate with an exact normalized title.
 - `S2_NOT_FOUND` does NOT automatically mean fabrication — the paper may exist but not be indexed in Semantic Scholar (e.g., very recent, non-English, grey literature)
 - Proceed to Tier 1 (DOI) and Tier 2 (WebSearch) for further investigation
-- If ALL tiers fail: classify as `NOT_FOUND` per existing protocol
+- If ALL tiers fail and the evidence does not meet the `FABRICATED` condition: classify as `UNVERIFIABLE` and keep the reference flagged for human review, as in the Verification Outcome of `deep-research/agents/source_verification_agent.md`. A failed lookup alone is not evidence of fabrication.
 
 ### On API failure
 
 - HTTP 429 (rate limit): back off 2 seconds, retry up to 3 times
 - HTTP 5xx: skip S2 for this reference, proceed to Tier 1
-- Network error: skip S2 entirely for remaining batch, log `[S2-API-UNAVAILABLE]`
-- **Never block the pipeline on S2 API failure** — graceful degradation to existing WebSearch-only verification
+- Network error: keep all completed Tier 0 results, skip S2 for the rest of the batch, and log `[S2-API-UNAVAILABLE]`.
+- The outage produces no Tier 0 referral for references whose Tier 0 checks were skipped or interrupted. Apply the Tier 2 selection rules above to the whole bibliography, using the completed results where available.
+- **Never block the pipeline on S2 API failure** — continue with Tier 1 + Tier 2.
 
 ---
 

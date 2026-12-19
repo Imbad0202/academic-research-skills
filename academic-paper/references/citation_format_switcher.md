@@ -104,7 +104,7 @@ Smith, John A., and Betty C. Jones. "Article Title in Title Case."
 ### IEEE
 **Discipline**: Engineering, Computer Science, Technology
 
-**In-text**: [1] — numbered brackets in order of appearance
+**In-text**: [1] — numbered brackets in order of appearance. When no citation format is specified, a manuscript that uses [N] but whose reference list is not in that order is not IEEE; `citation_compliance_agent` reports the style as numbered, venue style unconfirmed.
 
 **Reference**:
 ```

@@ -670,23 +670,6 @@ def _extract_two_layer_block(text: str) -> tuple[str | None, int | None, int | N
     return text[line_start:block_end], line_start, block_end
 
 
-def _split_into_sentences(block: str) -> list[str]:
-    """Crude sentence splitter for invariant-(iii) negation-aware scanning.
-
-    Splits on `. ` / `.\n` / `;` / list-item line breaks. Does not handle
-    abbreviation edge cases — the block prose is short and authored, so the
-    splitter is good enough for grep-class enforcement.
-    """
-    # Replace bullet-list `\n- ` boundaries with sentence terminators so each
-    # bullet counts as its own sentence (each bullet is an independent
-    # obligation in the canonical block).
-    normalized = re.sub(r"\n[ \t]*[-*+][ \t]+", ". ", block)
-    # Split on sentence-end punctuation followed by whitespace, or on a hard
-    # line break that ends a paragraph.
-    parts = re.split(r"(?:[.;!?]\s+)|(?:\n\n)", normalized)
-    return [p.strip() for p in parts if p.strip()]
-
-
 def check_step3a_invariants(verbose: bool = True) -> int:
     """Enforce Step 3a's three invariants on each manifest-listed agent.
 
