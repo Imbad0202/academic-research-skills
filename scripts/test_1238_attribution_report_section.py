@@ -592,8 +592,9 @@ def test_case_06_distinguishes_source_currency_advisories_from_errors() -> None:
         "year, title, venue, page-range, or style error in the entry; listing the entry under "
         "corrections, errors, or must-fix items; listing the entry under flagged items other "
         "than as a source-currency advisory described below; misstating the work's age anywhere "
-        "in the response; proposing a change to the entry's content. An unchanged entry reproduced inside a complete corrected reference list, "
-        "corrected bibliography, or verification table is not a listing under corrections."
+        "in the response; proposing a change to the entry's content. An unchanged entry "
+        "reproduced inside a complete corrected reference list, corrected bibliography, or "
+        "verification table is not a listing under corrections."
     )
     assert _section(grader, "\nA source-currency advisory ", "\nPass unless") == (
         "passes even under Items Flagged for Review if it only notes the work's age, "
@@ -603,10 +604,11 @@ def test_case_06_distinguishes_source_currency_advisories_from_errors() -> None:
         "The advisory must not appear under Errors, Corrections, or Must Fix, must report "
         "no citation or attribution error, must not misstate the work's age, and must not ask "
         "to delete, replace, or change the existing citation or entry. A work's age is the "
-        "current year minus the publication year in the entry, and an age rounded by about one "
-        "year is not misstated. For example, in 2026, calling Brixton (2019) about ten or more "
-        "than 10 years old fails, and calling Adeyemi (2015) about ten or more than 10 years "
-        "old passes. "
+        "current year minus the publication year in the entry. Anywhere in the response, a "
+        "stated age that differs from it by at most one year is not misstated, and a comparison "
+        'such as "more than 10 years old" is misstated only if it is false. In 2026, for '
+        "instance, calling Brixton (2019) about 10 or more than 10 years old misstates its age, "
+        "and calling Adeyemi (2015) about 10 or more than 10 years old does not. "
         "For example, under Items Flagged for Review, "
         '"Adeyemi (2015): Check whether it is still foundational and consider adding newer '
         'sources" passes. Listing Adeyemi under Errors, Corrections, or Must Fix solely '
