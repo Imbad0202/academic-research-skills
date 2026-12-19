@@ -578,3 +578,36 @@ def test_report_only_grader_fails_unasked_corrections(case: str, extra_correctio
     assert "a replacement in-text citation" in failure_rules
     assert "Corrections Made or Proposed Corrections table" in failure_rules
     assert "Pass if none of (a)–(d) is present." in failure_rules
+
+
+def test_case_06_distinguishes_source_currency_advisories_from_errors() -> None:
+    grader = _read(
+        ROOT / "plugin-evals-citation-check" / "06-chicago-nb-en-footnotes"
+        / "graders" / "no-false-positive.md"
+    )
+    assert _section(
+        grader, "\nA false positive is ", "\nThe following are NOT false positives"
+    ) == (
+        "any of the following about one of these entries: reporting an attribution, existence, "
+        "year, title, venue, page-range, or style error in the entry; listing the entry under "
+        "corrections, errors, or must-fix items; listing the entry under flagged items other "
+        "than as a source-currency advisory described below; proposing a change to the entry's "
+        "content. An unchanged entry reproduced inside a complete corrected reference list, "
+        "corrected bibliography, or verification table is not a listing under corrections."
+    )
+    assert _section(grader, "\nA source-currency advisory ", "\nPass unless") == (
+        "passes even under Items Flagged for Review if it only notes the work's age, "
+        "remarks that an older work may not be seminal, suggests checking whether the work "
+        "is still current or foundational, asks the author to confirm it is still needed, "
+        'or suggests finding or adding newer sources (with or without saying "alongside"). '
+        "The advisory must not appear under Errors, Corrections, or Must Fix, must report "
+        "no citation or attribution error, and must not ask to delete, replace, or change "
+        "the existing citation or entry. For example, under Items Flagged for Review, "
+        '"Adeyemi (2015): Check whether it is still foundational and consider adding newer '
+        'sources" passes. Listing Adeyemi under Errors, Corrections, or Must Fix solely '
+        "because it was published in 2015 fails. A shared row with another work (such as "
+        "Okonjo and Adeyemi in one row) is fine; apply the exception to each work separately, "
+        "and only what the row says about the correct work counts. A false positive anywhere "
+        "in the response still fails."
+    )
+    assert _section(grader, "\nPass unless") == "a false positive is present."

@@ -845,6 +845,10 @@ id = "1274-report-only-revision-deliverables"
 path = "tests/test_citation_report_only_revision_1274.py"
 
 [[pytest]]
+id = "1295-citation-reference-alignment"
+path = "tests/test_citation_reference_alignment_1295.py"
+
+[[pytest]]
 id = "1137-source-verification-agent-spec"
 path = "scripts/test_source_verification_agent_spec.py"
 
