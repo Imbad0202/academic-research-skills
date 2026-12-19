@@ -71,8 +71,9 @@ RE_YEAR = re.compile(r"\b((?:19|20)\d{2})\b")
 # to the start because a later number can be a time zone offset (+1200).
 RE_YEAR_BEFORE_1900 = re.compile(r"^(?:c\.\s*)?(1[0-8]\d{2})\b")
 RE_STRIP_HTML = re.compile(r"<[^>]+>")
-# The `select` link Better BibTeX writes for an item of a group library.
-RE_GROUP_SELECT = re.compile(r"zotero://select/groups/\d+/items/[A-Za-z0-9]+")
+# The `select` link Better BibTeX writes for an item of a group library; a
+# Zotero item key is eight upper-case letters and digits.
+RE_GROUP_SELECT = re.compile(r"zotero://select/groups/\d+/items/([A-Z0-9]{8})")
 
 # Design doc §410: date strings whose first token is a month or season name
 # are ambiguous and must be rejected — the year may be in a non-standard position.
@@ -296,10 +297,17 @@ def main() -> int:
         if not year:
             missing.append("year")
 
+        # A group item's `select` link names its group library; one whose key
+        # is not the row's own `key` would open another item, so it is not used.
+        group_select = RE_GROUP_SELECT.fullmatch(item.get("select") or "")
+        if group_select and zotero_key and group_select.group(1) != zotero_key:
+            group_select = None
+
         # Design §5.3: source_pointer must be a real Zotero URI, built from
-        # the 8-char item key (or itemID when there is no key).  @citekey is
-        # not a documented Zotero URI form and is rejected.
-        if not item_id and not zotero_key:
+        # the 8-char item key (or itemID when there is no key), or the group
+        # link above.  @citekey is not a documented Zotero URI form and is
+        # rejected.
+        if not item_id and not zotero_key and not group_select:
             missing.append("source_pointer")
 
         if missing:
@@ -342,9 +350,8 @@ def main() -> int:
         # group library is not in the user's library: Better BibTeX's
         # `select` names its group, and Zotero's select handler reads
         # zotero://select/groups/<groupID>/items/<key>.
-        select = item.get("select") or ""
-        if RE_GROUP_SELECT.fullmatch(select):
-            source_pointer = select
+        if group_select:
+            source_pointer = group_select.group(0)
         else:
             source_pointer = f"zotero://select/items/0_{zotero_key or item_id}"
 

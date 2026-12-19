@@ -421,6 +421,11 @@ _GROUP_SELECT = "zotero://select/groups/4711/items/ABCD1234"
     # a group item: Better BibTeX's `select` names the group, which Zotero opens
     ({"select": _GROUP_SELECT}, _GROUP_SELECT),
     ({"select": _GROUP_SELECT, "key": None}, _GROUP_SELECT),
+    ({"select": _GROUP_SELECT, "key": None, "itemID": None}, _GROUP_SELECT),
+    # a group link to another item, or with no item key, is not used
+    ({"select": "zotero://select/groups/4711/items/WXYZ9876"}, "zotero://select/items/0_ABCD1234"),
+    ({"select": "zotero://select/groups/4711/items/ABCD"}, "zotero://select/items/0_ABCD1234"),
+    ({"select": "zotero://select/groups/4711/items/abcd1234"}, "zotero://select/items/0_ABCD1234"),
     # a personal item, and an export with no usable `select`, keep the 0_ form
     ({"select": "zotero://select/library/items/ABCD1234"}, "zotero://select/items/0_ABCD1234"),
     ({}, "zotero://select/items/0_ABCD1234"),
@@ -433,7 +438,8 @@ _GROUP_SELECT = "zotero://select/groups/4711/items/ABCD1234"
 def test_source_pointer_points_a_group_item_to_its_group(tmp_path, load_yaml, overrides, pointer):
     """#1310: zotero://select/items/0_<key> opens the user's own library, so a
     group item exported by Better BibTeX takes the `select` link that names its
-    group; Zotero's select handler reads groups/<groupID>/items/<key>."""
+    group; Zotero's select handler reads groups/<groupID>/items/<key>. A link
+    whose key is not the row's own `key` would open another item."""
     corpus, log = _run_items(tmp_path, [_full_item(**overrides)], load_yaml)
     assert log["rejected"] == []
     assert corpus[0]["source_pointer"] == pointer
