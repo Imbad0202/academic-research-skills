@@ -119,7 +119,11 @@ def test_consistency_check_uses_the_step2_key_and_keeps_page_ranges() -> None:
         "Same author same year multiple works (author-date styles) -> confirm a/b labels are consistent"
     ) in consistency
     assert "The procedure below applies to other lists." not in consistency
-    assert "COMPARE year (InText vs Ref), where both sides state a year -> flag mismatch" in consistency
+    assert (
+        "COMPARE year (InText vs Ref), where both sides state a year, using the Step 2 "
+        "author-date key. For APA slash dates, compare the original year to the "
+        "reference note and the edition year to the reference date element -> flag mismatch"
+    ) in consistency
     assert (
         "COMPARE author spelling (InText vs Ref), where both sides name the author -> flag mismatch"
     ) in consistency
@@ -128,7 +132,10 @@ def test_consistency_check_uses_the_step2_key_and_keeps_page_ranges() -> None:
 def test_checklist_limits_name_and_year_matches() -> None:
     checklist = _flat(_between(_agent(), "### 1. In-Text <-> Reference List Cross-Check", "### 2."))
     assert "Author name(s) match exactly (where both sides name the author)" in checklist
-    assert "Year matches exactly (where both sides state a year)" in checklist
+    assert (
+        "Year matches (where both sides state a year), using the Step 2 author-date key "
+        "for APA translations and republications with an original publication year"
+    ) in checklist
 
 
 def test_case_03_fails_false_orphans_in_both_directions_and_wrong_counts() -> None:
