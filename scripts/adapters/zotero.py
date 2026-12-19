@@ -73,7 +73,7 @@ RE_YEAR_BEFORE_1900 = re.compile(r"^(?:c\.\s*)?(1[0-8]\d{2})\b")
 RE_STRIP_HTML = re.compile(r"<[^>]+>")
 # The `select` link Better BibTeX writes for an item of a group library; a
 # Zotero item key is eight upper-case letters and digits.
-RE_GROUP_SELECT = re.compile(r"zotero://select/groups/\d+/items/([A-Z0-9]{8})")
+RE_GROUP_SELECT = re.compile(r"zotero://select/groups/[1-9][0-9]*/items/([A-Z0-9]{8})")
 
 # Design doc §410: date strings whose first token is a month or season name
 # are ambiguous and must be rejected — the year may be in a non-standard position.

@@ -426,6 +426,10 @@ _GROUP_SELECT = "zotero://select/groups/4711/items/ABCD1234"
     ({"select": "zotero://select/groups/4711/items/WXYZ9876"}, "zotero://select/items/0_ABCD1234"),
     ({"select": "zotero://select/groups/4711/items/ABCD"}, "zotero://select/items/0_ABCD1234"),
     ({"select": "zotero://select/groups/4711/items/abcd1234"}, "zotero://select/items/0_ABCD1234"),
+    # Zotero looks a group up by its ASCII id, so other digits and a leading zero are not used
+    ({"select": "zotero://select/groups/４７１１/items/ABCD1234"},
+     "zotero://select/items/0_ABCD1234"),
+    ({"select": "zotero://select/groups/04711/items/ABCD1234"}, "zotero://select/items/0_ABCD1234"),
     # a personal item, and an export with no usable `select`, keep the 0_ form
     ({"select": "zotero://select/library/items/ABCD1234"}, "zotero://select/items/0_ABCD1234"),
     ({}, "zotero://select/items/0_ABCD1234"),
