@@ -29,7 +29,7 @@ Filenames are parsed with two conventions plus a fallback: `{Family}_{Year}_{tit
 
 ### zotero
 
-Export your Zotero library as **Better BibTeX JSON** (Zotero → File → Export Library → Format: Better CSL JSON, with the Better BibTeX extension installed). Then:
+Export your Zotero library as **Better BibTeX JSON** (Zotero → File → Export Library → Format: BetterBibTeX JSON, with the Better BibTeX extension installed). Then:
 
 ```bash
 python scripts/adapters/zotero.py \

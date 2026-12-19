@@ -269,8 +269,10 @@ python $S/build_outputs.py --work sr_work --out Screening_TA --config screening_
   a paraphrase would give the reviewers different criteria from the ones the user confirmed.
 - The Workflow tool runs only when the user has opted into multi-agent orchestration (for
   example by asking for a workflow). Without it, use `--emit-prompts DIR` and one Agent call
-  per prompt file, saving each returned JSON as `{"label": ..., "decisions": [...]}` in a
-  folder that `merge_decisions.py --from` can read. Without any subagents, only `quick` mode
+  per prompt file, passing that entry's `model` from `index.json` as the call's `model`
+  parameter and omitting the parameter only when the entry's `model` is empty (session model).
+  Save each returned JSON as `{"label": ..., "decisions": [...]}` in a folder that
+  `merge_decisions.py --from` can read. Without any subagents, only `quick` mode
   is honest: a single model reading twice is not two independent reviewers, so say so.
 - The run journal is at `<session folder>/subagents/workflows/<runId>/journal.jsonl`; pass
   that folder (or the whole `workflows` folder) to `merge_decisions.py --from`.
