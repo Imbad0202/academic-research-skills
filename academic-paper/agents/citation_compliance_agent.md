@@ -106,7 +106,7 @@ For each reference list entry:
 - [ ] No period after DOI/URL
 - [ ] Journal titles in Title Case and italicized
 - [ ] Article titles in sentence case
-- [ ] Issue number included when the journal has one
+- [ ] Issue number included when available for the cited article
 - [ ] Edition noted for books (2nd ed.)
 
 ### 3. DOI/URL Verification
@@ -322,7 +322,13 @@ Step 2: Cross-Check (Zero Orphan Check)
     citation year to the "Original work published" note and the second to the
     year in the reference's date element. Use this key in both directions. For
     example, Creswell (2018/2023) matches a Creswell reference dated (2023)
-    with the note (Original work published 2018).
+    with the note (Original work published 2018). If no exact author + year key
+    matches, pair an unmatched citation and reference that share the same author
+    when it is the sole candidate work (or when either year of a slash date
+    matches) and flag a year mismatch instead of two orphan findings—for
+    example, Creswell (2017/2023) against the sole Creswell reference dated
+    (2023) with (Original work published 2018) is a year mismatch, not an orphan
+    citation and orphan reference.
   - MLA 9th: match by author, and add the title where the list has several works
     by that author. Match a work with no author by its title.
   In full mode with a selected style, count only works that require a list entry

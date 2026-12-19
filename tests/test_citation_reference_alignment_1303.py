@@ -99,6 +99,9 @@ def test_item_6_apa_slash_dates_match_both_reference_years() -> None:
     assert "Use this key in both directions" in algorithm
     assert "Creswell (2018/2023) matches a Creswell reference dated (2023)" in algorithm
     assert "with the note (Original work published 2018)" in algorithm
+    normalized_algo = " ".join(algorithm.split())
+    assert "Creswell (2017/2023) against the sole Creswell reference" in normalized_algo
+    assert "flag a year mismatch instead of two orphan findings" in normalized_algo
 
     consistency = _section(AGENT, "Citation Consistency Check (Cross-Reference)")
     assert "compare the original year to the reference note" in " ".join(consistency.split())
@@ -160,7 +163,7 @@ def test_item_10_apa_requires_any_available_journal_issue_number() -> None:
     _, marker, reference_list = checklist.partition("**Reference list**:")
 
     assert marker
-    assert "- [ ] Issue number included when the journal has one" in reference_list
+    assert "- [ ] Issue number included when available for the cited article" in reference_list
     assert "paginat" not in reference_list
 
 
