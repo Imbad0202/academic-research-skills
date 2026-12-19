@@ -42,7 +42,7 @@ from scripts.adapters._common import (  # noqa: E402
 )
 
 ADAPTER_NAME = "obsidian.py"
-ADAPTER_VERSION = "1.1.1"
+ADAPTER_VERSION = "1.1.2"
 
 SKIP_DIR_NAMES = {"_templates", ".obsidian"}
 

@@ -579,3 +579,20 @@ def test_convention_b_year_outside_the_schema_range_is_rejected(tmp_path, load_y
     assert log["rejected"][0]["reason"] == "invalid_field_format"
     assert "year" in log["rejected"][0]["detail"]
     _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+def test_citekey_with_accented_letters_keeps_its_note(tmp_path, load_yaml):
+    """The citation_key pattern is ASCII only, so Müller2020 becomes Muller2020 (#1184 item 34)."""
+    note = "---\ncitekey: Müller2020\ntitle: T\nauthors:\n  - family: Müller\nyear: 2020\n---\n"
+    corpus, log = _run_vault(tmp_path, {"a.md": note}, load_yaml)
+    assert log["rejected"] == []
+    assert [entry["citation_key"] for entry in corpus] == ["Muller2020"]
+
+
+def test_convention_b_file_name_with_accented_letters_keeps_its_note(tmp_path, load_yaml):
+    """Convention B takes the key from the file name, so it is folded the same way (#1184 item 34)."""
+    note = "# A title\n\n**Authors**: Müller, A.\n**Year**: 2020\n\nBody.\n"
+    corpus, log = _run_vault(tmp_path, {"Müller2020.md": note}, load_yaml)
+    assert log["rejected"] == []
+    assert [entry["citation_key"] for entry in corpus] == ["Muller2020"]
+    assert corpus[0]["authors"][0]["family"] == "Müller"

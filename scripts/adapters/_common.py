@@ -9,6 +9,7 @@ import functools
 import io
 import json
 import re
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -156,11 +157,15 @@ def ensure_unique_citekey(key: str, existing: set[str]) -> str:
     reference. Collisions get an alpha suffix (a, b, ..., z, aa, ...)
     just like ``make_citation_key``.
 
-    Empty / leading-digit / leading-punct bases fall back to ``ref``.
+    The pattern is ASCII only, so the key is NFKD-normalized first:
+    accented letters and full-width letters and digits become plain
+    ASCII (``Müller`` -> ``Muller``), and any other non-ASCII character
+    is dropped. Empty / leading-digit / leading-punct bases fall back
+    to ``ref``.
     """
     cleaned_chars = []
-    for ch in key:
-        if ch.isalnum() or ch in "_:-":
+    for ch in unicodedata.normalize("NFKD", key):
+        if (ch.isascii() and ch.isalnum()) or ch in "_:-":
             cleaned_chars.append(ch)
     base = "".join(cleaned_chars)
     if not base or not base[0].isalpha():

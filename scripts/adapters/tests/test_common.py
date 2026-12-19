@@ -1,5 +1,9 @@
 """Tests for the shared helpers used by every reference adapter."""
+import json
 from pathlib import Path
+import re
+
+import pytest
 import yaml
 
 from scripts.adapters._common import (
@@ -363,3 +367,24 @@ def test_ensure_unique_citekey_strips_disallowed_chars():
     out = ensure_unique_citekey("Smith Jones 2024!", set())
     assert all(c.isalnum() or c in "_:-" for c in out)
     assert out[0].isalpha()
+
+
+_CITATION_KEY_PATTERN = json.loads(
+    (Path(__file__).resolve().parents[3]
+     / "shared/contracts/passport/literature_corpus_entry.schema.json").read_text(encoding="utf-8")
+)["properties"]["citation_key"]["pattern"]
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("Müller2020", "Muller2020"),
+    ("Ångström-2019", "Angstrom-2019"),
+    ("Ｓｍｉｔｈ２０２４", "Smith2024"),
+    ("王2020", "ref2020"),
+    ("王小明", "ref"),
+])
+def test_ensure_unique_citekey_returns_an_ascii_key(raw, expected):
+    # The citation_key pattern is ASCII only (#1184 item 34). Accented and
+    # full-width letters fold to ASCII; other non-ASCII characters are dropped.
+    key = ensure_unique_citekey(raw, set())
+    assert key == expected
+    assert re.fullmatch(_CITATION_KEY_PATTERN, key)

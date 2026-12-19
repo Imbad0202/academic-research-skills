@@ -867,3 +867,10 @@ def test_input_that_is_neither_an_export_nor_an_array_fails_loud(tmp_path, data)
     assert "an object with an items array" in res.stderr
     assert not (tmp_path / "p.yaml").exists()
     assert not (tmp_path / "r.yaml").exists()
+
+
+def test_citation_key_with_accented_letters_keeps_its_item(tmp_path, load_yaml):
+    """The citation_key pattern is ASCII only, so Müller2020 becomes Muller2020 (#1184 item 34)."""
+    corpus, log = _run_items(tmp_path, [_full_item(citationKey="Müller2020")], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["citation_key"] == "Muller2020"
