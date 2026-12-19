@@ -1371,3 +1371,38 @@ def test_parse_csv_reads_the_covidence_year_column() -> None:
     """Covidence CSV exports name the year column "Published Year"."""
     records = LIB.parse_csv('"Title","Abstract","Published Year"\n"Study","Plain abstract","2019"\n')
     assert records[0]["PY"] == ["2019"]
+
+
+def test_qc_prompts_stay_blind_to_earlier_decisions(prepared: Path) -> None:
+    """#1296: emitted QC prompts for recheck and recheck-all must not leak earlier exclusion or selection."""
+    work = prepared / "work"
+    manifest = json.loads((work / "manifest.json").read_text(encoding="utf-8"))
+    first_batch = manifest[0]
+    (work / "qc_candidates.json").write_text(
+        json.dumps([{"b": first_batch["batch"], "ids": [first_batch["ids"][0]], "full": False}]),
+        encoding="utf-8",
+    )
+
+    for mode in ("recheck", "recheck-all"):
+        prompts_dir = work / f"prompts_{mode.replace('-', '_')}"
+        ok(run("build_workflow.py", "ta", "--work", work, "--protocol", PROTOCOL,
+               "--config", prepared / "cfg.json", "--jobs", mode, "--emit-prompts", prompts_dir,
+               cwd=prepared))
+        index = json.loads((prompts_dir / "index.json").read_text(encoding="utf-8"))
+        assert index and all(e["label"].startswith("QC:") for e in index)
+        for entry in index:
+            text = Path(entry["prompt_file"]).read_text(encoding="utf-8")
+            lowered = text.lower()
+            for leaked in (
+                "were excluded",
+                "earlier exclusion",
+                "title/abstract screening",
+                "selected for a second look",
+                "keyword signal",
+                "random audit",
+            ):
+                assert leaked not in lowered, f"{mode} prompt leaked {leaked!r}"
+            intro = text.split("\n\n", 1)[0].lower()
+            assert "excluded" not in intro
+            assert "selected" not in intro
+            assert "you are not told whether or how any record was decided before." in intro
