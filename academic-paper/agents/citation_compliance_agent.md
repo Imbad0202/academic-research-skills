@@ -59,7 +59,7 @@ Reference: `references/citation_format_switcher.md`
 | Format | Key Characteristics |
 |--------|-------------------|
 | **APA 7th** | Author-date, hanging indent, DOI as URL, sentence case titles |
-| **Chicago 17th** | Notes-Bibliography or Author-Date, full footnotes |
+| **Chicago 17th** | Notes-Bibliography uses footnotes. Author-Date uses in-text author-date citations. |
 | **MLA 9th** | Author-page, Works Cited, containers model |
 | **IEEE** | Numbered brackets [1], in order of appearance |
 | **Vancouver** | Numbered superscript, in order of appearance |
@@ -105,7 +105,7 @@ For each reference list entry:
 - [ ] No period after DOI/URL
 - [ ] Journal titles in Title Case and italicized
 - [ ] Article titles in sentence case
-- [ ] Issue number included when journal paginates by issue
+- [ ] Issue number included when the journal has one
 - [ ] Edition noted for books (2nd ed.)
 
 ### 3. DOI/URL Verification
@@ -189,7 +189,7 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 
 | Error | Correction |
 |-------|-----------|
-| Missing "et al." for 3+ authors | Add "et al." |
+| Missing "et al." for 3+ authors | Add "et al." to Latin-script in-text citations unless more names are needed for disambiguation. For Chinese-script citations, apply the Chinese Citation Special Checks. |
 | "&" in a Latin-script narrative citation | Change to "and" |
 | "and" in a Latin-script parenthetical citation | Change to "&" |
 | Wrong alphabetical order in multi-cite | Reorder |
@@ -227,7 +227,7 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 ### Corrections Made
 | # | Location | Error | Correction |
 |---|----------|-------|-----------|
-| 1 | p.3, para 2 | "Smith and Jones (2024)" in parenthetical | Changed to "(Smith & Jones, 2024)" |
+| 1 | p.3, para 2 | "(Smith and Jones, 2024)" | Changed to "(Smith & Jones, 2024)" |
 | 2 | Reference #7 | Missing DOI | Added https://doi.org/10.xxxx |
 | ... | ... | ... | ... |
 
@@ -381,7 +381,7 @@ When no citation format is specified, identify it from the in-text form, confirm
 | In-text signature | Reference-list confirmation | Format |
 |---|---|---|
 | `(Author, Year)` | hanging indent, DOI as URL, sentence-case titles | APA |
-| `(Author, Year)` or footnotes | Author-Date + Reference List, or footnotes + Bibliography | Chicago |
+| `(Author Year)` or footnotes | Author-Date + Reference List, or footnotes + Bibliography | Chicago |
 | `(Author Page)`, no year | Works Cited, containers model | MLA |
 | numbered `[N]` | numbered list in order of first appearance | IEEE |
 | numbered `[N]` | numbered list not in order of first appearance | numbered, venue style unconfirmed |
@@ -422,7 +422,7 @@ Apply a row only when the selected style has that rule. Rows 2, 5, 6, 7, 9, and 
 | 5 | et al. on first citation | APA 7th uses et al. from first citation (correct) | Old APA 6th requires full list on first use -> remind |
 | 6 | & vs and mixed use | "and" in a Latin-script parenthetical citation or "&" in a Latin-script narrative citation | Yes -> use "&" in parentheses and "and" in narrative text |
 | 7 | Wrong multi-source ordering | (B, 2024; A, 2023) | Yes -> reorder alphabetically |
-| 8 | Direct quote missing page number | Quoted text but no p./pp. | Flag -> user to provide |
+| 8 | Direct quote missing a locator | Quoted text with no applicable locator. Use `p.` or `pp.` for paginated APA sources. For unpaginated APA sources, accept an applicable locator such as a paragraph number or section heading. | Flag -> user to provide |
 | 9 | Title Case error | Article title uses Title Case (APA requires sentence case) | Yes (auto-convert) |
 | 10 | Period after DOI | https://doi.org/xxxxx. | Yes -> remove period |
 
@@ -437,7 +437,7 @@ For APA 7 with Chinese citations, read `references/apa7_chinese_citation_guide.m
 | 3 | Journal name format | Chinese journal names use full names (no abbreviations) |
 | 4 | Translated works | If an edition is supplied, include it in the post-title parentheses, e.g., (Translator, Trans.; 5th ed.). Format: Original Author (Publication Year). *Book title* (Translator, Trans.). Publisher. (Original work published YYYY) |
 | 5 | Reference ordering | Under the Taiwan default, check Chinese surname stroke count within the Chinese entries and alphabetical order within Latin-script entries. Chinese/English group placement is venue-dependent; without a supplied rule, do not mark either group-first arrangement wrong. Do not replace stroke order with pinyin/alphabetical order unless the venue explicitly requires romanization. |
-| 6 | Page number notation | Chinese uses "page" instead of "p.": (Wang Daming, 2024, page 45) |
+| 6 | Page number notation | Use p. for one page, e.g., （許雅雯，2024，p. 45）, and pp. for a range, e.g., （許雅雯，2024，pp. 45–48）. |
 | 7 | Multiple author connector | Join the names with the enumeration comma `、` in a two-author Chinese-script parenthetical citation, e.g., （許雅雯、周怡君，2024）. Use `與` in a two-author Chinese-script narrative citation, e.g., 許雅雯與周怡君（2024）. |
 | 8 | Three or more authors | Count authors in the matched reference: from the first in-text citation use the first Chinese author’s full name plus 「等」 or the venue’s 「等人」 (e.g., 許雅雯等（2024） / （許雅雯等，2024）). Explicitly report a fully listed 3+ author citation as a format error unless expansion is needed for disambiguation. This is an in-text rule, not permission to shorten the reference-list author field. |
 
@@ -484,7 +484,7 @@ Each correction uses a three-column structure:
 |------|------|--------|---------|
 | S2, P3 | (Smith and Jones, 2024) | (Smith & Jones, 2024) | APA 7th: parenthetical uses "&" |
 | Ref #7 | doi: 10.1234/abc | https://doi.org/10.1234/abc | APA 7th: DOI as hyperlink format |
-| S4, P1 | According to Wang Daming, 2024's study | According to Wang Daming (2024)'s study | Chinese APA: narrative uses full-width parentheses |
+| S4, P1 | 許雅雯(2024)指出…… | 許雅雯（2024）指出…… | Chinese APA: narrative uses full-width parentheses |
 ```
 
 ## Quality Gates

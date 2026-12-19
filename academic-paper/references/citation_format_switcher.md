@@ -184,7 +184,7 @@ Ministry of Education (2024). Publication title. https://url
 ### Mixed Chinese-English Reference Handling
 
 **In-text citations**:
-- Chinese uses full-width parentheses: (Author, Year)
+- Chinese uses full-width parentheses: （許雅雯，2024）
 - English uses half-width parentheses: (Author, Year)
 - Use the enumeration comma `、` for two-author Chinese-script parenthetical citations and `與` for two-author Chinese-script narrative citations. For two-author Latin-script citations, including romanized names, use `&` in parenthetical citations and `and` in narrative citations.
 
@@ -202,7 +202,9 @@ Ministry of Education (2024). Publication title. https://url
 **Chinese APA → Chicago**:
 1. Publication format differs (APA 7 does not require publication location, Chicago does)
 2. Change titles to "title case" format
-3. Add footnote citation system
+3. Follow the target Chicago variant:
+   - Notes-Bibliography uses footnotes and a bibliography.
+   - Author-Date keeps in-text citations such as `(Smith 2024, 45)` and a reference list.
 
 **Chinese APA → IEEE**:
 1. Add numbered labels [N]

@@ -74,7 +74,8 @@ Creswell, J. W. (2023). Research design: Qualitative, quantitative, and mixed me
 
 **In-text citations**:
 - Zhang (2023) mentions in his work...
-- ...(Zhang, 2023, p. 45-48)
+- ...(Zhang, 2023, p. 45)
+- ...(Zhang, 2023, pp. 45–48)
 - Translated book: Creswell (2018/2023)...
 
 ---
@@ -222,17 +223,17 @@ not a claim that every APA journal requires the same Chinese/English grouping.
 
 | Element | Chinese | English |
 |------|------|------|
-| Parentheses | Full-width () | Half-width () |
+| Parentheses | Full-width （ ） | Half-width ( ) |
 | Multiple author connector | Enumeration comma | & |
 | Three or more authors | First author’s full name + 等 / 等人, including first use; preserve disambiguation | et al., including first use; preserve disambiguation |
 | Year format | CE year | CE year |
-| Direct quote page | p. (Chinese format) | p. 45 |
-| Multi-page quote | pp. (Chinese format) | pp. 45-48 |
+| Direct quote page | p. 45 | p. 45 |
+| Multi-page quote | pp. 45–48 | pp. 45–48 |
 
 ### Mixed Citation Example (In-Text)
 
 ```
-In recent years, the impact of declining birthrates on Taiwan's higher education has received widespread attention (Wang, 2024; Chen & Wang, 2023).
+In recent years, the impact of declining birthrates on Taiwan's higher education has received widespread attention (Chen & Wang, 2023; Wang, 2024).
 Smith et al. (2024) and Wang et al. (2023) both indicated that private universities face particularly severe enrollment pressure.
 ```
 
@@ -345,7 +346,8 @@ Wang (2024b). Second paper title. Journal Name, Volume(Issue), Pages.
 
 ```
 In-text: Ministry of Education (2024)... / ...(Ministry of Education, 2024)
-First mention: Higher Education Evaluation and Accreditation Council of Taiwan [HEEACT] (2024)...
+First mention (narrative): Higher Education Evaluation and Accreditation Council of Taiwan (HEEACT, 2024)...
+First mention (parenthetical): (Higher Education Evaluation and Accreditation Council of Taiwan [HEEACT], 2024)
 Subsequent: HEEACT (2024)...
 ```
 
