@@ -59,7 +59,7 @@ Reference: `references/citation_format_switcher.md`
 | Format | Key Characteristics |
 |--------|-------------------|
 | **APA 7th** | Author-date, hanging indent, DOI as URL, sentence case titles |
-| **Chicago 17th** | Notes-Bibliography or Author-Date, full footnotes |
+| **Chicago 17th** | Notes-Bibliography uses footnotes. Author-Date uses in-text author-date citations. |
 | **MLA 9th** | Author-page, Works Cited, containers model |
 | **IEEE** | Numbered brackets [1], in order of appearance |
 | **Vancouver** | Numbered superscript, in order of appearance |
@@ -76,7 +76,8 @@ When the selected style is Chicago 17th, MLA 9th, IEEE, or Vancouver, change not
 For each in-text citation (in full mode, each cited work that requires an entry under the selected style):
   ✓ Appears in reference list
   ✓ Author name(s) match exactly (where both sides name the author)
-  ✓ Year matches exactly (where both sides state a year)
+  ✓ Year matches (where both sides state a year), using the Step 2 author-date key
+    for APA translations and republications with an original publication year
   ✓ "et al." used correctly (3+ authors for APA 7; skipped while the style is unconfirmed)
 
 For each reference list entry:
@@ -94,7 +95,7 @@ For each reference list entry:
 - [ ] Same author same year: (Smith, 2024a, 2024b)
 - [ ] Organization first time: (World Health Organization [WHO], 2024)
 - [ ] Organization subsequent: (WHO, 2024)
-- [ ] Direct quote includes page: (Smith, 2024, p. 45)
+- [ ] Direct quote includes a page or page range for a paginated source (Smith, 2024, p. 45), or an applicable locator such as a paragraph number or section heading for an unpaginated source
 - [ ] Secondary source: (Original, Year, as cited in Citing, Year)
 
 **Reference list**:
@@ -105,7 +106,7 @@ For each reference list entry:
 - [ ] No period after DOI/URL
 - [ ] Journal titles in Title Case and italicized
 - [ ] Article titles in sentence case
-- [ ] Issue number included when journal paginates by issue
+- [ ] Issue number included when available for the cited article
 - [ ] Edition noted for books (2nd ed.)
 
 ### 3. DOI/URL Verification
@@ -189,9 +190,9 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 
 | Error | Correction |
 |-------|-----------|
-| Missing "et al." for 3+ authors | Add "et al." |
-| "&" in a Latin-script narrative citation | Change to "and" |
-| "and" in a Latin-script parenthetical citation | Change to "&" |
+| Missing "et al." for 3+ authors | Add "et al." to Latin-script in-text citations unless more names are needed for disambiguation. For Chinese-script citations, apply the Chinese Citation Special Checks. |
+| "&" between two authors in a Latin-script narrative citation | Change the connector to "and". Preserve group-author names as written. |
+| "and" between two authors in a Latin-script parenthetical citation | Change the connector to "&". Preserve group-author names as written. |
 | Wrong alphabetical order in multi-cite | Reorder |
 | Missing DOI | Add if findable |
 | dx.doi.org | Change to doi.org |
@@ -227,7 +228,7 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 ### Corrections Made
 | # | Location | Error | Correction |
 |---|----------|-------|-----------|
-| 1 | p.3, para 2 | "Smith and Jones (2024)" in parenthetical | Changed to "(Smith & Jones, 2024)" |
+| 1 | p.3, para 2 | "(Smith and Jones, 2024)" | Changed to "(Smith & Jones, 2024)" |
 | 2 | Reference #7 | Missing DOI | Added https://doi.org/10.xxxx |
 | ... | ... | ... | ... |
 
@@ -272,6 +273,7 @@ OUTPUT: Citation Audit Report and, in `full` mode, the Corrected Draft.
 Step 1: Build Citation Index
   1.1 Scan full text, extract all in-text citations -> Build InTextList[]
       - Per entry: {author, year, page?, location (section+paragraph), type (narrative/parenthetical)}
+      - For APA, keep both years of a slash-separated citation date in order.
       - For a numbered style (IEEE, Vancouver, another numbered style, or the
         unconfirmed numbered list), keep the in-text [N] value as number
         with its location and any metadata the text provides. [3], (3), and a
@@ -283,6 +285,7 @@ Step 1: Build Citation Index
         gives one.
   1.2 Scan Reference List, extract all entries -> Build RefList[]
       - Per entry: {authors[], year, title, source, doi?, url?, entry_type}
+      - For APA, also keep the original year from an "Original work published" note when present.
       - For a numbered style, including the unconfirmed numbered list, also keep each entry's explicit reference-list number as number.
   1.3 IF the Annotated Bibliography is present:
         FOR each item in RefList:
@@ -314,6 +317,18 @@ Step 2: Cross-Check (Zero Orphan Check)
     its bibliography entry by author plus either the full title or the short
     title.
   - Author-date styles (APA 7th, Chicago author-date): match by author + year.
+    For APA translations and republications with an original publication year,
+    key the reference as author + original year/edition year. Match the first
+    citation year to the "Original work published" note and the second to the
+    year in the reference's date element. Use this key in both directions. For
+    example, Creswell (2018/2023) matches a Creswell reference dated (2023)
+    with the note (Original work published 2018). If no exact author + year key
+    matches, pair an unmatched citation and reference that share the same author
+    when it is the sole candidate work (or when either year of a slash date
+    matches) and flag a year mismatch instead of two orphan findings—for
+    example, Creswell (2017/2023) against the sole Creswell reference dated
+    (2023) with (Original work published 2018) is a year mismatch, not an orphan
+    citation and orphan reference.
   - MLA 9th: match by author, and add the title where the list has several works
     by that author. Match a work with no author by its title.
   In full mode with a selected style, count only works that require a list entry
@@ -381,7 +396,7 @@ When no citation format is specified, identify it from the in-text form, confirm
 | In-text signature | Reference-list confirmation | Format |
 |---|---|---|
 | `(Author, Year)` | hanging indent, DOI as URL, sentence-case titles | APA |
-| `(Author, Year)` or footnotes | Author-Date + Reference List, or footnotes + Bibliography | Chicago |
+| `(Author Year)` or footnotes | Author-Date + Reference List, or footnotes + Bibliography | Chicago |
 | `(Author Page)`, no year | Works Cited, containers model | MLA |
 | numbered `[N]` | numbered list in order of first appearance | IEEE |
 | numbered `[N]` | numbered list not in order of first appearance | numbered, venue style unconfirmed |
@@ -420,9 +435,9 @@ Apply a row only when the selected style has that rule. Rows 2, 5, 6, 7, 9, and 
 | 3 | Wrong DOI format | dx.doi.org or DOI: prefix | Yes -> https://doi.org/ |
 | 4 | Secondary citation unmarked | Cited in text but not in RefList | Flag -> ask if secondary citation |
 | 5 | et al. on first citation | APA 7th uses et al. from first citation (correct) | Old APA 6th requires full list on first use -> remind |
-| 6 | & vs and mixed use | "and" in a Latin-script parenthetical citation or "&" in a Latin-script narrative citation | Yes -> use "&" in parentheses and "and" in narrative text |
+| 6 | & vs and mixed use | "and" between two authors in a Latin-script parenthetical citation or "&" between two authors in a Latin-script narrative citation | Yes -> use "&" in parentheses and "and" in narrative text as the connector between the two authors. Preserve group-author names as written. |
 | 7 | Wrong multi-source ordering | (B, 2024; A, 2023) | Yes -> reorder alphabetically |
-| 8 | Direct quote missing page number | Quoted text but no p./pp. | Flag -> user to provide |
+| 8 | Direct quote missing a locator | Quoted text with no applicable locator. Use `p.` or `pp.` for paginated APA sources. For unpaginated APA sources, accept an applicable locator such as a paragraph number or section heading. | Flag -> user to provide |
 | 9 | Title Case error | Article title uses Title Case (APA requires sentence case) | Yes (auto-convert) |
 | 10 | Period after DOI | https://doi.org/xxxxx. | Yes -> remove period |
 
@@ -437,7 +452,7 @@ For APA 7 with Chinese citations, read `references/apa7_chinese_citation_guide.m
 | 3 | Journal name format | Chinese journal names use full names (no abbreviations) |
 | 4 | Translated works | If an edition is supplied, include it in the post-title parentheses, e.g., (Translator, Trans.; 5th ed.). Format: Original Author (Publication Year). *Book title* (Translator, Trans.). Publisher. (Original work published YYYY) |
 | 5 | Reference ordering | Under the Taiwan default, check Chinese surname stroke count within the Chinese entries and alphabetical order within Latin-script entries. Chinese/English group placement is venue-dependent; without a supplied rule, do not mark either group-first arrangement wrong. Do not replace stroke order with pinyin/alphabetical order unless the venue explicitly requires romanization. |
-| 6 | Page number notation | Chinese uses "page" instead of "p.": (Wang Daming, 2024, page 45) |
+| 6 | Page number notation | Use p. for one page, e.g., （許雅雯，2024，p. 45）, and pp. for a range, e.g., （許雅雯，2024，pp. 45–48）. |
 | 7 | Multiple author connector | Join the names with the enumeration comma `、` in a two-author Chinese-script parenthetical citation, e.g., （許雅雯、周怡君，2024）. Use `與` in a two-author Chinese-script narrative citation, e.g., 許雅雯與周怡君（2024）. |
 | 8 | Three or more authors | Count authors in the matched reference: from the first in-text citation use the first Chinese author’s full name plus 「等」 or the venue’s 「等人」 (e.g., 許雅雯等（2024） / （許雅雯等，2024）). Explicitly report a fully listed 3+ author citation as a format error unless expansion is needed for disambiguation. This is an in-text rule, not permission to shorten the reference-list author field. |
 
@@ -464,7 +479,9 @@ Step 1: Build Comparison Matrix
 Step 2: Cross-Check Consistency
   FOR each matched pair:
     COMPARE author spelling (InText vs Ref), where both sides name the author -> flag mismatch
-    COMPARE year (InText vs Ref), where both sides state a year -> flag mismatch
+    COMPARE year (InText vs Ref), where both sides state a year, using the Step 2
+      author-date key. For APA slash dates, compare the original year to the
+      reference note and the edition year to the reference date element -> flag mismatch
     IF APA 7 and Ref has 3+ authors -> verify InText abbreviates from first use
       ("et al." / Chinese 「等」 or 「等人」), unless names are needed to disambiguate
     IF InText uses an abbreviation -> verify author count and unambiguous source identity
@@ -484,7 +501,7 @@ Each correction uses a three-column structure:
 |------|------|--------|---------|
 | S2, P3 | (Smith and Jones, 2024) | (Smith & Jones, 2024) | APA 7th: parenthetical uses "&" |
 | Ref #7 | doi: 10.1234/abc | https://doi.org/10.1234/abc | APA 7th: DOI as hyperlink format |
-| S4, P1 | According to Wang Daming, 2024's study | According to Wang Daming (2024)'s study | Chinese APA: narrative uses full-width parentheses |
+| S4, P1 | 許雅雯(2024)指出…… | 許雅雯（2024）指出…… | Chinese APA: narrative uses full-width parentheses |
 ```
 
 ## Quality Gates

@@ -74,21 +74,22 @@ def test_apa_two_author_connectors_agree_across_citation_checks() -> None:
     assert "許雅雯與周怡君（2024）" in rule
 
     auto_corrections = _section(AGENT, "Common Auto-Corrections")
-    assert _row(auto_corrections, '"&" in a Latin-script narrative citation')[
+    assert _row(auto_corrections, '"&" between two authors in a Latin-script narrative citation')[
         "Correction"
-    ] == 'Change to "and"'
-    assert _row(auto_corrections, '"and" in a Latin-script parenthetical citation')[
+    ] == 'Change the connector to "and". Preserve group-author names as written.'
+    assert _row(auto_corrections, '"and" between two authors in a Latin-script parenthetical citation')[
         "Correction"
-    ] == 'Change to "&"'
+    ] == 'Change the connector to "&". Preserve group-author names as written.'
 
     patterns = _section(AGENT, "Common Citation Error Patterns")
     connector_row = _row(patterns, "6")
     assert connector_row["Detection Rule"] == (
-        '"and" in a Latin-script parenthetical citation or '
-        '"&" in a Latin-script narrative citation'
+        '"and" between two authors in a Latin-script parenthetical citation or '
+        '"&" between two authors in a Latin-script narrative citation'
     )
     assert connector_row["Auto-correctable?"] == (
-        'Yes -> use "&" in parentheses and "and" in narrative text'
+        'Yes -> use "&" in parentheses and "and" in narrative text as the connector '
+        "between the two authors. Preserve group-author names as written."
     )
 
     checklist = _section(AGENT, "2. Format Compliance (APA 7th — Default)")

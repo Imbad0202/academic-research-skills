@@ -24,7 +24,7 @@ UNCHANGED_ROWS = (
         "APA",
     ),
     (
-        "`(Author, Year)` or footnotes",
+        "`(Author Year)` or footnotes",
         "Author-Date + Reference List, or footnotes + Bibliography",
         "Chicago",
     ),
