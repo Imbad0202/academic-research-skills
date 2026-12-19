@@ -393,8 +393,25 @@ def test_zotero_key_used_as_source_pointer(tmp_path, load_yaml):
     entries = pp["literature_corpus"]
     assert len(entries) == 1
     # source_pointer must use the Zotero key, not @citekey
-    assert entries[0]["source_pointer"] == "zotero://select/items/ABCD1234"
+    assert entries[0]["source_pointer"] == "zotero://select/items/0_ABCD1234"
     assert "@" not in entries[0]["source_pointer"]
+
+
+def test_source_pointer_uses_the_key_not_the_local_item_id(tmp_path, load_yaml):
+    """A Better BibTeX export gives each item a numeric itemID and an 8-char key.
+
+    Zotero reads zotero://select/items/0_1 as the item whose key is "1" in the
+    user's library, so the pointer has to carry the key."""
+    corpus, log = _run_items(tmp_path, [_full_item(itemID=1, key="ABCD1234")], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["source_pointer"] == "zotero://select/items/0_ABCD1234"
+
+
+def test_source_pointer_without_a_key_falls_back_to_the_item_id(tmp_path, load_yaml):
+    """A Better BibTeX export has a key on every item; without one, itemID is used."""
+    corpus, log = _run_items(tmp_path, [_full_item(itemID=42, key=None)], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["source_pointer"] == "zotero://select/items/0_42"
 
 
 # ---------------------------------------------------------------------------

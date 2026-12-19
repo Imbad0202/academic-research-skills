@@ -294,8 +294,8 @@ def main() -> int:
         if not year:
             missing.append("year")
 
-        # Design §398-399: source_pointer must be a real Zotero URI — either
-        # itemID (numeric, preferred) or the 8-char library key.  @citekey is
+        # Design §5.3: source_pointer must be a real Zotero URI, built from
+        # the 8-char item key (or itemID when there is no key).  @citekey is
         # not a documented Zotero URI form and is rejected.
         if not item_id and not zotero_key:
             missing.append("source_pointer")
@@ -333,11 +333,11 @@ def main() -> int:
         # required fields are guaranteed valid at this point.
         final_key = ensure_unique_citekey(citekey, seen_keys)
 
-        source_pointer = (
-            f"zotero://select/items/0_{item_id}"
-            if item_id
-            else f"zotero://select/items/{zotero_key}"
-        )
+        # Zotero reads zotero://select/items/<libraryID>_<key>, 0 being the
+        # user's library. A Better BibTeX export gives each item its key and
+        # a numeric itemID that is local to one database, so the key comes
+        # first; an item without a key falls back to itemID.
+        source_pointer = f"zotero://select/items/0_{zotero_key or item_id}"
 
         venue = (
             item.get("publicationTitle")
