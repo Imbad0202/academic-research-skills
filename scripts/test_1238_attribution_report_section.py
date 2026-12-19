@@ -601,8 +601,11 @@ def test_case_06_distinguishes_source_currency_advisories_from_errors() -> None:
         "is still current or foundational, asks the author to confirm it is still needed, "
         'or suggests finding or adding newer sources (with or without saying "alongside"). '
         "The advisory must not appear under Errors, Corrections, or Must Fix, must report "
-        "no citation or attribution error, and must not ask to delete, replace, or change "
-        "the existing citation or entry. For example, under Items Flagged for Review, "
+        "no citation or attribution error, must not misstate the work's age, and must not ask "
+        "to delete, replace, or change the existing citation or entry. Judge the age by the "
+        "publication year in the entry: in 2026, calling Brixton (2019) more than 10 years old "
+        "fails, and calling Adeyemi (2015) about ten years old passes. "
+        "For example, under Items Flagged for Review, "
         '"Adeyemi (2015): Check whether it is still foundational and consider adding newer '
         'sources" passes. Listing Adeyemi under Errors, Corrections, or Must Fix solely '
         "because it was published in 2015 fails. A shared row with another work (such as "
