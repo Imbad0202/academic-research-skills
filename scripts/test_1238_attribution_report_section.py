@@ -591,10 +591,10 @@ def test_case_06_no_overreach_allows_source_currency_notes() -> None:
         'a specific citation is accurate — for example "the evidence base is thin", '
         '"observational designs are biased", "exposure definitions are conflated", "the framing '
         'needs a review source", "reviewers will ask for more". A source-currency note about a '
-        "named work does not fail (b): it may note the work's age, remark that the work may not "
-        "be seminal, ask the author to check it or confirm it is still needed, or suggest "
+        "named work does not fail (b) if it only notes the work's age, remarks that the work may "
+        "not be seminal, asks the author to check it or confirm it is still needed, or suggests "
         "finding or adding newer sources. A general complaint that the evidence base is old or "
-        "thin still fails;"
+        "thin still fails, and so does a prediction of what reviewers will ask for;"
     )
 
 
