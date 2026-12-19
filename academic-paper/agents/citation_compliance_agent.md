@@ -76,7 +76,8 @@ When the selected style is Chicago 17th, MLA 9th, IEEE, or Vancouver, change not
 For each in-text citation (in full mode, each cited work that requires an entry under the selected style):
   ✓ Appears in reference list
   ✓ Author name(s) match exactly (where both sides name the author)
-  ✓ Year matches exactly (where both sides state a year)
+  ✓ Year matches (where both sides state a year), using the Step 2 author-date key
+    for APA translations and republications with an original publication year
   ✓ "et al." used correctly (3+ authors for APA 7; skipped while the style is unconfirmed)
 
 For each reference list entry:
@@ -94,7 +95,7 @@ For each reference list entry:
 - [ ] Same author same year: (Smith, 2024a, 2024b)
 - [ ] Organization first time: (World Health Organization [WHO], 2024)
 - [ ] Organization subsequent: (WHO, 2024)
-- [ ] Direct quote includes page: (Smith, 2024, p. 45)
+- [ ] Direct quote includes a page or page range for a paginated source (Smith, 2024, p. 45), or an applicable locator such as a paragraph number or section heading for an unpaginated source
 - [ ] Secondary source: (Original, Year, as cited in Citing, Year)
 
 **Reference list**:
@@ -190,8 +191,8 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 | Error | Correction |
 |-------|-----------|
 | Missing "et al." for 3+ authors | Add "et al." to Latin-script in-text citations unless more names are needed for disambiguation. For Chinese-script citations, apply the Chinese Citation Special Checks. |
-| "&" in a Latin-script narrative citation | Change to "and" |
-| "and" in a Latin-script parenthetical citation | Change to "&" |
+| "&" between two authors in a Latin-script narrative citation | Change the connector to "and". Preserve group-author names as written. |
+| "and" between two authors in a Latin-script parenthetical citation | Change the connector to "&". Preserve group-author names as written. |
 | Wrong alphabetical order in multi-cite | Reorder |
 | Missing DOI | Add if findable |
 | dx.doi.org | Change to doi.org |
@@ -272,6 +273,7 @@ OUTPUT: Citation Audit Report and, in `full` mode, the Corrected Draft.
 Step 1: Build Citation Index
   1.1 Scan full text, extract all in-text citations -> Build InTextList[]
       - Per entry: {author, year, page?, location (section+paragraph), type (narrative/parenthetical)}
+      - For APA, keep both years of a slash-separated citation date in order.
       - For a numbered style (IEEE, Vancouver, another numbered style, or the
         unconfirmed numbered list), keep the in-text [N] value as number
         with its location and any metadata the text provides. [3], (3), and a
@@ -283,6 +285,7 @@ Step 1: Build Citation Index
         gives one.
   1.2 Scan Reference List, extract all entries -> Build RefList[]
       - Per entry: {authors[], year, title, source, doi?, url?, entry_type}
+      - For APA, also keep the original year from an "Original work published" note when present.
       - For a numbered style, including the unconfirmed numbered list, also keep each entry's explicit reference-list number as number.
   1.3 IF the Annotated Bibliography is present:
         FOR each item in RefList:
@@ -314,6 +317,12 @@ Step 2: Cross-Check (Zero Orphan Check)
     its bibliography entry by author plus either the full title or the short
     title.
   - Author-date styles (APA 7th, Chicago author-date): match by author + year.
+    For APA translations and republications with an original publication year,
+    key the reference as author + original year/edition year. Match the first
+    citation year to the "Original work published" note and the second to the
+    year in the reference's date element. Use this key in both directions. For
+    example, Creswell (2018/2023) matches a Creswell reference dated (2023)
+    with the note (Original work published 2018).
   - MLA 9th: match by author, and add the title where the list has several works
     by that author. Match a work with no author by its title.
   In full mode with a selected style, count only works that require a list entry
@@ -420,7 +429,7 @@ Apply a row only when the selected style has that rule. Rows 2, 5, 6, 7, 9, and 
 | 3 | Wrong DOI format | dx.doi.org or DOI: prefix | Yes -> https://doi.org/ |
 | 4 | Secondary citation unmarked | Cited in text but not in RefList | Flag -> ask if secondary citation |
 | 5 | et al. on first citation | APA 7th uses et al. from first citation (correct) | Old APA 6th requires full list on first use -> remind |
-| 6 | & vs and mixed use | "and" in a Latin-script parenthetical citation or "&" in a Latin-script narrative citation | Yes -> use "&" in parentheses and "and" in narrative text |
+| 6 | & vs and mixed use | "and" between two authors in a Latin-script parenthetical citation or "&" between two authors in a Latin-script narrative citation | Yes -> use "&" in parentheses and "and" in narrative text as the connector between the two authors. Preserve group-author names as written. |
 | 7 | Wrong multi-source ordering | (B, 2024; A, 2023) | Yes -> reorder alphabetically |
 | 8 | Direct quote missing a locator | Quoted text with no applicable locator. Use `p.` or `pp.` for paginated APA sources. For unpaginated APA sources, accept an applicable locator such as a paragraph number or section heading. | Flag -> user to provide |
 | 9 | Title Case error | Article title uses Title Case (APA requires sentence case) | Yes (auto-convert) |
@@ -464,7 +473,9 @@ Step 1: Build Comparison Matrix
 Step 2: Cross-Check Consistency
   FOR each matched pair:
     COMPARE author spelling (InText vs Ref), where both sides name the author -> flag mismatch
-    COMPARE year (InText vs Ref), where both sides state a year -> flag mismatch
+    COMPARE year (InText vs Ref), where both sides state a year, using the Step 2
+      author-date key. For APA slash dates, compare the original year to the
+      reference note and the edition year to the reference date element -> flag mismatch
     IF APA 7 and Ref has 3+ authors -> verify InText abbreviates from first use
       ("et al." / Chinese 「等」 or 「等人」), unless names are needed to disambiguate
     IF InText uses an abbreviation -> verify author count and unambiguous source identity

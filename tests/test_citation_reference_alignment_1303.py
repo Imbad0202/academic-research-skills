@@ -29,11 +29,49 @@ def _row(section: str, label: str, key_column: int = 0) -> dict[str, str]:
     return dict(zip(rows[0], matches[0], strict=True))
 
 
+def test_item_1_author_example_requires_two_confirmed_authors() -> None:
+    errors = _section(CHINESE_GUIDE, "1. Author Name Format")
+    row = _row(
+        errors,
+        "`Wang, Li (2024)` when the source confirms Wang and Li are two distinct authors",
+    )
+
+    assert "Narrative `Wang and Li (2024)`" in row["Correct"]
+    assert "parenthetical `(Wang & Li, 2024)`" in row["Correct"]
+    assert "Verify the author count and order against the source" in row["Explanation"]
+
+
+def test_item_2_table_and_checklist_distinguish_two_author_connectors() -> None:
+    formats = _section(CHINESE_GUIDE, "In-Text Citation Format Differences")
+    narrative = _row(formats, "Two authors (narrative)")
+    parenthetical = _row(formats, "Two authors (parenthetical)")
+
+    assert (narrative["Chinese"], narrative["English"]) == ("`與`", "`and`")
+    assert (parenthetical["Chinese"], parenthetical["English"]) == ("`、`", "`&`")
+
+    checklist = _section(CHINESE_GUIDE, "Quick Checklist", level=2)
+    assert "`與` (Chinese) or `and` (English) in narrative citations" in checklist
+    assert "`、` (Chinese) or `&` (English) in parenthetical citations" in checklist
+
+
 def test_item_3_correction_example_uses_parenthetical_forms() -> None:
     row = _row(_section(AGENT, "Corrections Made"), "1")
 
     assert "(Smith and Jones, 2024)" in row["Error"]
     assert "(Smith & Jones, 2024)" in row["Correction"]
+
+
+def test_item_4_connector_rules_preserve_group_author_names() -> None:
+    auto_corrections = _section(AGENT, "Common Auto-Corrections")
+    for wrong, right, citation_type in (("and", "&", "parenthetical"), ("&", "and", "narrative")):
+        error = f'"{wrong}" between two authors in a Latin-script {citation_type} citation'
+        correction = _row(auto_corrections, error)["Correction"]
+        assert f'Change the connector to "{right}"' in correction
+        assert "Preserve group-author names" in correction
+
+    detection = _row(_section(AGENT, "Common Citation Error Patterns"), "6")
+    assert detection["Detection Rule"].count("between two authors") == 2
+    assert "Preserve group-author names" in detection["Auto-correctable?"]
 
 
 def test_item_5_chicago_detection_distinguishes_author_date_and_notes() -> None:
@@ -47,6 +85,24 @@ def test_item_5_chicago_detection_distinguishes_author_date_and_notes() -> None:
     assert apa["In-text signature"] == "`(Author, Year)`"
     assert "Notes-Bibliography uses footnotes" in characteristics
     assert "Author-Date uses in-text author-date citations" in characteristics
+
+
+def test_item_6_apa_slash_dates_match_both_reference_years() -> None:
+    checklist = _section(AGENT, "1. In-Text <-> Reference List Cross-Check")
+    assert "using the Step 2 author-date key" in checklist
+    assert "for APA translations and republications with an original publication year" in checklist
+
+    algorithm = _section(AGENT, "Per-Citation Verification Algorithm")
+    assert "keep both years of a slash-separated citation date in order" in algorithm
+    assert 'keep the original year from an "Original work published" note' in algorithm
+    assert "author + original year/edition year" in algorithm
+    assert "Use this key in both directions" in algorithm
+    assert "Creswell (2018/2023) matches a Creswell reference dated (2023)" in algorithm
+    assert "with the note (Original work published 2018)" in algorithm
+
+    consistency = _section(AGENT, "Citation Consistency Check (Cross-Reference)")
+    assert "compare the original year to the reference note" in " ".join(consistency.split())
+    assert "the edition year to the reference date element" in consistency
 
 
 def test_item_7_quote_locators_distinguish_single_pages_ranges_and_unpaginated_sources() -> None:
@@ -69,6 +125,11 @@ def test_item_7_quote_locators_distinguish_single_pages_ranges_and_unpaginated_s
     assert "`p.` or `pp.` for paginated APA sources" in detection["Detection Rule"]
     assert "unpaginated" in detection["Detection Rule"]
     assert detection["Auto-correctable?"].startswith("Flag")
+
+    checklist = _section(AGENT, "2. Format Compliance (APA 7th — Default)")
+    locator = next(line for line in checklist.splitlines() if line.startswith("- [ ] Direct quote"))
+    assert "page or page range for a paginated source" in locator
+    assert "paragraph number or section heading for an unpaginated source" in locator
 
 
 def test_item_8_author_shortening_depends_on_script_and_preserves_disambiguation() -> None:

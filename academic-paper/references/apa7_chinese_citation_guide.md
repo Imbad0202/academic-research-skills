@@ -224,7 +224,8 @@ not a claim that every APA journal requires the same Chinese/English grouping.
 | Element | Chinese | English |
 |------|------|------|
 | Parentheses | Full-width （ ） | Half-width ( ) |
-| Multiple author connector | Enumeration comma | & |
+| Two authors (narrative) | `與` | `and` |
+| Two authors (parenthetical) | `、` | `&` |
 | Three or more authors | First author’s full name + 等 / 等人, including first use; preserve disambiguation | et al., including first use; preserve disambiguation |
 | Year format | CE year | CE year |
 | Direct quote page | p. 45 | p. 45 |
@@ -295,7 +296,7 @@ Some Taiwan Social Sciences Citation Index (TSSCI) journals have their own citat
 | Error | Correct | Explanation |
 |------|------|------|
 | Da-Ming Wang (2024) | Wang, Da-Ming (2024) | Chinese names should follow the citation format conventions |
-| Wang, Li (2024) without separator | Wang & Li (2024) | Use appropriate connector between authors |
+| `Wang, Li (2024)` when the source confirms Wang and Li are two distinct authors | Narrative `Wang and Li (2024)` or parenthetical `(Wang & Li, 2024)` | Verify the author count and order against the source before correcting. |
 
 If only a romanized name is available, retain the supplied romanization (e.g., `Wang, Da-Ming (2024)` in a Chinese reference). If the venue requires Chinese characters, flag the name for verification.
 
@@ -375,7 +376,7 @@ After completing the reference list, check each item:
 - [ ] All in-text citations have corresponding reference list entries
 - [ ] All reference list entries have in-text citations
 - [ ] Chinese uses full-width punctuation; English uses half-width punctuation
-- [ ] Authors are connected with enumeration comma (Chinese) or & symbol (English)
+- [ ] Two authors are joined by `與` (Chinese) or `and` (English) in narrative citations and by `、` (Chinese) or `&` (English) in parenthetical citations
 - [ ] Years consistently use CE years
 - [ ] No period at the end of DOI/URL
 - [ ] Chinese and English reference ordering is correct (stroke count / alphabetical)
