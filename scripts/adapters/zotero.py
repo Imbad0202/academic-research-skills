@@ -71,6 +71,8 @@ RE_YEAR = re.compile(r"\b((?:19|20)\d{2})\b")
 # to the start because a later number can be a time zone offset (+1200).
 RE_YEAR_BEFORE_1900 = re.compile(r"^(?:c\.\s*)?(1[0-8]\d{2})\b")
 RE_STRIP_HTML = re.compile(r"<[^>]+>")
+# The `select` link Better BibTeX writes for an item of a group library.
+RE_GROUP_SELECT = re.compile(r"zotero://select/groups/\d+/items/[A-Za-z0-9]+")
 
 # Design doc §410: date strings whose first token is a month or season name
 # are ambiguous and must be rejected — the year may be in a non-standard position.
@@ -87,7 +89,7 @@ _SEASONAL_PREFIXES = re.compile(
 # Fields read as strings. DOI is not listed because coerce_doi checks it.
 _STRING_FIELDS = (
     "citationKey", "key", "itemType", "title", "publicationTitle",
-    "proceedingsTitle", "bookTitle", "abstractNote",
+    "proceedingsTitle", "bookTitle", "abstractNote", "select",
 )
 # Fields read as lists of objects, and the string fields of those objects.
 _OBJECT_LIST_FIELDS = {
@@ -336,8 +338,15 @@ def main() -> int:
         # Zotero reads zotero://select/items/<libraryID>_<key>, 0 being the
         # user's library. A Better BibTeX export gives each item its key and
         # a numeric itemID that is local to one database, so the key comes
-        # first; an item without a key falls back to itemID.
-        source_pointer = f"zotero://select/items/0_{zotero_key or item_id}"
+        # first; an item without a key falls back to itemID. An item of a
+        # group library is not in the user's library: Better BibTeX's
+        # `select` names its group, and Zotero's select handler reads
+        # zotero://select/groups/<groupID>/items/<key>.
+        select = item.get("select") or ""
+        if RE_GROUP_SELECT.fullmatch(select):
+            source_pointer = select
+        else:
+            source_pointer = f"zotero://select/items/0_{zotero_key or item_id}"
 
         venue = (
             item.get("publicationTitle")

@@ -414,6 +414,31 @@ def test_source_pointer_without_a_key_falls_back_to_the_item_id(tmp_path, load_y
     assert corpus[0]["source_pointer"] == "zotero://select/items/0_42"
 
 
+_GROUP_SELECT = "zotero://select/groups/4711/items/ABCD1234"
+
+
+@pytest.mark.parametrize("overrides,pointer", [
+    # a group item: Better BibTeX's `select` names the group, which Zotero opens
+    ({"select": _GROUP_SELECT}, _GROUP_SELECT),
+    ({"select": _GROUP_SELECT, "key": None}, _GROUP_SELECT),
+    # a personal item, and an export with no usable `select`, keep the 0_ form
+    ({"select": "zotero://select/library/items/ABCD1234"}, "zotero://select/items/0_ABCD1234"),
+    ({}, "zotero://select/items/0_ABCD1234"),
+    ({"select": ""}, "zotero://select/items/0_ABCD1234"),
+    ({"select": "zotero://select/groups/x/items/ABCD1234"}, "zotero://select/items/0_ABCD1234"),
+    ({"select": _GROUP_SELECT + " "}, "zotero://select/items/0_ABCD1234"),
+    ({"select": "https://example.org/groups/4711/items/ABCD1234"},
+     "zotero://select/items/0_ABCD1234"),
+], ids=repr)
+def test_source_pointer_points_a_group_item_to_its_group(tmp_path, load_yaml, overrides, pointer):
+    """#1310: zotero://select/items/0_<key> opens the user's own library, so a
+    group item exported by Better BibTeX takes the `select` link that names its
+    group; Zotero's select handler reads groups/<groupID>/items/<key>."""
+    corpus, log = _run_items(tmp_path, [_full_item(**overrides)], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["source_pointer"] == pointer
+
+
 # ---------------------------------------------------------------------------
 # P3 — all-rejected corpus
 # ---------------------------------------------------------------------------
@@ -602,7 +627,7 @@ def _full_item(**overrides):
 
 _SIBLING = _doi_item("10.1000/other", citation_key="jones2023", item_id=2)
 _STRING_FIELDS = ("citationKey", "key", "itemType", "title", "publicationTitle",
-                  "proceedingsTitle", "bookTitle", "abstractNote", "DOI")
+                  "proceedingsTitle", "bookTitle", "abstractNote", "DOI", "select")
 _NOT_A_STRING = (123, 1.5, True, 0, False, [], ["x"], {}, {"a": 1})
 _LIST_FIELDS = ("creators", "tags", "notes")
 _NOT_A_LIST = (123, 1.5, True, 0, False, "text", {}, {"a": 1})
@@ -651,7 +676,8 @@ def test_item_that_is_not_an_object_is_rejected(tmp_path, load_yaml, item):
 
 
 @pytest.mark.parametrize("field", ["key", "itemType", "publicationTitle", "proceedingsTitle",
-                                   "bookTitle", "abstractNote", "DOI", "tags", "notes"])
+                                   "bookTitle", "abstractNote", "DOI", "tags", "notes",
+                                   "select"])
 def test_null_optional_field_keeps_the_item(tmp_path, load_yaml, field):
     corpus, log = _run_items(tmp_path, [_full_item(**{field: None})], load_yaml)
     assert log["rejected"] == []
