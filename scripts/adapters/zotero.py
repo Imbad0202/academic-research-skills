@@ -36,7 +36,7 @@ from scripts.adapters._common import (  # noqa: E402
 )
 
 ADAPTER_NAME = "zotero.py"
-ADAPTER_VERSION = "1.1.1"
+ADAPTER_VERSION = "1.1.2"
 
 # v3.10 (spec §3 PR-B item 13): Zotero item type → venue_type. Zotero's itemType
 # is structured source metadata, so this is `adapter_declared` provenance — NOT
@@ -230,8 +230,17 @@ def main() -> int:
     except json.JSONDecodeError as e:
         print(f"ERROR: input is not valid JSON: {e}", file=sys.stderr)
         return 1
+    # A Better BibTeX JSON export is an object that holds the items next to
+    # its config, version and collections. A bare array of items is also read.
+    if isinstance(data, dict) and isinstance(data.get("items"), list):
+        data = data["items"]
     if not isinstance(data, list):
-        print(f"ERROR: expected top-level JSON array, got {type(data).__name__}", file=sys.stderr)
+        got = "an object without an items array" if isinstance(data, dict) else type(data).__name__
+        print(
+            "ERROR: expected a Better BibTeX JSON export (an object with an "
+            f"items array) or an array of items, got {got}",
+            file=sys.stderr,
+        )
         return 1
 
     entries: list[dict] = []

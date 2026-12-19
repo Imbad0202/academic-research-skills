@@ -33,10 +33,11 @@ def test_apa_author_errors_distinguish_romanized_and_chinese_script_references()
     detection = row["Detection Rule"]
     correction = row["Auto-correctable?"]
 
-    assert "given-name-first `Da-Ming Wang` in a romanized reference" in detection
+    assert "given-name-first `Da-Ming Wang` in a romanized Chinese reference" in detection
     assert "`許，雅雯` in a Chinese-script reference" in detection
-    assert "`Da-Ming Wang` to `Wang, Da-Ming`" in correction
-    assert "`許，雅雯` to `許雅雯`" in correction
+    assert "When the surname is certain, correct `Da-Ming Wang` to `Wang, Da-Ming` only for a romanized name in a Chinese reference" in correction
+    assert "in an English-language reference, use APA 7 surname and initials such as `Wang, D.-M.` rather than a spelled-out given name unless the venue's own rules ask for one" in correction
+    assert "`許，雅雯` to `許雅雯` in a Chinese-script reference" in correction
     assert "flag uncertain surnames" in correction
     assert "preserve the supplied script" in correction
     assert "Apply any supplied venue override first" in correction

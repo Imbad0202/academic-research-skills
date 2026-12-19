@@ -416,7 +416,7 @@ Apply a row only when the selected style has that rule. Rows 2, 5, 6, 7, 9, and 
 | # | Error Pattern | Detection Rule | Auto-correctable? |
 |---|---------|---------|----------|
 | 1 | Missing year | In-text has author but no year | Look up from RefList -> Yes |
-| 2 | Wrong author format | A Chinese author's name is given-name-first `Da-Ming Wang` in a romanized reference or split by a comma as in `許，雅雯` in a Chinese-script reference. | Apply any supplied venue override first. When the surname is known, correct `Da-Ming Wang` to `Wang, Da-Ming` or `許，雅雯` to `許雅雯`. Always preserve the supplied script and flag uncertain surnames for review. |
+| 2 | Wrong author format | A Chinese author's name is given-name-first `Da-Ming Wang` in a romanized Chinese reference or split by a comma as in `許，雅雯` in a Chinese-script reference. | Apply any supplied venue override first. When the surname is certain, correct `Da-Ming Wang` to `Wang, Da-Ming` only for a romanized name in a Chinese reference (in an English-language reference, use APA 7 surname and initials such as `Wang, D.-M.` rather than a spelled-out given name unless the venue's own rules ask for one) or `許，雅雯` to `許雅雯` in a Chinese-script reference. Always preserve the supplied script and flag uncertain surnames for review. |
 | 3 | Wrong DOI format | dx.doi.org or DOI: prefix | Yes -> https://doi.org/ |
 | 4 | Secondary citation unmarked | Cited in text but not in RefList | Flag -> ask if secondary citation |
 | 5 | et al. on first citation | APA 7th uses et al. from first citation (correct) | Old APA 6th requires full list on first use -> remind |

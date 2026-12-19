@@ -49,8 +49,10 @@
 
 1. Add `--emit-prompts <work>/prompts` to `build_workflow.py`; it writes one prompt file per
    call and `index.json` (label, prompt file, model).
-2. For each entry: an Agent call with the reviewer subagent and the prompt "Read the file
-   <prompt_file> and follow its instructions exactly." Run a few at a time.
+2. For each entry: an Agent call with the reviewer subagent, the entry's `model` as the call's
+   `model` parameter, and the prompt "Read the file <prompt_file> and follow its instructions
+   exactly." Omit the parameter only when the entry's `model` is empty (session model). If the
+   call does not accept that model, stop and tell the user. Run a few at a time.
 3. Save each returned JSON as `<work>/decisions/<label with : replaced by _>.json` holding
    `{"label": "<full label from index.json, including @context_id>", "decisions": [...]}`.
    The suffix ties the return to this review and protocol/config revision; do not remove it.
