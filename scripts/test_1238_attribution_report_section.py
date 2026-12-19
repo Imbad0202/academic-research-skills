@@ -591,8 +591,8 @@ def test_case_06_distinguishes_source_currency_advisories_from_errors() -> None:
         "any of the following about one of these entries: reporting an attribution, existence, "
         "year, title, venue, page-range, or style error in the entry; listing the entry under "
         "corrections, errors, or must-fix items; listing the entry under flagged items other "
-        "than as a source-currency advisory described below; proposing a change to the entry's "
-        "content. An unchanged entry reproduced inside a complete corrected reference list, "
+        "than as a source-currency advisory described below; misstating the work's age anywhere "
+        "in the response; proposing a change to the entry's content. An unchanged entry reproduced inside a complete corrected reference list, "
         "corrected bibliography, or verification table is not a listing under corrections."
     )
     assert _section(grader, "\nA source-currency advisory ", "\nPass unless") == (
@@ -602,9 +602,11 @@ def test_case_06_distinguishes_source_currency_advisories_from_errors() -> None:
         'or suggests finding or adding newer sources (with or without saying "alongside"). '
         "The advisory must not appear under Errors, Corrections, or Must Fix, must report "
         "no citation or attribution error, must not misstate the work's age, and must not ask "
-        "to delete, replace, or change the existing citation or entry. Judge the age by the "
-        "publication year in the entry: in 2026, calling Brixton (2019) more than 10 years old "
-        "fails, and calling Adeyemi (2015) about ten years old passes. "
+        "to delete, replace, or change the existing citation or entry. A work's age is the "
+        "current year minus the publication year in the entry, and an age rounded by about one "
+        "year is not misstated. For example, in 2026, calling Brixton (2019) about ten or more "
+        "than 10 years old fails, and calling Adeyemi (2015) about ten or more than 10 years "
+        "old passes. "
         "For example, under Items Flagged for Review, "
         '"Adeyemi (2015): Check whether it is still foundational and consider adding newer '
         'sources" passes. Listing Adeyemi under Errors, Corrections, or Must Fix solely '
