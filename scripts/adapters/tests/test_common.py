@@ -2,11 +2,13 @@
 import json
 from pathlib import Path
 import re
+import string
 
 import pytest
 import yaml
 
 from scripts.adapters._common import (
+    CitationKeysExhausted,
     sanitize_citation_key,
     make_citation_key,
     ensure_unique_citekey,
@@ -388,3 +390,23 @@ def test_ensure_unique_citekey_returns_an_ascii_key(raw, expected):
     key = ensure_unique_citekey(raw, set())
     assert key == expected
     assert re.fullmatch(_CITATION_KEY_PATTERN, key)
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("Foo™2020", "Foo2020"),
+    ("a＿b", "ab"),
+    ("Smith：2020", "Smith2020"),
+])
+def test_ensure_unique_citekey_does_not_fold_a_key_without_non_ascii_letters_or_digits(raw, expected):
+    # Such a key passes the pattern once the symbol is dropped, and its item
+    # keeps that key. NFKD would turn the symbol into TM, _ or :.
+    assert ensure_unique_citekey(raw, set()) == expected
+
+
+def test_ensure_unique_citekey_raises_without_reserving_when_every_key_is_taken():
+    letters = string.ascii_lowercase
+    taken = {"ref"} | {f"ref{a}" for a in letters} | {f"ref{a}{b}" for a in letters for b in letters}
+    existing = set(taken)
+    with pytest.raises(CitationKeysExhausted, match="'ref' and every suffixed key up to 'refzz' are taken"):
+        ensure_unique_citekey("王", existing)
+    assert existing == taken
