@@ -736,3 +736,171 @@ def test_leap_year_unquoted_date_and_quoted_non_date_string_still_accepted(tmp_p
         "leap2024": 2024,
         "quoted2023": 2023,
     }
+
+
+# --- #1184 items 40-42: malformed YAML tags, escapes, and non-mapping frontmatter ---
+
+@pytest.mark.parametrize(
+    "bad_frontmatter_line",
+    [
+        "created: !!timestamp x",
+        "flag: !!bool 0",
+        "count: !!int ''",
+        "ratio: !!float ''",
+        r'source_file: "C:\U87654321.pdf"',
+        r'source_file: "C:\U00110000.pdf"',
+    ],
+    ids=[
+        "bad_timestamp_tag",
+        "bad_bool_tag",
+        "empty_int_tag",
+        "empty_float_tag",
+        "unicode_escape_overflow",
+        "unicode_escape_out_of_range",
+    ],
+)
+def test_malformed_yaml_tag_or_escape_is_rejected_and_other_notes_import(
+    tmp_path, load_yaml, bad_frontmatter_line
+):
+    """#1184 items 40-41: mismatched YAML tags and out-of-range \\U escapes
+    reject only the offending note and let the rest of the vault import."""
+    good_note = (
+        "---\ncitekey: smith2024\ntitle: Valid Note\nauthors:\n  - family: Smith\nyear: 2024\n---\nBody.\n"
+    )
+    bad_note = (
+        "---\ncitekey: bad2024\ntitle: Bad Note\nauthors:\n  - family: Doe\nyear: 2024\n"
+        f"{bad_frontmatter_line}\n---\nBody.\n"
+    )
+    corpus, log = _run_vault(tmp_path, {"a.md": good_note, "b.md": bad_note}, load_yaml)
+    assert [e["citation_key"] for e in corpus] == ["smith2024"]
+    _validator_for(ENTRY_SCHEMA_PATH).validate(corpus[0])
+    assert len(log["rejected"]) == 1
+    rej = log["rejected"][0]
+    assert rej["source"] == "b.md"
+    assert rej["reason"] == "invalid_field_format"
+    assert "YAML frontmatter parse error" in rej["detail"]
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+@pytest.mark.parametrize(
+    "frontmatter_text, expected_type",
+    [
+        ("[]", "list"),
+        ("[1]", "list"),
+        ('""', "str"),
+        ("0", "int"),
+        ("0.0", "float"),
+        ("false", "bool"),
+    ],
+    ids=[
+        "empty_list",
+        "non_empty_list",
+        "empty_string",
+        "zero_int",
+        "zero_float",
+        "false_bool",
+    ],
+)
+def test_non_mapping_frontmatter_including_falsy_types_is_rejected_as_invalid_field_format(
+    tmp_path, load_yaml, frontmatter_text, expected_type
+):
+    """#1184 item 42: falsy non-mapping YAML values such as [] must not be
+    coerced to {} or fall through to Convention B."""
+    good_note = (
+        "---\ncitekey: smith2024\ntitle: Valid Note\nauthors:\n  - family: Smith\nyear: 2024\n---\nBody.\n"
+    )
+    bad_bare = f"---\n{frontmatter_text}\n---\nJust plain text.\n"
+    bad_conv_b = (
+        f"---\n{frontmatter_text}\n---\n\n# Valid Heading\n\n"
+        "**Authors**: Jones, M.\n**Year**: 2023\n\nSummary.\n"
+    )
+    corpus, log = _run_vault(
+        tmp_path,
+        {"a_good.md": good_note, "b_bare.md": bad_bare, "c_conv_b.md": bad_conv_b},
+        load_yaml,
+    )
+    assert [e["citation_key"] for e in corpus] == ["smith2024"]
+    _validator_for(ENTRY_SCHEMA_PATH).validate(corpus[0])
+    assert [(row["source"], row["reason"]) for row in log["rejected"]] == [
+        ("b_bare.md", "invalid_field_format"),
+        ("c_conv_b.md", "invalid_field_format"),
+    ]
+    for row in log["rejected"]:
+        assert f"frontmatter parsed as {expected_type}, expected mapping" in row["detail"]
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+@pytest.mark.parametrize(
+    "frontmatter_text",
+    ["", "# comment only", "null", "~", "{}"],
+    ids=["empty_line", "comment_only", "yaml_null", "yaml_tilde", "empty_mapping"],
+)
+def test_null_or_empty_mapping_frontmatter_preserves_convention_b(
+    tmp_path, load_yaml, frontmatter_text
+):
+    """#1184 item 42: empty, comment-only, null, and {} frontmatter still
+    resolve to an empty mapping and allow Convention B notes to import."""
+    note = (
+        f"---\n{frontmatter_text}\n---\n\n# Convention B Paper\n\n"
+        "**Authors**: Lee, K.\n**Year**: 2022\n\nSummary.\n"
+    )
+    corpus, log = _run_vault(tmp_path, {"lee2022.md": note}, load_yaml)
+    assert log["rejected"] == []
+    assert len(corpus) == 1
+    assert corpus[0]["citation_key"] == "lee2022"
+    assert corpus[0]["title"] == "Convention B Paper"
+    assert corpus[0]["year"] == 2022
+    _validator_for(ENTRY_SCHEMA_PATH).validate(corpus[0])
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+def test_valid_explicit_yaml_tags_and_quoted_windows_path_still_accepted(tmp_path, load_yaml):
+    """Valid explicit YAML tags and single-quoted paths with \\U stay accepted."""
+    note = (
+        "---\n"
+        "citekey: valid2024\n"
+        "title: !!str Valid Tagged Note\n"
+        "authors:\n"
+        "  - family: Chen\n"
+        "year: !!int '2024'\n"
+        "flag: !!bool true\n"
+        "created: !!timestamp 2024-02-29\n"
+        r"source_file: 'C:\U87654321.pdf'" + "\n"
+        "---\nBody.\n"
+    )
+    corpus, log = _run_vault(tmp_path, {"a.md": note}, load_yaml)
+    assert log["rejected"] == []
+    assert [(e["citation_key"], e["title"], e["year"]) for e in corpus] == [
+        ("valid2024", "Valid Tagged Note", 2024)
+    ]
+    _validator_for(ENTRY_SCHEMA_PATH).validate(corpus[0])
+
+
+def test_mixed_vault_with_invalid_tag_escape_and_empty_list_finishes_import(tmp_path, load_yaml):
+    """#1184 items 40-42: a mixed vault containing all reported frontmatter
+    defects imports valid Convention A/B notes and logs every invalid note."""
+    notes = {
+        "01_good_a.md": (
+            "---\ncitekey: smith2024\ntitle: Valid A\nauthors:\n  - family: Smith\nyear: 2024\n---\nBody.\n"
+        ),
+        "02_bad_timestamp.md": "---\ncreated: !!timestamp x\n---\nBody.\n",
+        "03_bad_bool.md": "---\nflag: !!bool 0\n---\nBody.\n",
+        "04_bad_int.md": "---\ncount: !!int ''\n---\nBody.\n",
+        "05_bad_escape.md": '---\npath: "C:\\U87654321.pdf"\n---\nBody.\n',
+        "06_empty_list.md": "---\n[]\n---\nBody.\n",
+        "good_b2023.md": (
+            "---\nnull\n---\n\n# Valid B\n\n**Authors**: Lee, K.\n**Year**: 2023\n\nSummary.\n"
+        ),
+    }
+    corpus, log = _run_vault(tmp_path, notes, load_yaml)
+    assert [e["citation_key"] for e in corpus] == ["good_b2023", "smith2024"]
+    for entry in corpus:
+        _validator_for(ENTRY_SCHEMA_PATH).validate(entry)
+    assert [(row["source"], row["reason"]) for row in log["rejected"]] == [
+        ("02_bad_timestamp.md", "invalid_field_format"),
+        ("03_bad_bool.md", "invalid_field_format"),
+        ("04_bad_int.md", "invalid_field_format"),
+        ("05_bad_escape.md", "invalid_field_format"),
+        ("06_empty_list.md", "invalid_field_format"),
+    ]
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
