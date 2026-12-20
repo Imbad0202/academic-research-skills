@@ -446,6 +446,12 @@ def test_p4_direct_date_causal_inversion_no_refs(tmp_path):
     # Exclamation and question terminators
     ("First sentence! Second sentence.", 16, "Second sentence."),
     ("First sentence? Second sentence.", 16, "Second sentence."),
+    # Only periods are ambiguous before lowercase continuations.
+    ("First! second.", 7, "second."),
+    ("First? <!--ref:a--> second.", 20, "second."),
+    # A name after "no." and a count after "et al." can start sentences.
+    ("No. Smith disagreed.", 10, "Smith disagreed."),
+    ("We cited Smith et al. 12 responded.", 25, "12 responded."),
     # Newline and multi-space boundaries
     ("First sentence.\nSecond sentence.", 16, "Second sentence."),
     ("First sentence.   Second sentence.", 18, "Second sentence."),
@@ -497,6 +503,36 @@ def test_sentence_around_finds_standard_sentence_start_boundaries(draft, char_po
 def test_sentence_around_compatibility_controls(draft, char_pos, expected):
     """Compatibility controls: first sentences, single-sentence refs, versions, and decimals stay intact."""
     assert _audit_mod._sentence_around(draft, char_pos) == expected
+
+
+@pytest.mark.parametrize("prefix", ["", "Background. <!--ref:prior--> "])
+@pytest.mark.parametrize("sentence", [
+    "We compared treatment vs. placebo.<!--ref:r-->",
+    "We show the results in Fig. 3.<!--ref:r-->",
+    "We consulted Dr. Smith.<!--ref:r-->",
+    "We cited J. Smith.<!--ref:r-->",
+    "We repeated trial No. 5.<!--ref:r-->",
+    "We included controls, e.g. placebo.<!--ref:r-->",
+    "We used the control, i.e. placebo.<!--ref:r-->",
+    "For comparison, cf. Smith.<!--ref:r-->",
+    "Smith et al. reported gains.<!--ref:r-->",
+    "We tested A, B, etc. in 2022.<!--ref:r-->",
+    "The U.S. economy grew in 2022.<!--ref:r-->",
+    "We cited J. van der Berg.<!--ref:r-->",
+    "Smith et al.<!--ref:s--> reported gains.<!--ref:r-->",
+    "Cf. Smith (2022).<!--ref:r-->",
+    "We compared fig. S1 with Figs. 1 and 2.<!--ref:r-->",
+    "See Eq. 2 and Suppl. Table 1.<!--ref:r-->",
+    "Trial no. 5 ended in Jan. 2022.<!--ref:r-->",
+    "We consulted Prof. Smith on Sept. 3.<!--ref:r-->",
+    "Smith et al. [1] reported gains.<!--ref:r-->",
+    "Smith ET AL. (2024; 2025) reported gains.<!--ref:r-->",
+    "Smith et al. 2024 reported gains.<!--ref:r-->",
+    "The trial ended in 2022. <!--ref:r-->",
+])
+def test_sentence_around_keeps_text_before_the_citation(prefix, sentence):
+    draft = prefix + sentence
+    assert _audit_mod._sentence_around(draft, draft.index("<!--ref:r-->")) == sentence
 
 
 def test_p2_multisentence_draft_locator_reports_only_target_sentence(tmp_path):

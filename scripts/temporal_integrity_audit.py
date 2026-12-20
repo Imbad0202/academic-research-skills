@@ -57,12 +57,15 @@ PATTERN_B = re.compile(
 
 REF_SLUG_PATTERN = r"[A-Za-z][A-Za-z0-9_:-]*"
 REF_MARKER_PATTERN = re.compile(rf"<!--ref:({REF_SLUG_PATTERN})-->")
-# Consume citation periods before the boundary alternative can match them.
-# A sentence can still end in "et al." when no parenthesized year follows.
+# Consume abbreviations before testing boundaries. Only uppercase initials
+# precede names, so "p. 12" stays together while "p. Smith" can split.
 SENTENCE_START_PATTERN = re.compile(
-    r"\bet\s+al\.(?=\s+\(\d{4}[a-z]?\s*[,)])"
-    r"|\bpp?\.(?=\s+\d)"
-    rf"|(?P<boundary>[.!?](?:<!--ref:{REF_SLUG_PATTERN}-->)*\s+)"
+    r"\b(?i:et\s+al)\.(?=\s+(?:\[\d|\(?\d{4}[A-Za-z]?\b))"
+    r"|\b(?i:pp?|nos?|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.(?=\s+\d)"
+    r"|\b(?i:figs?|eqs?|secs?|vols?|chs?|tabs?|refs?)\.(?=\s+(?:[A-Z]*\d|[A-Z]\b))"
+    r"|\b(?:(?i:dr|prof|mrs?|ms|st)|[A-Z])\.(?=\s+[A-Z])"
+    r"|\b(?i:vs|e\.g|i\.e|cf|suppl)\."
+    rf"|(?P<boundary>[.!?])(?:\s*<!--ref:{REF_SLUG_PATTERN}-->)*\s+"
 )
 
 COMPARATOR_FORM_A = re.compile(
@@ -155,8 +158,15 @@ def _sentence_around(draft: str, char_pos: int) -> str:
     # Find last sentence terminator before char_pos
     start = 0
     for m_pre in SENTENCE_START_PATTERN.finditer(pre):
-        if m_pre["boundary"]:
-            start = m_pre.end()
+        # The current marker or first letter may lie just outside pre.
+        pos = m_pre.end()
+        if not m_pre["boundary"] or REF_MARKER_PATTERN.match(draft, pos):
+            continue
+        # A lowercase continuation after a period can signal an abbreviation,
+        # even with intervening reference markers.
+        if m_pre["boundary"] == "." and draft[pos:pos + 1].islower():
+            continue
+        start = pos
     # Find next sentence terminator at/after char_pos
     m_post = re.search(r"[.!?](\s|$)", post)
     end = char_pos + m_post.end() if m_post else len(draft)
