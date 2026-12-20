@@ -26,7 +26,11 @@ CACHE_SCHEMA_VERSION = "retraction-status-cache/1.0"
 CACHE_REVALIDATE_DAYS = 30
 _DOI_PREFIX = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", re.I)
 _CALENDAR_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-_ISO_DATE_PREFIX = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[T ])")
+_NOTICE_TIMESTAMP = re.compile(
+    rf"{_CALENDAR_DATE.pattern}[T ]"
+    r"(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]"
+    r"(?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
 _EVENT_TYPES = {
     "retraction": "retraction",
     "retracted": "retraction",
@@ -99,11 +103,13 @@ def _event_date(event: Mapping[str, Any]) -> tuple[str | None, str | None]:
         return parts_stamp
     value = updated.get("date-time")
     parsed = _parse_datetime(value)
-    if parsed is not None and _ISO_DATE_PREFIX.match(value):
-        if not _names_only_a_day(value):
-            return value, "date-time"
+    if parsed is not None:
+        # _parse_datetime defaults missing seconds to zero and missing offsets
+        # to UTC. Require both in the notice before normalizing the separator.
+        if _NOTICE_TIMESTAMP.fullmatch(value):
+            return value.replace(" ", "T"), "date-time"
         # A date-time that holds only a date names a day, not its midnight.
-        if parts_stamp is None:
+        if parts_stamp is None and _names_only_a_day(value):
             return _day_stamp(parsed), "full-date"
     if parts_stamp is not None:
         return parts_stamp
