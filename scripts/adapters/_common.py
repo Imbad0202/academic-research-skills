@@ -6,6 +6,7 @@ They are also what a user-written adapter would copy and adapt.
 from __future__ import annotations
 import datetime
 import functools
+import hashlib
 import io
 import json
 import re
@@ -156,9 +157,10 @@ def citekey_needs_folding(key: str) -> bool:
 
     Only a key with a letter or digit outside ASCII is folded. Any other
     key only has characters dropped, so normalization never changes it
-    (``™`` is dropped, not turned into ``TM``).
+    (``™`` is dropped, not turned into ``TM``). An accented letter counts
+    as one letter also when its accent is a separate combining mark.
     """
-    return any(ch.isalnum() and not ch.isascii() for ch in key)
+    return any(ch.isalnum() and not ch.isascii() for ch in unicodedata.normalize("NFC", key))
 
 
 def citekey_base(key: str) -> str:
@@ -170,8 +172,16 @@ def citekey_base(key: str) -> str:
     ASCII (``Müller`` -> ``Muller``). Then only ASCII letters, digits
     and ``_:-`` are kept. Empty / leading-digit / leading-punct bases
     fall back to ``ref``.
+
+    Different keys can fold to the same text (``王2020`` and ``李2020`` both
+    give ``ref2020``), so a folded base ends with a hash of the supplied
+    key (``ref2020-6950e976``). A suffix given in input order would move to
+    another work when items are added, and a draft that cites the key would
+    then cite that work (#1318).
     """
+    digest = ""
     if citekey_needs_folding(key):
+        digest = hashlib.sha256(unicodedata.normalize("NFC", key).encode("utf-8")).hexdigest()[:8]
         key = unicodedata.normalize("NFKD", key)
     base = "".join(ch for ch in key if (ch.isascii() and ch.isalnum()) or ch in "_:-")
     if not base or not base[0].isalpha():
@@ -179,7 +189,7 @@ def citekey_base(key: str) -> str:
         # leading-letter constraint while preserving the original
         # numeric/punctuated tail when one exists.
         base = f"ref{base}" if base else "ref"
-    return base
+    return f"{base}-{digest}" if digest else base
 
 
 def ensure_unique_citekey(key: str, existing: set[str]) -> str:
