@@ -1,4 +1,5 @@
 """Tests for scripts/adapters/zotero.py."""
+import hashlib
 from pathlib import Path
 import string
 import subprocess
@@ -965,4 +966,172 @@ def test_item_past_the_last_free_key_is_rejected_and_the_run_finishes(tmp_path, 
     corpus, log = _run_items(tmp_path, items, load_yaml)
     assert sorted(e["citation_key"] for e in corpus) == sorted(_keys_from(base) + ["jones2023"])
     assert [(row["source"], row["reason"]) for row in log["rejected"]] == [("704", "duplicate_citation_key")]
+    _assert_outputs_match_schemas(corpus, log)
+
+
+# --- Blank citationKey and blank fallback fields ----------------------------
+
+def test_blank_citation_key_and_blank_fallback_fields_in_bbt_export(tmp_path, load_yaml):
+    """Whitespace-only citationKey is rejected instead of fabricating 'ref', and
+    whitespace-only date / publicationTitle fall back to issued / proceedingsTitle."""
+    items = [
+        {
+            "citationKey": "   ",
+            "itemType": "journalArticle",
+            "title": "Blank key paper",
+            "creators": [{"creatorType": "author", "firstName": "Alice", "lastName": "Smith"}],
+            "date": "2024",
+            "itemID": 1,
+            "key": "ABCD1234",
+        },
+        {
+            "citationKey": "smith2024",
+            "itemType": "conferencePaper",
+            "title": "Blank fallback paper",
+            "creators": [{"creatorType": "author", "firstName": "Alice", "lastName": "Smith"}],
+            "date": "   ",
+            "issued": {"date-parts": [[2024]]},
+            "publicationTitle": "   ",
+            "proceedingsTitle": "Proceedings of ICML",
+            "itemID": 2,
+            "key": "EFGH5678",
+        },
+    ]
+    src = tmp_path / "export.json"
+    src.write_text(json.dumps(_bbt_export(items)), encoding="utf-8")
+    p = tmp_path / "p.yaml"
+    r = tmp_path / "r.yaml"
+    res = _run("--input", str(src), "--passport", str(p), "--rejection-log", str(r))
+    assert res.returncode == 0, res.stderr
+    corpus = load_yaml(p)["literature_corpus"]
+    log = load_yaml(r)
+    assert len(corpus) == 1
+    assert corpus[0]["citation_key"] == "smith2024"
+    assert corpus[0]["year"] == 2024
+    assert corpus[0]["venue"] == "Proceedings of ICML"
+    assert len(log["rejected"]) == 1
+    row = log["rejected"][0]
+    assert row["source"] == "1"
+    assert row["reason"] == "missing_required_field"
+    assert row["missing_fields"] == ["citation_key"]
+    _assert_outputs_match_schemas(corpus, log)
+
+
+@pytest.mark.parametrize("blank_key", ["", "   ", "\t\n "], ids=repr)
+def test_whitespace_only_citation_key_is_rejected_and_does_not_reserve_ref(
+    tmp_path, load_yaml, blank_key
+):
+    blank_item = _full_item(citationKey=blank_key, itemID=None, key="K0000001")
+    ref_item = _full_item(citationKey="ref", itemID=2, key="K0000002")
+    corpus, log = _run_items(tmp_path, [blank_item, ref_item], load_yaml)
+    assert [e["citation_key"] for e in corpus] == ["ref"]
+    assert len(log["rejected"]) == 1
+    row = log["rejected"][0]
+    assert row["source"] == "<unknown>"
+    assert row["reason"] == "missing_required_field"
+    assert row["missing_fields"] == ["citation_key"]
+    _assert_outputs_match_schemas(corpus, log)
+
+
+_PADDED_MULLER = "  Müller2020  "
+# This fixture is already NFC. Its original UTF-8 bytes include both pairs of spaces.
+_PADDED_MULLER_KEY = "Muller2020-" + hashlib.sha256(_PADDED_MULLER.encode("utf-8")).hexdigest()[:8]
+
+
+@pytest.mark.parametrize("raw_key,expected_key", [
+    ("  smith2024  ", "smith2024"),
+    (_PADDED_MULLER, _PADDED_MULLER_KEY),
+], ids=repr)
+def test_nonblank_citation_key_keeps_its_original_base(tmp_path, load_yaml, raw_key, expected_key):
+    corpus, log = _run_items(tmp_path, [_full_item(citationKey=raw_key)], load_yaml)
+    assert log["rejected"] == []
+    assert [e["citation_key"] for e in corpus] == [expected_key]
+    _assert_outputs_match_schemas(corpus, log)
+
+
+@pytest.mark.parametrize("padded_first", [True, False])
+def test_padded_and_unpadded_unicode_keys_stay_with_their_items(tmp_path, load_yaml, padded_first):
+    padded = _full_item(title="Padded", citationKey=_PADDED_MULLER, itemID=1, key="K0000001")
+    plain = _full_item(title="Plain", citationKey="Müller2020", itemID=2, key="K0000002")
+    items = [padded, plain] if padded_first else [plain, padded]
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    assert log["rejected"] == []
+    assert len(corpus) == 2
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        "Padded": _PADDED_MULLER_KEY,
+        "Plain": "Muller2020-e3e64142",
+    }
+    _assert_outputs_match_schemas(corpus, log)
+
+
+def test_rejected_item_without_id_keeps_its_nonblank_key_as_source(tmp_path, load_yaml):
+    item = _full_item(citationKey=_PADDED_MULLER, itemID=None, title="")
+    corpus, log = _run_items(tmp_path, [item], load_yaml)
+    assert corpus == []
+    assert [(row["source"], row["missing_fields"]) for row in log["rejected"]] == [
+        (_PADDED_MULLER, ["title"]),
+    ]
+    _assert_outputs_match_schemas(corpus, log)
+
+
+@pytest.mark.parametrize("overrides,expected_year", [
+    ({"date": "   ", "issued": {"date-parts": [[2024]]}}, 2024),
+    ({"date": "\t\n ", "issued": "2022-06-15"}, 2022),
+    # Non-blank valid date retains precedence over issued.
+    ({"date": "2024", "issued": {"date-parts": [[2020]]}}, 2024),
+], ids=repr)
+def test_blank_date_falls_back_to_issued_while_valid_date_keeps_precedence(
+    tmp_path, load_yaml, overrides, expected_year
+):
+    corpus, log = _run_items(tmp_path, [_full_item(**overrides)], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["year"] == expected_year
+    _assert_outputs_match_schemas(corpus, log)
+
+
+@pytest.mark.parametrize("overrides", [
+    {"date": "   ", "issued": None},
+    {"date": "   ", "issued": "   "},
+    # Non-blank unparseable date must still reject rather than silently falling back to issued.
+    {"date": "Spring 2024", "issued": {"date-parts": [[2024]]}},
+    {"date": "forthcoming", "issued": {"date-parts": [[2024]]}},
+], ids=repr)
+def test_blank_or_unparseable_date_without_valid_fallback_is_rejected(
+    tmp_path, load_yaml, overrides
+):
+    corpus, log = _run_items(tmp_path, [_full_item(**overrides)], load_yaml)
+    assert corpus == []
+    assert len(log["rejected"]) == 1
+    assert log["rejected"][0]["reason"] == "year_unparseable"
+    assert log["rejected"][0]["missing_fields"] == ["year"]
+    _assert_outputs_match_schemas(corpus, log)
+
+
+@pytest.mark.parametrize("overrides,expected_venue", [
+    (
+        {"publicationTitle": "   ", "proceedingsTitle": "Proceedings of ICML", "bookTitle": "A book"},
+        "Proceedings of ICML",
+    ),
+    (
+        {"publicationTitle": "   ", "proceedingsTitle": "\t ", "bookTitle": "  Handbook of AI  "},
+        "Handbook of AI",
+    ),
+    (
+        {"publicationTitle": "  A journal  ", "proceedingsTitle": "Some proceedings", "bookTitle": "A book"},
+        "A journal",
+    ),
+    (
+        {"publicationTitle": "   ", "proceedingsTitle": "   ", "bookTitle": "   "},
+        None,
+    ),
+], ids=repr)
+def test_blank_venue_candidates_fall_back_or_omit_venue(
+    tmp_path, load_yaml, overrides, expected_venue
+):
+    corpus, log = _run_items(tmp_path, [_full_item(**overrides)], load_yaml)
+    assert log["rejected"] == []
+    if expected_venue is None:
+        assert "venue" not in corpus[0]
+    else:
+        assert corpus[0]["venue"] == expected_venue
     _assert_outputs_match_schemas(corpus, log)
