@@ -27,6 +27,9 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from scripts.adapters._common import (  # noqa: E402
+    CitationKeysExhausted,
+    citekey_base,
+    citekey_needs_folding,
     coerce_doi,
     ensure_unique_citekey,
     find_schema_problem,
@@ -249,6 +252,9 @@ def main() -> int:
     entries: list[dict] = []
     rejected: list[dict] = []
     seen_keys: set[str] = set()
+    # (entry, supplied key, source, raw item) for each accepted item. The
+    # keys are reserved after the loop.
+    keyed: list[tuple[dict, str, str, dict]] = []
 
     for item in data:
         if not isinstance(item, dict):
@@ -327,8 +333,6 @@ def main() -> int:
             })
             continue
 
-        # Checked before ensure_unique_citekey so a rejected item does not
-        # reserve its citation key.
         doi, doi_error = coerce_doi(item.get("DOI"))
         if doi_error:
             rejected.append({
@@ -340,8 +344,9 @@ def main() -> int:
             continue
 
         # Both branches below are only reached when missing is empty, so all
-        # required fields are guaranteed valid at this point.
-        final_key = ensure_unique_citekey(citekey, seen_keys)
+        # required fields are guaranteed valid at this point. The cleaned key
+        # stands in until the keys are reserved after the loop.
+        cleaned_key = citekey_base(citekey)
 
         # Zotero reads zotero://select/items/<libraryID>_<key>, 0 being the
         # user's library. A Better BibTeX export gives each item its key and
@@ -363,7 +368,7 @@ def main() -> int:
         )
 
         entry: dict = {
-            "citation_key": final_key,
+            "citation_key": cleaned_key,
             "title": title,
             "authors": authors_result.authors,
             "year": year,
@@ -401,7 +406,6 @@ def main() -> int:
 
         problem = find_schema_problem(entry)
         if problem:
-            seen_keys.discard(final_key)
             rejected.append({
                 "source": source_key,
                 "reason": "invalid_field_format",
@@ -411,6 +415,24 @@ def main() -> int:
             continue
 
         entries.append(entry)
+        keyed.append((entry, citekey, source_key, item))
+
+    # Only accepted items reserve a key. Keys that need no folding go first,
+    # in input order, then keys folded to ASCII, so a folded key never takes
+    # the key that another item's own key gives it (#1184 item 34).
+    dropped: set[int] = set()
+    for entry, citekey, source, raw in sorted(keyed, key=lambda row: citekey_needs_folding(row[1])):
+        try:
+            entry["citation_key"] = ensure_unique_citekey(citekey, seen_keys)
+        except CitationKeysExhausted as exc:
+            dropped.add(id(entry))
+            rejected.append({
+                "source": source,
+                "reason": "duplicate_citation_key",
+                "detail": str(exc),
+                "raw": raw,
+            })
+    entries = [entry for entry in entries if id(entry) not in dropped]
 
     write_passport(args.passport, entries)
     # input_source is intentionally omitted: it is a machine-dependent absolute
