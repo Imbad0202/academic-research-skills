@@ -589,75 +589,70 @@ def _word_count(text: str) -> int:
 
 
 def _md_headings(text: str) -> list[re.Match[str]]:
-    """Skip fenced headings without changing text offsets or word counts."""
+    """Skip headings only inside closed fences, retaining word-count offsets."""
     heads = []
-    start, fence = 0, ""
+    start, opening, fence = 0, 0, ""
     for match in _MD_FENCE_RE.finditer(text):
         marker, tail = match.groups()
         if fence:
-            # A closing fence must match the character and be at least as long.
+            # Commit the exclusion only once a matching closer is found.
             if marker.startswith(fence) and not tail.strip():
+                heads.extend(_MD_HEADING_RE.finditer(text, start, opening))
                 start, fence = match.end(), ""
         elif marker[0] == "~" or "`" not in tail:
-            heads.extend(_MD_HEADING_RE.finditer(text, start, match.start()))
-            fence = marker
-    if not fence:
-        heads.extend(_MD_HEADING_RE.finditer(text, start))
+            opening, fence = match.start(), marker
+    heads.extend(_MD_HEADING_RE.finditer(text, start))
     return heads
 
 
 def _md_section_end(heads: list[re.Match[str]], index: int,
                     text_len: int) -> int:
-    """Include subsections up to a peer, ancestor or body boundary."""
+    """Default to the next heading unless the outline establishes a group."""
+    if index + 1 == len(heads):
+        return text_len
     heading = heads[index]
+    first = heads[index + 1]
     level = len(heading.group(1))
-    title = heading.group(2)
-    abstract = _is_abstract_title(title)
-    refs = _is_refs_title(title)
+    child_level = len(first.group(1))
+    # After prose, even a deeper heading may start the body. Only consider
+    # grouping when the section opens directly with a subheading.
+    if (child_level <= level
+            or heading.string[heading.end():first.start()].strip()):
+        return first.start()
 
-    def follows_content(m: re.Match[str]) -> bool:
-        return bool(heading.string[heading.end():m.start()].strip())
-
-    body = None
-    for later in heads[index + 1:]:
+    refs = _is_refs_title(heading.group(2))
+    siblings = False
+    for i in range(index + 1, len(heads)):
+        later = heads[i]
         depth = len(later.group(1))
         label = later.group(2).lower().strip("*_ ")
-        name, numbered = _MD_SECTION_NUMBER_RE.subn("", label)
-        name = name.strip("*_ ")
-        if ((abstract and _is_refs_title(label))
-                or ((abstract or refs)
-                    and re.match(r"(?:appendix|appendices)\b", name))):
-            # Back matter can follow an uneven body. A peer still closes
-            # a structured abstract that opens with Introduction.
-            if body and (depth > level or follows_content(body)):
-                return body.start()
+        name = _MD_SECTION_NUMBER_RE.sub("", label).strip("*_ ")
+        if refs:
+            # Source groups can run to EOF. Require each group to identify
+            # itself: supplements can be siblings of the last source group.
+            group = name.rpartition(" ")[2]
+            if depth <= level or (group != "sources" and not _is_refs_title(group)):
+                return later.start()
+            continue
+        # A body opener can delimit even a single abstract subsection.
+        if (i > index + 1 and depth <= child_level
+                and re.match(r"(?:introduction|main text)\b", name)):
             return later.start()
         if depth <= level:
-            return later.start()
-        # Fall back to the shallowest body heading for uneven outlines.
-        # Background and an opening Overview can be abstract subsections.
-        if not abstract or (body and depth >= len(body.group(1))):
-            continue
-        if (re.match(r"(?:introduction|main text)\b", name)
-                or (numbered and name == "background")
-                or (name in ("overview", "related work") and follows_content(later))):
-            body = later
-    return body.start() if body else text_len
-
-
-def _md_sections(text: str) -> list[tuple[str, int, int]]:
-    """[(heading title, content start, content end)] per Markdown section."""
-    heads = _md_headings(text)
-    return [(m.group(2).strip(),
-             m.end(),
-             _md_section_end(heads, i, len(text)))
-            for i, m in enumerate(heads)]
+            return later.start() if siblings else first.start()
+        if _is_refs_title(label) or re.match(r"(?:appendix|appendices)\b", name):
+            return first.start()
+        if i > index + 1 and depth == child_level:
+            siblings = True
+    # Without a closing boundary these could be the entire manuscript body.
+    return text_len if refs else first.start()
 
 
 def _is_abstract_title(title: str) -> bool:
     # Match the whole label. Punctuation can also introduce a paper subtitle.
     return re.fullmatch(
-        r"abstracts?(?:\s+summary|_[a-z]{2,3}|摘要|[*_]*\s*\([a-z]+\))?",
+        r"abstracts?(?:\s+summary|_[a-z]{2,3}|摘要|\s*/\s*摘要|"
+        r"\s+and\s+keywords?|[*_]*\s*\([^()]+\))?(?:\s+\{[^{}]+\})?",
         title.lower().strip("*_ :：")) is not None
 
 
@@ -665,17 +660,30 @@ def _is_refs_title(title: str) -> bool:
     return title.lower().strip("*_ ") in _REFS_TITLES
 
 
-def _md_drop_sections(text: str, title_predicates) -> str:
-    """Remove every section (heading and nested subsections included) whose
-    title matches any predicate."""
+def _md_word_count_text(text: str, *, include_keywords: bool = False) -> str:
+    """Strip markers before either B1 or B2 looks for section boundaries."""
+    text = _HTML_COMMENT_RE.sub(" ", text)
+    return text if include_keywords else _KEYWORDS_LINE_RE.sub(" ", text)
+
+
+def _md_sections(text: str, title_predicates) -> Iterator[tuple[int, int, int]]:
+    """Yield heading start, content start and end for each matching section."""
     heads = _md_headings(text)
-    keep, cursor = [], 0
+    cursor = 0
     for i, m in enumerate(heads):
         if m.start() < cursor:
             continue
         if any(p(m.group(2).strip()) for p in title_predicates):
-            keep.append(text[cursor:m.start()])
             cursor = _md_section_end(heads, i, len(text))
+            yield m.start(), m.end(), cursor
+
+
+def _md_drop_sections(text: str, title_predicates) -> str:
+    """Remove matching sections including their headings."""
+    keep, cursor = [], 0
+    for heading, _, end in _md_sections(text, title_predicates):
+        keep.append(text[cursor:heading])
+        cursor = end
     keep.append(text[cursor:])
     return "".join(keep)
 
@@ -700,14 +708,12 @@ def _countable_body(rel: str, text: str, scope: str) -> tuple[str, str]:
             return (_detex(_TEX_ABSTRACT_RE.sub(" ", text)),
                     "naive detex; abstract excluded")
         return _detex(text), "naive detex; everything counted"
-    text = _HTML_COMMENT_RE.sub(" ", text)
+    text = _md_word_count_text(text, include_keywords=scope == "all")
     if scope == "body_only":
-        return (_md_drop_sections(_KEYWORDS_LINE_RE.sub(" ", text),
-                                  (_is_abstract_title, _is_refs_title)),
+        return (_md_drop_sections(text, (_is_abstract_title, _is_refs_title)),
                 "abstract + references + keywords line excluded")
     if scope == "body_plus_references":
-        return (_md_drop_sections(_KEYWORDS_LINE_RE.sub(" ", text),
-                                  (_is_abstract_title,)),
+        return (_md_drop_sections(text, (_is_abstract_title,)),
                 "abstract + keywords line excluded")
     # `all` counts everything the author wrote — only the ARS tool markers
     # (HTML comments) are stripped, and that is declared.
@@ -718,10 +724,9 @@ def _abstract_text(rel: str, text: str) -> Optional[str]:
     if rel.lower().endswith(".tex"):
         m = _TEX_ABSTRACT_RE.search(text)
         return _detex(m.group(1)) if m else None
-    for title, start, end in _md_sections(text):
-        if _is_abstract_title(title):
-            body = _HTML_COMMENT_RE.sub(" ", text[start:end])
-            return _KEYWORDS_LINE_RE.sub(" ", body)
+    text = _md_word_count_text(text)
+    for _, start, end in _md_sections(text, (_is_abstract_title,)):
+        return text[start:end]
     return None
 
 

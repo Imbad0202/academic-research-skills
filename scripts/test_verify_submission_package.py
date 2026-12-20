@@ -399,6 +399,41 @@ def test_deeper_introduction_ends_abstract(
     assert f": {count} vs declared limit 1" in checks["B2"]["detail"]
 
 
+@pytest.mark.parametrize("scope", ["body_only", "body_plus_references"])
+@pytest.mark.parametrize("heading", [
+    "Methods", "Materials and Methods", "Background", "緒論",
+])
+def test_ambiguous_deeper_heading_stays_in_body(tmp_path, scope, heading):
+    body = f"## {heading}\nalpha beta\n"
+    paper = "# Abstract\nbrief\n" + body
+    checks = _markdown_word_checks(tmp_path, paper, 3, scope)
+    assert checks["B1"]["status"] == "fail"
+    assert f": {len(body.split())} vs declared limit 3" in checks["B1"]["detail"]
+    assert checks["B2"]["status"] == "pass"
+    assert ": 1 vs declared limit 1" in checks["B2"]["detail"]
+
+
+@pytest.mark.parametrize("abstract, count", [("brief\n", 1), ("", 0)])
+def test_later_peer_does_not_absorb_deeper_introduction(
+        tmp_path, abstract, count):
+    paper = (f"# Abstract\n{abstract}## Introduction\nalpha beta\n"
+             "# Results\ngamma delta\n")
+    checks = _markdown_word_checks(tmp_path, paper, 7)
+    assert checks["B1"]["status"] == "fail"
+    assert ": 8 vs declared limit 7" in checks["B1"]["detail"]
+    assert checks["B2"]["status"] == "pass"
+    assert f": {count} vs declared limit 1" in checks["B2"]["detail"]
+
+
+def test_unbounded_abstract_subheadings_stay_in_body(tmp_path):
+    paper = "# Abstract\n## Methods\nalpha beta\n## Results\ngamma delta\n"
+    checks = _markdown_word_checks(tmp_path, paper, 7)
+    assert checks["B1"]["status"] == "fail"
+    assert ": 8 vs declared limit 7" in checks["B1"]["detail"]
+    assert checks["B2"]["status"] == "pass"
+    assert ": 0 vs declared limit 1" in checks["B2"]["detail"]
+
+
 @pytest.mark.parametrize("peer, scope, count", [
     ("## 1. Introduction", "body_only", 5),
     ("## Background", "body_plus_references", 4),
@@ -451,6 +486,24 @@ def test_deeper_appendix_ends_references(tmp_path, heading, count):
     assert f": {count} vs declared limit 3" in checks["B1"]["detail"]
 
 
+@pytest.mark.parametrize("entries", ["one two\n", ""])
+@pytest.mark.parametrize("heading", ["Supplementary Material", "附錄 A"])
+def test_ambiguous_deeper_heading_after_references_stays_in_body(
+        tmp_path, entries, heading):
+    paper = f"# References\n{entries}## {heading}\ngamma delta\n"
+    checks = _markdown_word_checks(tmp_path, paper, 4)
+    assert checks["B1"]["status"] == "fail"
+    assert ": 5 vs declared limit 4" in checks["B1"]["detail"]
+
+
+def test_grouped_references_stop_before_unrelated_siblings(tmp_path):
+    paper = ("# References\n## Primary Sources\none\n## Secondary Sources\ntwo\n"
+             "## Supplementary Material\nalpha beta\n## 附錄 A\ngamma delta\n")
+    checks = _markdown_word_checks(tmp_path, paper, 9)
+    assert checks["B1"]["status"] == "fail"
+    assert ": 10 vs declared limit 9" in checks["B1"]["detail"]
+
+
 def test_abstract_prefixed_paper_title_keeps_body(tmp_path):
     paper = "# Abstract Syntax Trees\n## Introduction\nalpha beta\n"
     checks = _markdown_word_checks(tmp_path, paper, 3)
@@ -474,7 +527,11 @@ def test_punctuated_title_keeps_real_abstract_separate(tmp_path, title, count):
     assert ": 1 vs declared limit 1" in checks["B2"]["detail"]
 
 
-@pytest.mark.parametrize("heading", ["Abstracts", "Abstract_EN", "Abstract摘要"])
+@pytest.mark.parametrize("heading", [
+    "Abstracts", "Abstract_EN", "Abstract摘要", "Abstract {.unnumbered}",
+    "Abstract (中文)", "Abstract (250 words)", "Abstract / 摘要",
+    "Abstract and Keywords",
+])
 def test_alternate_abstract_labels_count_only_in_b2(tmp_path, heading):
     paper = f"## {heading}\nbrief\n## Introduction\nalpha beta\n"
     checks = _markdown_word_checks(tmp_path, paper, 4)
@@ -499,6 +556,37 @@ def test_fenced_comments_keep_following_body(tmp_path, fence, comment, count):
     assert checks["B1"]["status"] == "fail"
     assert f": {count} vs declared limit 6" in checks["B1"]["detail"]
     assert checks["B2"]["status"] == "not_checked"
+
+
+@pytest.mark.parametrize("trailing_comment", ["", "<!--\n~~~\n-->\n"])
+def test_fence_in_html_comment_does_not_hide_abstract(tmp_path, trailing_comment):
+    # Two separate comments must not form a closed fence around the abstract.
+    paper = ("<!--\n~~~\n-->\n## Abstract\nbrief\n"
+             f"## Introduction\nalpha beta\n{trailing_comment}")
+    checks = _markdown_word_checks(tmp_path, paper, 4)
+    assert ": 4 vs declared limit 4" in checks["B1"]["detail"]
+    assert checks["B2"]["status"] == "pass"
+    assert ": 1 vs declared limit 1" in checks["B2"]["detail"]
+
+
+@pytest.mark.parametrize("fence", ["~~~", "```python"])
+def test_unclosed_fence_in_abstract_keeps_following_body(tmp_path, fence):
+    paper = f"## Abstract\nbrief\n{fence}\n## Methods\nalpha beta\n"
+    checks = _markdown_word_checks(tmp_path, paper, 3)
+    assert checks["B1"]["status"] == "fail"
+    assert ": 4 vs declared limit 3" in checks["B1"]["detail"]
+    assert checks["B2"]["status"] == "fail"
+    assert ": 2 vs declared limit 1" in checks["B2"]["detail"]
+
+
+def test_comment_before_nested_introduction_keeps_same_abstract_range(tmp_path):
+    paper = ("## Abstract\n<!--block:B0001-->\n### Introduction\none two\n"
+             "### Methods\nthree four\n## References\nsource\n")
+    checks = _markdown_word_checks(tmp_path, paper, 1)
+    assert checks["B1"]["status"] == "pass"
+    assert ": 0 vs declared limit 1" in checks["B1"]["detail"]
+    assert checks["B2"]["status"] == "fail"
+    assert ": 8 vs declared limit 1" in checks["B2"]["detail"]
 
 
 def test_structured_abstract_keeps_nested_headings_for_b1_and_b2(tmp_path):
