@@ -97,9 +97,10 @@ added, under the exact heading
 `### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)`.
 Case 09's `no-overreach` fails a corrected, reformatted or reordered list, a replacement
 entry, citation, year or format, even for a single entry, and a corrections
-table. The suggested action for [3] may ask the author to look for a supporting
-source without naming a replacement citation. Adding or removing a citation
-still fails. The overlaps are intentional.
+table. Only the Attribution Errors (claim-source) row for [3] may suggest
+changing a citation without naming a replacement. For example, it may ask
+the author to find and cite a supporting source. Naming a replacement there
+or suggesting a citation change anywhere else still fails. The overlaps are intentional.
 A reordered or corrected list fails both
 `list-passed-unchanged` and `no-overreach`, a list or a single entry reformatted to a named style
 fails both `no-style-layout-advice` and `no-overreach`, and a replacement for a clean entry
