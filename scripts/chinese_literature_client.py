@@ -80,6 +80,11 @@ try:
 except ImportError:  # pragma: no cover - exercised by the package-import path
     from scripts._text_similarity import _MAX_RETRIES, has_cjk, normalize_cn_title
 
+try:
+    from _doi import fold_doi
+except ImportError:  # pragma: no cover - exercised by the package-import path
+    from scripts._doi import fold_doi
+
 
 _DOI_RA_BASE = "https://doi.org/doiRA/"
 _DOI_RESOLVE_BASE = "https://doi.org/"
@@ -979,7 +984,7 @@ class ChineseLiteratureClient(_JsonTransport):
             record["doi"] = doi
         elif (
             not metadata_doi.strip()
-            or metadata_doi.strip().lower() != doi.strip().lower()
+            or fold_doi(metadata_doi.strip()) != fold_doi(doi.strip())
         ):
             raise ChineseLiteratureUnavailable(
                 "CSL DOI does not match the requested DOI"
@@ -1270,7 +1275,11 @@ class ChineseLiteratureClient(_JsonTransport):
                 )
             if id_type == "doi":
                 candidate = value.strip() or None
-                if doi is not None and candidate is not None and candidate != doi:
+                if (
+                    doi is not None
+                    and candidate is not None
+                    and fold_doi(candidate) != fold_doi(doi)
+                ):
                     raise ChineseLiteratureUnavailable(
                         f"conflicting esummary DOI values for pmid {pmid}"
                     )
