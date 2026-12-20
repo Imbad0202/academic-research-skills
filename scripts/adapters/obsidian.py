@@ -98,7 +98,7 @@ def split_frontmatter(content: str) -> tuple[Any, str]:
         return None, content
     try:
         fm = yaml.safe_load(m.group(1)) or {}
-    except yaml.YAMLError as exc:
+    except (yaml.YAMLError, ValueError) as exc:
         return _SENTINEL_MALFORMED, str(exc)
     if not isinstance(fm, dict):
         return _SENTINEL_MALFORMED, f"frontmatter parsed as {type(fm).__name__}, expected mapping"
