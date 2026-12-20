@@ -446,12 +446,16 @@ def test_p4_direct_date_causal_inversion_no_refs(tmp_path):
     # Exclamation and question terminators
     ("First sentence! Second sentence.", 16, "Second sentence."),
     ("First sentence? Second sentence.", 16, "Second sentence."),
-    # Only periods are ambiguous before lowercase continuations.
+    # Only periods are ambiguous before lowercase text, digits or brackets.
     ("First! second.", 7, "second."),
     ("First? <!--ref:a--> second.", 20, "second."),
-    # A name after "no." and a count after "et al." can start sentences.
+    ("First! 12 responded.", 7, "12 responded."),
+    ("First? (More) follows.", 7, "(More) follows."),
     ("No. Smith disagreed.", 10, "Smith disagreed."),
-    ("We cited Smith et al. 12 responded.", 25, "12 responded."),
+    ("We cited Smith et al. 12 responded.", 25, "We cited Smith et al. 12 responded."),
+    # The first letter of a possible Roman numeral may be at char_pos.
+    ("See Sec. IV for details.", 9, "See Sec. IV for details."),
+    ("See Sec. More follows.", 9, "More follows."),
     # Newline and multi-space boundaries
     ("First sentence.\nSecond sentence.", 16, "Second sentence."),
     ("First sentence.   Second sentence.", 18, "Second sentence."),
@@ -523,6 +527,16 @@ def test_sentence_around_compatibility_controls(draft, char_pos, expected):
     "Cf. Smith (2022).<!--ref:r-->",
     "We compared fig. S1 with Figs. 1 and 2.<!--ref:r-->",
     "See Eq. 2 and Suppl. Table 1.<!--ref:r-->",
+    "We used Eq. (1) to estimate the effect.<!--ref:r-->",
+    "We followed Ref. [12] for the analysis.<!--ref:r-->",
+    "We followed Ref. 【12】 for the analysis.<!--ref:r-->",
+    "We describe the method in Sec. IV.<!--ref:r-->",
+    "Smith et al. (12) reported gains.<!--ref:r-->",
+    "Smith et al. (in press) reported gains.<!--ref:r-->",
+    "We recruited approx. 200 participants.<!--ref:r-->",
+    "The series began ca. 1900.<!--ref:r-->",
+    "We cited J. Öberg.<!--ref:r-->",
+    "We discussed Brown v. Board of Education.<!--ref:r-->",
     "Trial no. 5 ended in Jan. 2022.<!--ref:r-->",
     "We consulted Prof. Smith on Sept. 3.<!--ref:r-->",
     "Smith et al. [1] reported gains.<!--ref:r-->",
@@ -671,21 +685,21 @@ def test_p2_metadata_missing_multisentence_preserves_decimals_and_versions(tmp_p
     )
 
 
-@pytest.mark.parametrize("previous, sentence", [
-    ("Background.", "Smith et al. (2024)<!--ref:smith2024--> found gains."),
-    ("We cited Smith et al.", "Smith (2024, p. 12)<!--ref:smith2024--> reported gains."),
-    ("Participants used an app.", "12 reported gains (Chen & Lee, 2023, pp. 45–67)<!--ref:chen2023-->."),
-    ("The variable was p.", "Smith et al. (2024a, p. 12)<!--ref:smith2024a--> defined it."),
+@pytest.mark.parametrize("prefix, expected", [
+    ("Background. ", "Smith et al. (2024)<!--ref:smith2024--> found gains."),
+    ("We cited Smith et al. ", "Smith (2024, p. 12)<!--ref:smith2024--> reported gains."),
+    ("", "Participants used an app. 12 reported gains (Chen & Lee, 2023, pp. 45–67)<!--ref:chen2023-->."),
+    ("", "The variable was p. Smith et al. (2024a, p. 12)<!--ref:smith2024a--> defined it."),
 ])
-def test_p2_cli_preserves_citation_periods_and_real_sentence_breaks(tmp_path, previous, sentence):
-    """Only the citing sentence belongs in the locator, including its authors and page numbers."""
+def test_p2_cli_preserves_citation_periods_and_real_sentence_breaks(tmp_path, prefix, expected):
+    """Drop clear prefixes but retain text across ambiguous periods in the locator."""
     result = _run_audit(
         tmp_path,
-        draft=f"{previous} {sentence} Further discussion follows.",
+        draft=f"{prefix}{expected} Further discussion follows.",
         timeline={"schema_version": "1.0", "sources": [], "events": []},
     )
     assert len(result["findings"]) == 1
     finding = result["findings"][0]
     assert finding["finding_kind"] == "TEMPORAL-METADATA-MISSING"
     assert finding["draft_locator"]["line"] == 1
-    assert finding["draft_locator"]["sentence"] == sentence
+    assert finding["draft_locator"]["sentence"] == expected

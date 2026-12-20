@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+import unicodedata
 from datetime import date
 from pathlib import Path
 
@@ -57,16 +58,16 @@ PATTERN_B = re.compile(
 
 REF_SLUG_PATTERN = r"[A-Za-z][A-Za-z0-9_:-]*"
 REF_MARKER_PATTERN = re.compile(rf"<!--ref:({REF_SLUG_PATTERN})-->")
-# Consume abbreviations before testing boundaries. Only uppercase initials
-# precede names, so "p. 12" stays together while "p. Smith" can split.
+# A single letter can be an initial or an abbreviation such as "v.".
+# Capture reference abbreviations so we can check their labels beyond pre.
 SENTENCE_START_PATTERN = re.compile(
-    r"\b(?i:et\s+al)\.(?=\s+(?:\[\d|\(?\d{4}[A-Za-z]?\b))"
-    r"|\b(?i:pp?|nos?|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.(?=\s+\d)"
-    r"|\b(?i:figs?|eqs?|secs?|vols?|chs?|tabs?|refs?)\.(?=\s+(?:[A-Z]*\d|[A-Z]\b))"
-    r"|\b(?:(?i:dr|prof|mrs?|ms|st)|[A-Z])\.(?=\s+[A-Z])"
+    r"\b[^\W\d_]\."
+    r"|\b(?i:dr|prof|mrs?|ms|st)\.(?=\s+[A-Z])"
     r"|\b(?i:vs|e\.g|i\.e|cf|suppl)\."
-    rf"|(?P<boundary>[.!?])(?:\s*<!--ref:{REF_SLUG_PATTERN}-->)*\s+"
+    r"|(?P<reference>\b(?i:figs?|eqs?|secs?|vols?|chs?|tabs?|refs?))?"
+    rf"(?P<boundary>[.!?])(?:\s*<!--ref:{REF_SLUG_PATTERN}-->)*\s+"
 )
+REFERENCE_LABEL_PATTERN = re.compile(r"(?:[A-Z]+\d|[A-Z]\b|[IVXLCDM]+\b)")
 
 COMPARATOR_FORM_A = re.compile(
     r"(?P<adj>prior|previous|earlier|older|preceding)\s+"
@@ -162,10 +163,13 @@ def _sentence_around(draft: str, char_pos: int) -> str:
         pos = m_pre.end()
         if not m_pre["boundary"] or REF_MARKER_PATTERN.match(draft, pos):
             continue
-        # A lowercase continuation after a period can signal an abbreviation,
-        # even with intervening reference markers.
-        if m_pre["boundary"] == "." and draft[pos:pos + 1].islower():
-            continue
+        if m_pre["boundary"] == "." and pos < len(draft):
+            following = draft[pos]
+            # Ps covers opening brackets, including full-width forms.
+            if following.islower() or following.isdigit() or unicodedata.category(following) == "Ps":
+                continue
+            if m_pre["reference"] and REFERENCE_LABEL_PATTERN.match(draft, pos):
+                continue
         start = pos
     # Find next sentence terminator at/after char_pos
     m_post = re.search(r"[.!?](\s|$)", post)
