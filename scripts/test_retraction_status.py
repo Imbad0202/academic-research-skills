@@ -300,6 +300,35 @@ def test_date_only_timestamp_is_a_full_date() -> None:
     assert crossref["event_date"] == "2024-02-10T00:00:00Z"
 
 
+@pytest.mark.parametrize(
+    ("stamp", "expected"),
+    [
+        ("2024-02-10 15:00:00Z", "2024-02-10T15:00:00Z"),
+        ("2024-02-10T15:00:00", None),
+        ("2024-02-10T15:00Z", None),
+        ("2024-02-10 15:00:00.125+02:30", "2024-02-10T15:00:00.125+02:30"),
+    ],
+)
+def test_crossref_notice_date_time_in_signal(stamp: str, expected: str | None) -> None:
+    signal = _resolve(openalex={"status": "degraded"}, crossref=_cr(_event("retraction", stamp)))
+    assert not carrier.validation_errors(signal)
+    context = signal["retraction_context"]
+    crossref = context["resolver_observations"][1]
+    assert crossref["verdict"] == context["effective_status"] == "retracted"
+    assert crossref["events"][0]["date"] == expected
+    assert crossref["event_date"] == context["retraction_event_date"] == expected
+    assert context["timing_vs_acquisition"] == ("before_acquisition" if expected else "not_decidable")
+
+
+@pytest.mark.parametrize("stamp", ["2024-02-10T15:00:00", "2024-02-10T15:00Z"])
+def test_incomplete_timestamp_cannot_order_opposing_notices(stamp: str) -> None:
+    retraction = _event("retraction", stamp)
+    reinstatement = _event("reinstatement", "2024-02-10T15:00:30Z")
+    reinstatement["DOI"] = "10.1234/reinstatement"
+    signal = _resolve(openalex={"status": "degraded"}, crossref=_cr(retraction, reinstatement))
+    _assert_disputed_crossref(signal)
+
+
 def test_full_date_parts_win_over_a_date_only_timestamp() -> None:
     event = _date_parts_event("retraction", [2024, 2, 10])
     event["updated"]["date-time"] = "2024-02-11"
@@ -461,8 +490,15 @@ def test_distinct_same_kind_notices_keep_a_later_exact_date(reverse_order: bool)
     [
         ([2024], "2024-01-01T00:00:00Z", [2024, 6, 1]),
         ([2024, 2], "2024-02-01T00:00:00Z", [2024, 2, 15]),
+        ([2024], "2024-01-01 00:00:00Z", [2024, 6, 1]),
+        ([2024, 2], "2024-02-01 00:00:00Z", [2024, 2, 15]),
     ],
-    ids=["year-parts-with-january-timestamp", "year-month-parts-with-february-timestamp"],
+    ids=[
+        "year-parts-with-january-timestamp",
+        "year-month-parts-with-february-timestamp",
+        "year-parts-with-space-separator",
+        "year-month-parts-with-space-separator",
+    ],
 )
 @pytest.mark.parametrize("reverse_order", [False, True], ids=["input-order", "reversed"])
 def test_partial_date_parts_precede_a_padded_timestamp(
@@ -499,6 +535,8 @@ def test_invalid_timestamp_does_not_replace_partial_date_parts() -> None:
     "stamp",
     [
         "not-a-date",
+        "2024-02-10T15:00:00",
+        "2024-02-10T15:00Z",
         "9999-12-31T23:30:00-01:00",
         "0001-01-01T00:30:00+01:00",
         "20240210",
@@ -506,6 +544,8 @@ def test_invalid_timestamp_does_not_replace_partial_date_parts() -> None:
     ],
     ids=[
         "unparseable",
+        "missing-offset",
+        "missing-seconds",
         "past-year-9999-in-utc",
         "before-year-1-in-utc",
         "basic-format",
@@ -577,7 +617,8 @@ def test_year_9999_notice_dates_do_not_abort_resolution(
     assert context["timing_vs_acquisition"] == "after_acquisition"
 
 
-def test_three_part_dates_keep_time_of_day_ordering() -> None:
+@pytest.mark.parametrize("stamp", ["2024-02-10T15:00:00Z", "2024-02-10 15:00:00Z"])
+def test_three_part_dates_keep_time_of_day_ordering(stamp: str) -> None:
     morning = _dated_notice(
         "retraction",
         [2024, 2, 10],
@@ -590,7 +631,7 @@ def test_three_part_dates_keep_time_of_day_ordering() -> None:
         [2024, 2, 10],
         "10.1234/reinstatement",
         43,
-        stamp="2024-02-10T15:00:00Z",
+        stamp=stamp,
     )
     signal = _resolve(openalex={"status": "degraded"}, crossref=_cr(morning, afternoon))
     context = signal["retraction_context"]
