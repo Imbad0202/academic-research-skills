@@ -907,13 +907,13 @@ def test_input_that_is_neither_an_export_nor_an_array_fails_loud(tmp_path, data)
 
 
 def test_citation_key_with_accented_letters_keeps_its_item(tmp_path, load_yaml):
-    """The citation_key pattern is ASCII only, so Müller2020 becomes Muller2020 (#1184 item 34)."""
+    """The citation_key pattern is ASCII only, so Müller2020 becomes ASCII (#1184 item 34)."""
     corpus, log = _run_items(tmp_path, [_full_item(citationKey="Müller2020")], load_yaml)
     assert log["rejected"] == []
-    assert corpus[0]["citation_key"] == "Muller2020"
+    assert corpus[0]["citation_key"] == "Muller2020-e3e64142"
 
 
-# --- #1306: keys folded to ASCII come after keys that need no folding -------
+# --- #1306, #1318: keys folded to ASCII -------------------------------------
 
 def _keys_from(base):
     letters = string.ascii_lowercase
@@ -923,11 +923,13 @@ def _keys_from(base):
 @pytest.mark.parametrize("folded_first", [True, False])
 def test_folded_key_does_not_take_the_key_of_an_item_that_needs_no_folding(tmp_path, load_yaml, folded_first):
     folded = _full_item(title="Folded", citationKey="Müller2020", itemID=1, key="K0000001")
-    valid = _full_item(title="Valid", citationKey="Muller2020", itemID=2, key="K0000002")
+    valid = _full_item(title="Valid", citationKey="Muller2020-e3e64142", itemID=2, key="K0000002")
     items = [folded, valid] if folded_first else [valid, folded]
     corpus, log = _run_items(tmp_path, items, load_yaml)
     assert log["rejected"] == []
-    assert {e["title"]: e["citation_key"] for e in corpus} == {"Valid": "Muller2020", "Folded": "Muller2020a"}
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        "Valid": "Muller2020-e3e64142", "Folded": "Muller2020-e3e64142a",
+    }
 
 
 def test_rejected_item_does_not_reserve_its_folded_key(tmp_path, load_yaml):
@@ -937,11 +939,24 @@ def test_rejected_item_does_not_reserve_its_folded_key(tmp_path, load_yaml):
     kept = _full_item(citationKey="Müller2020", itemID=2, key="K0000002")
     corpus, log = _run_items(tmp_path, [rejected_item, kept], load_yaml)
     assert [(row["source"], row["reason"]) for row in log["rejected"]] == [("1", "invalid_field_format")]
-    assert [e["citation_key"] for e in corpus] == ["Muller2020"]
+    assert [e["citation_key"] for e in corpus] == ["Muller2020-e3e64142"]
+
+
+@pytest.mark.parametrize("cited, added", [("王2020", "李2020"), ("Müller2020", "Muller2020")])
+def test_item_keeps_its_folded_key_when_items_are_added_or_reordered(tmp_path, load_yaml, cited, added):
+    """A draft cites the key from the first import (#1318)."""
+    cited_item = _full_item(title="Cited", citationKey=cited, itemID=1, key="K0000001")
+    added_item = _full_item(title="Added", citationKey=added, itemID=2, key="K0000002")
+    before, _ = _run_items(tmp_path, [cited_item], load_yaml)
+    for items in ([cited_item, added_item], [added_item, cited_item]):
+        after, log = _run_items(tmp_path, items, load_yaml)
+        assert log["rejected"] == []
+        assert len({e["citation_key"] for e in after}) == 2
+        assert {e["title"]: e["citation_key"] for e in after}["Cited"] == before[0]["citation_key"]
 
 
 @pytest.mark.parametrize("make_key, base", [
-    (lambda i: chr(0x4E00 + i), "ref"),  # 704 different keys that all fold to ref
+    (lambda i: "王2020", "ref2020-6950e976"),  # one folded key 704 times
     (lambda i: "smith2024", "smith2024"),  # one valid key 704 times
 ], ids=["folded", "valid"])
 def test_item_past_the_last_free_key_is_rejected_and_the_run_finishes(tmp_path, load_yaml, make_key, base):

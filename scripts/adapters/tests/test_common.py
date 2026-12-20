@@ -378,15 +378,23 @@ _CITATION_KEY_PATTERN = json.loads(
 
 
 @pytest.mark.parametrize("raw, expected", [
-    ("Müller2020", "Muller2020"),
-    ("Ångström-2019", "Angstrom-2019"),
-    ("Ｓｍｉｔｈ２０２４", "Smith2024"),
-    ("王2020", "ref2020"),
-    ("王小明", "ref"),
+    ("Müller2020", "Muller2020-e3e64142"),
+    ("Mu\u0308ller2020", "Muller2020-e3e64142"),  # the same key with a combining mark
+    ("g\u03032020", "g2020-870e1666"),  # no single character for this accented letter
+    ("\u212a2020", "K2020-fe6da20a"),  # KELVIN SIGN, which NFC turns into ASCII K
+    ("王2020\ud800", "ref2020-e5395709"),  # json.load can return a lone surrogate
+    ("Ångström-2019", "Angstrom-2019-d5370924"),
+    ("Ｓｍｉｔｈ２０２４", "Smith2024-e27d5f14"),
+    ("王2020", "ref2020-6950e976"),
+    ("李2020", "ref2020-3574fa57"),
+    ("王小明", "ref-acf979cc"),
 ])
 def test_ensure_unique_citekey_returns_an_ascii_key(raw, expected):
-    # The citation_key pattern is ASCII only (#1184 item 34). Accented and
-    # full-width letters fold to ASCII; other non-ASCII characters are dropped.
+    # The citation_key pattern is ASCII only (#1184 item 34). The key is
+    # NFKD-normalized, and what is still not ASCII is dropped.
+    # The last part is a hash of the supplied key, so the result does not
+    # depend on the other keys (#1318). A draft cites these keys: a change to
+    # the values below breaks it.
     key = ensure_unique_citekey(raw, set())
     assert key == expected
     assert re.fullmatch(_CITATION_KEY_PATTERN, key)
@@ -397,7 +405,7 @@ def test_ensure_unique_citekey_returns_an_ascii_key(raw, expected):
     ("a＿b", "ab"),
     ("Smith：2020", "Smith2020"),
 ])
-def test_ensure_unique_citekey_does_not_fold_a_key_without_non_ascii_letters_or_digits(raw, expected):
+def test_ensure_unique_citekey_does_not_fold_symbols_or_punctuation_outside_ascii(raw, expected):
     # Such a key passes the pattern once the symbol is dropped, and its item
     # keeps that key. NFKD would turn the symbol into TM, _ or :.
     assert ensure_unique_citekey(raw, set()) == expected
@@ -405,8 +413,9 @@ def test_ensure_unique_citekey_does_not_fold_a_key_without_non_ascii_letters_or_
 
 def test_ensure_unique_citekey_raises_without_reserving_when_every_key_is_taken():
     letters = string.ascii_lowercase
-    taken = {"ref"} | {f"ref{a}" for a in letters} | {f"ref{a}{b}" for a in letters for b in letters}
+    base = "smith2024"
+    taken = {base} | {base + a for a in letters} | {base + a + b for a in letters for b in letters}
     existing = set(taken)
-    with pytest.raises(CitationKeysExhausted, match="'ref' and every suffixed key up to 'refzz' are taken"):
-        ensure_unique_citekey("王", existing)
+    with pytest.raises(CitationKeysExhausted, match="'smith2024' and every suffixed key up to 'smith2024zz' are taken"):
+        ensure_unique_citekey(base, existing)
     assert existing == taken

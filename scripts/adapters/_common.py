@@ -6,6 +6,7 @@ They are also what a user-written adapter would copy and adapt.
 from __future__ import annotations
 import datetime
 import functools
+import hashlib
 import io
 import json
 import re
@@ -154,24 +155,36 @@ class CitationKeysExhausted(RuntimeError):
 def citekey_needs_folding(key: str) -> bool:
     """Whether ``citekey_base`` folds ``key`` to ASCII.
 
-    Only a key with a letter or digit outside ASCII is folded. Any other
-    key only has characters dropped, so normalization never changes it
-    (``™`` is dropped, not turned into ``TM``).
+    Only a key with a letter or number outside ASCII, or with a combining
+    mark whose Unicode combining class is not 0 (such as an accent stored
+    apart from its letter), is folded. Any other key only has characters
+    dropped, so normalization never changes it (``™`` is dropped, not
+    turned into ``TM``).
     """
-    return any(ch.isalnum() and not ch.isascii() for ch in key)
+    return any((ch.isalnum() and not ch.isascii()) or unicodedata.combining(ch) for ch in key)
 
 
 def citekey_base(key: str) -> str:
     """Clean a supplied citation key into the base ``ensure_unique_citekey`` uses.
 
     The schema pattern ``^[A-Za-z][A-Za-z0-9_:-]*$`` is ASCII only, so a
-    key with a non-ASCII letter or digit is NFKD-normalized first:
-    accented letters and full-width letters and digits become plain
-    ASCII (``Müller`` -> ``Muller``). Then only ASCII letters, digits
+    key that ``citekey_needs_folding`` is NFKD-normalized first: accented
+    letters and full-width letters and digits become plain ASCII
+    (``Müller`` -> ``Muller``). Then only ASCII letters, digits
     and ``_:-`` are kept. Empty / leading-digit / leading-punct bases
     fall back to ``ref``.
+
+    Different keys can fold to the same text (``王2020`` and ``李2020`` both
+    give ``ref2020``), so a folded base ends with a hash of the supplied
+    key in NFC form (``ref2020-6950e976``). A suffix given in input order
+    would move to another work when items are added, and a draft that cites
+    the key would then cite that work (#1318).
     """
+    digest = ""
     if citekey_needs_folding(key):
+        # surrogatepass: json.load can return a key with a lone surrogate.
+        nfc = unicodedata.normalize("NFC", key).encode("utf-8", "surrogatepass")
+        digest = hashlib.sha256(nfc).hexdigest()[:8]
         key = unicodedata.normalize("NFKD", key)
     base = "".join(ch for ch in key if (ch.isascii() and ch.isalnum()) or ch in "_:-")
     if not base or not base[0].isalpha():
@@ -179,7 +192,7 @@ def citekey_base(key: str) -> str:
         # leading-letter constraint while preserving the original
         # numeric/punctuated tail when one exists.
         base = f"ref{base}" if base else "ref"
-    return base
+    return f"{base}-{digest}" if digest else base
 
 
 def ensure_unique_citekey(key: str, existing: set[str]) -> str:

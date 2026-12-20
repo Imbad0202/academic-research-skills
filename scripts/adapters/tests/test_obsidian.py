@@ -449,7 +449,7 @@ def _note(doi_line):
 
 def _run_vault(tmp_path, notes, load_yaml):
     vault = tmp_path / "vault"
-    vault.mkdir()
+    vault.mkdir(exist_ok=True)
     for name, content in notes.items():
         (vault / name).write_text(content, encoding="utf-8")
     p = tmp_path / "p.yaml"
@@ -583,11 +583,11 @@ def test_convention_b_year_outside_the_schema_range_is_rejected(tmp_path, load_y
 
 
 def test_citekey_with_accented_letters_keeps_its_note(tmp_path, load_yaml):
-    """The citation_key pattern is ASCII only, so Müller2020 becomes Muller2020 (#1184 item 34)."""
+    """The citation_key pattern is ASCII only, so Müller2020 becomes ASCII (#1184 item 34)."""
     note = "---\ncitekey: Müller2020\ntitle: T\nauthors:\n  - family: Müller\nyear: 2020\n---\n"
     corpus, log = _run_vault(tmp_path, {"a.md": note}, load_yaml)
     assert log["rejected"] == []
-    assert [entry["citation_key"] for entry in corpus] == ["Muller2020"]
+    assert [entry["citation_key"] for entry in corpus] == ["Muller2020-e3e64142"]
 
 
 def test_convention_b_file_name_with_accented_letters_keeps_its_note(tmp_path, load_yaml):
@@ -595,11 +595,11 @@ def test_convention_b_file_name_with_accented_letters_keeps_its_note(tmp_path, l
     note = "# A title\n\n**Authors**: Müller, A.\n**Year**: 2020\n\nBody.\n"
     corpus, log = _run_vault(tmp_path, {"Müller2020.md": note}, load_yaml)
     assert log["rejected"] == []
-    assert [entry["citation_key"] for entry in corpus] == ["Muller2020"]
+    assert [entry["citation_key"] for entry in corpus] == ["Muller2020-e3e64142"]
     assert corpus[0]["authors"][0]["family"] == "Müller"
 
 
-# --- #1306: keys folded to ASCII come after keys that need no folding -------
+# --- #1306, #1318: keys folded to ASCII -------------------------------------
 
 def _citekey_note(citekey, *, title="T", year=2020):
     return f"---\ncitekey: {citekey}\ntitle: {title}\nauthors:\n  - family: Müller\nyear: {year}\n---\n"
@@ -612,13 +612,14 @@ def _keys_from(base):
 
 @pytest.mark.parametrize("folded_first", [True, False])
 def test_folded_citekey_does_not_take_the_key_of_a_note_that_needs_no_folding(tmp_path, load_yaml, folded_first):
-    first, second = ("Müller2020", "Muller2020") if folded_first else ("Muller2020", "Müller2020")
+    folded, valid = "Müller2020", "Muller2020-e3e64142"
+    first, second = (folded, valid) if folded_first else (valid, folded)
     notes = {"a.md": _citekey_note(first, title=f"Key {first}"), "b.md": _citekey_note(second, title=f"Key {second}")}
     corpus, log = _run_vault(tmp_path, notes, load_yaml)
     assert log["rejected"] == []
     assert {e["title"]: e["citation_key"] for e in corpus} == {
-        "Key Muller2020": "Muller2020",
-        "Key Müller2020": "Muller2020a",
+        f"Key {valid}": valid,
+        f"Key {folded}": f"{valid}a",
     }
 
 
@@ -626,11 +627,21 @@ def test_rejected_note_does_not_reserve_its_folded_citekey(tmp_path, load_yaml):
     notes = {"a.md": _citekey_note("Müller2020", year=2500), "b.md": _citekey_note("Müller2020")}
     corpus, log = _run_vault(tmp_path, notes, load_yaml)
     assert [(row["source"], row["reason"]) for row in log["rejected"]] == [("a.md", "invalid_field_format")]
-    assert [e["citation_key"] for e in corpus] == ["Muller2020"]
+    assert [e["citation_key"] for e in corpus] == ["Muller2020-e3e64142"]
+
+
+@pytest.mark.parametrize("cited, added", [("王2020", "李2020"), ("Müller2020", "Muller2020")])
+def test_note_keeps_its_folded_citekey_when_a_note_is_added_before_it(tmp_path, load_yaml, cited, added):
+    """A draft cites the key from the first import (#1318)."""
+    before, _ = _run_vault(tmp_path, {"b.md": _citekey_note(cited, title="Cited")}, load_yaml)
+    after, log = _run_vault(tmp_path, {"a.md": _citekey_note(added, title="Added")}, load_yaml)
+    assert log["rejected"] == []
+    assert len({e["citation_key"] for e in after}) == 2
+    assert {e["title"]: e["citation_key"] for e in after}["Cited"] == before[0]["citation_key"]
 
 
 @pytest.mark.parametrize("make_key, base", [
-    (lambda i: chr(0x4E00 + i), "ref"),  # 704 different keys that all fold to ref
+    (lambda i: "王2020", "ref2020-6950e976"),  # one folded key 704 times
     (lambda i: "smith2024", "smith2024"),  # one valid key 704 times
 ], ids=["folded", "valid"])
 def test_note_past_the_last_free_citekey_is_rejected_and_the_run_finishes(tmp_path, load_yaml, make_key, base):
