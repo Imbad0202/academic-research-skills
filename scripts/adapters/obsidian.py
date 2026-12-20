@@ -333,7 +333,6 @@ def main() -> int:
     vault_name = args.input.name
     entries: list[dict] = []
     rejected: list[dict] = []
-    existing_keys: set[str] = set()
     # (entry, supplied key, source) for each accepted note. The keys are
     # reserved after the loop.
     keyed: list[tuple[dict, str, str]] = []
@@ -361,12 +360,19 @@ def main() -> int:
 
     # Reserve accepted bases before assigning suffixes. Give unchanged keys
     # first claim, then cleaned keys, then folded keys, with ties in vault order.
-    reserved_bases = frozenset(entry["citation_key"] for entry in entries)
-    keyed.sort(key=lambda row: (citekey_needs_folding(row[1]), row[1] != row[0]["citation_key"]))
+    base_owners: dict[str, dict] = {}
+    for entry, _, _ in sorted(
+        keyed, key=lambda row: (citekey_needs_folding(row[1]), row[1] != row[0]["citation_key"]),
+    ):
+        base_owners.setdefault(entry["citation_key"], entry)
+    existing_keys = set(base_owners)
+
     dropped: set[int] = set()
     for entry, supplied_key, source in keyed:
+        if base_owners[entry["citation_key"]] is entry:
+            continue
         try:
-            entry["citation_key"] = ensure_unique_citekey(supplied_key, existing_keys, reserved_bases=reserved_bases)
+            entry["citation_key"] = ensure_unique_citekey(supplied_key, existing_keys)
         except CitationKeysExhausted as exc:
             dropped.add(id(entry))
             rejected.append({

@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import string
 import subprocess
+import sys
 
 from jsonschema import Draft202012Validator
 import pytest
@@ -16,7 +17,7 @@ EXPECTED_REJECTION = REPO_ROOT / "scripts/adapters/examples/obsidian/expected_re
 
 def _run(*args):
     return subprocess.run(
-        ["python", str(ADAPTER)] + list(args),
+        [sys.executable, str(ADAPTER)] + list(args),
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
@@ -648,6 +649,20 @@ def test_duplicate_suffix_skips_supplied_key(
         "First paper": first_expected,
         "Second paper": second_expected,
         "Third paper": "Smith2020a",
+    }
+
+
+def test_duplicate_suffixes_follow_vault_order_across_bases(tmp_path, load_yaml):
+    supplied_keys = ["Aa"] + ["A!"] * 702 + ["Aa"]
+    notes = {
+        f"n{i:03d}.md": _citekey_note(key, title=f"Paper {i}")
+        for i, key in enumerate(supplied_keys)
+    }
+    corpus, log = _run_vault(tmp_path, notes, load_yaml)
+    assert log["rejected"] == []
+    expected_keys = ["Aa"] + [key for key in _keys_from("A") if key != "Aa"] + ["Aaaa"]
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        f"Paper {i}": key for i, key in enumerate(expected_keys)
     }
 
 
