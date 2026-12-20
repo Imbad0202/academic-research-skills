@@ -38,7 +38,7 @@ python scripts/adapters/zotero.py \
     --rejection-log /tmp/rejection_log.yaml
 ```
 
-This adapter does NOT call the Zotero Web API. If you want live sync, write your own adapter using this file as a starting point. Items missing required fields (`title`, `authors`, parseable `year`, `source_pointer`) are rejected with a categorical reason; seasonal dates like `Spring 2024` are rejected as `year_unparseable`.
+This adapter does NOT call the Zotero Web API. If you want live sync, write your own adapter using this file as a starting point. Items missing required fields (`citation_key`, `title`, `authors`, parseable `year`, `source_pointer`) are rejected with a categorical reason; `citation_key` is read from the export's `citationKey`. Seasonal dates like `Spring 2024` are rejected as `year_unparseable`.
 
 ### obsidian
 
