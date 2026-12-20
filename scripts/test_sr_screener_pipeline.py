@@ -30,11 +30,14 @@ import json
 import csv
 import importlib.util
 import io
+import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import yaml
@@ -1028,6 +1031,89 @@ def test_prepare_records_keeps_input_order_for_equal_basenames(tmp_path: Path) -
     assert [(row["id"], row["title"]) for row in unique] == [
         ("R00001", "Zinc study"), ("R00002", "Albumin study"),
     ]
+
+
+@pytest.fixture
+def collect_inputs(monkeypatch):
+    # Isolate the script's sys.path change while controlling filesystem calls in-process.
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    monkeypatch.setitem(sys.modules, "srlib", LIB)
+    return runpy.run_path(str(SCRIPTS / "prepare_records.py"))["collect_inputs"]
+
+
+def test_prepare_records_orders_case_variants_independently_of_scandir(tmp_path: Path, collect_inputs) -> None:
+    lower, upper = tmp_path / "study.csv", tmp_path / "study.CSV"
+    lower.touch()
+    if upper.exists():
+        pytest.skip("requires a case-sensitive filesystem")
+    upper.touch()
+    with os.scandir(tmp_path) as scan:
+        entries = list(scan)
+
+    for order in (entries, entries[::-1]):
+        with patch("os.scandir") as scan:
+            scan.return_value.__enter__.return_value = order
+            assert collect_inputs([str(tmp_path)]) == [str(lower), str(upper)]
+
+
+def test_prepare_records_reports_uncheckable_export(tmp_path: Path, collect_inputs) -> None:
+    (tmp_path / "readable.csv").touch()
+    blocked = tmp_path / "restricted.csv"
+    blocked.touch()
+    real_stat = os.stat
+
+    def restricted_stat(path, *args, **kwargs):
+        if path == str(blocked):
+            raise PermissionError("permission denied")
+        return real_stat(path, *args, **kwargs)
+
+    with patch("os.stat", restricted_stat), pytest.raises(SystemExit) as error:
+        collect_inputs([str(tmp_path)])
+    assert str(blocked) in str(error.value)
+    assert "permission denied" in str(error.value)
+
+
+def test_prepare_records_force_unlinks_dangling_batch_before_writing(tmp_path: Path) -> None:
+    export = tmp_path / "study.csv"
+    export.write_text("Title,Year\nZinc study,2023\nAlbumin study,2024\n", encoding="utf-8")
+    config = tmp_path / "cfg.json"
+    config.write_text(json.dumps({"batching": {"max_records": 1}}), encoding="utf-8")
+    work = tmp_path / "work [2026]"
+    batches = work / "batches"
+    batches.mkdir(parents=True)
+    first, second = batches / "b001.txt", batches / "b002.txt"
+    second.symlink_to(first.name)
+    assert second.is_symlink() and not second.exists()
+
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, "--config", config,
+           "--force", cwd=tmp_path))
+
+    assert not second.is_symlink()
+    assert "### R00001 |" in first.read_text(encoding="utf-8")
+    assert "### R00002 |" in second.read_text(encoding="utf-8")
+
+
+def test_prepare_fulltext_requires_existing_literal_pdf_directory(prepared: Path) -> None:
+    _all_include(prepared)
+    work = prepared / "work"
+    pdfs = prepared / "pdfs"
+    part = pdfs / "part-1"
+    part.mkdir(parents=True)
+    pdf = part / "R00001.pdf"
+    pdf.write_bytes(b"synthetic PDF")
+
+    for invalid in (pdfs / "part-*", pdfs / "missing", pdf):
+        proc = run("prepare_fulltext.py", "--work", work, "--pdf-dir", invalid, cwd=prepared)
+        assert proc.returncode != 0
+        assert "--pdf-dir" in proc.stderr and str(invalid) in proc.stderr
+        for name in ("ft_manifest.json", "ft_not_retrieved.json", "ft_not_retrieved.csv", "ft_preparation.json"):
+            assert not (work / name).exists()
+
+    empty = pdfs / "empty"
+    empty.mkdir()
+    ok(run("prepare_fulltext.py", "--work", work, "--pdf-dir", empty, cwd=prepared))
+    assert LIB.load_json(work / "ft_manifest.json") == []
+    assert len(LIB.load_json(work / "ft_not_retrieved.json")) == 5
 
 
 def test_prepare_fulltext_follows_relative_directory_symlink(prepared: Path) -> None:

@@ -22,6 +22,7 @@ import collections
 import csv
 import json
 import os
+import stat
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -30,17 +31,32 @@ import srlib  # noqa: E402
 EXPORT_EXTENSIONS = frozenset({".ris", ".nbib", ".txt", ".csv", ".tsv"})
 
 
+def input_mode(path):
+    try:
+        return os.stat(path).st_mode
+    except FileNotFoundError:
+        raise SystemExit(f"input not found: {path}")
+    except OSError as exc:
+        raise SystemExit(f"cannot check input {path}: {exc}")
+
+
 def collect_inputs(paths):
     files = []
     for p in paths:
-        if os.path.isdir(p):
+        mode = input_mode(p)
+        if stat.S_ISDIR(mode):
+            matches = []
             with os.scandir(p) as entries:
                 for entry in entries:
                     if entry.name.startswith("."):
                         continue
-                    if os.path.splitext(entry.name)[1].lower() in EXPORT_EXTENSIONS and os.path.isfile(entry.path):
-                        files.append(entry.path)
-        elif os.path.isfile(p):
+                    ext = os.path.splitext(entry.name)[1]
+                    if ext.lower() in EXPORT_EXTENSIONS and stat.S_ISREG(input_mode(entry.path)):
+                        matches.append((not ext.islower(), entry.path))
+            # Break ties within this folder before the stable basename sort below.
+            # The original globs found study.csv before study.CSV.
+            files.extend(path for _, path in sorted(matches))
+        elif stat.S_ISREG(mode):
             files.append(p)
         else:
             raise SystemExit(f"input not found: {p}")
@@ -73,7 +89,9 @@ def main():
     os.makedirs(batch_dir, exist_ok=True)
     with os.scandir(batch_dir) as entries:
         for entry in entries:
-            if entry.name.startswith("b") and entry.name.endswith(".txt") and os.path.isfile(entry.path):
+            if not (entry.name.startswith("b") and entry.name.endswith(".txt")):
+                continue
+            if entry.is_symlink() or entry.is_file(follow_symlinks=False):
                 os.remove(entry.path)
 
     db_over = dict(x.split("=", 1) for x in a.db)

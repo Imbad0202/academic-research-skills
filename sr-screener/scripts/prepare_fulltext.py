@@ -49,6 +49,8 @@ def match_pdf(rid, record, names):
 
 
 def collect_pdfs(pdf_dir):
+    if not os.path.isdir(pdf_dir):
+        raise SystemExit(f"--pdf-dir must be an existing directory: {pdf_dir}")
     pattern = os.path.join(glob.escape(pdf_dir), "**", "*.[pP][dD][fF]")
     return [path for path in glob.iglob(pattern, recursive=True) if os.path.isfile(path)]
 
