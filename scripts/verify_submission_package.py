@@ -567,6 +567,9 @@ _FAMILY_B_IDS = tuple(
 _WORD_COUNT_TOLERANCE = 1.02  # §3.2: ±2% before fail (format-conversion noise)
 
 _MD_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$", re.MULTILINE)
+_MD_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$", re.MULTILINE)
+_MD_SECTION_NUMBER_RE = re.compile(
+    r"^(?:\d+(?:\.\d+)*[.)]?|[ivxlcdm]+[.)]?|[a-z][.)])\s+")
 _KEYWORDS_LINE_RE = re.compile(
     r"^\s*(?:\*\*|__)?\s*keywords?\s*(?:\*\*|__)?\s*[:：]\s*(.+?)\s*$",
     re.IGNORECASE | re.MULTILINE)
@@ -585,22 +588,66 @@ def _word_count(text: str) -> int:
     return len(text.split())
 
 
+def _md_headings(text: str) -> list[re.Match[str]]:
+    """Skip fenced headings without changing text offsets or word counts."""
+    heads = []
+    start, fence = 0, ""
+    for match in _MD_FENCE_RE.finditer(text):
+        marker, tail = match.groups()
+        if fence:
+            # A closing fence must match the character and be at least as long.
+            if marker.startswith(fence) and not tail.strip():
+                start, fence = match.end(), ""
+        elif marker[0] == "~" or "`" not in tail:
+            heads.extend(_MD_HEADING_RE.finditer(text, start, match.start()))
+            fence = marker
+    if not fence:
+        heads.extend(_MD_HEADING_RE.finditer(text, start))
+    return heads
+
+
 def _md_section_end(heads: list[re.Match[str]], index: int,
                     text_len: int) -> int:
-    """End offset of the heading at `index`: start of the next heading whose
-    level is <= this heading's level, or `text_len` if none follows."""
-    level = len(heads[index].group(1))
+    """Include subsections up to a peer, ancestor or body boundary."""
+    heading = heads[index]
+    level = len(heading.group(1))
+    title = heading.group(2)
+    abstract = _is_abstract_title(title)
+    refs = _is_refs_title(title)
+
+    def follows_content(m: re.Match[str]) -> bool:
+        return bool(heading.string[heading.end():m.start()].strip())
+
+    body = None
     for later in heads[index + 1:]:
-        if len(later.group(1)) <= level:
+        depth = len(later.group(1))
+        label = later.group(2).lower().strip("*_ ")
+        name, numbered = _MD_SECTION_NUMBER_RE.subn("", label)
+        name = name.strip("*_ ")
+        if ((abstract and _is_refs_title(label))
+                or ((abstract or refs)
+                    and re.match(r"(?:appendix|appendices)\b", name))):
+            # Back matter can follow an uneven body. A peer still closes
+            # a structured abstract that opens with Introduction.
+            if body and (depth > level or follows_content(body)):
+                return body.start()
             return later.start()
-    return text_len
+        if depth <= level:
+            return later.start()
+        # Fall back to the shallowest body heading for uneven outlines.
+        # Background and an opening Overview can be abstract subsections.
+        if not abstract or (body and depth >= len(body.group(1))):
+            continue
+        if (re.match(r"(?:introduction|main text)\b", name)
+                or (numbered and name == "background")
+                or (name in ("overview", "related work") and follows_content(later))):
+            body = later
+    return body.start() if body else text_len
 
 
 def _md_sections(text: str) -> list[tuple[str, int, int]]:
-    """[(heading title, content start, content end)] per markdown section,
-    spanning nested subsections until the next heading of equal or shallower
-    depth."""
-    heads = list(_MD_HEADING_RE.finditer(text))
+    """[(heading title, content start, content end)] per Markdown section."""
+    heads = _md_headings(text)
     return [(m.group(2).strip(),
              m.end(),
              _md_section_end(heads, i, len(text)))
@@ -608,8 +655,10 @@ def _md_sections(text: str) -> list[tuple[str, int, int]]:
 
 
 def _is_abstract_title(title: str) -> bool:
-    # Closing emphasis in "__Abstract__ (English)" precedes the word boundary.
-    return re.match(r"abstract_*\b", title.lower().strip("*_ ")) is not None
+    # Match the whole label. Punctuation can also introduce a paper subtitle.
+    return re.fullmatch(
+        r"abstracts?(?:\s+summary|_[a-z]{2,3}|摘要|[*_]*\s*\([a-z]+\))?",
+        title.lower().strip("*_ :：")) is not None
 
 
 def _is_refs_title(title: str) -> bool:
@@ -619,7 +668,7 @@ def _is_refs_title(title: str) -> bool:
 def _md_drop_sections(text: str, title_predicates) -> str:
     """Remove every section (heading and nested subsections included) whose
     title matches any predicate."""
-    heads = list(_MD_HEADING_RE.finditer(text))
+    heads = _md_headings(text)
     keep, cursor = [], 0
     for i, m in enumerate(heads):
         if m.start() < cursor:
@@ -686,7 +735,8 @@ def _keyword_list(text: str) -> Optional[list[str]]:
 def _headings(rel: str, text: str) -> list[str]:
     if rel.lower().endswith(".tex"):
         return [m.group(1).strip() for m in _TEX_SECTION_RE.finditer(text)]
-    return [t for t, _s, _e in _md_sections(text)]
+    # Keep A4/B4 heading detection independent of B1/B2 word-count exclusions.
+    return [m.group(2).strip() for m in _MD_HEADING_RE.finditer(text)]
 
 
 _CANONICAL_MANUSCRIPT_STEMS = frozenset({"paper", "manuscript", "main"})

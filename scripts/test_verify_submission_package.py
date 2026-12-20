@@ -370,6 +370,137 @@ def test_abstraction_title_keeps_body_and_finds_real_abstract(tmp_path, heading)
     assert ": 1 vs declared limit 1" in by_id["B2"]["detail"]
 
 
+def _markdown_word_checks(tmp_path, paper, limit, scope="body_only"):
+    package = tmp_path / "pkg"
+    package.mkdir()
+    (package / "paper.md").write_text(paper, encoding="utf-8")
+    profile = tmp_path / "profile.yaml"
+    profile.write_text(
+        f"word_limit: {limit}\nword_count_scope: {scope}\n"
+        "abstract_word_limit: 1\ndeclared_by: scholar\n", encoding="utf-8")
+    _, report = run_dir(package, extra_args=["--venue-profile", str(profile)])
+    return checks_by_id(report)
+
+
+@pytest.mark.parametrize("scope", ["body_only", "body_plus_references"])
+@pytest.mark.parametrize("abstract, count, status", [
+    ("brief", 1, "pass"),
+    ("## Background\nbrief", 3, "fail"),
+    ("## Overview\nbrief", 3, "fail"),
+    ("### Introduction\nbrief", 3, "fail"),
+])
+def test_deeper_introduction_ends_abstract(
+        tmp_path, scope, abstract, count, status):
+    paper = f"# Abstract\n{abstract}\n## Introduction\nalpha beta\n"
+    checks = _markdown_word_checks(tmp_path, paper, 3, scope)
+    assert checks["B1"]["status"] == "fail"
+    assert ": 4 vs declared limit 3" in checks["B1"]["detail"]
+    assert checks["B2"]["status"] == status
+    assert f": {count} vs declared limit 1" in checks["B2"]["detail"]
+
+
+@pytest.mark.parametrize("peer, scope, count", [
+    ("## 1. Introduction", "body_only", 5),
+    ("## Background", "body_plus_references", 4),
+    ("# Overview", "body_only", 4),
+    ("## References", "body_only", 0),
+])
+def test_nested_introduction_stays_in_abstract_until_peer(
+        tmp_path, peer, scope, count):
+    paper = ("## Abstract\n### Introduction\none two\n### Methods\nthree four\n"
+             f"{peer}\nalpha beta\n")
+    checks = _markdown_word_checks(tmp_path, paper, 5, scope)
+    assert checks["B1"]["status"] == "pass"
+    assert f": {count} vs declared limit 5" in checks["B1"]["detail"]
+    assert checks["B2"]["status"] == "fail"
+    assert ": 8 vs declared limit 1" in checks["B2"]["detail"]
+
+
+@pytest.mark.parametrize("scope", ["body_only", "body_plus_references"])
+@pytest.mark.parametrize("heading, refs_heading", [
+    ("1. Introduction", "## References"),
+    ("1 Introduction", "## References"),
+    ("I. Introduction", "## References"),
+    ("Introduction: Motivation", "## References"),
+    ("1. Background", "## References"),
+    ("Overview", "## References"),
+    ("Related Work", "## References"),
+    ("Introduction", "# References"),
+])
+def test_deeper_body_before_references_ends_abstract(
+        tmp_path, scope, heading, refs_heading):
+    body = f"## {heading}\nalpha beta\n"
+    refs = f"{refs_heading}\nsource\n"
+    paper = "# Abstract\nbrief\n" + body + refs
+    checks = _markdown_word_checks(tmp_path, paper, 3, scope)
+    expected = body if scope == "body_only" else body + refs
+    assert checks["B1"]["status"] == "fail"
+    count = len(expected.split())
+    assert f": {count} vs declared limit 3" in checks["B1"]["detail"]
+    assert checks["B2"]["status"] == "pass"
+    assert ": 1 vs declared limit 1" in checks["B2"]["detail"]
+
+
+@pytest.mark.parametrize("heading, count", [
+    ("Appendix", 4), ("A. Appendix", 5), ("1. Appendix", 5),
+])
+def test_deeper_appendix_ends_references(tmp_path, heading, count):
+    paper = f"# References\none two\n## {heading}\ngamma delta\n"
+    checks = _markdown_word_checks(tmp_path, paper, 3)
+    assert checks["B1"]["status"] == "fail"
+    assert f": {count} vs declared limit 3" in checks["B1"]["detail"]
+
+
+def test_abstract_prefixed_paper_title_keeps_body(tmp_path):
+    paper = "# Abstract Syntax Trees\n## Introduction\nalpha beta\n"
+    checks = _markdown_word_checks(tmp_path, paper, 3)
+    assert checks["B1"]["status"] == "fail"
+    assert ": 8 vs declared limit 3" in checks["B1"]["detail"]
+    assert checks["B2"]["status"] == "not_checked"
+
+
+@pytest.mark.parametrize("title, count", [
+    ("Abstract-Based Analysis", 7),
+    ("Abstract, Concrete, and Symbolic Execution", 10),
+    ("Abstract & Concrete Models", 9),
+    ("Abstract: A Case Study", 9),
+])
+def test_punctuated_title_keeps_real_abstract_separate(tmp_path, title, count):
+    paper = f"# {title}\n## Abstract\nbrief\n## Introduction\nalpha beta\n"
+    checks = _markdown_word_checks(tmp_path, paper, 4)
+    assert checks["B1"]["status"] == "fail"
+    assert f": {count} vs declared limit 4" in checks["B1"]["detail"]
+    assert checks["B2"]["status"] == "pass"
+    assert ": 1 vs declared limit 1" in checks["B2"]["detail"]
+
+
+@pytest.mark.parametrize("heading", ["Abstracts", "Abstract_EN", "Abstract摘要"])
+def test_alternate_abstract_labels_count_only_in_b2(tmp_path, heading):
+    paper = f"## {heading}\nbrief\n## Introduction\nalpha beta\n"
+    checks = _markdown_word_checks(tmp_path, paper, 4)
+    assert checks["B1"]["status"] == "pass"
+    assert ": 4 vs declared limit 4" in checks["B1"]["detail"]
+    assert checks["B2"]["status"] == "pass"
+    assert ": 1 vs declared limit 1" in checks["B2"]["detail"]
+
+
+@pytest.mark.parametrize("fence, comment, count", [
+    ("```", "# Abstract base class", 13),
+    ("```", "# Abstract", 11),
+    ("~~~", "# Abstract", 11),
+])
+def test_fenced_comments_keep_following_body(tmp_path, fence, comment, count):
+    # The seven body tokens alone exceed the limit. The real references
+    # heading after the fence must still end the count.
+    paper = (f"{fence}python\n{comment}\n{fence}\n"
+             "## Results\nalpha beta gamma delta epsilon\n"
+             "## References\none two\n")
+    checks = _markdown_word_checks(tmp_path, paper, 6)
+    assert checks["B1"]["status"] == "fail"
+    assert f": {count} vs declared limit 6" in checks["B1"]["detail"]
+    assert checks["B2"]["status"] == "not_checked"
+
+
 def test_structured_abstract_keeps_nested_headings_for_b1_and_b2(tmp_path):
     # Structured abstracts (## Abstract with ### Background) span nested
     # headings until the next heading of equal or shallower depth. B2 keeps
