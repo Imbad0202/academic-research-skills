@@ -869,34 +869,55 @@ def test_title_search_malformed_title_raises_unavailable(bad_title):
 
 
 @pytest.mark.parametrize(
-    "bad_date_parts",
+    ("bad_date_parts", "query_year"),
     [
-        pytest.param([2024], id="flat-int-list"),
-        pytest.param("2024", id="string"),
-        pytest.param({"year": 2024}, id="dict"),
-        pytest.param(2024, id="int"),
-        pytest.param([[]], id="empty-inner-list"),
-        pytest.param([[None]], id="null-year"),
-        pytest.param([[True]], id="bool-year"),
-        pytest.param([["2024"]], id="string-year"),
-        pytest.param([{"year": 2024}], id="list-of-dict"),
+        pytest.param([2024], 2024, id="flat-int-list"),
+        pytest.param("2024", 2024, id="string"),
+        pytest.param({"year": 2024}, 2024, id="dict"),
+        pytest.param(2024, 2024, id="int"),
+        pytest.param([[]], 2024, id="empty-inner-list"),
+        pytest.param([[None]], 2024, id="null-year"),
+        pytest.param([[True]], 1, id="bool-year"),
+        pytest.param([["2024"]], 2024, id="string-year"),
+        pytest.param([[2024.0]], 2024, id="float-year"),
+        pytest.param([{"year": 2024}], 2024, id="list-of-dict"),
     ],
 )
-def test_title_search_malformed_date_parts_does_not_crash(bad_date_parts):
-    """Malformed issued.date-parts must safely yield None instead of crashing
-    title_search when a year tie-breaker is supplied."""
-    from crossref_client import CrossrefClient
+def test_title_search_malformed_date_parts_does_not_crash(bad_date_parts, query_year):
+    """Malformed issued.date-parts must be rejected as None (receiving no year
+    bonus) while still letting title_search return a sole matching candidate."""
+    from crossref_client import CrossrefClient, _extract_year
 
     item = {
         "DOI": "10.1/x",
         "title": ["Attention Is All You Need"],
         "issued": {"date-parts": bad_date_parts},
     }
+    # Fails if a malformed year (such as "2024", True, or 2024.0) is accepted.
+    assert _extract_year(item) is None
+
+    # A sole matching candidate is still returned without the year bonus.
     body = json.dumps({"status": "ok", "message": {"items": [item]}}).encode("utf-8")
     with patch("urllib.request.urlopen", return_value=_crossref_200(body)):
-        result = CrossrefClient().title_search("Attention Is All You Need", year=2024)
+        result = CrossrefClient().title_search("Attention Is All You Need", year=query_year)
 
     assert result == item
+
+    # Placed ahead of an exact title with a valid integer year, the malformed
+    # candidate must not earn the year bonus and beat the valid candidate.
+    valid_item = {
+        "DOI": "10.1/valid",
+        "title": ["Attention Is All You Need"],
+        "issued": {"date-parts": [[query_year]]},
+    }
+    tie_body = json.dumps({
+        "status": "ok",
+        "message": {"items": [item, valid_item]},
+    }).encode("utf-8")
+    with patch("urllib.request.urlopen", return_value=_crossref_200(tie_body)):
+        winner = CrossrefClient().title_search("Attention Is All You Need", year=query_year)
+
+    assert winner == valid_item
 
 
 @pytest.mark.parametrize(
@@ -905,6 +926,9 @@ def test_title_search_malformed_date_parts_does_not_crash(bad_date_parts):
         pytest.param({"date-parts": [2024]}, "published-print", id="flat-list-to-print"),
         pytest.param({"date-parts": [[None]]}, "published-online", id="null-year-to-online"),
         pytest.param({"date-parts": [[True]]}, "published-print", id="bool-year-to-print"),
+        pytest.param({"date-parts": [["2024"]]}, "published-online", id="str-year-to-online"),
+        pytest.param({"date-parts": [["1999"]]}, "published-print", id="str-other-year-to-print"),
+        pytest.param({"date-parts": [[1999.0]]}, "published-online", id="float-year-to-online"),
         pytest.param({"date-parts": "2024"}, "published-online", id="str-parts-to-online"),
         pytest.param({"date-parts": {"year": 2024}}, "published-print", id="dict-parts-to-print"),
     ],
