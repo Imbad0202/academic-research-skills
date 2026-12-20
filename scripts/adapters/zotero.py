@@ -267,6 +267,9 @@ def main() -> int:
             continue
 
         citekey = item.get("citationKey") or ""
+        # Folded keys hash the original text, including surrounding whitespace.
+        if isinstance(citekey, str) and not citekey.strip():
+            citekey = ""
         item_id = str(item.get("itemID") or "").strip()
         zotero_key = str(item.get("key") or "").strip()
         source_key = item_id or str(citekey) or "<unknown>"
@@ -297,8 +300,11 @@ def main() -> int:
             missing.append("authors")
 
         # `date` is read first; `issued` (CSL) is the fallback for BBT exports
-        # that omit the Zotero `date` field in favour of the CSL form.
-        date_val = item.get("date") or item.get("issued")
+        # that omit or leave blank the Zotero `date` field in favour of the CSL form.
+        raw_date = item.get("date")
+        date_val = (
+            raw_date.strip() if isinstance(raw_date, str) else raw_date
+        ) or item.get("issued")
         year = extract_year(date_val)
         if not year:
             missing.append("year")
@@ -361,9 +367,9 @@ def main() -> int:
             source_pointer = f"zotero://select/items/0_{zotero_key or item_id}"
 
         venue = (
-            item.get("publicationTitle")
-            or item.get("proceedingsTitle")
-            or item.get("bookTitle")
+            (item.get("publicationTitle") or "").strip()
+            or (item.get("proceedingsTitle") or "").strip()
+            or (item.get("bookTitle") or "").strip()
             or None
         )
 
