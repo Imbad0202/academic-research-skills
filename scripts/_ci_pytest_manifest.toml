@@ -205,6 +205,10 @@ id = "v3.10-182-verification-gate"
 path = "scripts/test_verification_gate.py"
 
 [[pytest]]
+id = "1232-doi-authority-client"
+path = "scripts/test_doi_authority_client.py"
+
+[[pytest]]
 id = "v3.10-182-arxiv-client"
 path = "scripts/test_arxiv_client.py"
 
@@ -797,8 +801,16 @@ id = "1002-dispatch-panel-claim-audit"
 path = "scripts/test_dispatch_panel_claim_audit.py"
 
 [[pytest]]
+id = "1159-source-verification-outcomes"
+path = "scripts/test_source_verification_outcomes.py"
+
+[[pytest]]
 id = "1078-author-letter"
 path = "scripts/test_check_author_letter.py"
+
+[[pytest]]
+id = "1149-tier2-sampling-prompt-sync"
+path = "scripts/test_tier2_sampling_prompt_sync.py"
 
 [[pytest]]
 id = "1198-formatter"
@@ -815,6 +827,26 @@ path = "tests/test_formatter_1192_1194.py"
 [[pytest]]
 id = "1184-pipeline-pdf-cjk"
 path = "tests/test_pipeline_pdf_cjk_1184.py"
+
+[[pytest]]
+id = "1238-attribution-report-section"
+path = "scripts/test_1238_attribution_report_section.py"
+
+[[pytest]]
+id = "1239-numbered-style-unconfirmed"
+path = "tests/test_citation_numbered_style_1239.py"
+
+[[pytest]]
+id = "1250-step2-citation-keys"
+path = "tests/test_citation_step2_keys_1250.py"
+
+[[pytest]]
+id = "1274-report-only-revision-deliverables"
+path = "tests/test_citation_report_only_revision_1274.py"
+
+[[pytest]]
+id = "1295-citation-reference-alignment"
+path = "tests/test_citation_reference_alignment_1295.py"
 
 [[pytest]]
 id = "1137-source-verification-agent-spec"

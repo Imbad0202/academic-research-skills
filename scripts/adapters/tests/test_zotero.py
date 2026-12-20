@@ -1,5 +1,6 @@
 """Tests for scripts/adapters/zotero.py."""
 from pathlib import Path
+import string
 import subprocess
 import json
 
@@ -393,8 +394,60 @@ def test_zotero_key_used_as_source_pointer(tmp_path, load_yaml):
     entries = pp["literature_corpus"]
     assert len(entries) == 1
     # source_pointer must use the Zotero key, not @citekey
-    assert entries[0]["source_pointer"] == "zotero://select/items/ABCD1234"
+    assert entries[0]["source_pointer"] == "zotero://select/items/0_ABCD1234"
     assert "@" not in entries[0]["source_pointer"]
+
+
+def test_source_pointer_uses_the_key_not_the_local_item_id(tmp_path, load_yaml):
+    """A Better BibTeX export gives each item a numeric itemID and an 8-char key.
+
+    Zotero reads zotero://select/items/0_1 as the item whose key is "1" in the
+    user's library, so the pointer has to carry the key."""
+    corpus, log = _run_items(tmp_path, [_full_item(itemID=1, key="ABCD1234")], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["source_pointer"] == "zotero://select/items/0_ABCD1234"
+
+
+def test_source_pointer_without_a_key_falls_back_to_the_item_id(tmp_path, load_yaml):
+    """A Better BibTeX export has a key on every item; without one, itemID is used."""
+    corpus, log = _run_items(tmp_path, [_full_item(itemID=42, key=None)], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["source_pointer"] == "zotero://select/items/0_42"
+
+
+_GROUP_SELECT = "zotero://select/groups/4711/items/ABCD1234"
+
+
+@pytest.mark.parametrize("overrides,pointer", [
+    # a group item: Better BibTeX's `select` names the group, which Zotero opens
+    ({"select": _GROUP_SELECT}, _GROUP_SELECT),
+    ({"select": _GROUP_SELECT, "key": None}, _GROUP_SELECT),
+    ({"select": _GROUP_SELECT, "key": None, "itemID": None}, _GROUP_SELECT),
+    # a group link to another item, or with no item key, is not used
+    ({"select": "zotero://select/groups/4711/items/WXYZ9876"}, "zotero://select/items/0_ABCD1234"),
+    ({"select": "zotero://select/groups/4711/items/ABCD"}, "zotero://select/items/0_ABCD1234"),
+    ({"select": "zotero://select/groups/4711/items/abcd1234"}, "zotero://select/items/0_ABCD1234"),
+    # Zotero looks a group up by its ASCII id, so other digits and a leading zero are not used
+    ({"select": "zotero://select/groups/４７１１/items/ABCD1234"},
+     "zotero://select/items/0_ABCD1234"),
+    ({"select": "zotero://select/groups/04711/items/ABCD1234"}, "zotero://select/items/0_ABCD1234"),
+    # a personal item, and an export with no usable `select`, keep the 0_ form
+    ({"select": "zotero://select/library/items/ABCD1234"}, "zotero://select/items/0_ABCD1234"),
+    ({}, "zotero://select/items/0_ABCD1234"),
+    ({"select": ""}, "zotero://select/items/0_ABCD1234"),
+    ({"select": "zotero://select/groups/x/items/ABCD1234"}, "zotero://select/items/0_ABCD1234"),
+    ({"select": _GROUP_SELECT + " "}, "zotero://select/items/0_ABCD1234"),
+    ({"select": "https://example.org/groups/4711/items/ABCD1234"},
+     "zotero://select/items/0_ABCD1234"),
+], ids=repr)
+def test_source_pointer_points_a_group_item_to_its_group(tmp_path, load_yaml, overrides, pointer):
+    """#1310: zotero://select/items/0_<key> opens the user's own library, so a
+    group item exported by Better BibTeX takes the `select` link that names its
+    group; Zotero's select handler reads groups/<groupID>/items/<key>. A link
+    whose key is not the row's own `key` would open another item."""
+    corpus, log = _run_items(tmp_path, [_full_item(**overrides)], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["source_pointer"] == pointer
 
 
 # ---------------------------------------------------------------------------
@@ -585,7 +638,7 @@ def _full_item(**overrides):
 
 _SIBLING = _doi_item("10.1000/other", citation_key="jones2023", item_id=2)
 _STRING_FIELDS = ("citationKey", "key", "itemType", "title", "publicationTitle",
-                  "proceedingsTitle", "bookTitle", "abstractNote", "DOI")
+                  "proceedingsTitle", "bookTitle", "abstractNote", "DOI", "select")
 _NOT_A_STRING = (123, 1.5, True, 0, False, [], ["x"], {}, {"a": 1})
 _LIST_FIELDS = ("creators", "tags", "notes")
 _NOT_A_LIST = (123, 1.5, True, 0, False, "text", {}, {"a": 1})
@@ -634,7 +687,8 @@ def test_item_that_is_not_an_object_is_rejected(tmp_path, load_yaml, item):
 
 
 @pytest.mark.parametrize("field", ["key", "itemType", "publicationTitle", "proceedingsTitle",
-                                   "bookTitle", "abstractNote", "DOI", "tags", "notes"])
+                                   "bookTitle", "abstractNote", "DOI", "tags", "notes",
+                                   "select"])
 def test_null_optional_field_keeps_the_item(tmp_path, load_yaml, field):
     corpus, log = _run_items(tmp_path, [_full_item(**{field: None})], load_yaml)
     assert log["rejected"] == []
@@ -814,3 +868,101 @@ def test_rejected_item_between_two_items_with_one_key_frees_only_its_own_key(tmp
     corpus, log = _run_items(tmp_path, items, load_yaml)
     assert [row["source"] for row in log["rejected"]] == ["2"]
     assert {e["citation_key"]: e["year"] for e in corpus} == {"smith2024": 2024, "smith2024a": 2023}
+
+
+# --- A Better BibTeX JSON export is an object with an items array -----------
+
+def _bbt_export(items):
+    """A BetterBibTeX JSON export (File > Export Library), minus its version block."""
+    return {
+        "config": {"id": "36a3b0b5-bad0-4a04-b79b-441c7cef77db", "label": "BetterBibTeX JSON",
+                   "preferences": {}, "options": {"exportNotes": True}},
+        "collections": {},
+        "items": items,
+    }
+
+
+def test_better_bibtex_json_export_object_is_read(tmp_path, load_yaml):
+    src = tmp_path / "export.json"
+    src.write_text(json.dumps(_bbt_export([_full_item()])), encoding="utf-8")
+    p = tmp_path / "p.yaml"
+    r = tmp_path / "r.yaml"
+    res = _run("--input", str(src), "--passport", str(p), "--rejection-log", str(r))
+    assert res.returncode == 0, res.stderr
+    assert [e["citation_key"] for e in load_yaml(p)["literature_corpus"]] == ["smith2024"]
+    assert load_yaml(r)["rejected"] == []
+
+
+@pytest.mark.parametrize("data", [{}, {"items": {"a": 1}}, "text"],
+                         ids=["object-without-items", "items-not-a-list", "string"])
+def test_input_that_is_neither_an_export_nor_an_array_fails_loud(tmp_path, data):
+    src = tmp_path / "in.json"
+    src.write_text(json.dumps(data), encoding="utf-8")
+    res = _run("--input", str(src), "--passport", str(tmp_path / "p.yaml"),
+               "--rejection-log", str(tmp_path / "r.yaml"))
+    assert res.returncode == 1
+    assert "an object with an items array" in res.stderr
+    assert not (tmp_path / "p.yaml").exists()
+    assert not (tmp_path / "r.yaml").exists()
+
+
+def test_citation_key_with_accented_letters_keeps_its_item(tmp_path, load_yaml):
+    """The citation_key pattern is ASCII only, so Müller2020 becomes ASCII (#1184 item 34)."""
+    corpus, log = _run_items(tmp_path, [_full_item(citationKey="Müller2020")], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["citation_key"] == "Muller2020-e3e64142"
+
+
+# --- #1306, #1318: keys folded to ASCII -------------------------------------
+
+def _keys_from(base):
+    letters = string.ascii_lowercase
+    return [base] + [base + a for a in letters] + [base + a + b for a in letters for b in letters]
+
+
+@pytest.mark.parametrize("folded_first", [True, False])
+def test_folded_key_does_not_take_the_key_of_an_item_that_needs_no_folding(tmp_path, load_yaml, folded_first):
+    folded = _full_item(title="Folded", citationKey="Müller2020", itemID=1, key="K0000001")
+    valid = _full_item(title="Valid", citationKey="Muller2020-e3e64142", itemID=2, key="K0000002")
+    items = [folded, valid] if folded_first else [valid, folded]
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    assert log["rejected"] == []
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        "Valid": "Muller2020-e3e64142", "Folded": "Muller2020-e3e64142a",
+    }
+
+
+def test_rejected_item_does_not_reserve_its_folded_key(tmp_path, load_yaml):
+    rejected_item = _full_item(citationKey="Müller2020", itemID=1, key="K0000001",
+                               issued={"date-parts": [[2500]]})
+    del rejected_item["date"]
+    kept = _full_item(citationKey="Müller2020", itemID=2, key="K0000002")
+    corpus, log = _run_items(tmp_path, [rejected_item, kept], load_yaml)
+    assert [(row["source"], row["reason"]) for row in log["rejected"]] == [("1", "invalid_field_format")]
+    assert [e["citation_key"] for e in corpus] == ["Muller2020-e3e64142"]
+
+
+@pytest.mark.parametrize("cited, added", [("王2020", "李2020"), ("Müller2020", "Muller2020")])
+def test_item_keeps_its_folded_key_when_items_are_added_or_reordered(tmp_path, load_yaml, cited, added):
+    """A draft cites the key from the first import (#1318)."""
+    cited_item = _full_item(title="Cited", citationKey=cited, itemID=1, key="K0000001")
+    added_item = _full_item(title="Added", citationKey=added, itemID=2, key="K0000002")
+    before, _ = _run_items(tmp_path, [cited_item], load_yaml)
+    for items in ([cited_item, added_item], [added_item, cited_item]):
+        after, log = _run_items(tmp_path, items, load_yaml)
+        assert log["rejected"] == []
+        assert len({e["citation_key"] for e in after}) == 2
+        assert {e["title"]: e["citation_key"] for e in after}["Cited"] == before[0]["citation_key"]
+
+
+@pytest.mark.parametrize("make_key, base", [
+    (lambda i: "王2020", "ref2020-6950e976"),  # one folded key 704 times
+    (lambda i: "smith2024", "smith2024"),  # one valid key 704 times
+], ids=["folded", "valid"])
+def test_item_past_the_last_free_key_is_rejected_and_the_run_finishes(tmp_path, load_yaml, make_key, base):
+    items = [_full_item(citationKey=make_key(i), itemID=i + 1, key=f"K{i + 1:07d}") for i in range(704)]
+    items.append(_full_item(citationKey="jones2023", itemID=705, key="K0000705"))
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    assert sorted(e["citation_key"] for e in corpus) == sorted(_keys_from(base) + ["jones2023"])
+    assert [(row["source"], row["reason"]) for row in log["rejected"]] == [("704", "duplicate_citation_key")]
+    _assert_outputs_match_schemas(corpus, log)

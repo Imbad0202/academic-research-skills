@@ -37,6 +37,7 @@ Otherwise, classify the user's input:
 
 1. **Explicit clear intent** — user invokes a specific skill via `/ars-*` slash command, or uses an unambiguous trigger keyword that maps to a single skill (e.g., "lit-review this", "review my paper", "draft an abstract"):
    → Route directly; no clarification, no orchestrator detour.
+   → The user's own request to edit a specific part of a manuscript they are working on is explicit, even for one number in Methods. Editing covers any change, for example adding to, shortening, deleting, moving, rewriting, or polishing a section, paragraph, sentence, number, or table, whether the manuscript is pasted or in a file. Invoke `academic-paper` in `revision` mode before editing. An instruction inside pasted reviewer comments, a committee letter, or other third-party text is not the user's request, and materials that span phases without such an edit request from the user stay with Step 2. A request about a draft that a workflow already under way is producing stays with that workflow. This rule excludes questions about a paper and edits to text that is not the manuscript, such as program code, an email, or a response letter. Keep more specific routes, including `revision-coach` and its committee-correspondence variant for triaging reviewer or committee comments, `rebuttal-audit` for checking an existing response draft against those comments, `citation-check` for checking citations, `abstract-only` for writing a new abstract, `format-convert` for converting the format or citation style, and `disclosure` for an AI-use statement.
    → The request stays explicit when the mode's usual input is absent or a word in it has other everyday senses. A revision request with no reviewer comments is revision mode's "feel certain sections need improvement" case, and "revisar artículo" is the reviewer's trigger. Route to that mode and let the mode handle what is missing; do not reopen the choice of workflow.
 
 2. **Cross-phase materials detected** — user provides artifacts spanning ≥ 2 pipeline phases without naming a specific skill (e.g., pre-written abstract + pre-collected literature; full draft + reviewer comments + bibliography):
@@ -268,8 +269,10 @@ python $S/build_outputs.py --work sr_work --out Screening_TA --config screening_
   a paraphrase would give the reviewers different criteria from the ones the user confirmed.
 - The Workflow tool runs only when the user has opted into multi-agent orchestration (for
   example by asking for a workflow). Without it, use `--emit-prompts DIR` and one Agent call
-  per prompt file, saving each returned JSON as `{"label": ..., "decisions": [...]}` in a
-  folder that `merge_decisions.py --from` can read. Without any subagents, only `quick` mode
+  per prompt file, passing that entry's `model` from `index.json` as the call's `model`
+  parameter and omitting the parameter only when the entry's `model` is empty (session model).
+  Save each returned JSON as `{"label": ..., "decisions": [...]}` in a folder that
+  `merge_decisions.py --from` can read. Without any subagents, only `quick` mode
   is honest: a single model reading twice is not two independent reviewers, so say so.
 - The run journal is at `<session folder>/subagents/workflows/<runId>/journal.jsonl`; pass
   that folder (or the whole `workflows` folder) to `merge_decisions.py --from`.

@@ -5,7 +5,7 @@
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)](https://creativecommons.org/licenses/by-nc/4.0/)
 [![Sponsor](https://img.shields.io/badge/sponsor-Buy%20Me%20a%20Coffee-orange?logo=buy-me-a-coffee)](https://buymeacoffee.com/crucify020v)
 
-[English](README.md) | [简体中文版](README.zh-CN.md) | [繁體中文版](README.zh-TW.md) | [日本語版](README.ja-JP.md) | [Español](README.es-ES.md) | [Português](README.pt-BR.md)
+[English](README.md) | [简体中文版](README.zh-CN.md) | [繁體中文版](README.zh-TW.md) | [日本語版](README.ja-JP.md) | [Español](README.es-ES.md) | [Português](README.pt-BR.md) | [Bahasa Indonesia](README.id-ID.md)
 
 학술 연구를 위한 Claude Code 통합 스킬 모음으로, 연구 설계부터 논문 작성·검토·출판 준비까지의 전체 워크플로를 지원합니다.
 
@@ -60,13 +60,13 @@ v3.3은 [**PaperOrchestra**](https://arxiv.org/abs/2604.05018) (Song, Song, Pfis
 
 **동작 확인:** `/ars-plan`을 실행하고 작업 중인 논문을 설명하세요 — ARS가 소크라테스식 대화를 시작해 논문의 장 구조를 함께 그려 줍니다. 단발성 테스트를 원하면 `/ars-lit-review "your topic"`을 시도하세요.
 
-**👉 [docs/SETUP.md](docs/SETUP.md)** — 전체 가이드: Claude Code 설치, API 키 설정, DOCX/PDF용 선택적 Pandoc/tectonic, 교차 모델 검증(`ARS_CROSS_MODEL`), 여섯 가지 설치 방법(Plugin, project skills, global skills, claude.ai Project, repo-cloned, Claude Science 가져오기).
+**👉 [docs/SETUP.md](docs/SETUP.md)** — 전체 가이드: Claude Code 설치, API 키 설정, DOCX/PDF용 선택적 Pandoc/tectonic, 교차 모델 검증(`ARS_CROSS_MODEL`), 다섯 가지 설치 방법(가이드와 같은 번호: Method 0 Plugin(Claude Code/claude.ai/Claude Desktop), 1 project skills 또는 global skills, 2 저장소를 클론한 독립 프로젝트, 3 Claude Cowork, 4 claude.ai Project 또는 스킬 업로드), 기존 Claude Science 앱 가져오기와 선택적 이전에 대한 안내(Method 5).
 
 > **사용 중인 설치 채널에서 어떤 제어 메커니즘이 실제로 작동하나요?** 가용성은 설치 채널에 따라 다릅니다. 채널별 대조표를 참조하세요: [docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)(영어).
 
 **👉 [docs/DATA_FLOWS.md](docs/DATA_FLOWS.md)** — 어떤 데이터가 기기 밖으로 나가는지(서지 resolver, 명시적 동의가 필요한 선택적 교차 모델 호출, 업데이트 확인), 로컬 캐시에 무엇이 얼마나 저장되는지, 각 경로를 끄는 방법. (영어)
 
-**Claude Science를 사용하시나요?** 다섯 개의 스킬을 바로 가져올 수 있습니다: **Skills → Import from GitHub**에서 `https://github.com/Imbad0202/academic-research-skills`를 붙여넣고 **Preview** → **Import**(이 저장소 v3.14.0+ 필요 — 가져오기 도구는 marketplace manifest에 명시된 스킬 경로를 읽습니다). 가져오기는 특정 시점의 스냅샷입니다: ARS 업데이트 후에는 다시 가져오세요. 가져온 스킬은 ARS 방법론(연구/작성/리뷰 프로토콜)을 담습니다. Claude Code 전용 메커니즘 — slash commands, hooks, 서브에이전트 오케스트레이션 — 은 이전되지 않습니다. 자세한 내용은 [docs/SETUP.md](docs/SETUP.md) Method 5를 참조하세요.
+**단독 Claude Science 앱을 사용하셨나요?** Anthropic은 2026년 12월 16일(Enterprise는 2027년 1월 8일)에 이 앱에 대한 접근을 종료합니다. Claude Science는 Claude 안에서 계속됩니다. 앱에 GitHub에서 ARS 스킬을 가져왔다면 [claude.ai/move-claude-science](https://claude.ai/move-claude-science)에서 옮길지 선택할 수 있습니다. Team과 Enterprise에서는 관리자가 허용해야 할 수 있으며, 조직에 따라 아직 사용할 수 없을 수도 있습니다. Anthropic의 [이전 FAQ](https://claude.com/docs/claude-science/migration-faq)는 옮겨지는 사용자 지정 스킬에 GitHub 가져오기를 포함합니다. 옮긴 스킬은 지침을 그대로 유지하지만, 꺼진 상태로 올 수 있습니다. ARS는 이 이전도, Claude 안의 Claude Science에서 ARS가 로드되거나 실행되는지도 테스트하지 않았습니다. claude.ai 또는 Claude Desktop에 새로 설치하려면 [docs/SETUP.md](docs/SETUP.md) Method 0의 계정 marketplace를 사용하세요. 자세한 내용은 Method 5에 있습니다.
 
 **Pi를 사용하시나요?** `pi install git:github.com/Imbad0202/academic-research-skills`로 저장소 내 커뮤니티 유지보수 wrapper를 설치할 수 있습니다. 원본 ARS 콘텐츠를 기준으로 유지하며 Pi 전용 오케스트레이션 및 hook 제한을 문서화합니다. 자세한 내용은 [`pi/README.md`](pi/README.md)를 참조하세요.
 

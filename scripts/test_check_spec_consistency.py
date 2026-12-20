@@ -623,6 +623,81 @@ class TestReadmePtSections(unittest.TestCase):
             )
 
 
+ID_README = f"""# Academic Research Skills
+
+[![Version](https://img.shields.io/badge/version-v{CUR_VER}-blue)](https://github.com/Imbad0202/academic-research-skills/releases/tag/v{CUR_VER})
+
+#### Deep Research (8 mode)
+
+#### Academic Paper (11 mode)
+
+#### Academic Paper Reviewer (6 mode)
+
+#### Academic Pipeline (orkestrator)
+
+### Deep Research (v{DR_VER})
+### Academic Paper (v{AP_VER})
+### Academic Paper Reviewer (v{APR_VER})
+### Academic Pipeline (v{CUR_VER})
+
+- DOCX (melalui Pandoc bila tersedia)
+
+## Catatan Perubahan
+
+[CHANGELOG.md](CHANGELOG.md)
+
+{ASCII_KEPT}"""
+
+
+def _write_id_readme(root: Path, text: str = ID_README) -> None:
+    (root / "CHANGELOG.md").write_text("# Changelog\n", encoding="utf-8")
+    (root / "README.id-ID.md").write_text(text, encoding="utf-8")
+
+
+class TestReadmeIdSections(unittest.TestCase):
+    def setUp(self) -> None:
+        self._orig_root = csc.ROOT
+        self._orig_errors = list(csc.ERRORS)
+        csc.ERRORS.clear()
+
+    def tearDown(self) -> None:
+        csc.ROOT = self._orig_root
+        csc.ERRORS.clear()
+        csc.ERRORS.extend(self._orig_errors)
+
+    def test_aligned_id_readme_passes(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            csc.ROOT = root
+            _write_id_readme(root)
+            csc.check_readme_id_sections()
+            self.assertEqual(csc.ERRORS, [])
+
+    def test_stale_id_badge_fails(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            csc.ROOT = root
+            _write_id_readme(root, ID_README.replace(f"version-v{CUR_VER}-blue", "version-v3.9.4.0-blue").replace(f"releases/tag/v{CUR_VER}", "releases/tag/v3.9.4.0"))
+            csc.check_readme_id_sections()
+            self.assertTrue(any("README.id-ID.md" in e and f"v{CUR_VER}" in e for e in csc.ERRORS))
+
+    def test_missing_indonesian_mode_heading_fails(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            csc.ROOT = root
+            _write_id_readme(root, ID_README.replace("#### Deep Research (8 mode)", "#### Deep Research (8 modes)"))
+            csc.check_readme_id_sections()
+            self.assertTrue(any("README.id-ID.md" in e and "8 mode" in e for e in csc.ERRORS))
+
+    def test_fourth_release_heading_fails(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            csc.ROOT = root
+            _write_id_readme(root, ID_README + "### v3.0.0 (2026-04-03) — old release\n")
+            csc.check_readme_id_sections()
+            self.assertTrue(any("README.id-ID.md" in e and "v3.0.0" in e for e in csc.ERRORS))
+
+
 class TestReadmeZhSections(unittest.TestCase):
     """Coverage for the ZH_README_CONFIGS tuple branch added when zh-CN
     joined zh-TW under check_readme_zh_sections. check_readme_zh_sections

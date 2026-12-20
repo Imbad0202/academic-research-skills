@@ -27,6 +27,9 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from scripts.adapters._common import (  # noqa: E402
+    CitationKeysExhausted,
+    citekey_base,
+    citekey_needs_folding,
     coerce_doi,
     ensure_unique_citekey,
     find_schema_problem,
@@ -36,7 +39,7 @@ from scripts.adapters._common import (  # noqa: E402
 )
 
 ADAPTER_NAME = "zotero.py"
-ADAPTER_VERSION = "1.1.1"
+ADAPTER_VERSION = "1.1.2"
 
 # v3.10 (spec §3 PR-B item 13): Zotero item type → venue_type. Zotero's itemType
 # is structured source metadata, so this is `adapter_declared` provenance — NOT
@@ -71,6 +74,9 @@ RE_YEAR = re.compile(r"\b((?:19|20)\d{2})\b")
 # to the start because a later number can be a time zone offset (+1200).
 RE_YEAR_BEFORE_1900 = re.compile(r"^(?:c\.\s*)?(1[0-8]\d{2})\b")
 RE_STRIP_HTML = re.compile(r"<[^>]+>")
+# The `select` link Better BibTeX writes for an item of a group library; a
+# Zotero item key is eight upper-case letters and digits.
+RE_GROUP_SELECT = re.compile(r"zotero://select/groups/[1-9][0-9]*/items/([A-Z0-9]{8})")
 
 # Design doc §410: date strings whose first token is a month or season name
 # are ambiguous and must be rejected — the year may be in a non-standard position.
@@ -87,7 +93,7 @@ _SEASONAL_PREFIXES = re.compile(
 # Fields read as strings. DOI is not listed because coerce_doi checks it.
 _STRING_FIELDS = (
     "citationKey", "key", "itemType", "title", "publicationTitle",
-    "proceedingsTitle", "bookTitle", "abstractNote",
+    "proceedingsTitle", "bookTitle", "abstractNote", "select",
 )
 # Fields read as lists of objects, and the string fields of those objects.
 _OBJECT_LIST_FIELDS = {
@@ -230,13 +236,25 @@ def main() -> int:
     except json.JSONDecodeError as e:
         print(f"ERROR: input is not valid JSON: {e}", file=sys.stderr)
         return 1
+    # A Better BibTeX JSON export is an object that holds the items next to
+    # its config, version and collections. A bare array of items is also read.
+    if isinstance(data, dict) and isinstance(data.get("items"), list):
+        data = data["items"]
     if not isinstance(data, list):
-        print(f"ERROR: expected top-level JSON array, got {type(data).__name__}", file=sys.stderr)
+        got = "an object without an items array" if isinstance(data, dict) else type(data).__name__
+        print(
+            "ERROR: expected a Better BibTeX JSON export (an object with an "
+            f"items array) or an array of items, got {got}",
+            file=sys.stderr,
+        )
         return 1
 
     entries: list[dict] = []
     rejected: list[dict] = []
     seen_keys: set[str] = set()
+    # (entry, supplied key, source, raw item) for each accepted item. The
+    # keys are reserved after the loop.
+    keyed: list[tuple[dict, str, str, dict]] = []
 
     for item in data:
         if not isinstance(item, dict):
@@ -285,10 +303,17 @@ def main() -> int:
         if not year:
             missing.append("year")
 
-        # Design §398-399: source_pointer must be a real Zotero URI — either
-        # itemID (numeric, preferred) or the 8-char library key.  @citekey is
-        # not a documented Zotero URI form and is rejected.
-        if not item_id and not zotero_key:
+        # A group item's `select` link names its group library; one whose key
+        # is not the row's own `key` would open another item, so it is not used.
+        group_select = RE_GROUP_SELECT.fullmatch(item.get("select") or "")
+        if group_select and zotero_key and group_select.group(1) != zotero_key:
+            group_select = None
+
+        # Design §5.3: source_pointer must be a real Zotero URI, built from
+        # the 8-char item key (or itemID when there is no key), or the group
+        # link above.  @citekey is not a documented Zotero URI form and is
+        # rejected.
+        if not item_id and not zotero_key and not group_select:
             missing.append("source_pointer")
 
         if missing:
@@ -308,8 +333,6 @@ def main() -> int:
             })
             continue
 
-        # Checked before ensure_unique_citekey so a rejected item does not
-        # reserve its citation key.
         doi, doi_error = coerce_doi(item.get("DOI"))
         if doi_error:
             rejected.append({
@@ -321,14 +344,21 @@ def main() -> int:
             continue
 
         # Both branches below are only reached when missing is empty, so all
-        # required fields are guaranteed valid at this point.
-        final_key = ensure_unique_citekey(citekey, seen_keys)
+        # required fields are guaranteed valid at this point. The cleaned key
+        # stands in until the keys are reserved after the loop.
+        cleaned_key = citekey_base(citekey)
 
-        source_pointer = (
-            f"zotero://select/items/0_{item_id}"
-            if item_id
-            else f"zotero://select/items/{zotero_key}"
-        )
+        # Zotero reads zotero://select/items/<libraryID>_<key>, 0 being the
+        # user's library. A Better BibTeX export gives each item its key and
+        # a numeric itemID that is local to one database, so the key comes
+        # first; an item without a key falls back to itemID. An item of a
+        # group library is not in the user's library: Better BibTeX's
+        # `select` names its group, and Zotero's select handler reads
+        # zotero://select/groups/<groupID>/items/<key>.
+        if group_select:
+            source_pointer = group_select.group(0)
+        else:
+            source_pointer = f"zotero://select/items/0_{zotero_key or item_id}"
 
         venue = (
             item.get("publicationTitle")
@@ -338,7 +368,7 @@ def main() -> int:
         )
 
         entry: dict = {
-            "citation_key": final_key,
+            "citation_key": cleaned_key,
             "title": title,
             "authors": authors_result.authors,
             "year": year,
@@ -376,7 +406,6 @@ def main() -> int:
 
         problem = find_schema_problem(entry)
         if problem:
-            seen_keys.discard(final_key)
             rejected.append({
                 "source": source_key,
                 "reason": "invalid_field_format",
@@ -386,6 +415,24 @@ def main() -> int:
             continue
 
         entries.append(entry)
+        keyed.append((entry, citekey, source_key, item))
+
+    # Only accepted items reserve a key. Keys that need no folding go first,
+    # in input order, then keys folded to ASCII, so a folded key never takes
+    # the key that another item's own key gives it (#1184 item 34).
+    dropped: set[int] = set()
+    for entry, citekey, source, raw in sorted(keyed, key=lambda row: citekey_needs_folding(row[1])):
+        try:
+            entry["citation_key"] = ensure_unique_citekey(citekey, seen_keys)
+        except CitationKeysExhausted as exc:
+            dropped.add(id(entry))
+            rejected.append({
+                "source": source,
+                "reason": "duplicate_citation_key",
+                "detail": str(exc),
+                "raw": raw,
+            })
+    entries = [entry for entry in entries if id(entry) not in dropped]
 
     write_passport(args.passport, entries)
     # input_source is intentionally omitted: it is a machine-dependent absolute

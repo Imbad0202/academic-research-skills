@@ -5,7 +5,7 @@
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)](https://creativecommons.org/licenses/by-nc/4.0/)
 [![Sponsor](https://img.shields.io/badge/sponsor-Buy%20Me%20a%20Coffee-orange?logo=buy-me-a-coffee)](https://buymeacoffee.com/crucify020v)
 
-[English](README.md) | [简体中文版](README.zh-CN.md) | [繁體中文版](README.zh-TW.md) | [한국어](README.ko-KR.md) | [Español](README.es-ES.md) | [Português](README.pt-BR.md)
+[English](README.md) | [简体中文版](README.zh-CN.md) | [繁體中文版](README.zh-TW.md) | [한국어](README.ko-KR.md) | [Español](README.es-ES.md) | [Português](README.pt-BR.md) | [Bahasa Indonesia](README.id-ID.md)
 
 学術研究のための Claude Code スキル統合スイート。研究から論文公開までの全工程をカバーします。
 
@@ -59,13 +59,13 @@ v3.3 は [**PaperOrchestra**](https://arxiv.org/abs/2604.05018)（Song, Song, Pf
 
 **動作確認:** `/ars-plan` を実行して取り組んでいる論文について説明してください — ARS がソクラテス式対話を開始し、章構成をマップします。代わりに単発テストを行うには、`/ars-lit-review "your topic"` を試してください。
 
-**👉 [docs/SETUP.md](docs/SETUP.md)** — 完全ガイド: Claude Code インストール、API キー設定、DOCX/PDF 用のオプション Pandoc/tectonic、クロスモデル検証（`ARS_CROSS_MODEL`）、6 つのインストール方法（Plugin、プロジェクトスキル、グローバルスキル、claude.ai Project、リポジトリクローン、Claude Science インポート）。
+**👉 [docs/SETUP.md](docs/SETUP.md)** — 完全ガイド: Claude Code インストール、API キー設定、DOCX/PDF 用のオプション Pandoc/tectonic、クロスモデル検証（`ARS_CROSS_MODEL`）、5 つのインストール方法（ガイドと同じ番号: Method 0 Plugin（Claude Code／claude.ai／Claude Desktop）、1 プロジェクトスキルまたはグローバルスキル、2 リポジトリをクローンした独立プロジェクト、3 Claude Cowork、4 claude.ai Project またはスキルのアップロード）、Claude Science アプリへの既存のインポートと、任意の移行に関する注記（Method 5）。
 
 > **お使いのインストール経路でどの制御機構が動作するか？** 利用可否は経路によって異なります。経路別の対照表を参照してください: [docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)（英語）。
 
 **👉 [docs/DATA_FLOWS.md](docs/DATA_FLOWS.md)** — どのデータがマシンの外に出るか（書誌 resolver、明示的な同意を要するオプションのクロスモデル呼び出し、更新チェック）、ローカルキャッシュの内容と保持期間、各経路の無効化方法。（英語）
 
-**Claude Science をお使いですか？** 5 つのスキルは直接インポートできます: **Skills → Import from GitHub** で `https://github.com/Imbad0202/academic-research-skills` を貼り付け、**Preview** → **Import**（本リポジトリ v3.14.0+ が必要 — インポーターは marketplace manifest に明示されたスキルパスを読み取ります）。インポートはその時点のスナップショットです: ARS の更新後は再インポートしてください。インポートされたスキルは ARS の方法論（研究・執筆・査読プロトコル）を伝えます。Claude Code 固有の仕組み — slash commands、hooks、サブエージェントオーケストレーション — は移行されません。詳細は [docs/SETUP.md](docs/SETUP.md) の Method 5 を参照。
+**単体版 Claude Science アプリを使っていましたか？** Anthropic は 2026 年 12 月 16 日（Enterprise は 2027 年 1 月 8 日）にこのアプリへのアクセスを終了します。Claude Science は Claude の中で続きます。アプリに GitHub から ARS のスキルをインポートしていた場合は、[claude.ai/move-claude-science](https://claude.ai/move-claude-science) で移行を選べます。Team と Enterprise では、管理者の許可が必要な場合があり、組織によってはまだ利用できないこともあります。Anthropic の[移行 FAQ](https://claude.com/docs/claude-science/migration-faq) は、移行されるカスタムスキルに GitHub インポートを含めています。移行したスキルは指示を保ちますが、オフの状態で届くことがあります。ARS は、この移行も、Claude 内の Claude Science で ARS が読み込まれるか、実行できるかも検証していません。claude.ai または Claude Desktop に新しく入れる場合は、[docs/SETUP.md](docs/SETUP.md) の Method 0 にあるアカウント marketplace を使ってください。詳細は Method 5 にあります。
 
 **Pi を使用していますか？** `pi install git:github.com/Imbad0202/academic-research-skills` で、リポジトリ内のコミュニティ管理 wrapper をインストールできます。元の ARS コンテンツを正本として維持し、Pi 固有のオーケストレーションと hook の制限を明記しています。詳細は [`pi/README.md`](pi/README.md) を参照してください。
 

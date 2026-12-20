@@ -10,7 +10,7 @@ Quick-reference for switching between 5 citation formats. Used by `citation_comp
 |----------|---------|-----------------|----------------------|---------|------|-----------|
 | Single author | (Smith, 2024) | ¹ (footnote) | (Smith 2024) | (Smith 45) | [1] | ¹ (superscript) |
 | Two authors | (Smith & Jones, 2024) | ¹ | (Smith and Jones 2024) | (Smith and Jones 45) | [1] | ¹ |
-| 3+ authors | (Smith et al., 2024) | ¹ | (Smith et al. 2024) | (Smith et al. 45) | [1] | ¹ |
+| 3+ authors | (Smith et al., 2024) | ¹ | 3 authors: (Smith, Jones, and Lee 2024); 4+: (Smith et al. 2024) | (Smith et al. 45) | [1] | ¹ |
 | Direct quote | (Smith, 2024, p. 45) | ¹ | (Smith 2024, 45) | (Smith 45) | [1, p. 45] | ¹⁽ᵖ⁴⁵⁾ |
 | Multiple works | (Chen, 2023; Smith, 2024) | ¹ ² | (Chen 2023; Smith 2024) | (Chen 12; Smith 45) | [1], [2] | ¹˒² |
 | Order | Alphabetical | Order of appearance | Alphabetical | Alphabetical | Order of appearance | Order of appearance |
@@ -104,7 +104,7 @@ Smith, John A., and Betty C. Jones. "Article Title in Title Case."
 ### IEEE
 **Discipline**: Engineering, Computer Science, Technology
 
-**In-text**: [1] — numbered brackets in order of appearance
+**In-text**: [1] — numbered brackets in order of appearance. When no citation format is specified, a manuscript that uses [N] but whose reference list is not in that order is not IEEE; `citation_compliance_agent` reports the style as numbered, venue style unconfirmed.
 
 **Reference**:
 ```
@@ -186,7 +186,7 @@ Ministry of Education (2024). Publication title. https://url
 **In-text citations**:
 - Chinese uses full-width parentheses: (Author, Year)
 - English uses half-width parentheses: (Author, Year)
-- Chinese multiple authors use enumeration comma; English uses &
+- Use the enumeration comma `、` for two-author Chinese-script parenthetical citations and `與` for two-author Chinese-script narrative citations. For two-author Latin-script citations, including romanized names, use `&` in parenthetical citations and `and` in narrative citations.
 
 **Reference list ordering**:
 

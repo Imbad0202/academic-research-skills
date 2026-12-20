@@ -159,6 +159,162 @@ def test_unresolved_doi_is_id_not_found(tmp_path):
     assert report["items"][0]["result"] == "id_not_found"
 
 
+@pytest.mark.parametrize(("authors", "reason", "result"), [
+    ('["Davis, F. D."]', "matched", "found"),
+    ('[null, "Davis, F. D."]', "author_unconfirmed", "no_answer"),
+    ('[{family: Davis}, "Davis, F. D."]', "author_unconfirmed", "no_answer"),
+])
+def test_panel_checks_agency_metadata_against_first_author(tmp_path, authors, reason, result):
+    from doi_authority_client import DoiMetadata
+
+    authority = MagicMock()
+    authority.registration_agency.return_value = "DataCite"
+    authority.metadata.return_value = DoiMetadata(
+        ("Perceived Usefulness, Perceived Ease of Use, and User Acceptance of Information Technology",),
+        ("Davis",),
+    )
+    path = _write(tmp_path, "r.md", BLOCK.replace('["Davis, F. D."]', authors))
+    report = vpr.build_report(
+        [("R2", path)], _factory({**_clients(), "doi_authority": authority}),
+    )
+    assert report["items"][0]["result"] == result
+    assert report["items"][0]["doi_authority"]["reason"] == reason
+    assert "Perceived usefulness" in vpr.render(report, "en")
+
+
+def test_panel_documents_inconclusive_agency_titles_as_no_answer():
+    doc = " ".join(vpr.__doc__.split())
+    assert "id_not_found the gate returned a negative verdict for the identifier;" in doc
+    assert (
+        "Inconclusive DataCite or JaLC titles without a DOI match from an index "
+        "yield ``unresolvable`` at the gate and appear here as ``no_answer``."
+    ) in doc
+
+
+def test_panel_shares_index_lookup_across_authors_without_authority(tmp_path):
+    clients = _clients()
+    first = _write(tmp_path, "r2.md", BLOCK)
+    second = _write(tmp_path, "r3.md", BLOCK.replace("Davis, F. D.", "Smith, J."))
+
+    report = vpr.build_report([("R2", first), ("R3", second)], _factory(clients))
+
+    assert len(report["items"]) == 2
+    clients["crossref"].doi_lookup_with_title_check.assert_called_once()
+    clients["openalex"].doi_lookup_with_title_check.assert_called_once()
+    clients["semantic_scholar"].lookup.assert_called_once()
+    assert "authors" not in clients["semantic_scholar"].lookup.call_args.args[0]
+
+
+@pytest.mark.parametrize(("agency", "reasons", "calls"), [
+    ("Crossref", ["index_managed", "index_managed"], 1),
+    ("DataCite", ["matched", "author_unconfirmed"], 2),
+])
+def test_panel_keys_on_author_only_when_needed_for_doi_binding(tmp_path, agency, reasons, calls):
+    from doi_authority_client import DoiMetadata
+
+    authority = MagicMock()
+    authority.registration_agency.return_value = agency
+    first = _write(tmp_path, "r2.md", BLOCK)
+    second = _write(tmp_path, "r3.md", BLOCK.replace("Davis, F. D.", "Smith, J."))
+    _, items, _ = vpr.read_report("R2", first)
+    authority.metadata.return_value = DoiMetadata((items[0]["title"],), ("Davis",))
+    clients = _clients(doi_authority=authority)
+
+    report = vpr.build_report([("R2", first), ("R3", second)], _factory(clients))
+
+    assert [item["doi_authority"]["reason"] for item in report["items"]] == reasons
+    assert authority.registration_agency.call_count == calls
+    assert clients["crossref"].doi_lookup_with_title_check.call_count == calls
+
+
+def test_panel_doi_key_folds_ascii_only(tmp_path):
+    text = ("~~~yaml suggested-references\n"
+            "- title: Test paper\n  doi: 10.5555/straße\n"
+            "- title: Test paper\n  doi: 10.5555/STRAßE\n"
+            "- title: Test paper\n  doi: 10.5555/strasse\n~~~\n")
+    clients = _clients()
+
+    vpr.build_report([("R2", _write(tmp_path, "r.md", text))], _factory(clients))
+
+    calls = clients["crossref"].doi_lookup_with_title_check.call_args_list
+    assert [call.args[0] for call in calls] == ["10.5555/straße", "10.5555/strasse"]
+
+
+@pytest.mark.parametrize("doi", ["10.5555/straße", "https://doi.org/10.5555/stra%C3%9Fe"])
+def test_panel_doi_url_and_plain_form_send_same_authority_query(tmp_path, monkeypatch, doi):
+    from doi_authority_client import DoiAuthorityClient
+
+    authority = DoiAuthorityClient()
+    transport = MagicMock(return_value=(200, [{"DOI": "10.5555/straße", "RA": "Crossref"}]))
+    monkeypatch.setattr(authority, "_fetch_json", transport)
+    path = _write(tmp_path, "r.md", BLOCK.replace("https://doi.org/10.2307/249008", doi))
+    report = vpr.build_report([("R2", path)], _factory(_clients(doi_authority=authority)))
+
+    transport.assert_called_once()
+    assert transport.call_args.args[0] == "https://doi.org/doiRA/10.5555%2Fstra%C3%9Fe"
+    assert report["items"][0]["doi_authority"]["reason"] == "index_managed"
+
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("https://doi.org/10.5555/a#sec", "10.5555/a"),
+        ("https://doi.org/10.5555/a%23sec", "10.5555/a#sec"),
+        ("10.5555/a#sec", "10.5555/a#sec"),
+        ("doi:10.5555/a#sec", "10.5555/a#sec"),
+        ("https://doi.org/10.5555/a%FF", None),
+        ("https://doi.org/10.5555/abc%20", "10.5555/abc"),
+        ("https://doi.org/%20", None),
+    ],
+)
+def test_clean_doi_url_fragment_invalid_utf8_and_encoded_space(value, expected):
+    assert vpr._clean_doi(value) == expected
+
+def test_panel_reverification_clears_stale_authority_evidence(tmp_path):
+    authority = MagicMock()
+    authority.registration_agency.return_value = "Crossref"
+    _, items, _ = vpr.read_report("R2", _write(tmp_path, "r.md", BLOCK))
+    vpr.look_up(items, _clients(doi_authority=authority))
+    assert items[0]["doi_authority"]["reason"] == "index_managed"
+
+    vpr.look_up(items, _clients())
+
+    assert "doi_authority" not in items[0]
+
+
+def test_panel_keeps_distinct_titles_for_authority_binding(tmp_path):
+    from doi_authority_client import DoiMetadata
+
+    authority = MagicMock()
+    authority.registration_agency.return_value = "DataCite"
+    authority.metadata.return_value = DoiMetadata(("Die Straße",), ("Davis",))
+    text = ("~~~yaml suggested-references\n"
+            "- title: Die Straße\n  authors: ['Davis, F. D.']\n  doi: 10.5555/a\n"
+            "- title: Die Strasse\n  authors: ['Davis, F. D.']\n  doi: 10.5555/a\n~~~\n")
+    path = _write(tmp_path, "r.md", text)
+
+    report = vpr.build_report(
+        [("R2", path)], _factory(_clients(doi_authority=authority)),
+    )
+
+    assert [item["result"] for item in report["items"]] == ["found", "no_answer"]
+    assert [item["doi_authority"]["reason"] for item in report["items"]] == [
+        "matched", "title_inconclusive",
+    ]
+
+
+@pytest.mark.parametrize(("lang", "note"), [
+    ("en", "Verify the authors and year against the source"),
+    ("zh-TW", "請查閱原文，確認作者與年份"),
+])
+def test_panel_note_limits_author_and_year_verification(tmp_path, lang, note):
+    path = _write(tmp_path, "r.md", BLOCK)
+    report = vpr.build_report([("R2", path)], _factory(_clients()))
+
+    assert note in vpr.render(report, lang)
+
+
 def test_title_only_miss_is_title_not_found(tmp_path):
     text = "~~~yaml suggested-references\n- title: Some unindexed report\n~~~\n"
     report = vpr.build_report([("R3", _write(tmp_path, "r3.md", text))], _factory(_clients()))
@@ -303,7 +459,7 @@ def test_zh_tw_report(tmp_path):
     report = vpr.build_report([("R2", _write(tmp_path, "r.md", BLOCK))], _factory(_clients()))
     out = vpr.render(report, "zh-TW")
     assert out.splitlines()[0] == "建議文獻查核（腳本輸出，不是審稿意見；#1001）"
-    assert "DOI 或 arXiv 編號查不到，標題也比對不到" in out
+    assert "DOI 或 arXiv 編號未通過查證" in out
 
 
 def test_cli_exit_codes_and_json(tmp_path, capsys):
