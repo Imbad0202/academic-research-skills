@@ -992,6 +992,36 @@ def test_duplicate_suffixes_follow_input_order_across_bases(tmp_path, load_yaml)
     }
 
 
+def test_duplicate_suffix_ignores_base_that_only_cleaning_produces(tmp_path, load_yaml):
+    # `A a` cleans to `Aa`, but no item supplies `Aa`, so the second `A` keeps `Aa` (#1319).
+    items = [
+        _full_item(title="First paper", citationKey="A", itemID=1, key="K0000001"),
+        _full_item(title="Second paper", citationKey="A", itemID=2, key="K0000002"),
+        _full_item(title="Third paper", citationKey="A a", itemID=3, key="K0000003"),
+    ]
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    assert log["rejected"] == []
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        "First paper": "A",
+        "Second paper": "Aa",
+        "Third paper": "Aaa",
+    }
+
+
+def test_duplicate_suffix_exhaustion_ignores_base_that_only_cleaning_produces(tmp_path, load_yaml):
+    supplied_keys = ["A"] * 703 + ["A a"]
+    items = [
+        _full_item(title=f"Paper {i}", citationKey=key, itemID=i, key=f"K{i:07d}")
+        for i, key in enumerate(supplied_keys, start=1)
+    ]
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    by_title = {e["title"]: e["citation_key"] for e in corpus}
+    assert len(by_title) == 704
+    assert [by_title[f"Paper {i}"] for i in range(1, 704)] == _keys_from("A")
+    assert by_title["Paper 704"] == "Aaaa"
+    assert log["rejected"] == []
+
+
 def test_rejected_item_does_not_reserve_its_folded_key(tmp_path, load_yaml):
     rejected_item = _full_item(citationKey="Müller2020", itemID=1, key="K0000001",
                                issued={"date-parts": [[2500]]})
