@@ -119,11 +119,13 @@ def test_consistency_check_uses_the_step2_key_and_keeps_page_ranges() -> None:
         "Same author same year multiple works (author-date styles) -> confirm a/b labels are consistent"
     ) in consistency
     assert "The procedure below applies to other lists." not in consistency
+    normalized = " ".join(consistency.split())
+    assert "COMPARE year (InText vs Ref), where both sides state a year -> flag mismatch." in normalized
     assert (
-        "COMPARE year (InText vs Ref), where both sides state a year, using the Step 2 "
-        "author-date key. For APA slash dates, compare the original year to the "
-        "reference note and the edition year to the reference date element -> flag mismatch"
-    ) in consistency
+        "For APA translations and republications with a slash date, use the Step 2 "
+        "author-date key: compare the original year to the reference note and the "
+        "edition year to the reference date element"
+    ) in normalized
     assert (
         "COMPARE author spelling (InText vs Ref), where both sides name the author -> flag mismatch"
     ) in consistency

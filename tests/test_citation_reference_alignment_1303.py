@@ -109,28 +109,36 @@ def test_item_6_apa_slash_dates_match_both_reference_years() -> None:
     assert "If no exact author + year key matches" not in normalized_algo
 
     consistency = _section(AGENT, "Citation Consistency Check (Cross-Reference)")
-    assert "compare the original year to the reference note" in " ".join(consistency.split())
-    assert "the edition year to the reference date element" in consistency
+    normalized = " ".join(consistency.split())
+    assert "COMPARE year (InText vs Ref), where both sides state a year -> flag mismatch." in normalized
+    assert "where both sides state a year, using the Step 2 author-date key" not in normalized
+    assert "For APA translations and republications with a slash date, use the Step 2 author-date key" in normalized
+    assert "compare the original year to the reference note" in normalized
+    assert "the edition year to the reference date element" in normalized
 
 
 def test_item_7_quote_locators_distinguish_single_pages_ranges_and_unpaginated_sources() -> None:
     checks = _section(AGENT, "Chinese Citation Special Checks")
     rule = _row(checks, "6")["Rule"]
-    assert "（許雅雯，2024，p. 45）" in rule
-    assert "（許雅雯，2024，pp. 45–48）" in rule
+    assert "（許雅雯，2024，頁 45）" in rule
+    assert "（許雅雯，2024，頁 45–48）" in rule
+    assert "A Chinese-script citation that uses `頁` is not wrong" in rule
+    assert "Latin-script citations use `p.` and `pp.`" in rule
 
     books = _section(CHINESE_GUIDE, "Chinese Books", level=2)
     assert "(Zhang, 2023, p. 45)" in books
     assert "(Zhang, 2023, pp. 45–48)" in books
 
     formats = _section(CHINESE_GUIDE, "In-Text Citation Format Differences")
-    for column in ("Chinese", "English"):
-        assert _row(formats, "Direct quote page")[column] == "p. 45"
-        assert _row(formats, "Multi-page quote")[column] == "pp. 45–48"
+    assert _row(formats, "Direct quote page")["Chinese"] == "頁 45"
+    assert _row(formats, "Multi-page quote")["Chinese"] == "頁 45–48"
+    assert _row(formats, "Direct quote page")["English"] == "p. 45"
+    assert _row(formats, "Multi-page quote")["English"] == "pp. 45–48"
 
     detection = _row(_section(AGENT, "Common Citation Error Patterns"), "8")
     assert "no applicable locator" in detection["Detection Rule"]
-    assert "`p.` or `pp.` for paginated APA sources" in detection["Detection Rule"]
+    assert "`p.` or `pp.` for paginated APA sources in Latin script" in detection["Detection Rule"]
+    assert "`頁` for paginated Chinese-script citations" in detection["Detection Rule"]
     assert "unpaginated" in detection["Detection Rule"]
     assert detection["Auto-correctable?"].startswith("Flag")
 
@@ -145,6 +153,9 @@ def test_item_8_author_shortening_depends_on_script_and_preserves_disambiguation
     row = _row(auto_corrections, 'Missing "et al." for 3+ authors')
     correction = row["Correction"]
     assert 'Add "et al." to Latin-script in-text citations' in correction
+    assert "unless more names are needed for disambiguation" not in correction
+    assert "`Smith, Brown, et al. (2024)`" in correction
+    assert "a full list of 3+ authors is still an error" in correction
     assert "For Chinese-script citations, apply the Chinese Citation Special Checks" in correction
 
     checks = _section(AGENT, "Chinese Citation Special Checks")
@@ -202,3 +213,11 @@ def test_item_13_chinese_chicago_conversion_covers_both_variants() -> None:
     assert marker
     assert "Notes-Bibliography uses footnotes and a bibliography" in chicago
     assert "Author-Date keeps in-text citations such as `(Smith 2024, 45)` and a reference list" in chicago
+
+
+def test_review_checklist_connectors_cover_longer_author_lists() -> None:
+    checklist = _section(CHINESE_GUIDE, "Quick Checklist", level=2)
+    line = next(l for l in checklist.splitlines() if "connector" in l)
+    assert "Two authors are joined" not in line
+    assert "a longer list in the reference list" in line
+    assert "a citation that lists every name" in line

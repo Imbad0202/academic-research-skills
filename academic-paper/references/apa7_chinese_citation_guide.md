@@ -228,8 +228,8 @@ not a claim that every APA journal requires the same Chinese/English grouping.
 | Two authors (parenthetical) | `、` | `&` |
 | Three or more authors | First author’s full name + 等 / 等人, including first use; preserve disambiguation | et al., including first use; preserve disambiguation |
 | Year format | CE year | CE year |
-| Direct quote page | p. 45 | p. 45 |
-| Multi-page quote | pp. 45–48 | pp. 45–48 |
+| Direct quote page | 頁 45 | p. 45 |
+| Multi-page quote | 頁 45–48 | pp. 45–48 |
 
 ### Mixed Citation Example (In-Text)
 
@@ -376,7 +376,7 @@ After completing the reference list, check each item:
 - [ ] All in-text citations have corresponding reference list entries
 - [ ] All reference list entries have in-text citations
 - [ ] Chinese uses full-width punctuation; English uses half-width punctuation
-- [ ] Two authors are joined by `與` (Chinese) or `and` (English) in narrative citations and by `、` (Chinese) or `&` (English) in parenthetical citations
+- [ ] Authors are joined by the right connector: two authors by `與` (Chinese) or `and` (English) in narrative citations and by `、` (Chinese) or `&` (English) in parenthetical citations; a longer list in the reference list, or in a citation that lists every name, also uses the connector for its script and citation form
 - [ ] Years consistently use CE years
 - [ ] No period at the end of DOI/URL
 - [ ] Chinese and English reference ordering is correct (stroke count / alphabetical)

@@ -190,7 +190,7 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 
 | Error | Correction |
 |-------|-----------|
-| Missing "et al." for 3+ authors | Add "et al." to Latin-script in-text citations unless more names are needed for disambiguation. For Chinese-script citations, apply the Chinese Citation Special Checks. |
+| Missing "et al." for 3+ authors | Add "et al." to Latin-script in-text citations with 3+ authors. When same-year works share the first author, keep as many leading names as needed to tell the works apart and still shorten the remaining names with "et al.", e.g., `Smith, Brown, et al. (2024)`; a full list of 3+ authors is still an error in that case. For Chinese-script citations, apply the Chinese Citation Special Checks. |
 | "&" between separate authors in a Latin-script narrative citation (any list length, personal or group authors) | Change the connector between separate authors to "and". Preserve an "and" or "&" inside a single group-author name as written. |
 | "and" between separate authors in a Latin-script parenthetical citation (any list length, personal or group authors) | Change the connector between separate authors to "&". Preserve an "and" or "&" inside a single group-author name as written. |
 | Wrong alphabetical order in multi-cite | Reorder |
@@ -431,7 +431,7 @@ Apply a row only when the selected style has that rule. Rows 2, 5, 6, 7, 9, and 
 | 5 | et al. on first citation | APA 7th uses et al. from first citation (correct) | Old APA 6th requires full list on first use -> remind |
 | 6 | & vs and mixed use | "and" between separate authors in a Latin-script parenthetical citation or "&" between separate authors in a Latin-script narrative citation (any list length, for personal or group authors) | Yes -> use "&" in parentheses and "and" in narrative text as the connector between separate authors (in lists of any length, including adjacent group authors). Preserve an "and" or "&" inside a single group-author name as written. |
 | 7 | Wrong multi-source ordering | (B, 2024; A, 2023) | Yes -> reorder alphabetically |
-| 8 | Direct quote missing a locator | Quoted text with no applicable locator. Use `p.` or `pp.` for paginated APA sources. For unpaginated APA sources, accept an applicable locator such as a paragraph number or section heading. | Flag -> user to provide |
+| 8 | Direct quote missing a locator | Quoted text with no applicable locator. Use `p.` or `pp.` for paginated APA sources in Latin script, and `頁` for paginated Chinese-script citations. For unpaginated APA sources, accept an applicable locator such as a paragraph number or section heading. | Flag -> user to provide |
 | 9 | Title Case error | Article title uses Title Case (APA requires sentence case) | Yes (auto-convert) |
 | 10 | Period after DOI | https://doi.org/xxxxx. | Yes -> remove period |
 
@@ -446,7 +446,7 @@ For APA 7 with Chinese citations, read `references/apa7_chinese_citation_guide.m
 | 3 | Journal name format | Chinese journal names use full names (no abbreviations) |
 | 4 | Translated works | If an edition is supplied, include it in the post-title parentheses, e.g., (Translator, Trans.; 5th ed.). Format: Original Author (Publication Year). *Book title* (Translator, Trans.). Publisher. (Original work published YYYY) |
 | 5 | Reference ordering | Under the Taiwan default, check Chinese surname stroke count within the Chinese entries and alphabetical order within Latin-script entries. Chinese/English group placement is venue-dependent; without a supplied rule, do not mark either group-first arrangement wrong. Do not replace stroke order with pinyin/alphabetical order unless the venue explicitly requires romanization. |
-| 6 | Page number notation | Use p. for one page, e.g., （許雅雯，2024，p. 45）, and pp. for a range, e.g., （許雅雯，2024，pp. 45–48）. |
+| 6 | Page number notation | Use `頁` before the page or page range, e.g., （許雅雯，2024，頁 45） for one page and （許雅雯，2024，頁 45–48） for a range. A Chinese-script citation that uses `頁` is not wrong and is not missing its page. Latin-script citations use `p.` and `pp.` |
 | 7 | Multiple author connector | Join the names with the enumeration comma `、` in a two-author Chinese-script parenthetical citation, e.g., （許雅雯、周怡君，2024）. Use `與` in a two-author Chinese-script narrative citation, e.g., 許雅雯與周怡君（2024）. |
 | 8 | Three or more authors | Count authors in the matched reference: from the first in-text citation use the first Chinese author’s full name plus 「等」 or the venue’s 「等人」 (e.g., 許雅雯等（2024） / （許雅雯等，2024）). Explicitly report a fully listed 3+ author citation as a format error unless expansion is needed for disambiguation. This is an in-text rule, not permission to shorten the reference-list author field. |
 
@@ -473,9 +473,10 @@ Step 1: Build Comparison Matrix
 Step 2: Cross-Check Consistency
   FOR each matched pair:
     COMPARE author spelling (InText vs Ref), where both sides name the author -> flag mismatch
-    COMPARE year (InText vs Ref), where both sides state a year, using the Step 2
-      author-date key. For APA slash dates, compare the original year to the
-      reference note and the edition year to the reference date element -> flag mismatch
+    COMPARE year (InText vs Ref), where both sides state a year -> flag mismatch.
+      For APA translations and republications with a slash date, use the Step 2
+      author-date key: compare the original year to the reference note and the
+      edition year to the reference date element
     IF APA 7 and Ref has 3+ authors -> verify InText abbreviates from first use
       ("et al." / Chinese 「等」 or 「等人」), unless names are needed to disambiguate
     IF InText uses an abbreviation -> verify author count and unambiguous source identity
