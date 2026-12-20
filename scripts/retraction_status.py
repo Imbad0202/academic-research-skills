@@ -26,7 +26,11 @@ CACHE_SCHEMA_VERSION = "retraction-status-cache/1.0"
 CACHE_REVALIDATE_DAYS = 30
 _DOI_PREFIX = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", re.I)
 _CALENDAR_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-_ISO_DATE_PREFIX = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[T ])")
+_NOTICE_TIMESTAMP = re.compile(
+    rf"{_CALENDAR_DATE.pattern}[T ]"
+    r"(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]"
+    r"(?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
 _EVENT_TYPES = {
     "retraction": "retraction",
     "retracted": "retraction",
@@ -99,11 +103,13 @@ def _event_date(event: Mapping[str, Any]) -> tuple[str | None, str | None]:
         return parts_stamp
     value = updated.get("date-time")
     parsed = _parse_datetime(value)
-    if parsed is not None and _ISO_DATE_PREFIX.match(value):
-        if not _names_only_a_day(value):
-            return value, "date-time"
+    if parsed is not None:
+        # _parse_datetime defaults missing seconds to zero and missing offsets
+        # to UTC. Require both in the notice before normalizing the separator.
+        if _NOTICE_TIMESTAMP.fullmatch(value):
+            return value.replace(" ", "T"), "date-time"
         # A date-time that holds only a date names a day, not its midnight.
-        if parts_stamp is None:
+        if parts_stamp is None and _names_only_a_day(value):
             return _day_stamp(parsed), "full-date"
     if parts_stamp is not None:
         return parts_stamp
@@ -173,7 +179,7 @@ def _finishes_latest(notice: _Notice, notices: Sequence[_Notice]) -> bool:
     for other in notices:
         if other is notice:
             continue
-        if other.earliest is None or notice.latest < other.earliest:
+        if other.earliest is not None and notice.latest < other.earliest:
             return False
     return True
 
@@ -286,8 +292,6 @@ def _reduce_crossref(
             parsed = None
             precision = None
         reports.append((event, precision, parsed))
-    if any(parsed is None for _, _, parsed in reports) and len({event["kind"] for event, _, _ in reports}) > 1:
-        return {"verdict": "disputed", "event_date": None, "events": events}, None
 
     # Reports that share a notice DOI are alternative dates of one notice.
     # A finer date does not narrow the coarser span.
@@ -319,10 +323,9 @@ def _reduce_crossref(
         return {"verdict": "disputed", "event_date": None, "events": events}, None
     kind = winners[0].kind
     event_date, _ = _published_event_date(winners)
-    # Timing uses every notice of the winning kind, including dated notices
-    # that an undated peer evicted from the winner set. The latest event is
-    # still at least as late as the latest known lower bound.
-    bounds = _timing_bounds([notice for notice in notices if notice.kind == kind])
+    # Timing uses every winning notice, so an undated peer leaves the upper
+    # bound open while dated peers still preserve the latest known lower bound.
+    bounds = _timing_bounds(winners)
     reduced = {
         "verdict": "reinstated" if kind == "reinstatement" else "retracted",
         "event_date": event_date,

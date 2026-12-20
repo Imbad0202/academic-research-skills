@@ -84,6 +84,20 @@ RE_YEAR_IN_SOURCE = re.compile(r"((?:19|20)\d{2})")
 # Convention B (which would misclassify the filename stem as a valid citekey).
 _SENTINEL_MALFORMED = object()
 
+# PyYAML's SafeLoader raises YAMLError for syntax/constructor errors, but leaks
+# plain Python exceptions on several malformed inputs: ValueError on impossible
+# dates/timestamps or out-of-range \U escapes, OverflowError on \U escapes above
+# C int range or overflowing offsets, AttributeError on mismatched !!timestamp,
+# KeyError on mismatched !!bool, and IndexError on empty !!int / !!float.
+_YAML_FRONTMATTER_ERRORS = (
+    yaml.YAMLError,
+    ValueError,
+    OverflowError,
+    AttributeError,
+    KeyError,
+    IndexError,
+)
+
 
 def split_frontmatter(content: str) -> tuple[Any, str]:
     """Parse YAML frontmatter from `content`.
@@ -97,9 +111,12 @@ def split_frontmatter(content: str) -> tuple[Any, str]:
     if not m:
         return None, content
     try:
-        fm = yaml.safe_load(m.group(1)) or {}
-    except yaml.YAMLError as exc:
-        return _SENTINEL_MALFORMED, str(exc)
+        fm = yaml.safe_load(m.group(1))
+    except _YAML_FRONTMATTER_ERRORS as exc:
+        detail = str(exc) if isinstance(exc, yaml.YAMLError) else f"{type(exc).__name__}: {exc}"
+        return _SENTINEL_MALFORMED, detail
+    if fm is None:
+        return {}, m.group(2)
     if not isinstance(fm, dict):
         return _SENTINEL_MALFORMED, f"frontmatter parsed as {type(fm).__name__}, expected mapping"
     return fm, m.group(2)

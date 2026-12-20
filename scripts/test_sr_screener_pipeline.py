@@ -1161,6 +1161,232 @@ def test_title_abstract_screening_edits_expire_decisions(prepared, change):
     assert len(history[0]["state"]["decisions.json"]) == 5
 
 
+_BUILD_OUTPUTS = None
+
+
+def _load_build_outputs():
+    global _BUILD_OUTPUTS
+    if _BUILD_OUTPUTS is None:
+        bo_spec = importlib.util.spec_from_file_location("sr_build_outputs", SCRIPTS / "build_outputs.py")
+        mod = importlib.util.module_from_spec(bo_spec)
+        bo_spec.loader.exec_module(mod)
+        _BUILD_OUTPUTS = mod
+    return _BUILD_OUTPUTS
+
+
+def test_yq_escapes_yaml_unsafe_controls_and_separators() -> None:
+    """yq() escapes DEL, C1 controls, Unicode separators, BOM, and BMP noncharacters for PyYAML."""
+    bo = _load_build_outputs()
+
+    for cp in range(0x7F, 0xA0):
+        ch = chr(cp)
+        val = f"Pediatric{ch}AKI"
+        rendered = bo.yq(val)
+        assert f"\\u{cp:04x}" in rendered
+        assert ch not in rendered
+        assert yaml.safe_load(rendered) == val
+
+    for ch in ("\u2028", "\u2029", "\ufeff", "\ufffe", "\uffff"):
+        esc = f"\\u{ord(ch):04x}"
+        for val in (f"Pediatric{ch}AKI", f"Pediatric {ch} AKI", f"Pediatric{ch}{ch}AKI"):
+            rendered = bo.yq(val)
+            assert esc in rendered
+            assert ch not in rendered
+            assert yaml.safe_load(rendered) == val
+
+    for val in ("a\\\x7fb", r"literal \u007f and \u2028", "a\x00b\tc\nd\re\x1ff"):
+        assert yaml.safe_load(bo.yq(val)) == val
+
+    # Compatibility controls: readable UTF-8 (including NBSP and non-BMP math) and non-string scalars stay intact.
+    unicode_text = "Müller 2\u00a0h \U0001d6fc-NGAL 研究"
+    rendered_unicode = bo.yq(unicode_text)
+    assert rendered_unicode == json.dumps(unicode_text, ensure_ascii=False)
+    assert yaml.safe_load(rendered_unicode) == unicode_text
+
+    assert bo.yq(2021) == "2021"
+    loaded_year = yaml.safe_load(bo.yq(2021))
+    assert loaded_year == 2021 and type(loaded_year) is int
+    assert bo.yq(True) == "true" and yaml.safe_load(bo.yq(True)) is True
+    assert bo.yq(None) == "null" and yaml.safe_load(bo.yq(None)) is None
+
+
+def test_write_corpus_round_trips_control_chars_and_separators_with_schema(tmp_path: Path) -> None:
+    """write_corpus() exports valid YAML that round-trips control/separator characters and validates."""
+    bo = _load_build_outputs()
+    special_title = "Pediatric\x7fAKI \u2028 Biomarkers\u2029Cohort\x85Study\ufeff\ufffe\uffff"
+    special_family = "O\x92Connor"
+    special_given = "Anna\u2028Marie"
+    special_literal = "Pediatric\x7fAKI Consortium"
+    special_journal = "Pediatric\x92Nephrology\u2028Review"
+    special_why = "Infants\x7fwith\x92AKI\u2028confirmed\u2029by\x85KDIGO"
+
+    plain_title = "Müller urinary NGAL in infants (\U0001d6fc-cohort)"
+    plain_journal = "Acta Pædiatrica"
+
+    rows = [
+        {
+            "u": {
+                "id": "R00001",
+                "title": special_title,
+                "authors": [f"{special_family}, {special_given}", special_literal],
+                "year": "2021",
+                "journal": special_journal,
+                "doi": "10.1000/test.0001",
+                "pmid": "",
+            },
+            "f": {"d": "include", "code": "INC", "why": special_why, "by": "A+B"},
+        },
+        {
+            "u": {
+                "id": "R00002",
+                "title": plain_title,
+                "authors": ["Müller, Clara"],
+                "year": "2022",
+                "journal": plain_journal,
+                "doi": "10.1000/test.0002",
+                "pmid": "",
+            },
+            "f": {"d": "unclear", "code": "UNC", "why": "Markers unnamed in abstract", "by": "ADJ"},
+        },
+    ]
+
+    corpus_path = tmp_path / "TA_literature_corpus.yaml"
+    n_ok, rejected = bo.write_corpus(str(corpus_path), rows, "ta", "2026-12-20T00:00:00Z")
+    assert (n_ok, rejected) == (2, [])
+
+    raw = corpus_path.read_text(encoding="utf-8")
+    for unsafe in ("\x7f", "\x85", "\x92", "\u2028", "\u2029", "\ufeff", "\ufffe", "\uffff"):
+        assert unsafe not in raw
+    assert "Müller" in raw and "Acta Pædiatrica" in raw and "\U0001d6fc" in raw
+
+    corpus = yaml.safe_load(raw)
+    assert len(corpus) == 2
+    first, second = corpus
+    assert first["citation_key"] == "oconnor2021_R00001"
+    assert first["title"] == special_title
+    assert first["authors"] == [
+        {"family": special_family, "given": special_given},
+        {"literal": special_literal},
+    ]
+    assert first["year"] == 2021
+    assert first["venue"] == special_journal
+    assert first["doi"] == "10.1000/test.0001"
+    assert first["user_notes"] == f"TA screening: include (INC) - {special_why} [decided by A+B]"
+
+    assert second["citation_key"] == "muller2022_R00002"
+    assert second["title"] == plain_title
+    assert second["authors"] == [{"family": "Müller", "given": "Clara"}]
+    assert second["venue"] == plain_journal
+    assert second["year"] == 2022
+
+    schema = json.loads(CORPUS_SCHEMA.read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+    for entry in corpus:
+        errors = [e.message for e in validator.iter_errors(entry)]
+        assert errors == [], (entry.get("citation_key"), errors)
+
+    empty_path = tmp_path / "empty_corpus.yaml"
+    assert bo.write_corpus(str(empty_path), [], "ta", "2026-12-20T00:00:00Z") == (0, [])
+    assert yaml.safe_load(empty_path.read_text(encoding="utf-8")) == []
+
+
+def test_build_outputs_corpus_yaml_validates_in_public_consumers(tmp_path: Path, capsys) -> None:
+    """End-to-end build_outputs.py corpus YAML parses cleanly in check_literature_corpus_schema and verify_passport."""
+    from unittest.mock import MagicMock
+    from scripts.verify_passport import run as run_verify_passport
+
+    special_title = "Pediatric\x7fAKI \u2028 Biomarkers\u2029Cohort\x85Study"
+    special_family = "O\x92Connor"
+    special_journal = "Pediatric\x92Nephrology\u2028Review"
+    special_why = "Eligible\x7fcohort\x92with\u2028urinary\u2029NGAL\x85assay"
+    plain_title = "Müller urinary NGAL in infants (\U0001d6fc-cohort)"
+    plain_journal = "Acta Pædiatrica"
+
+    ris_text = (
+        "TY  - JOUR\n"
+        f"TI  - {special_title}\n"
+        f"AU  - {special_family}, Anna\n"
+        "PY  - 2021\n"
+        f"JO  - {special_journal}\n"
+        "DO  - 10.1000/test.0001\n"
+        "AB  - Prospective cohort of 84 infants undergoing cardiac surgery.\n"
+        "ER  -\n\n"
+        "TY  - JOUR\n"
+        f"TI  - {plain_title}\n"
+        "AU  - Müller, Clara\n"
+        "PY  - 2022\n"
+        f"JO  - {plain_journal}\n"
+        "DO  - 10.1000/test.0002\n"
+        "AB  - Prospective cohort of 64 children after congenital heart surgery.\n"
+        "ER  -\n"
+    )
+
+    export_path = tmp_path / "export.ris"
+    export_path.write_text(ris_text, encoding="utf-8")
+    cfg_path = tmp_path / "cfg.json"
+    cfg_path.write_text(json.dumps(CONFIG), encoding="utf-8")
+    work = tmp_path / "work"
+    out = tmp_path / "out"
+
+    ok(run("prepare_records.py", "--inputs", export_path, "--work", work, "--config", cfg_path, cwd=tmp_path))
+    ok(run("build_workflow.py", "ta", "--work", work, "--protocol", PROTOCOL,
+           "--config", cfg_path, "--jobs", "pilot", cwd=tmp_path))
+    decisions = [
+        _dec("R00001", "include", "INC", special_why),
+        _dec("R00002", "include", "INC", "Eligible infant cohort"),
+    ]
+    for role in ("A", "B"):
+        _write_result(tmp_path / "dec", f"{role}.json", f"{role}:b001", decisions)
+    ok(run("merge_decisions.py", "--work", work, "--from", tmp_path / "dec", "--config", cfg_path, cwd=tmp_path))
+    ok(run("build_outputs.py", "--work", work, "--out", out, "--config", cfg_path, cwd=tmp_path))
+
+    corpus_text = (out / "TA_literature_corpus.yaml").read_text(encoding="utf-8")
+    corpus = yaml.safe_load(corpus_text)
+    assert len(corpus) == 2
+    assert corpus[0]["citation_key"] == "oconnor2021_R00001"
+    assert corpus[0]["title"] == special_title
+    assert corpus[0]["authors"] == [{"family": special_family, "given": "Anna"}]
+    assert corpus[0]["venue"] == special_journal
+    assert corpus[0]["user_notes"] == f"TA screening: include (INC) - {special_why} [decided by A+B]"
+    assert corpus[1]["citation_key"] == "muller2022_R00002"
+    assert corpus[1]["title"] == plain_title
+    assert corpus[1]["venue"] == plain_journal
+
+    passport_path = tmp_path / "passport.yaml"
+    passport_path.write_text(
+        "literature_corpus:\n"
+        + "\n".join(("  " + line) if line else "" for line in corpus_text.splitlines())
+        + "\n",
+        encoding="utf-8",
+    )
+
+    schema_proc = subprocess.run(
+        [sys.executable, str(REPO / "scripts" / "check_literature_corpus_schema.py"),
+         "--passport", str(passport_path)],
+        cwd=tmp_path, capture_output=True, text=True, encoding="utf-8",
+    )
+    assert schema_proc.returncode == 0, schema_proc.stdout + schema_proc.stderr
+
+    def _offline_clients():
+        def stub():
+            m = MagicMock()
+            m.doi_lookup_with_title_check.return_value = None
+            m.title_search.return_value = None
+            m.arxiv_id_lookup.return_value = None
+            m.lookup.return_value = {"matched": False}
+            return m
+        return {name: stub() for name in ("crossref", "openalex", "semantic_scholar", "arxiv")}
+
+    capsys.readouterr()
+    rc = run_verify_passport(
+        [str(passport_path), "--synthetic-ref-slug", "citation_key", "--no-cache"],
+        clients_factory=_offline_clients,
+    )
+    assert rc == 0
+    summaries = json.loads(capsys.readouterr().out)
+    assert [row["citation_key"] for row in summaries] == ["oconnor2021_R00001", "muller2022_R00002"]
+
+
 @pytest.mark.parametrize("change", ["model_labels", "ft_exclusion_codes"])
 def test_reporting_and_fulltext_edits_keep_passing_title_abstract_pilot(pilot_partial, change):
     p = pilot_partial
@@ -1406,3 +1632,133 @@ def test_qc_prompts_stay_blind_to_earlier_decisions(prepared: Path) -> None:
             assert "excluded" not in intro
             assert "selected" not in intro
             assert "you are not told whether or how any record was decided before." in intro
+
+
+def test_parse_ris_attaches_continuation_to_repeated_space_joined_tag() -> None:
+    """Continuation lines after a repeated tag must attach to that tag, not the last-inserted key."""
+    text = (
+        "TY  - JOUR\n"
+        "N1  - First note\n"
+        "AB  - Real abstract\n"
+        "N1  - Second note\n"
+        "continued second note\n"
+        "ER  - \n"
+    )
+    recs = LIB.parse_ris(text)
+    assert len(recs) == 1
+    assert recs[0]["N1"] == ["First note", "Second note continued second note"]
+    assert recs[0]["AB"] == ["Real abstract"]
+    assert list(recs[0].keys()) == ["TY", "N1", "AB"]
+
+
+def test_parse_ris_attaches_continuation_to_repeated_semicolon_joined_tag() -> None:
+    """Repeated tags outside JOIN_SPACE still join their own continuation lines with '; '."""
+    text = (
+        "TY  - JOUR\n"
+        "KW  - First keyword\n"
+        "AB  - Real abstract\n"
+        "KW  - Second keyword\n"
+        "continued keyword\n"
+        "third fragment\n"
+        "ER  - \n"
+    )
+    recs = LIB.parse_ris(text)
+    assert len(recs) == 1
+    assert recs[0]["KW"] == ["First keyword", "Second keyword; continued keyword; third fragment"]
+    assert recs[0]["AB"] == ["Real abstract"]
+    assert list(recs[0].keys()) == ["TY", "KW", "AB"]
+
+
+def test_parse_ris_preserves_non_repeated_continuations_and_record_boundaries() -> None:
+    """Compatibility controls: non-repeated continuations, blank lines, empty repeated values, and boundaries."""
+    text = (
+        "stray leading text\n"
+        "N1  - orphan before first record\n"
+        "TY  - JOUR\n"
+        "N1  - Initial note\n"
+        "AB  - First paragraph.\n"
+        "\n"
+        "Second paragraph.\n"
+        "KW  - base term\n"
+        "extra term\n"
+        "N1  - \n"
+        "continued after empty note\n"
+        "ER  - \n"
+        "stray text between records\n"
+        "TY  - JOUR\n"
+        "TI  - Record missing ER\n"
+        "TY  - JOUR\n"
+        "TI  - Trailing record\n"
+        "continued title\n"
+    )
+    recs = LIB.parse_ris(text)
+    assert len(recs) == 3
+    assert recs[0]["AB"] == ["First paragraph. Second paragraph."]
+    assert recs[0]["KW"] == ["base term; extra term"]
+    assert recs[0]["N1"] == ["Initial note", "continued after empty note"]
+    assert recs[1]["TI"] == ["Record missing ER"]
+    assert recs[2]["TI"] == ["Trailing record continued title"]
+
+
+def test_prepare_records_preserves_fields_across_repeated_ris_continuations(tmp_path: Path) -> None:
+    """Public consumer check: repeated RIS tag continuations stay out of abstracts and DOIs."""
+    ris_text = (
+        "TY  - JOUR\n"
+        "TI  - Urinary NGAL after pediatric cardiac surgery\n"
+        "PY  - 2021\n"
+        "N1  - Export Date: 10 March 2026\n"
+        "AB  - Prospective cohort of 84 infants undergoing congenital heart surgery.\n"
+        "N1  - Indexed note:\n"
+        "PMID: 90000123\n"
+        "ER  - \n"
+        "\n"
+        "TY  - JOUR\n"
+        "TI  - Plasma NGAL in infants after cardiac bypass\n"
+        "PY  - 2022\n"
+        "N1  - Export Date: 10 March 2026\n"
+        "AB  - Retrospective cohort of 60 infants after cardiac surgery.\n"
+        "DO  - 10.1000/test.0102\n"
+        "N1  - Funding note:\n"
+        "continued funding note\n"
+        "ER  - \n"
+        "\n"
+        "TY  - JOUR\n"
+        "TI  - Biomarker screening for neonatal kidney injury\n"
+        "PY  - 2023\n"
+        "KW  - acute kidney injury\n"
+        "AB  - Multicenter study of neonatal kidney biomarkers.\n"
+        "KW  - urinary NGAL\n"
+        "pediatric cohort\n"
+        "ER  - \n"
+    )
+    export = tmp_path / "repeated_tags.ris"
+    export.write_text(ris_text, encoding="utf-8")
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, cwd=tmp_path))
+
+    unique = LIB.load_json(work / "records.json")["unique"]
+    raw = LIB.load_json(work / "raw_records.json")
+    batch_text = (work / "batches" / "b001.txt").read_text(encoding="utf-8")
+
+    assert len(unique) == 3
+    assert unique[0]["abstract"] == "Prospective cohort of 84 infants undergoing congenital heart surgery."
+    assert unique[0]["pmid"] == "90000123"
+    assert raw[0]["N1"] == ["Export Date: 10 March 2026", "Indexed note: PMID: 90000123"]
+    assert raw[0]["AB"] == ["Prospective cohort of 84 infants undergoing congenital heart surgery."]
+
+    assert unique[1]["doi"] == "10.1000/test.0102"
+    assert unique[1]["abstract"] == "Retrospective cohort of 60 infants after cardiac surgery."
+    assert raw[1]["DO"] == ["10.1000/test.0102"]
+    assert raw[1]["N1"] == ["Export Date: 10 March 2026", "Funding note: continued funding note"]
+
+    assert unique[2]["abstract"] == "Multicenter study of neonatal kidney biomarkers."
+    assert unique[2]["kw"] == ["acute kidney injury", "urinary NGAL; pediatric cohort"]
+    assert raw[2]["KW"] == ["acute kidney injury", "urinary NGAL; pediatric cohort"]
+    assert raw[2]["AB"] == ["Multicenter study of neonatal kidney biomarkers."]
+
+    assert "PMID: 90000123" not in batch_text
+    assert "continued funding note" not in batch_text
+    assert (
+        "AB: Multicenter study of neonatal kidney biomarkers.\n"
+        "KW: acute kidney injury; urinary NGAL; pediatric cohort\n"
+    ) in batch_text
