@@ -319,6 +319,8 @@ def test_unknown_entry_key_fails(workdir: Path) -> None:
         "          - run: pytest -o 'filterwarnings=ignore:foo|bar' scripts/test_real_a.py",
         "          - run: pytest -q>/dev/null scripts/test_real_a.py",
         r"          - run: pytest --ignore=build\|old scripts/test_real_a.py",
+        "          - run: pytest --ignore scripts/test_other.py scripts/test_real_a.py",
+        "          - run: pytest --ignore -v scripts/test_real_a.py",
         # quoted paths
         '          - run: pytest "scripts/test_real_a.py"',
         "          - run: pytest 'scripts/test_real_a.py'",
@@ -346,6 +348,9 @@ def test_unknown_entry_key_fails(workdir: Path) -> None:
         "              pytest\n"
         "              -k manifest\n"
         "              scripts/test_real_a.py",
+        "          - run: >-\n"
+        "              pytest --ignore\n"
+        "              scripts/test_real_a.py",
     ],
     ids=[
         "flag-first-short",
@@ -359,6 +364,8 @@ def test_unknown_entry_key_fails(workdir: Path) -> None:
         "quoted-pipe-in-option-value",
         "redirect-attached-to-flag",
         "escaped-pipe-in-option-value",
+        "ignore-value-then-test-file",
+        "ignore-without-value-then-test-file",
         "double-quoted-path",
         "single-quoted-path",
         "relative-path-prefix",
@@ -374,6 +381,7 @@ def test_unknown_entry_key_fails(workdir: Path) -> None:
         "double-quoted-option-value-with-escaped-quotes",
         "folded-block-flag-on-own-line",
         "folded-block-option-value-on-own-line",
+        "folded-block-ignore-value-on-own-line",
     ],
 )
 def test_direct_pytest_bypass_variants_fail(workdir: Path, bypass_invocation: str) -> None:
@@ -486,6 +494,76 @@ def test_pytest_path_outside_arguments_passes(workdir: Path, command: str) -> No
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def _workflow_with(workdir: Path, command: str) -> tuple[Path, Path]:
+    manifest = workdir / "scripts" / "_ci_pytest_manifest.toml"
+    _write(manifest, """
+    [[pytest]]
+    id = "real-a"
+    path = "scripts/test_real_a.py"
+    """)
+    workflow = workdir / ".github" / "workflows" / "spec-consistency.yml"
+    workflow.write_text(
+        "jobs:\n"
+        "  spec:\n"
+        "    runs-on: ubuntu-latest\n"
+        "    steps:\n"
+        "      - run: python scripts/run_ci_pytest_manifest.py\n"
+        f"      - run: {command}\n",
+        encoding="utf-8",
+    )
+    return manifest, workflow
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pytest --ignore scripts/test_real_a.py",
+        "pytest --ignore-glob scripts/test_real_a.py",
+        "pytest --deselect scripts/test_real_a.py::test_one",
+    ],
+    ids=["ignore-value", "ignore-glob-value", "deselect-node-id-value"],
+)
+def test_exclusion_option_separate_value_fails_with_hint(workdir: Path, command: str) -> None:
+    """A test path or test ID given as the separate value of `--ignore`,
+    `--ignore-glob` or `--deselect` is still reported as a direct run, and
+    the failure message ends with the hint that suggests the `=` form
+    (#1184 item 22)."""
+    spec = importlib.util.spec_from_file_location("check_ci_pytest_manifest", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    manifest, workflow = _workflow_with(workdir, command)
+
+    result = _run(manifest, workflow, root=workdir)
+
+    assert result.returncode != 0
+    reports = [
+        line for line in result.stderr.splitlines() if "direct pytest invocation" in line
+    ]
+    assert len(reports) == 1, result.stderr
+    assert reports[0].endswith(module.DIRECT_PYTEST_HINT), result.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pytest --ignore=scripts/test_real_a.py",
+        "pytest --ignore-glob=scripts/test_real_a.py",
+        "pytest --deselect=scripts/test_real_a.py::test_one",
+    ],
+    ids=["ignore-equals-value", "ignore-glob-equals-value", "deselect-equals-node-id"],
+)
+def test_exclusion_option_equals_value_passes(workdir: Path, command: str) -> None:
+    """The `=` form of `--ignore`, `--ignore-glob` and `--deselect` with a
+    plain test path or test ID is not reported, which is what the hint
+    suggests (#1184 item 22)."""
+    manifest, workflow = _workflow_with(workdir, command)
+
+    result = _run(manifest, workflow, root=workdir)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_pytest_install_before_separate_step_passes(workdir: Path) -> None:
     manifest = workdir / "scripts" / "_ci_pytest_manifest.toml"
     _write(manifest, """
@@ -558,7 +636,9 @@ def test_pytest_in_step_name_passes(workdir: Path) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("flag", ["-k", "-v"], ids=["many-k", "many-v"])
+@pytest.mark.parametrize(
+    "flag", ["-k", "-v", "--ignore", "--ignore x"], ids=["many-k", "many-v", "many-ignore", "many-ignore-value"]
+)
 def test_many_flags_without_test_file_finish_quickly(flag: str) -> None:
     """The option-value branch and the dash-token branch must not overlap,
     or a long flag list with no test file backtracks exponentially."""
