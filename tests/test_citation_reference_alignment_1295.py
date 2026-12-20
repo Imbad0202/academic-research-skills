@@ -74,22 +74,32 @@ def test_apa_two_author_connectors_agree_across_citation_checks() -> None:
     assert "許雅雯與周怡君（2024）" in rule
 
     auto_corrections = _section(AGENT, "Common Auto-Corrections")
-    assert _row(auto_corrections, '"&" between two authors in a Latin-script narrative citation')[
-        "Correction"
-    ] == 'Change the connector to "and". Preserve group-author names as written.'
-    assert _row(auto_corrections, '"and" between two authors in a Latin-script parenthetical citation')[
-        "Correction"
-    ] == 'Change the connector to "&". Preserve group-author names as written.'
+    assert _row(
+        auto_corrections,
+        '"&" between separate authors in a Latin-script narrative citation (any list length, personal or group authors)',
+    )["Correction"] == (
+        'Change the connector between separate authors to "and". '
+        'Preserve an "and" or "&" inside a single group-author name as written.'
+    )
+    assert _row(
+        auto_corrections,
+        '"and" between separate authors in a Latin-script parenthetical citation (any list length, personal or group authors)',
+    )["Correction"] == (
+        'Change the connector between separate authors to "&". '
+        'Preserve an "and" or "&" inside a single group-author name as written.'
+    )
 
     patterns = _section(AGENT, "Common Citation Error Patterns")
     connector_row = _row(patterns, "6")
     assert connector_row["Detection Rule"] == (
-        '"and" between two authors in a Latin-script parenthetical citation or '
-        '"&" between two authors in a Latin-script narrative citation'
+        '"and" between separate authors in a Latin-script parenthetical citation or '
+        '"&" between separate authors in a Latin-script narrative citation '
+        "(any list length, for personal or group authors)"
     )
     assert connector_row["Auto-correctable?"] == (
         'Yes -> use "&" in parentheses and "and" in narrative text as the connector '
-        "between the two authors. Preserve group-author names as written."
+        "between separate authors (in lists of any length, including adjacent group authors). "
+        'Preserve an "and" or "&" inside a single group-author name as written.'
     )
 
     checklist = _section(AGENT, "2. Format Compliance (APA 7th — Default)")

@@ -64,14 +64,20 @@ def test_item_3_correction_example_uses_parenthetical_forms() -> None:
 def test_item_4_connector_rules_preserve_group_author_names() -> None:
     auto_corrections = _section(AGENT, "Common Auto-Corrections")
     for wrong, right, citation_type in (("and", "&", "parenthetical"), ("&", "and", "narrative")):
-        error = f'"{wrong}" between two authors in a Latin-script {citation_type} citation'
+        error = (
+            f'"{wrong}" between separate authors in a Latin-script {citation_type} citation '
+            "(any list length, personal or group authors)"
+        )
         correction = _row(auto_corrections, error)["Correction"]
-        assert f'Change the connector to "{right}"' in correction
-        assert "Preserve group-author names" in correction
+        assert f'Change the connector between separate authors to "{right}"' in correction
+        assert 'Preserve an "and" or "&" inside a single group-author name as written.' in correction
 
     detection = _row(_section(AGENT, "Common Citation Error Patterns"), "6")
-    assert detection["Detection Rule"].count("between two authors") == 2
-    assert "Preserve group-author names" in detection["Auto-correctable?"]
+    assert "between two authors" not in detection["Detection Rule"]
+    assert detection["Detection Rule"].count("between separate authors") == 2
+    assert "any list length, for personal or group authors" in detection["Detection Rule"]
+    assert "lists of any length, including adjacent group authors" in detection["Auto-correctable?"]
+    assert 'Preserve an "and" or "&" inside a single group-author name as written.' in detection["Auto-correctable?"]
 
 
 def test_item_5_chicago_detection_distinguishes_author_date_and_notes() -> None:
@@ -100,8 +106,7 @@ def test_item_6_apa_slash_dates_match_both_reference_years() -> None:
     assert "Creswell (2018/2023) matches a Creswell reference dated (2023)" in algorithm
     assert "with the note (Original work published 2018)" in algorithm
     normalized_algo = " ".join(algorithm.split())
-    assert "Creswell (2017/2023) against the sole Creswell reference" in normalized_algo
-    assert "flag a year mismatch instead of two orphan findings" in normalized_algo
+    assert "If no exact author + year key matches" not in normalized_algo
 
     consistency = _section(AGENT, "Citation Consistency Check (Cross-Reference)")
     assert "compare the original year to the reference note" in " ".join(consistency.split())

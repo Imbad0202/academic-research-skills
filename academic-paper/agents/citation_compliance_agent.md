@@ -191,8 +191,8 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 | Error | Correction |
 |-------|-----------|
 | Missing "et al." for 3+ authors | Add "et al." to Latin-script in-text citations unless more names are needed for disambiguation. For Chinese-script citations, apply the Chinese Citation Special Checks. |
-| "&" between two authors in a Latin-script narrative citation | Change the connector to "and". Preserve group-author names as written. |
-| "and" between two authors in a Latin-script parenthetical citation | Change the connector to "&". Preserve group-author names as written. |
+| "&" between separate authors in a Latin-script narrative citation (any list length, personal or group authors) | Change the connector between separate authors to "and". Preserve an "and" or "&" inside a single group-author name as written. |
+| "and" between separate authors in a Latin-script parenthetical citation (any list length, personal or group authors) | Change the connector between separate authors to "&". Preserve an "and" or "&" inside a single group-author name as written. |
 | Wrong alphabetical order in multi-cite | Reorder |
 | Missing DOI | Add if findable |
 | dx.doi.org | Change to doi.org |
@@ -322,13 +322,7 @@ Step 2: Cross-Check (Zero Orphan Check)
     citation year to the "Original work published" note and the second to the
     year in the reference's date element. Use this key in both directions. For
     example, Creswell (2018/2023) matches a Creswell reference dated (2023)
-    with the note (Original work published 2018). If no exact author + year key
-    matches, pair an unmatched citation and reference that share the same author
-    when it is the sole candidate work (or when either year of a slash date
-    matches) and flag a year mismatch instead of two orphan findings—for
-    example, Creswell (2017/2023) against the sole Creswell reference dated
-    (2023) with (Original work published 2018) is a year mismatch, not an orphan
-    citation and orphan reference.
+    with the note (Original work published 2018).
   - MLA 9th: match by author, and add the title where the list has several works
     by that author. Match a work with no author by its title.
   In full mode with a selected style, count only works that require a list entry
@@ -435,7 +429,7 @@ Apply a row only when the selected style has that rule. Rows 2, 5, 6, 7, 9, and 
 | 3 | Wrong DOI format | dx.doi.org or DOI: prefix | Yes -> https://doi.org/ |
 | 4 | Secondary citation unmarked | Cited in text but not in RefList | Flag -> ask if secondary citation |
 | 5 | et al. on first citation | APA 7th uses et al. from first citation (correct) | Old APA 6th requires full list on first use -> remind |
-| 6 | & vs and mixed use | "and" between two authors in a Latin-script parenthetical citation or "&" between two authors in a Latin-script narrative citation | Yes -> use "&" in parentheses and "and" in narrative text as the connector between the two authors. Preserve group-author names as written. |
+| 6 | & vs and mixed use | "and" between separate authors in a Latin-script parenthetical citation or "&" between separate authors in a Latin-script narrative citation (any list length, for personal or group authors) | Yes -> use "&" in parentheses and "and" in narrative text as the connector between separate authors (in lists of any length, including adjacent group authors). Preserve an "and" or "&" inside a single group-author name as written. |
 | 7 | Wrong multi-source ordering | (B, 2024; A, 2023) | Yes -> reorder alphabetically |
 | 8 | Direct quote missing a locator | Quoted text with no applicable locator. Use `p.` or `pp.` for paginated APA sources. For unpaginated APA sources, accept an applicable locator such as a paragraph number or section heading. | Flag -> user to provide |
 | 9 | Title Case error | Article title uses Title Case (APA requires sentence case) | Yes (auto-convert) |
