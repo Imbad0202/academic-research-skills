@@ -651,3 +651,88 @@ def test_note_past_the_last_free_citekey_is_rejected_and_the_run_finishes(tmp_pa
     assert sorted(e["citation_key"] for e in corpus) == sorted(_keys_from(base) + ["jones2023"])
     assert [(row["source"], row["reason"]) for row in log["rejected"]] == [("n703.md", "duplicate_citation_key")]
     _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+# --- #1320: impossible unquoted YAML dates/timestamps in frontmatter ---------
+
+@pytest.mark.parametrize(
+    "bad_frontmatter_line",
+    [
+        "year: 2023-02-29",
+        "created: 2023-04-31",
+        "updated: 2023-13-01",
+        "date: 0000-01-01",
+        "synced_at: 2024-05-01T25:00:00Z",
+        "synced_at: 2024-05-01T12:00:00+25:00",
+    ],
+    ids=[
+        "non_leap_feb_29_in_year",
+        "april_31_in_extra_field",
+        "month_13",
+        "year_zero",
+        "hour_25_timestamp",
+        "tz_offset_25h",
+    ],
+)
+def test_impossible_unquoted_yaml_date_or_timestamp_is_rejected_and_other_notes_import(
+    tmp_path, load_yaml, bad_frontmatter_line
+):
+    """#1320: PyYAML raises ValueError on an unquoted impossible date/timestamp;
+    the offending note goes to the rejection log and valid notes still import."""
+    good_note = (
+        "---\ncitekey: smith2024\ntitle: Valid Note\nauthors:\n  - family: Smith\nyear: 2024\n---\nBody.\n"
+    )
+    if bad_frontmatter_line.startswith("year:"):
+        bad_note = (
+            f"---\ncitekey: bad2023\ntitle: Bad Date\nauthors:\n  - family: Doe\n{bad_frontmatter_line}\n---\n"
+        )
+    else:
+        bad_note = (
+            "---\ncitekey: bad2023\ntitle: Bad Date\nauthors:\n  - family: Doe\nyear: 2023\n"
+            f"{bad_frontmatter_line}\n---\n"
+        )
+    corpus, log = _run_vault(tmp_path, {"a.md": good_note, "b.md": bad_note}, load_yaml)
+    assert [e["citation_key"] for e in corpus] == ["smith2024"]
+    _validator_for(ENTRY_SCHEMA_PATH).validate(corpus[0])
+    assert len(log["rejected"]) == 1
+    rej = log["rejected"][0]
+    assert rej["source"] == "b.md"
+    assert rej["reason"] == "invalid_field_format"
+    assert "YAML frontmatter parse error" in rej["detail"]
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+def test_convention_b_note_with_impossible_frontmatter_date_is_rejected_not_fallen_through(
+    tmp_path, load_yaml
+):
+    """#1320: a Convention B note whose frontmatter has an unquoted impossible
+    date is rejected as malformed frontmatter rather than crashing or falling through."""
+    good_note = "# Good Paper\n\n**Authors**: Lee, K.\n**Year**: 2022\n\nSummary.\n"
+    bad_conv_b = (
+        "---\ncreated: 2023-02-29\n---\n\n# Bad Frontmatter Date\n\n"
+        "**Authors**: Jones, M.\n**Year**: 2023\n\nSummary.\n"
+    )
+    corpus, log = _run_vault(tmp_path, {"good2022.md": good_note, "bad2023.md": bad_conv_b}, load_yaml)
+    assert [e["citation_key"] for e in corpus] == ["good2022"]
+    assert [(row["source"], row["reason"]) for row in log["rejected"]] == [
+        ("bad2023.md", "invalid_field_format")
+    ]
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+def test_leap_year_unquoted_date_and_quoted_non_date_string_still_accepted(tmp_path, load_yaml):
+    """Valid unquoted leap-year dates (2024-02-29) and quoted strings ('2023-02-29') remain accepted."""
+    leap_note = (
+        "---\ncitekey: leap2024\ntitle: Leap Day\nauthors:\n  - family: Chen\n"
+        "year: 2024-02-29\ncreated: 2024-02-29\n---\n"
+    )
+    quoted_note = (
+        "---\ncitekey: quoted2023\ntitle: Quoted String\nauthors:\n  - family: Park\n"
+        "year: '2023-02-29'\n---\n"
+    )
+    corpus, log = _run_vault(tmp_path, {"a.md": leap_note, "b.md": quoted_note}, load_yaml)
+    assert log["rejected"] == []
+    assert {e["citation_key"]: e["year"] for e in corpus} == {
+        "leap2024": 2024,
+        "quoted2023": 2023,
+    }
