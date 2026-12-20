@@ -436,3 +436,220 @@ def test_p4_direct_date_causal_inversion_no_refs(tmp_path):
     assert f0["bound_dates"]["right"]["source"] == "draft_capture"
     # bound_refs should be empty (no slugs bound).
     assert f0["bound_refs"] == []
+
+
+@pytest.mark.parametrize("draft,char_pos,expected", [
+    # Minimal failing fixture: standard ". " boundary before sentence 2
+    ("First sentence. Second sentence.", 16, "Second sentence."),
+    # Interior offset within sentence 2
+    ("First sentence. Second sentence.", 23, "Second sentence."),
+    # Exclamation and question terminators
+    ("First sentence! Second sentence.", 16, "Second sentence."),
+    ("First sentence? Second sentence.", 16, "Second sentence."),
+    # Newline and multi-space boundaries
+    ("First sentence.\nSecond sentence.", 16, "Second sentence."),
+    ("First sentence.   Second sentence.", 18, "Second sentence."),
+    # Must select the last boundary before char_pos, not the first
+    ("First. Second. Third.", 15, "Third."),
+    # Trailing ref marker(s) attached to the previous sentence's terminator
+    (
+        "First.<!--ref:first-2020--> Second.<!--ref:second-2026-->",
+        35,
+        "Second.<!--ref:second-2026-->",
+    ),
+    (
+        "First.<!--ref:a--><!--ref:b--> Second.<!--ref:c-->",
+        38,
+        "Second.<!--ref:c-->",
+    ),
+])
+def test_sentence_around_finds_standard_sentence_start_boundaries(draft, char_pos, expected):
+    """_sentence_around finds the last sentence start before char_pos in forward order."""
+    assert _audit_mod._sentence_around(draft, char_pos) == expected
+
+
+@pytest.mark.parametrize("draft,char_pos,expected", [
+    # First sentence in multi-sentence prose keeps offset 0
+    ("First sentence. Second sentence.", 0, "First sentence."),
+    ("First sentence. Second sentence.", 6, "First sentence."),
+    # Single-sentence draft with trailing ref marker (golden-fixture shape)
+    (
+        "The 2026 Handbook governed the 2022 review cycle.<!--ref:handbook-2026ed-->\n",
+        49,
+        "The 2026 Handbook governed the 2022 review cycle.<!--ref:handbook-2026ed-->",
+    ),
+    # Adjacent trailing ref markers on the same sentence do not split each other
+    (
+        "First sentence.<!--ref:a--><!--ref:b-->",
+        27,
+        "First sentence.<!--ref:a--><!--ref:b-->",
+    ),
+    # Version numbers and leading-dot decimals do not trigger false sentence splits
+    (
+        "Version v3.9.4 set threshold .5 in 2022.<!--ref:handbook-2026ed-->",
+        40,
+        "Version v3.9.4 set threshold .5 in 2022.<!--ref:handbook-2026ed-->",
+    ),
+    # Empty draft and terminator-free prose
+    ("", 0, ""),
+    ("No terminator here", 5, "No terminator here"),
+])
+def test_sentence_around_compatibility_controls(draft, char_pos, expected):
+    """Compatibility controls: first sentences, single-sentence refs, versions, and decimals stay intact."""
+    assert _audit_mod._sentence_around(draft, char_pos) == expected
+
+
+def test_p2_multisentence_draft_locator_reports_only_target_sentence(tmp_path):
+    """Public CLI audit reports only the citing sentence in YAML and Markdown on multi-sentence drafts."""
+    draft = (
+        "Background context precedes the contested claim.\n"
+        "The 2026 Handbook governed the 2022 review cycle.<!--ref:handbook-2026ed-->\n"
+    )
+    timeline = {
+        "schema_version": "1.0",
+        "sources": [{
+            "citation_key": "handbook-2026ed",
+            "type": "institutional-document",
+            "published_date": {
+                "value": "2026-09-15", "precision": "day", "open_ended": False,
+                "provenance": {"method": "crossref_lookup", "confidence": "high"},
+            },
+            "effective_date_range": {
+                "start": {
+                    "value": "2026-09-15", "precision": "day", "open_ended": False,
+                    "provenance": {"method": "crossref_lookup", "confidence": "high"},
+                },
+                "end": {
+                    "value": None, "precision": "unknown", "open_ended": True,
+                    "provenance": {"method": "user_override", "confidence": "high"},
+                },
+            },
+        }],
+        "events": [],
+    }
+    (tmp_path / "draft.md").write_text(draft)
+    (tmp_path / "timeline.yaml").write_text(yaml.safe_dump(timeline))
+    (tmp_path / "citation_provenance.yaml").write_text(yaml.safe_dump(
+        {"schema_version": "1.0", "audit_run_id": "2026-05-18T12:34:56Z-a1b2", "entries": []}
+    ))
+    out_yaml = tmp_path / "temporal_audit_results.yaml"
+    out_md = tmp_path / "temporal_audit.md"
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT),
+         "--draft", str(tmp_path / "draft.md"),
+         "--timeline", str(tmp_path / "timeline.yaml"),
+         "--citation-provenance", str(tmp_path / "citation_provenance.yaml"),
+         "--output", str(out_yaml),
+         "--markdown-output", str(out_md),
+         "--report-reference-date", "2026-05-18",
+         "--audit-run-id", "2026-05-18T12:34:56Z-a1b2"],
+        capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, f"audit failed: stderr={proc.stderr!r}"
+    result = yaml.safe_load(out_yaml.read_text())
+    anachronism = [f for f in result["findings"] if f["finding_kind"] == "TEMPORAL-ANACHRONISTIC-CITATION"]
+    assert len(anachronism) == 1, f"expected 1 anachronism, got: {result['findings']}"
+    target_sentence = "The 2026 Handbook governed the 2022 review cycle.<!--ref:handbook-2026ed-->"
+    assert anachronism[0]["draft_locator"]["line"] == 2
+    assert anachronism[0]["draft_locator"]["sentence"] == target_sentence
+    md = out_md.read_text()
+    assert f'- sentence: "{target_sentence}"' in md
+    assert "Background context precedes the contested claim." not in md
+
+
+def test_p2_multisentence_draft_after_cited_sentence(tmp_path):
+    """A trailing ref marker on sentence 1 still separates sentence 1 from a flagged citation in sentence 2."""
+    draft = (
+        "The 2020 Handbook governed the 2021 review cycle.<!--ref:handbook-2020ed--> "
+        "The 2026 Handbook governed the 2022 review cycle.<!--ref:handbook-2026ed-->\n"
+    )
+    timeline = {
+        "schema_version": "1.0",
+        "sources": [
+            {
+                "citation_key": "handbook-2020ed",
+                "type": "institutional-document",
+                "published_date": {
+                    "value": "2020-10-01", "precision": "day", "open_ended": False,
+                    "provenance": {"method": "crossref_lookup", "confidence": "high"},
+                },
+                "effective_date_range": {
+                    "start": {
+                        "value": "2020-10-01", "precision": "day", "open_ended": False,
+                        "provenance": {"method": "crossref_lookup", "confidence": "high"},
+                    },
+                    "end": {
+                        "value": "2024-09-30", "precision": "day", "open_ended": False,
+                        "provenance": {"method": "crossref_lookup", "confidence": "high"},
+                    },
+                },
+            },
+            {
+                "citation_key": "handbook-2026ed",
+                "type": "institutional-document",
+                "published_date": {
+                    "value": "2026-09-15", "precision": "day", "open_ended": False,
+                    "provenance": {"method": "crossref_lookup", "confidence": "high"},
+                },
+                "effective_date_range": {
+                    "start": {
+                        "value": "2026-09-15", "precision": "day", "open_ended": False,
+                        "provenance": {"method": "crossref_lookup", "confidence": "high"},
+                    },
+                    "end": {
+                        "value": None, "precision": "unknown", "open_ended": True,
+                        "provenance": {"method": "user_override", "confidence": "high"},
+                    },
+                },
+            },
+        ],
+        "events": [],
+    }
+    result = _run_audit(tmp_path, draft=draft, timeline=timeline)
+    assert len(result["findings"]) == 1, f"expected 1 finding, got: {result['findings']}"
+    finding = result["findings"][0]
+    assert finding["finding_kind"] == "TEMPORAL-ANACHRONISTIC-CITATION"
+    assert finding["draft_locator"]["line"] == 1
+    assert finding["draft_locator"]["sentence"] == (
+        "The 2026 Handbook governed the 2022 review cycle.<!--ref:handbook-2026ed-->"
+    )
+
+
+def test_p2_metadata_missing_multisentence_preserves_decimals_and_versions(tmp_path):
+    """P2 METADATA-MISSING on sentence 2 excludes sentence 1 without splitting at versions or leading-dot decimals."""
+    draft = (
+        "Earlier work summarized baseline outcomes. "
+        "Version v3.9.4 set threshold .5 in 2022.<!--ref:missing-ref-->\n"
+    )
+    result = _run_audit(
+        tmp_path,
+        draft=draft,
+        timeline={"schema_version": "1.0", "sources": [], "events": []},
+    )
+    assert len(result["findings"]) == 1, f"expected 1 finding, got: {result['findings']}"
+    finding = result["findings"][0]
+    assert finding["finding_kind"] == "TEMPORAL-METADATA-MISSING"
+    assert finding["draft_locator"]["line"] == 1
+    assert finding["draft_locator"]["sentence"] == (
+        "Version v3.9.4 set threshold .5 in 2022.<!--ref:missing-ref-->"
+    )
+
+
+@pytest.mark.parametrize("previous, sentence", [
+    ("Background.", "Smith et al. (2024)<!--ref:smith2024--> found gains."),
+    ("We cited Smith et al.", "Smith (2024, p. 12)<!--ref:smith2024--> reported gains."),
+    ("Participants used an app.", "12 reported gains (Chen & Lee, 2023, pp. 45–67)<!--ref:chen2023-->."),
+    ("The variable was p.", "Smith et al. (2024a, p. 12)<!--ref:smith2024a--> defined it."),
+])
+def test_p2_cli_preserves_citation_periods_and_real_sentence_breaks(tmp_path, previous, sentence):
+    """Only the citing sentence belongs in the locator, including its authors and page numbers."""
+    result = _run_audit(
+        tmp_path,
+        draft=f"{previous} {sentence} Further discussion follows.",
+        timeline={"schema_version": "1.0", "sources": [], "events": []},
+    )
+    assert len(result["findings"]) == 1
+    finding = result["findings"][0]
+    assert finding["finding_kind"] == "TEMPORAL-METADATA-MISSING"
+    assert finding["draft_locator"]["line"] == 1
+    assert finding["draft_locator"]["sentence"] == sentence

@@ -55,7 +55,15 @@ PATTERN_B = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 
-REF_MARKER_PATTERN = re.compile(r"<!--ref:([A-Za-z][A-Za-z0-9_:-]*)-->")
+REF_SLUG_PATTERN = r"[A-Za-z][A-Za-z0-9_:-]*"
+REF_MARKER_PATTERN = re.compile(rf"<!--ref:({REF_SLUG_PATTERN})-->")
+# Consume citation periods before the boundary alternative can match them.
+# A sentence can still end in "et al." when no parenthesized year follows.
+SENTENCE_START_PATTERN = re.compile(
+    r"\bet\s+al\.(?=\s+\(\d{4}[a-z]?\s*[,)])"
+    r"|\bpp?\.(?=\s+\d)"
+    rf"|(?P<boundary>[.!?](?:<!--ref:{REF_SLUG_PATTERN}-->)*\s+)"
+)
 
 COMPARATOR_FORM_A = re.compile(
     r"(?P<adj>prior|previous|earlier|older|preceding)\s+"
@@ -145,8 +153,10 @@ def _sentence_around(draft: str, char_pos: int) -> str:
     pre = draft[:char_pos]
     post = draft[char_pos:]
     # Find last sentence terminator before char_pos
-    m_pre = re.search(r"[.!?]\s+(?=\S)", pre[::-1])
-    start = char_pos - m_pre.start() if m_pre else 0
+    start = 0
+    for m_pre in SENTENCE_START_PATTERN.finditer(pre):
+        if m_pre["boundary"]:
+            start = m_pre.end()
     # Find next sentence terminator at/after char_pos
     m_post = re.search(r"[.!?](\s|$)", post)
     end = char_pos + m_post.end() if m_post else len(draft)
