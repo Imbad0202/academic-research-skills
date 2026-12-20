@@ -38,10 +38,6 @@ from pathlib import Path
 #     listed options, must sit on the same line as the option, and must not
 #     start with `-` (so the two branches never match the same token). Values
 #     of options outside the list (e.g. a plugin's `-n 4`) are not skipped.
-#     A same-line value after `--ignore`, `--ignore-glob` or `--deselect` is
-#     always read as that option's value, so the file it excludes is not
-#     reported as a direct run (`pytest --ignore scripts/test_x.py` passes);
-#     a test file right after that value is still reported.
 #   - quoted paths: `pytest "scripts/test_x.py"`, `pytest 'scripts/...'`
 #   - explicit relative prefix: `pytest ./scripts/test_x.py`
 #   - alt invocation: `python -m pytest scripts/...`, `python3 -m pytest scripts/...`,
@@ -58,11 +54,23 @@ DIRECT_PYTEST_RE = re.compile(
             | "(?:[^"\\\r\n]|\\.)*"           # double-quoted text, escapes allowed
             | (?:[^\s;&|<>'"\\-]|\\[^\r\n])(?:[^\s;&|<>'"\\]|\\[^\r\n])*  # bare word
         )
-        | \s+(?!(?:--ignore(?:-glob)?|--deselect)[ \t]+[^\s-])-\S+  # dash-prefixed token
+        | \s+-\S+                          # dash-prefixed token
     )*
     \s+['"]?(?:\./)?scripts/test_[A-Za-z0-9_]+\.py['"]?
     """,
     re.VERBOSE,
+)
+
+# Appended to every direct-invocation failure. The regex also reports a test
+# file that is only the separate value of an exclusion option, as in
+# `pytest --ignore scripts/test_x.py`; the `=` form is one dash token and is
+# not reported for a plain path or test ID (#1184 item 22).
+DIRECT_PYTEST_HINT = (
+    "If this command runs no scripts/test_*.py file directly and the reported "
+    "path is only the value, or part of the value, of --ignore, --ignore-glob "
+    "or --deselect, and that value is a plain path or test ID with no shell "
+    "wildcard, try joining it to the option with '=', for example "
+    "--ignore=scripts/test_x.py or --deselect=scripts/test_x.py::test_one."
 )
 
 
@@ -172,7 +180,8 @@ def _validate_workflow(workflow_path: Path, errors: list[str]) -> None:
     if matches:
         for m in matches:
             _fail(
-                f"direct pytest invocation in {workflow_path.name} (outside runner): {m!r}",
+                f"direct pytest invocation in {workflow_path.name} (outside runner): {m!r}. "
+                f"{DIRECT_PYTEST_HINT}",
                 errors,
             )
 

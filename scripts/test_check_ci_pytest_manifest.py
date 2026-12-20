@@ -494,35 +494,7 @@ def test_pytest_path_outside_arguments_passes(workdir: Path, command: str) -> No
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-@pytest.mark.parametrize(
-    "command",
-    [
-        "pytest --ignore scripts/test_real_a.py",
-        "pytest -k smoke --ignore scripts/test_real_a.py",
-        "pytest --ignore 'scripts/test_real_a.py' tests/",
-        "pytest --ignore-glob scripts/test_real_a.py",
-        "pytest --deselect scripts/test_real_a.py::test_one",
-        "pytest --ignore\tscripts/test_real_a.py",
-        "pytest --ignore=scripts/test_real_a.py",
-        "pytest --ignore scripts/test_other.py tests/ scripts/test_real_a.py",
-    ],
-    ids=[
-        "ignore-value",
-        "ignore-value-after-keyword-option",
-        "quoted-ignore-value",
-        "ignore-glob-value",
-        "deselect-node-id-value",
-        "tab-before-ignore-value",
-        "ignore-equals-value",
-        "ignore-value-then-positional-word-known-gap",
-    ],
-)
-def test_pytest_excluded_test_file_passes(workdir: Path, command: str) -> None:
-    """A test file given as the separate value of `--ignore`, `--ignore-glob`
-    or `--deselect` is excluded from the run, not run directly (#1184 item 22).
-    A positional word before a later test file also hides that file, as it
-    already did for the `=` form; the last case pins that known gap rather
-    than endorsing it."""
+def _workflow_with(workdir: Path, command: str) -> tuple[Path, Path]:
     manifest = workdir / "scripts" / "_ci_pytest_manifest.toml"
     _write(manifest, """
     [[pytest]]
@@ -539,6 +511,53 @@ def test_pytest_excluded_test_file_passes(workdir: Path, command: str) -> None:
         f"      - run: {command}\n",
         encoding="utf-8",
     )
+    return manifest, workflow
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pytest --ignore scripts/test_real_a.py",
+        "pytest --ignore-glob scripts/test_real_a.py",
+        "pytest --deselect scripts/test_real_a.py::test_one",
+    ],
+    ids=["ignore-value", "ignore-glob-value", "deselect-node-id-value"],
+)
+def test_exclusion_option_separate_value_fails_with_hint(workdir: Path, command: str) -> None:
+    """A test path or test ID given as the separate value of `--ignore`,
+    `--ignore-glob` or `--deselect` is still reported as a direct run, and
+    the failure message ends with the hint that suggests the `=` form
+    (#1184 item 22)."""
+    spec = importlib.util.spec_from_file_location("check_ci_pytest_manifest", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    manifest, workflow = _workflow_with(workdir, command)
+
+    result = _run(manifest, workflow, root=workdir)
+
+    assert result.returncode != 0
+    reports = [
+        line for line in result.stderr.splitlines() if "direct pytest invocation" in line
+    ]
+    assert len(reports) == 1, result.stderr
+    assert reports[0].endswith(module.DIRECT_PYTEST_HINT), result.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pytest --ignore=scripts/test_real_a.py",
+        "pytest --ignore-glob=scripts/test_real_a.py",
+        "pytest --deselect=scripts/test_real_a.py::test_one",
+    ],
+    ids=["ignore-equals-value", "ignore-glob-equals-value", "deselect-equals-node-id"],
+)
+def test_exclusion_option_equals_value_passes(workdir: Path, command: str) -> None:
+    """The `=` form of `--ignore`, `--ignore-glob` and `--deselect` with a
+    plain test path or test ID is not reported, which is what the hint
+    suggests (#1184 item 22)."""
+    manifest, workflow = _workflow_with(workdir, command)
 
     result = _run(manifest, workflow, root=workdir)
 
