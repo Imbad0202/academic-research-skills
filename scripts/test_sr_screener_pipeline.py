@@ -1406,3 +1406,133 @@ def test_qc_prompts_stay_blind_to_earlier_decisions(prepared: Path) -> None:
             assert "excluded" not in intro
             assert "selected" not in intro
             assert "you are not told whether or how any record was decided before." in intro
+
+
+def test_parse_ris_attaches_continuation_to_repeated_space_joined_tag() -> None:
+    """Continuation lines after a repeated tag must attach to that tag, not the last-inserted key."""
+    text = (
+        "TY  - JOUR\n"
+        "N1  - First note\n"
+        "AB  - Real abstract\n"
+        "N1  - Second note\n"
+        "continued second note\n"
+        "ER  - \n"
+    )
+    recs = LIB.parse_ris(text)
+    assert len(recs) == 1
+    assert recs[0]["N1"] == ["First note", "Second note continued second note"]
+    assert recs[0]["AB"] == ["Real abstract"]
+    assert list(recs[0].keys()) == ["TY", "N1", "AB"]
+
+
+def test_parse_ris_attaches_continuation_to_repeated_semicolon_joined_tag() -> None:
+    """Repeated tags outside JOIN_SPACE still join their own continuation lines with '; '."""
+    text = (
+        "TY  - JOUR\n"
+        "KW  - First keyword\n"
+        "AB  - Real abstract\n"
+        "KW  - Second keyword\n"
+        "continued keyword\n"
+        "third fragment\n"
+        "ER  - \n"
+    )
+    recs = LIB.parse_ris(text)
+    assert len(recs) == 1
+    assert recs[0]["KW"] == ["First keyword", "Second keyword; continued keyword; third fragment"]
+    assert recs[0]["AB"] == ["Real abstract"]
+    assert list(recs[0].keys()) == ["TY", "KW", "AB"]
+
+
+def test_parse_ris_preserves_non_repeated_continuations_and_record_boundaries() -> None:
+    """Compatibility controls: non-repeated continuations, blank lines, empty repeated values, and boundaries."""
+    text = (
+        "stray leading text\n"
+        "N1  - orphan before first record\n"
+        "TY  - JOUR\n"
+        "N1  - Initial note\n"
+        "AB  - First paragraph.\n"
+        "\n"
+        "Second paragraph.\n"
+        "KW  - base term\n"
+        "extra term\n"
+        "N1  - \n"
+        "continued after empty note\n"
+        "ER  - \n"
+        "stray text between records\n"
+        "TY  - JOUR\n"
+        "TI  - Record missing ER\n"
+        "TY  - JOUR\n"
+        "TI  - Trailing record\n"
+        "continued title\n"
+    )
+    recs = LIB.parse_ris(text)
+    assert len(recs) == 3
+    assert recs[0]["AB"] == ["First paragraph. Second paragraph."]
+    assert recs[0]["KW"] == ["base term; extra term"]
+    assert recs[0]["N1"] == ["Initial note", "continued after empty note"]
+    assert recs[1]["TI"] == ["Record missing ER"]
+    assert recs[2]["TI"] == ["Trailing record continued title"]
+
+
+def test_prepare_records_preserves_fields_across_repeated_ris_continuations(tmp_path: Path) -> None:
+    """Public consumer check: repeated RIS tag continuations stay out of abstracts and DOIs."""
+    ris_text = (
+        "TY  - JOUR\n"
+        "TI  - Urinary NGAL after pediatric cardiac surgery\n"
+        "PY  - 2021\n"
+        "N1  - Export Date: 10 March 2026\n"
+        "AB  - Prospective cohort of 84 infants undergoing congenital heart surgery.\n"
+        "N1  - Indexed note:\n"
+        "PMID: 90000123\n"
+        "ER  - \n"
+        "\n"
+        "TY  - JOUR\n"
+        "TI  - Plasma NGAL in infants after cardiac bypass\n"
+        "PY  - 2022\n"
+        "N1  - Export Date: 10 March 2026\n"
+        "AB  - Retrospective cohort of 60 infants after cardiac surgery.\n"
+        "DO  - 10.1000/test.0102\n"
+        "N1  - Funding note:\n"
+        "continued funding note\n"
+        "ER  - \n"
+        "\n"
+        "TY  - JOUR\n"
+        "TI  - Biomarker screening for neonatal kidney injury\n"
+        "PY  - 2023\n"
+        "KW  - acute kidney injury\n"
+        "AB  - Multicenter study of neonatal kidney biomarkers.\n"
+        "KW  - urinary NGAL\n"
+        "pediatric cohort\n"
+        "ER  - \n"
+    )
+    export = tmp_path / "repeated_tags.ris"
+    export.write_text(ris_text, encoding="utf-8")
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, cwd=tmp_path))
+
+    unique = LIB.load_json(work / "records.json")["unique"]
+    raw = LIB.load_json(work / "raw_records.json")
+    batch_text = (work / "batches" / "b001.txt").read_text(encoding="utf-8")
+
+    assert len(unique) == 3
+    assert unique[0]["abstract"] == "Prospective cohort of 84 infants undergoing congenital heart surgery."
+    assert unique[0]["pmid"] == "90000123"
+    assert raw[0]["N1"] == ["Export Date: 10 March 2026", "Indexed note: PMID: 90000123"]
+    assert raw[0]["AB"] == ["Prospective cohort of 84 infants undergoing congenital heart surgery."]
+
+    assert unique[1]["doi"] == "10.1000/test.0102"
+    assert unique[1]["abstract"] == "Retrospective cohort of 60 infants after cardiac surgery."
+    assert raw[1]["DO"] == ["10.1000/test.0102"]
+    assert raw[1]["N1"] == ["Export Date: 10 March 2026", "Funding note: continued funding note"]
+
+    assert unique[2]["abstract"] == "Multicenter study of neonatal kidney biomarkers."
+    assert unique[2]["kw"] == ["acute kidney injury", "urinary NGAL; pediatric cohort"]
+    assert raw[2]["KW"] == ["acute kidney injury", "urinary NGAL; pediatric cohort"]
+    assert raw[2]["AB"] == ["Multicenter study of neonatal kidney biomarkers."]
+
+    assert "PMID: 90000123" not in batch_text
+    assert "continued funding note" not in batch_text
+    assert (
+        "AB: Multicenter study of neonatal kidney biomarkers.\n"
+        "KW: acute kidney injury; urinary NGAL; pediatric cohort\n"
+    ) in batch_text
