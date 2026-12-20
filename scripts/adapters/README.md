@@ -38,7 +38,7 @@ python scripts/adapters/zotero.py \
     --rejection-log /tmp/rejection_log.yaml
 ```
 
-This adapter does NOT call the Zotero Web API. If you want live sync, write your own adapter using this file as a starting point. Items missing required fields (`citation_key`, `title`, `authors`, parseable `year`, `source_pointer`) are rejected with a categorical reason; `citation_key` is read from the export's `citationKey`. Seasonal dates like `Spring 2024` are rejected as `year_unparseable`. A `citationKey` with a letter or digit outside ASCII is changed to ASCII; see [Keys with non-ASCII letters](#keys-with-non-ascii-letters).
+This adapter does NOT call the Zotero Web API. If you want live sync, write your own adapter using this file as a starting point. Items missing required fields (`citation_key`, `title`, `authors`, parseable `year`, `source_pointer`) are rejected with a categorical reason; `citation_key` is read from the export's `citationKey`. Seasonal dates like `Spring 2024` are rejected as `year_unparseable`. A `citationKey` with a letter or number outside ASCII is changed to ASCII; see [Keys with non-ASCII letters](#keys-with-non-ascii-letters).
 
 ### obsidian
 
@@ -53,9 +53,9 @@ Files under `_templates/` and `.obsidian/` are skipped. Wikilinks (`[[other note
 
 ### Keys with non-ASCII letters
 
-`citation_key` is ASCII only. When a key that Zotero or Obsidian supplies has a letter or digit outside ASCII, the adapter keeps the ASCII part and adds a hyphen and 8 characters computed from the original key: `王2020` becomes `ref2020-6950e976` and `Müller2020` becomes `Muller2020-e3e64142`. The added part depends only on the original key, so a key stays with its work when you add or reorder items and import again. For a shorter key, give the item an ASCII key such as `Wang2020` in Zotero or Obsidian before you cite it.
+`citation_key` is ASCII only. When a key that Zotero or Obsidian supplies has a letter or number outside ASCII, the adapter turns it into ASCII and adds a hyphen and 8 characters computed from the original key: `王2020` becomes `ref2020-6950e976` and `Müller2020` becomes `Muller2020-e3e64142`. The added part depends only on the original key, so a key stays with its work when you add or reorder items and import again, unless another item supplies exactly that text as its own key. For a shorter key, give the item an ASCII key such as `Wang2020` in Zotero or Obsidian before you cite it.
 
-Items that supply the same key, or keys that differ only in spaces or symbols the adapter drops, still get `a`, `b`, ... in input order. Adding or reordering such items can move a key to another work, so give them distinct keys.
+Items that supply the same key still get `a`, `b`, ... in input order, and so do ASCII keys that become the same once the adapter drops spaces and symbols or adds a leading `ref`. An accented letter stored as one character or as a letter plus a mark counts as the same. Adding or reordering such items can move a key to another work, so give them distinct keys.
 
 ## Validating adapter output
 

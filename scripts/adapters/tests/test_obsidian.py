@@ -612,13 +612,14 @@ def _keys_from(base):
 
 @pytest.mark.parametrize("folded_first", [True, False])
 def test_folded_citekey_does_not_take_the_key_of_a_note_that_needs_no_folding(tmp_path, load_yaml, folded_first):
-    first, second = ("Müller2020", "Muller2020") if folded_first else ("Muller2020", "Müller2020")
+    folded, valid = "Müller2020", "Muller2020-e3e64142"
+    first, second = (folded, valid) if folded_first else (valid, folded)
     notes = {"a.md": _citekey_note(first, title=f"Key {first}"), "b.md": _citekey_note(second, title=f"Key {second}")}
     corpus, log = _run_vault(tmp_path, notes, load_yaml)
     assert log["rejected"] == []
     assert {e["title"]: e["citation_key"] for e in corpus} == {
-        "Key Muller2020": "Muller2020",
-        "Key Müller2020": "Muller2020-e3e64142",
+        f"Key {valid}": valid,
+        f"Key {folded}": f"{valid}a",
     }
 
 
@@ -632,9 +633,8 @@ def test_rejected_note_does_not_reserve_its_folded_citekey(tmp_path, load_yaml):
 @pytest.mark.parametrize("cited, added", [("王2020", "李2020"), ("Müller2020", "Muller2020")])
 def test_note_keeps_its_folded_citekey_when_a_note_is_added_before_it(tmp_path, load_yaml, cited, added):
     """A draft cites the key from the first import (#1318)."""
-    notes = {"b.md": _citekey_note(cited, title="Cited")}
-    before, _ = _run_vault(tmp_path, notes, load_yaml)
-    after, log = _run_vault(tmp_path, {"a.md": _citekey_note(added, title="Added"), **notes}, load_yaml)
+    before, _ = _run_vault(tmp_path, {"b.md": _citekey_note(cited, title="Cited")}, load_yaml)
+    after, log = _run_vault(tmp_path, {"a.md": _citekey_note(added, title="Added")}, load_yaml)
     assert log["rejected"] == []
     assert len({e["citation_key"] for e in after}) == 2
     assert {e["title"]: e["citation_key"] for e in after}["Cited"] == before[0]["citation_key"]

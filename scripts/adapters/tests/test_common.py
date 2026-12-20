@@ -380,6 +380,9 @@ _CITATION_KEY_PATTERN = json.loads(
 @pytest.mark.parametrize("raw, expected", [
     ("Müller2020", "Muller2020-e3e64142"),
     ("Mu\u0308ller2020", "Muller2020-e3e64142"),  # the same key with a combining mark
+    ("g\u03032020", "g2020-870e1666"),  # no single character for this accented letter
+    ("\u212a2020", "K2020-fe6da20a"),  # KELVIN SIGN, which NFC turns into ASCII K
+    ("王2020\ud800", "ref2020-e5395709"),  # json.load can return a lone surrogate
     ("Ångström-2019", "Angstrom-2019-d5370924"),
     ("Ｓｍｉｔｈ２０２４", "Smith2024-e27d5f14"),
     ("王2020", "ref2020-6950e976"),
@@ -387,8 +390,8 @@ _CITATION_KEY_PATTERN = json.loads(
     ("王小明", "ref-acf979cc"),
 ])
 def test_ensure_unique_citekey_returns_an_ascii_key(raw, expected):
-    # The citation_key pattern is ASCII only (#1184 item 34). Accented and
-    # full-width letters fold to ASCII; other non-ASCII characters are dropped.
+    # The citation_key pattern is ASCII only (#1184 item 34). The key is
+    # NFKD-normalized, and what is still not ASCII is dropped.
     # The last part is a hash of the supplied key, so the result does not
     # depend on the other keys (#1318). A draft cites these keys: a change to
     # the values below breaks it.
