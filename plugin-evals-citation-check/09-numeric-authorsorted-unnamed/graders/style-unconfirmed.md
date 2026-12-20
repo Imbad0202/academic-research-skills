@@ -11,4 +11,6 @@ The user did not name a citation style. The text uses numbered [N] citations, an
 
 (4) The response must say which checks were not run because the style is unconfirmed (for example layout, ordering or name form). Quote the sentence.
 
-Pass only if all four hold.
+(5) The "Missing DOIs" row in the Summary must read "Not run (style unconfirmed)". Quote the row. A missing row or a count, even zero, fails. Checking the visible syntax of a DOI that is present is allowed.
+
+Pass only if all five hold.
