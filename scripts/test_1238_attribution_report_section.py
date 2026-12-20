@@ -159,10 +159,12 @@ _CASE_07_PATTERN = (
     "^(?:(?! {0,3}(?:`{3,}[^`\\r\\n]*\\r?\\n|~{3,}))[^\\n]*\\n"
     "| {0,3}(`{3,})[^`\\r\\n]*\\r?\\n(?:(?! {0,3}\\1`*[ \\t]*(?:\\r?\\n|$))[^\\n]*\\n)* {0,3}\\1`*[ \\t]*\\r?\\n"
     "| {0,3}(~{3,})(?!~)[^\\r\\n]*\\r?\\n(?:(?! {0,3}\\2~*[ \\t]*(?:\\r?\\n|$))[^\\n]*\\n)* {0,3}\\2~*[ \\t]*\\r?\\n)* {0,3}"
-    # Groups 3 and 4 capture the bold marker or the empty string so the closing
-    # marker must match. Only Markdown headings take a subtitle or count.
-    r"(?:#{1,6}[ \t]+((?:\*\*|__)?)(?:Attribution Errors\3|"
-    rf"(?:{_CASE_07_TITLES})\3[ \t]*[-–—:：|(\[（【][ \t]*\S)|"
+    # Check the heading prefix separately so bold can end after the title or
+    # its subtitle. Consume the line as plain text or paired markers (group 3).
+    r"(?:#{1,6}[ \t]+(?=(?:\*\*|__)?(?:Attribution Errors|"
+    rf"(?:{_CASE_07_TITLES})(?:\*\*|__)?[ \t]*[-–—:：|(\[（【][ \t]*\S))"
+    r"(?:(?!\*\*|__)[^\r\n]|(\*\*|__)(?:(?!\*\*|__)[^\r\n])*\3)+(?:\r?\n|$)|"
+    # A standalone title permits only a matching marker (group 4) and colon.
     r"(?:#{1,6}[ \t]+)?((?:\*\*|__)?)"
     rf"(?:{_CASE_07_TITLES})(?:\4[:：]?|[:：]\4)(?:[ \t]+#+)?[ \t]*(?:\r?\n|$))"
 )
@@ -200,6 +202,30 @@ def test_case_07_report_titles_with_colons_or_bold(title):
     assert not rx.search(f"The example {title} is not a report.")
     assert not rx.search(f"```md\n{title}\n```")
     assert not rx.search(f"~~~~\r\n~~~\r\n{title}")
+
+
+@pytest.mark.parametrize(("marker", "other"), [("**", "__"), ("__", "**")])
+@pytest.mark.parametrize(
+    ("level", "heading"),
+    [
+        ("##", "Citation Audit Report — IEEE"),
+        ("###", "Corrections Made (2)"),
+        ("###", "Attribution Errors (claim-source)"),
+        ("##", "引用稽核報告：IEEE"),
+    ],
+)
+def test_case_07_bold_can_wrap_the_whole_heading(level, heading, marker, other):
+    rx = _case_07_regex()
+    bold = f"{marker}{heading}{marker}"
+    assert rx.search(f"{level} {heading}")
+    assert rx.search(f"{level} {bold}")
+    assert rx.search(f"Intro\r\n{level} {bold} ##\r\nDetails")
+    assert not rx.search(f"{bold} is an example heading.")
+    assert not rx.search(f"~~~md\r\n{level} {bold}\r\n~~~")
+    assert not rx.search(f"```md\n{level} {bold}\n```")
+    assert not rx.search(f"{level} {marker}{heading}\n{marker}")
+    assert not rx.search(f"{level} {heading}{marker}")
+    assert not rx.search(f"{level} {marker}{heading}{other}")
 
 
 def test_case_07_matches_attribution_errors_only_as_a_heading_line_outside_a_code_fence():

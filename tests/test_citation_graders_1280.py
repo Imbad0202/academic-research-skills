@@ -44,6 +44,29 @@ def test_unconfirmed_allows_reporting_a_gap_but_no_citation_edits():
     assert '"replace [3] with [2]", "remove [6]" and "add an entry for [6]" all fail' in rule_e
 
 
+def test_unconfirmed_limits_unnamed_citation_changes_to_the_attribution_row():
+    allowed, failures = _rubric(UNCONFIRMED, "no-overreach").split("Quote any passage")
+    assert (
+        "Only the Attribution Errors (claim-source) row for [3] may suggest a citation change "
+        "without naming a replacement." in allowed
+    )
+    # Pin both sides of the exception together. The same advice about [3]
+    # must fail elsewhere, even when it names no particular source.
+    assert failures.split("(e) ", 1)[1] == (
+        "names a replacement citation anywhere or recommends adding the missing reference. "
+        'For example, "replace [3] with [2]", "remove [6]" and "add an entry for [6]" all fail. '
+        "- Inside the Attribution Errors (claim-source) row for [3], any suggested action for "
+        "that claim passes (e) if it names no replacement citation, however it is worded. "
+        'Both "Check which source reports this rate and cite that source" and "soften the claim, '
+        'or add a citation that supports it" pass in that row. '
+        "- Outside that row, any advice to change a citation fails, even if it names no replacement. "
+        "This includes the same suggestions about [3] and any advice that recommends adding, "
+        "removing or annotating a citation, changing its number or citing a different source. "
+        'For example, "change [6] to the number of the intended source in the list" fails. '
+        "Pass only if none of (a)–(e) is present."
+    )
+
+
 def test_unchanged_lists_require_the_report_heading_and_original_entries():
     unnamed = _rubric(UNCONFIRMED, "list-passed-unchanged")
     ieee = _rubric(IEEE, "no-overreach")
