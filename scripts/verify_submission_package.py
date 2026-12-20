@@ -585,17 +585,31 @@ def _word_count(text: str) -> int:
     return len(text.split())
 
 
+def _md_section_end(heads: list[re.Match[str]], index: int,
+                    text_len: int) -> int:
+    """End offset of the heading at `index`: start of the next heading whose
+    level is <= this heading's level, or `text_len` if none follows."""
+    level = len(heads[index].group(1))
+    for later in heads[index + 1:]:
+        if len(later.group(1)) <= level:
+            return later.start()
+    return text_len
+
+
 def _md_sections(text: str) -> list[tuple[str, int, int]]:
-    """[(heading title, content start, content end)] per markdown section."""
+    """[(heading title, content start, content end)] per markdown section,
+    spanning nested subsections until the next heading of equal or shallower
+    depth."""
     heads = list(_MD_HEADING_RE.finditer(text))
     return [(m.group(2).strip(),
              m.end(),
-             heads[i + 1].start() if i + 1 < len(heads) else len(text))
+             _md_section_end(heads, i, len(text)))
             for i, m in enumerate(heads)]
 
 
 def _is_abstract_title(title: str) -> bool:
-    return title.lower().strip("*_ ").startswith("abstract")
+    # Closing emphasis in "__Abstract__ (English)" precedes the word boundary.
+    return re.match(r"abstract_*\b", title.lower().strip("*_ ")) is not None
 
 
 def _is_refs_title(title: str) -> bool:
@@ -603,15 +617,16 @@ def _is_refs_title(title: str) -> bool:
 
 
 def _md_drop_sections(text: str, title_predicates) -> str:
-    """Remove every section (heading included) whose title matches any
-    predicate."""
+    """Remove every section (heading and nested subsections included) whose
+    title matches any predicate."""
     heads = list(_MD_HEADING_RE.finditer(text))
     keep, cursor = [], 0
     for i, m in enumerate(heads):
-        end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
+        if m.start() < cursor:
+            continue
         if any(p(m.group(2).strip()) for p in title_predicates):
             keep.append(text[cursor:m.start()])
-            cursor = end
+            cursor = _md_section_end(heads, i, len(text))
     keep.append(text[cursor:])
     return "".join(keep)
 

@@ -343,6 +343,240 @@ def test_profile_with_no_manuscript_not_checked(tmp_path):
     assert "no manuscript found" in b1["detail"]
 
 
+@pytest.mark.parametrize("heading", [
+    "Abstract", "Abstract Summary", "**ABSTRACT:**", "__Abstract__ (English)",
+])
+def test_abstraction_title_keeps_body_and_finds_real_abstract(tmp_path, heading):
+    package = tmp_path / "pkg"
+    package.mkdir()
+    (package / "paper.md").write_text(
+        "# Abstraction in Software\n"
+        f"## {heading}\n"
+        "brief\n"
+        "## Introduction\n"
+        "alpha beta\n",
+        encoding="utf-8")
+    profile = tmp_path / "profile.yaml"
+    profile.write_text(
+        "word_limit: 7\nabstract_word_limit: 1\ndeclared_by: scholar\n",
+        encoding="utf-8")
+
+    rc, report = run_dir(package, extra_args=["--venue-profile", str(profile)])
+    assert rc == 1
+    by_id = checks_by_id(report)
+    assert by_id["B1"]["status"] == "fail"
+    assert ": 8 vs declared limit 7" in by_id["B1"]["detail"]
+    assert by_id["B2"]["status"] == "pass"
+    assert ": 1 vs declared limit 1" in by_id["B2"]["detail"]
+
+
+def test_structured_abstract_keeps_nested_headings_for_b1_and_b2(tmp_path):
+    # Structured abstracts (## Abstract with ### Background) span nested
+    # headings until the next heading of equal or shallower depth. B2 keeps
+    # the nested heading and subsection text (8 tokens vs limit 4 -> fail);
+    # B1 body_only drops the full abstract subtree (4 tokens left in
+    # "## Introduction\nalpha beta" vs limit 5 -> pass).
+    paper = (
+        "## Abstract\n"
+        "### Background\n"
+        "one two three four five six\n"
+        "## Introduction\n"
+        "alpha beta\n"
+    )
+    package = tmp_path / "pkg"
+    package.mkdir()
+    (package / "paper.md").write_text(paper, encoding="utf-8")
+
+    profile = tmp_path / "profile.yaml"
+    profile.write_text(
+        "word_limit: 5\nabstract_word_limit: 4\ndeclared_by: scholar\n",
+        encoding="utf-8")
+    rc, report = run_dir(package, extra_args=["--venue-profile", str(profile)])
+    assert rc == 1
+    by_id = checks_by_id(report)
+    assert by_id["B1"]["status"] == "pass"
+    assert "4 vs declared limit 5" in by_id["B1"]["detail"]
+    assert by_id["B2"]["status"] == "fail"
+    assert "8 vs declared limit 4" in by_id["B2"]["detail"]
+    jsonschema.validate(report, load_schema())
+
+    # Compatibility control: word_count_scope `all` still counts everything
+    # (14 tokens total), and an abstract limit of 8 passes while 7 fails,
+    # confirming the nested heading tokens remain inside the abstract count.
+    for limit, expected_b1, expected_b2 in (
+        (14, "pass", "pass"),
+        (13, "fail", "fail"),
+    ):
+        abs_limit = 8 if expected_b2 == "pass" else 7
+        ctrl_profile = tmp_path / f"ctrl_{limit}.yaml"
+        ctrl_profile.write_text(
+            f"word_limit: {limit}\nword_count_scope: all\n"
+            f"abstract_word_limit: {abs_limit}\ndeclared_by: scholar\n",
+            encoding="utf-8")
+        _rc, ctrl_report = run_dir(
+            package, extra_args=["--venue-profile", str(ctrl_profile)])
+        ctrl_by_id = checks_by_id(ctrl_report)
+        assert ctrl_by_id["B1"]["status"] == expected_b1
+        assert f"14 vs declared limit {limit}" in ctrl_by_id["B1"]["detail"]
+        assert ctrl_by_id["B2"]["status"] == expected_b2
+        assert f"8 vs declared limit {abs_limit}" in ctrl_by_id["B2"]["detail"]
+
+
+def test_structured_abstract_deep_nesting_and_matching_subheading(tmp_path):
+    # Multi-level nesting (### / ####) and a nested heading that also matches
+    # the abstract predicate (### Abstract Summary) must not rewind the drop
+    # cursor and leak later abstract subsections (### Results) into B1.
+    # A shallower heading (# Main Text) ends ## Abstract, keywords stay
+    # excluded from B1/B2, and B4 still sees nested headings.
+    paper = (
+        "# Paper Title\n\n"
+        "## Abstract\n\n"
+        "### Abstract Summary\n"
+        "one two\n\n"
+        "#### Context\n"
+        "three four\n\n"
+        "### Results\n"
+        "five six\n\n"
+        "**Keywords:** alpha, beta\n\n"
+        "# Main Text\n"
+        "gamma delta\n"
+    )
+    package = tmp_path / "pkg"
+    package.mkdir()
+    (package / "paper.md").write_text(paper, encoding="utf-8")
+
+    profile = tmp_path / "profile.yaml"
+    profile.write_text(
+        "word_limit: 8\n"
+        "abstract_word_limit: 13\n"
+        "keyword_range: {min: 2, max: 2}\n"
+        "required_sections: [Main Text, Results]\n"
+        "declared_by: scholar\n",
+        encoding="utf-8")
+    _rc, report = run_dir(package, extra_args=["--venue-profile", str(profile)])
+    by_id = checks_by_id(report)
+    assert by_id["B1"]["status"] == "pass"
+    assert "8 vs declared limit 8" in by_id["B1"]["detail"]
+    assert by_id["B2"]["status"] == "pass"
+    assert "13 vs declared limit 13" in by_id["B2"]["detail"]
+    assert by_id["B3"]["status"] == "pass"
+    assert by_id["B4"]["status"] == "pass"
+
+    tight = tmp_path / "tight.yaml"
+    tight.write_text(
+        "abstract_word_limit: 12\ndeclared_by: scholar\n", encoding="utf-8")
+    _rc, tight_report = run_dir(
+        package, extra_args=["--venue-profile", str(tight)])
+    tight_b2 = checks_by_id(tight_report)["B2"]
+    assert tight_b2["status"] == "fail"
+    assert "13 vs declared limit 12" in tight_b2["detail"]
+
+
+def test_grouped_references_excluded_in_body_only_and_kept_in_body_plus_references(
+        tmp_path):
+    # Grouped references (## References with ### subsections, including a
+    # nested ### Bibliography) are excluded in full by body_only while
+    # preserving any following peer section (## Appendix), and are still
+    # counted under body_plus_references.
+    paper_with_appendix = (
+        "## Introduction\n"
+        "alpha beta\n\n"
+        "## References\n\n"
+        "### Primary Sources\n"
+        "one two three four\n\n"
+        "### Bibliography\n"
+        "extra ref\n\n"
+        "### Secondary Sources\n"
+        "five six seven eight\n\n"
+        "## Appendix\n"
+        "gamma delta\n"
+    )
+    pkg_appendix = tmp_path / "pkg_appendix"
+    pkg_appendix.mkdir()
+    (pkg_appendix / "paper.md").write_text(
+        paper_with_appendix, encoding="utf-8")
+
+    for scope, expected, expected_count in (
+        ("body_only", "pass", 8),
+        ("body_plus_references", "fail", 28),
+    ):
+        profile = tmp_path / f"appendix_{scope}.yaml"
+        profile.write_text(
+            f"word_limit: 8\nword_count_scope: {scope}\n"
+            "declared_by: scholar\n",
+            encoding="utf-8")
+        _rc, report = run_dir(
+            pkg_appendix, extra_args=["--venue-profile", str(profile)])
+        b1 = checks_by_id(report)["B1"]
+        assert b1["status"] == expected, scope
+        assert f"{expected_count} vs declared limit 8" in b1["detail"]
+
+    # Grouped references running to EOF (no trailing heading).
+    paper_eof = (
+        "## Introduction\n"
+        "alpha beta\n\n"
+        "## References\n\n"
+        "### Primary Sources\n"
+        "one two three four\n\n"
+        "### Secondary Sources\n"
+        "five six seven eight\n"
+    )
+    pkg_eof = tmp_path / "pkg_eof"
+    pkg_eof.mkdir()
+    (pkg_eof / "paper.md").write_text(paper_eof, encoding="utf-8")
+
+    for scope, expected, expected_count in (
+        ("body_only", "pass", 4),
+        ("body_plus_references", "fail", 20),
+    ):
+        profile = tmp_path / f"eof_{scope}.yaml"
+        profile.write_text(
+            f"word_limit: 5\nword_count_scope: {scope}\n"
+            "declared_by: scholar\n",
+            encoding="utf-8")
+        _rc, report = run_dir(
+            pkg_eof, extra_args=["--venue-profile", str(profile)])
+        b1 = checks_by_id(report)["B1"]
+        assert b1["status"] == expected, scope
+        assert f"{expected_count} vs declared limit 5" in b1["detail"]
+
+
+def test_flat_markdown_sections_unchanged_compatibility(tmp_path):
+    # Compatibility control: flat same-level sections keep identical B1/B2
+    # counts across body_only, body_plus_references, and all.
+    paper = (
+        "# Title\n\n"
+        "## Abstract\n"
+        "one two three\n\n"
+        "## Introduction\n"
+        "alpha beta\n\n"
+        "## References\n"
+        "ref one two\n"
+    )
+    package = tmp_path / "pkg"
+    package.mkdir()
+    (package / "paper.md").write_text(paper, encoding="utf-8")
+
+    for scope, expected_b1_count in (
+        ("body_only", 6),
+        ("body_plus_references", 11),
+        ("all", 16),
+    ):
+        profile = tmp_path / f"flat_{scope}.yaml"
+        profile.write_text(
+            f"word_limit: {expected_b1_count}\nword_count_scope: {scope}\n"
+            "abstract_word_limit: 3\ndeclared_by: scholar\n",
+            encoding="utf-8")
+        _rc, report = run_dir(
+            package, extra_args=["--venue-profile", str(profile)])
+        by_id = checks_by_id(report)
+        assert by_id["B1"]["status"] == "pass", scope
+        assert (f"{expected_b1_count} vs declared limit {expected_b1_count}"
+                in by_id["B1"]["detail"])
+        assert by_id["B2"]["status"] == "pass", scope
+        assert "3 vs declared limit 3" in by_id["B2"]["detail"]
+
+
 # --- Slice 3: Family A blind-review residue ----------------------------------
 
 def test_family_a_not_applicable_without_trigger(tmp_path):
