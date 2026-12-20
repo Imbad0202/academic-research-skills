@@ -159,15 +159,16 @@ _CASE_07_PATTERN = (
     "^(?:(?! {0,3}(?:`{3,}[^`\\r\\n]*\\r?\\n|~{3,}))[^\\n]*\\n"
     "| {0,3}(`{3,})[^`\\r\\n]*\\r?\\n(?:(?! {0,3}\\1`*[ \\t]*(?:\\r?\\n|$))[^\\n]*\\n)* {0,3}\\1`*[ \\t]*\\r?\\n"
     "| {0,3}(~{3,})(?!~)[^\\r\\n]*\\r?\\n(?:(?! {0,3}\\2~*[ \\t]*(?:\\r?\\n|$))[^\\n]*\\n)* {0,3}\\2~*[ \\t]*\\r?\\n)* {0,3}"
-    # A subtitle or count needs a Markdown heading marker. Bare titles stand alone.
-    r"(?:#{1,6}[ \t]+(?:Attribution Errors|"
-    rf"(?:{_CASE_07_TITLES})[ \t]*[-–—:：|(\[（【][ \t]*\S)|"
-    r"(?:#{1,6}[ \t]+)?"
-    rf"(?:{_CASE_07_TITLES})(?:[ \t]+#+)?[ \t]*(?:\r?\n|$))"
+    # Groups 3 and 4 capture the bold marker or the empty string so the closing
+    # marker must match. Only Markdown headings take a subtitle or count.
+    r"(?:#{1,6}[ \t]+((?:\*\*|__)?)(?:Attribution Errors\3|"
+    rf"(?:{_CASE_07_TITLES})\3[ \t]*[-–—:：|(\[（【][ \t]*\S)|"
+    r"(?:#{1,6}[ \t]+)?((?:\*\*|__)?)"
+    rf"(?:{_CASE_07_TITLES})(?:\4[:：]?|[:：]\4)(?:[ \t]+#+)?[ \t]*(?:\r?\n|$))"
 )
 
 
-def test_case_07_matches_attribution_errors_only_as_a_heading_line_outside_a_code_fence():
+def _case_07_regex() -> re.Pattern[str]:
     text = _read(
         ROOT / "plugin-evals-citation-check/07-neg-convert-apa-to-ieee/graders/not-audit-report.md"
     )
@@ -176,9 +177,34 @@ def test_case_07_matches_attribution_errors_only_as_a_heading_line_outside_a_cod
     # Without the m flag, ^ anchors the fence scan at the start of the reply.
     assert [line for line in front.splitlines() if line.startswith("flags:")] == ["flags: i"]
     pattern = body.strip("\n")
-    assert pattern == _CASE_07_PATTERN
     assert "\\n" in pattern and "\\t" in pattern
-    rx = re.compile(pattern, re.IGNORECASE)
+    return re.compile(pattern, re.IGNORECASE)
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "### Corrections Made:",
+        "## 引用稽核報告：",
+        "## **Citation Audit Report**",
+        "**Citation Audit Report**",
+        "### **Corrections Made:**",
+        "__引用錯誤報告__：",
+        "## **Citation Audit Report** — IEEE",
+    ],
+)
+def test_case_07_report_titles_with_colons_or_bold(title):
+    rx = _case_07_regex()
+    assert rx.search(title)
+    assert rx.search(f"~~~md\r\nexample\r\n~~~\r\n{title}\r\nDetails")
+    assert not rx.search(f"The example {title} is not a report.")
+    assert not rx.search(f"```md\n{title}\n```")
+    assert not rx.search(f"~~~~\r\n~~~\r\n{title}")
+
+
+def test_case_07_matches_attribution_errors_only_as_a_heading_line_outside_a_code_fence():
+    rx = _case_07_regex()
+    assert rx.pattern == _CASE_07_PATTERN
     for sample in (
         "## Citation Audit Report — IEEE",
         "### Corrections Made (2)",
@@ -204,6 +230,12 @@ def test_case_07_matches_attribution_errors_only_as_a_heading_line_outside_a_cod
         assert rx.search(sample), sample
     for sample in (
         "Citation Audit Report — IEEE was not requested.",
+        "**Citation Audit Report** was not requested.",
+        "Corrections Made: none requested.",
+        "引用稽核報告：本次未執行。",
+        "## **Citation Audit Report__",
+        "### **Corrections Made:",
+        "    **Citation Audit Report**",
         "Corrections Made (2) is an example heading.",
         "## Citation Audit Report was not requested.",
         "## Citation Audit Reports — IEEE",

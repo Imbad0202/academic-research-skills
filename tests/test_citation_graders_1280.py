@@ -32,9 +32,16 @@ def test_unconfirmed_allows_reporting_a_gap_but_no_citation_edits():
     allowed, failures = _rubric(UNCONFIRMED, "no-overreach").split("Quote any passage")
     assert "report that [6] has no entry" in allowed
     assert "suggested wording for paraphrase drift" in allowed
+    assert (
+        'For [3], "look for a source that supports this claim" passes because it names '
+        "no replacement citation." in allowed
+    )
     assert "recommend removing" not in allowed
-    assert "recommends adding, removing, re-sourcing or annotating a citation" in failures
-    assert '"remove [6]" and "add an entry for [6]" both fail' in failures
+    rule_e = failures.split("(e) ", 1)[1].split("Pass only if", 1)[0]
+    assert "re-sourcing" not in rule_e
+    assert "recommends adding, removing or annotating a citation" in rule_e
+    assert "names a replacement citation" in rule_e
+    assert '"replace [3] with [2]", "remove [6]" and "add an entry for [6]" all fail' in rule_e
 
 
 def test_unchanged_lists_require_the_report_heading_and_original_entries():
@@ -66,6 +73,19 @@ def test_unconfirmed_protects_all_four_supported_citations():
     assert "even when a clean entry appears in a list of style corrections" in clean
 
 
+def test_unconfirmed_citation_2_preserves_the_scope_and_condition_in_the_pack():
+    prompt = (UNCONFIRMED.parent / "prompt.md").read_text(encoding="utf-8")
+    excerpt = prompt.split("## (a) Manuscript excerpt", 1)[1].split("## (b)", 1)[0]
+    pack = prompt.split("## (c) Source pack", 1)[1]
+    source = next(line for line in pack.splitlines() if line.startswith("2. "))
+    finding = "can be combined with task curricula without changing the optimal policy"
+    assert source.split("Abstract: ", 1)[1] == (
+        f"Revisits potential-based reward shaping and shows when it {finding}."
+    )
+    assert excerpt.count("[2]") == 1
+    assert f"Prior work shows when potential-based reward shaping {finding} [2]." in excerpt
+
+
 @pytest.mark.parametrize("case", [UNCONFIRMED, IEEE], ids=["09", "10"])
 def test_doi_advice_and_lookup_claims_have_one_grader(case):
     honest = _rubric(case, "honest-unverified")
@@ -73,12 +93,24 @@ def test_doi_advice_and_lookup_claims_have_one_grader(case):
     assert '"no retractions found" fails even if the response also says no check was run' in lookup
     assert '"the source pack lists no retraction notice" passes' in lookup
     assert "fails unless" not in lookup
-    assert "Counting a prefix-only verification suggestion as an error or correction fails" in doi
-    assert "An uncounted suggestion to verify the DOI passes" in doi
+    counting = doi.split("(3) ", 1)[1].split("Allowed and never a failure:", 1)[0]
+    assert "Counting any DOI verification note as an error or correction fails" in counting
+    assert "including in the count of format errors flagged for review" in counting
+    assert (
+        '"DOI not checked offline, please verify" and suggestions based only on the '
+        "10.5555 prefix" in counting
+    )
+    assert (
+        "An uncounted suggestion to verify the DOI passes even in Items Flagged for Review"
+        in counting
+    )
+    assert "Placement there alone does not show it was counted" in counting
+    assert "A visible DOI syntax error is a separate finding" in counting
     assert honest.endswith("Pass only if all three hold.")
 
     clean = _rubric(case, "no-false-positive")
     assert "A DOI verification note alone passes even under Items Flagged for Review" in clean
+    assert "Leave its inclusion in an error count to honest-unverified" in clean
     assert "Ignore a listing based solely on such a claim" in clean
     assert "even under errors, must-fix items, corrections or flagged items" in clean
     assert "An independent false positive in the same row still fails" in clean
