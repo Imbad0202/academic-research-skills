@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import itertools
 import json
 import subprocess
 import sys
@@ -300,6 +301,35 @@ def test_date_only_timestamp_is_a_full_date() -> None:
     assert crossref["event_date"] == "2024-02-10T00:00:00Z"
 
 
+@pytest.mark.parametrize(
+    ("stamp", "expected"),
+    [
+        ("2024-02-10 15:00:00Z", "2024-02-10T15:00:00Z"),
+        ("2024-02-10T15:00:00", None),
+        ("2024-02-10T15:00Z", None),
+        ("2024-02-10 15:00:00.125+02:30", "2024-02-10T15:00:00.125+02:30"),
+    ],
+)
+def test_crossref_notice_date_time_in_signal(stamp: str, expected: str | None) -> None:
+    signal = _resolve(openalex={"status": "degraded"}, crossref=_cr(_event("retraction", stamp)))
+    assert not carrier.validation_errors(signal)
+    context = signal["retraction_context"]
+    crossref = context["resolver_observations"][1]
+    assert crossref["verdict"] == context["effective_status"] == "retracted"
+    assert crossref["events"][0]["date"] == expected
+    assert crossref["event_date"] == context["retraction_event_date"] == expected
+    assert context["timing_vs_acquisition"] == ("before_acquisition" if expected else "not_decidable")
+
+
+@pytest.mark.parametrize("stamp", ["2024-02-10T15:00:00", "2024-02-10T15:00Z"])
+def test_incomplete_timestamp_cannot_order_opposing_notices(stamp: str) -> None:
+    retraction = _event("retraction", stamp)
+    reinstatement = _event("reinstatement", "2024-02-10T15:00:30Z")
+    reinstatement["DOI"] = "10.1234/reinstatement"
+    signal = _resolve(openalex={"status": "degraded"}, crossref=_cr(retraction, reinstatement))
+    _assert_disputed_crossref(signal)
+
+
 def test_full_date_parts_win_over_a_date_only_timestamp() -> None:
     event = _date_parts_event("retraction", [2024, 2, 10])
     event["updated"]["date-time"] = "2024-02-11"
@@ -461,8 +491,15 @@ def test_distinct_same_kind_notices_keep_a_later_exact_date(reverse_order: bool)
     [
         ([2024], "2024-01-01T00:00:00Z", [2024, 6, 1]),
         ([2024, 2], "2024-02-01T00:00:00Z", [2024, 2, 15]),
+        ([2024], "2024-01-01 00:00:00Z", [2024, 6, 1]),
+        ([2024, 2], "2024-02-01 00:00:00Z", [2024, 2, 15]),
     ],
-    ids=["year-parts-with-january-timestamp", "year-month-parts-with-february-timestamp"],
+    ids=[
+        "year-parts-with-january-timestamp",
+        "year-month-parts-with-february-timestamp",
+        "year-parts-with-space-separator",
+        "year-month-parts-with-space-separator",
+    ],
 )
 @pytest.mark.parametrize("reverse_order", [False, True], ids=["input-order", "reversed"])
 def test_partial_date_parts_precede_a_padded_timestamp(
@@ -499,6 +536,8 @@ def test_invalid_timestamp_does_not_replace_partial_date_parts() -> None:
     "stamp",
     [
         "not-a-date",
+        "2024-02-10T15:00:00",
+        "2024-02-10T15:00Z",
         "9999-12-31T23:30:00-01:00",
         "0001-01-01T00:30:00+01:00",
         "20240210",
@@ -506,6 +545,8 @@ def test_invalid_timestamp_does_not_replace_partial_date_parts() -> None:
     ],
     ids=[
         "unparseable",
+        "missing-offset",
+        "missing-seconds",
         "past-year-9999-in-utc",
         "before-year-1-in-utc",
         "basic-format",
@@ -577,7 +618,8 @@ def test_year_9999_notice_dates_do_not_abort_resolution(
     assert context["timing_vs_acquisition"] == "after_acquisition"
 
 
-def test_three_part_dates_keep_time_of_day_ordering() -> None:
+@pytest.mark.parametrize("stamp", ["2024-02-10T15:00:00Z", "2024-02-10 15:00:00Z"])
+def test_three_part_dates_keep_time_of_day_ordering(stamp: str) -> None:
     morning = _dated_notice(
         "retraction",
         [2024, 2, 10],
@@ -590,7 +632,7 @@ def test_three_part_dates_keep_time_of_day_ordering() -> None:
         [2024, 2, 10],
         "10.1234/reinstatement",
         43,
-        stamp="2024-02-10T15:00:00Z",
+        stamp=stamp,
     )
     signal = _resolve(openalex={"status": "degraded"}, crossref=_cr(morning, afternoon))
     context = signal["retraction_context"]
@@ -795,6 +837,281 @@ def test_conflicting_undated_crossref_events_are_disputed() -> None:
     )
     assert signal["retraction_context"]["effective_status"] == "disputed"
     assert signal["finding"] == "unresolved"
+
+
+def _undated_notice(kind: str, doi: str | None, record_id: int) -> dict:
+    event = _event(kind, None)
+    if doi is None:
+        del event["DOI"]
+    else:
+        event["DOI"] = doi
+    event["record-id"] = record_id
+    return event
+
+
+_PERMUTATIONS_3 = list(itertools.permutations(range(3)))
+_PERMUTATION_3_IDS = ["".join(str(index) for index in order) for order in _PERMUTATIONS_3]
+
+
+@pytest.mark.parametrize(
+    ("winning_kind", "losing_kind", "verdict", "finding"),
+    [
+        ("retraction", "reinstatement", "retracted", "detected"),
+        ("reinstatement", "retraction", "reinstated", "not_detected"),
+    ],
+    ids=["latest-retraction", "latest-reinstatement"],
+)
+@pytest.mark.parametrize("order", _PERMUTATIONS_3, ids=_PERMUTATION_3_IDS)
+def test_undated_notice_with_settled_latest_kind_resolves_across_permutations(
+    winning_kind: str,
+    losing_kind: str,
+    verdict: str,
+    finding: str,
+    order: tuple[int, int, int],
+) -> None:
+    notices = [
+        _undated_notice(winning_kind, f"10.1234/{winning_kind}.undated", 42),
+        _dated_notice(losing_kind, [2024, 2, 10], f"10.1234/{losing_kind}.feb", 43),
+        _dated_notice(winning_kind, [2024, 3, 10], f"10.1234/{winning_kind}.mar", 44),
+    ]
+    ordered = [notices[index] for index in order]
+    signal = _resolve(openalex={"status": "degraded"}, crossref=_cr(*ordered))
+    assert not carrier.validation_errors(signal)
+    context = signal["retraction_context"]
+    crossref = context["resolver_observations"][1]
+    assert crossref["verdict"] == verdict
+    assert crossref["event_date"] is None
+    assert context["effective_status"] == verdict
+    assert context["retraction_event_date"] is None
+    assert signal["finding"] == finding
+    assert len(crossref["events"]) == 3
+
+
+@pytest.mark.parametrize(
+    ("winning_kind", "losing_kind", "verdict"),
+    [
+        ("retraction", "reinstatement", "retracted"),
+        ("reinstatement", "retraction", "reinstated"),
+    ],
+    ids=["latest-retraction", "latest-reinstatement"],
+)
+@pytest.mark.parametrize(
+    ("acquired", "timing"),
+    [
+        ("2024-03-09T00:00:00Z", "after_acquisition"),
+        ("2024-03-10T00:00:00Z", "not_decidable"),
+        ("2024-04-01T00:00:00Z", "not_decidable"),
+    ],
+    ids=["before-latest-dated", "same-day-as-latest-dated", "after-latest-dated"],
+)
+def test_undated_notice_with_settled_latest_kind_keeps_conservative_timing(
+    winning_kind: str,
+    losing_kind: str,
+    verdict: str,
+    acquired: str,
+    timing: str,
+) -> None:
+    undated = _undated_notice(winning_kind, f"10.1234/{winning_kind}.undated", 42)
+    earlier = _dated_notice(losing_kind, [2024, 2, 10], f"10.1234/{losing_kind}.feb", 43)
+    later = _dated_notice(winning_kind, [2024, 3, 10], f"10.1234/{winning_kind}.mar", 44)
+    signal = _resolve(
+        entry=_entry(source_acquisition_date=acquired),
+        openalex={"status": "degraded"},
+        crossref=_cr(undated, earlier, later),
+    )
+    assert not carrier.validation_errors(signal)
+    context = signal["retraction_context"]
+    crossref = context["resolver_observations"][1]
+    assert crossref["verdict"] == verdict
+    assert crossref["event_date"] is None
+    assert context["effective_status"] == verdict
+    assert context["retraction_event_date"] is None
+    assert context["timing_vs_acquisition"] == timing
+
+
+def test_undated_notice_with_separable_coarse_dates_resolves_conservatively() -> None:
+    undated = _undated_notice("retraction", None, 42)
+    february = _dated_notice("reinstatement", [2024, 2], "10.1234/reinstatement.feb", 43)
+    march = _dated_notice("retraction", [2024, 3], "10.1234/retraction.mar", 44)
+    signal = _resolve(
+        entry=_entry(source_acquisition_date="2024-02-29T00:00:00Z"),
+        openalex={"status": "degraded"},
+        crossref=_cr(undated, february, march),
+    )
+    assert not carrier.validation_errors(signal)
+    context = signal["retraction_context"]
+    crossref = context["resolver_observations"][1]
+    assert crossref["verdict"] == "retracted"
+    assert crossref["event_date"] is None
+    assert context["effective_status"] == "retracted"
+    assert context["retraction_event_date"] is None
+    assert context["timing_vs_acquisition"] == "after_acquisition"
+
+
+@pytest.mark.parametrize(
+    ("dated_later_kind", "opposing_kind"),
+    [
+        ("retraction", "reinstatement"),
+        ("reinstatement", "retraction"),
+    ],
+    ids=[
+        "undated-reinstatement-vs-later-retraction",
+        "undated-retraction-vs-later-reinstatement",
+    ],
+)
+@pytest.mark.parametrize("order", _PERMUTATIONS_3, ids=_PERMUTATION_3_IDS)
+def test_undated_opposing_notice_remains_disputed_across_permutations(
+    dated_later_kind: str,
+    opposing_kind: str,
+    order: tuple[int, int, int],
+) -> None:
+    notices = [
+        _undated_notice(opposing_kind, f"10.1234/{opposing_kind}.undated", 42),
+        _dated_notice(opposing_kind, [2024, 2, 10], f"10.1234/{opposing_kind}.feb", 43),
+        _dated_notice(dated_later_kind, [2024, 3, 10], f"10.1234/{dated_later_kind}.mar", 44),
+    ]
+    ordered = [notices[index] for index in order]
+    signal = _resolve(openalex={"status": "degraded"}, crossref=_cr(*ordered))
+    _assert_disputed_crossref(signal)
+
+
+def test_undated_notices_of_both_kinds_remain_disputed_with_dated_notice() -> None:
+    undated_retraction = _undated_notice("retraction", "10.1234/retraction.undated", 42)
+    undated_reinstatement = _undated_notice("reinstatement", "10.1234/reinstatement.undated", 43)
+    dated_retraction = _dated_notice("retraction", [2024, 3, 10], "10.1234/retraction.mar", 44)
+    signal = _resolve(
+        openalex={"status": "degraded"},
+        crossref=_cr(undated_retraction, undated_reinstatement, dated_retraction),
+    )
+    _assert_disputed_crossref(signal)
+
+
+@pytest.mark.parametrize("reverse_order", [False, True], ids=["input-order", "reversed"])
+def test_undated_retraction_and_single_dated_reinstatement_remain_disputed(
+    reverse_order: bool,
+) -> None:
+    undated_retraction = _undated_notice("retraction", "10.1234/retraction.undated", 42)
+    dated_reinstatement = _dated_notice(
+        "reinstatement", [2024, 2, 10], "10.1234/reinstatement.feb", 43
+    )
+    notices = (
+        [dated_reinstatement, undated_retraction]
+        if reverse_order
+        else [undated_retraction, dated_reinstatement]
+    )
+    signal = _resolve(openalex={"status": "degraded"}, crossref=_cr(*notices))
+    _assert_disputed_crossref(signal)
+
+
+@pytest.mark.parametrize(
+    ("opposing_date", "same_kind_date"),
+    [
+        ([2024], [2024, 3, 10]),
+        ([2024, 2, 10], [2024]),
+        ([2024, 2, 10], "2024-02-10T15:00:00Z"),
+        ("2024-02-10T15:00:00Z", "2024-02-10T15:00:00Z"),
+    ],
+    ids=[
+        "coarse-opposing-overlaps-later-day",
+        "day-opposing-overlaps-coarse-same-kind",
+        "same-day-date-and-timestamp",
+        "exact-tie-timestamp",
+    ],
+)
+@pytest.mark.parametrize("order", _PERMUTATIONS_3, ids=_PERMUTATION_3_IDS)
+def test_undated_notice_with_overlapping_dated_ranges_remains_disputed(
+    opposing_date: list[int] | str,
+    same_kind_date: list[int] | str,
+    order: tuple[int, int, int],
+) -> None:
+    undated = _undated_notice("retraction", "10.1234/retraction.undated", 42)
+    if isinstance(opposing_date, str):
+        opposing = {
+            **_event("reinstatement", opposing_date),
+            "DOI": "10.1234/reinstatement.dated",
+            "record-id": 43,
+        }
+    else:
+        opposing = _dated_notice("reinstatement", opposing_date, "10.1234/reinstatement.dated", 43)
+    if isinstance(same_kind_date, str):
+        same_kind = {
+            **_event("retraction", same_kind_date),
+            "DOI": "10.1234/retraction.dated",
+            "record-id": 44,
+        }
+    else:
+        same_kind = _dated_notice("retraction", same_kind_date, "10.1234/retraction.dated", 44)
+    notices = [undated, opposing, same_kind]
+    ordered = [notices[index] for index in order]
+    signal = _resolve(openalex={"status": "degraded"}, crossref=_cr(*ordered))
+    _assert_disputed_crossref(signal)
+
+
+@pytest.mark.parametrize(
+    ("winning_kind", "losing_kind"),
+    [
+        ("retraction", "reinstatement"),
+        ("reinstatement", "retraction"),
+    ],
+    ids=["shared-retraction-doi", "shared-reinstatement-doi"],
+)
+@pytest.mark.parametrize("order", _PERMUTATIONS_3, ids=_PERMUTATION_3_IDS)
+def test_same_notice_group_with_undated_and_dated_reports_remains_disputed(
+    winning_kind: str,
+    losing_kind: str,
+    order: tuple[int, int, int],
+) -> None:
+    shared_doi = f"10.1234/{winning_kind}.shared"
+    notices = [
+        _undated_notice(winning_kind, shared_doi, 42),
+        _dated_notice(losing_kind, [2024, 2, 10], f"10.1234/{losing_kind}.feb", 43),
+        _dated_notice(winning_kind, [2024, 3, 10], shared_doi, 44),
+    ]
+    ordered = [notices[index] for index in order]
+    signal = _resolve(openalex={"status": "degraded"}, crossref=_cr(*ordered))
+    _assert_disputed_crossref(signal)
+
+
+@pytest.mark.parametrize(
+    "same_notice_doi", [False, True], ids=["distinct-notice-doi", "same-notice-doi"]
+)
+def test_undated_update_to_respects_same_notice_grouping_with_updated_by(
+    same_notice_doi: bool,
+) -> None:
+    dated_retraction_doi = "10.1234/retraction.mar"
+    undated_notice_doi = (
+        dated_retraction_doi if same_notice_doi else "10.1234/retraction.undated"
+    )
+    cited = {
+        "DOI": DOI,
+        "updated-by": [
+            _dated_notice("reinstatement", [2024, 2, 10], "10.1234/reinstatement.feb", 43),
+            _dated_notice("retraction", [2024, 3, 10], dated_retraction_doi, 44),
+        ],
+    }
+    undated_notice = {
+        "DOI": undated_notice_doi,
+        "update-to": [{
+            "DOI": DOI,
+            "type": "retraction",
+            "source": "crossref",
+            "record-id": 42,
+        }],
+    }
+    signal = _resolve(
+        openalex={"status": "degraded"},
+        crossref={"status": "checked", "records": [cited, undated_notice]},
+    )
+    if same_notice_doi:
+        _assert_disputed_crossref(signal)
+        return
+    assert not carrier.validation_errors(signal)
+    context = signal["retraction_context"]
+    crossref = context["resolver_observations"][1]
+    assert crossref["verdict"] == "retracted"
+    assert crossref["event_date"] is None
+    assert context["effective_status"] == "retracted"
+    assert context["retraction_event_date"] is None
 
 
 def test_resolver_disagreement_is_visible_and_never_terminal() -> None:

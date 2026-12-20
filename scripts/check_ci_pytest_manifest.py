@@ -61,6 +61,18 @@ DIRECT_PYTEST_RE = re.compile(
     re.VERBOSE,
 )
 
+# Appended to every direct-invocation failure. The regex also reports a test
+# file that is only the separate value of an exclusion option, as in
+# `pytest --ignore scripts/test_x.py`; the `=` form is one dash token and is
+# not reported for a plain path or test ID (#1184 item 22).
+DIRECT_PYTEST_HINT = (
+    "If this command runs no scripts/test_*.py file directly and the reported "
+    "path is only the value, or part of the value, of --ignore, --ignore-glob "
+    "or --deselect, and that value is a plain path or test ID with no shell "
+    "wildcard, try joining it to the option with '=', for example "
+    "--ignore=scripts/test_x.py or --deselect=scripts/test_x.py::test_one."
+)
+
 
 def _fail(msg: str, errors: list[str]) -> None:
     errors.append(msg)
@@ -168,7 +180,8 @@ def _validate_workflow(workflow_path: Path, errors: list[str]) -> None:
     if matches:
         for m in matches:
             _fail(
-                f"direct pytest invocation in {workflow_path.name} (outside runner): {m!r}",
+                f"direct pytest invocation in {workflow_path.name} (outside runner): {m!r}. "
+                f"{DIRECT_PYTEST_HINT}",
                 errors,
             )
 

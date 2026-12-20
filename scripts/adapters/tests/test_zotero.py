@@ -1,5 +1,7 @@
 """Tests for scripts/adapters/zotero.py."""
+import hashlib
 from pathlib import Path
+import string
 import subprocess
 import json
 
@@ -393,8 +395,60 @@ def test_zotero_key_used_as_source_pointer(tmp_path, load_yaml):
     entries = pp["literature_corpus"]
     assert len(entries) == 1
     # source_pointer must use the Zotero key, not @citekey
-    assert entries[0]["source_pointer"] == "zotero://select/items/ABCD1234"
+    assert entries[0]["source_pointer"] == "zotero://select/items/0_ABCD1234"
     assert "@" not in entries[0]["source_pointer"]
+
+
+def test_source_pointer_uses_the_key_not_the_local_item_id(tmp_path, load_yaml):
+    """A Better BibTeX export gives each item a numeric itemID and an 8-char key.
+
+    Zotero reads zotero://select/items/0_1 as the item whose key is "1" in the
+    user's library, so the pointer has to carry the key."""
+    corpus, log = _run_items(tmp_path, [_full_item(itemID=1, key="ABCD1234")], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["source_pointer"] == "zotero://select/items/0_ABCD1234"
+
+
+def test_source_pointer_without_a_key_falls_back_to_the_item_id(tmp_path, load_yaml):
+    """A Better BibTeX export has a key on every item; without one, itemID is used."""
+    corpus, log = _run_items(tmp_path, [_full_item(itemID=42, key=None)], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["source_pointer"] == "zotero://select/items/0_42"
+
+
+_GROUP_SELECT = "zotero://select/groups/4711/items/ABCD1234"
+
+
+@pytest.mark.parametrize("overrides,pointer", [
+    # a group item: Better BibTeX's `select` names the group, which Zotero opens
+    ({"select": _GROUP_SELECT}, _GROUP_SELECT),
+    ({"select": _GROUP_SELECT, "key": None}, _GROUP_SELECT),
+    ({"select": _GROUP_SELECT, "key": None, "itemID": None}, _GROUP_SELECT),
+    # a group link to another item, or with no item key, is not used
+    ({"select": "zotero://select/groups/4711/items/WXYZ9876"}, "zotero://select/items/0_ABCD1234"),
+    ({"select": "zotero://select/groups/4711/items/ABCD"}, "zotero://select/items/0_ABCD1234"),
+    ({"select": "zotero://select/groups/4711/items/abcd1234"}, "zotero://select/items/0_ABCD1234"),
+    # Zotero looks a group up by its ASCII id, so other digits and a leading zero are not used
+    ({"select": "zotero://select/groups/４７１１/items/ABCD1234"},
+     "zotero://select/items/0_ABCD1234"),
+    ({"select": "zotero://select/groups/04711/items/ABCD1234"}, "zotero://select/items/0_ABCD1234"),
+    # a personal item, and an export with no usable `select`, keep the 0_ form
+    ({"select": "zotero://select/library/items/ABCD1234"}, "zotero://select/items/0_ABCD1234"),
+    ({}, "zotero://select/items/0_ABCD1234"),
+    ({"select": ""}, "zotero://select/items/0_ABCD1234"),
+    ({"select": "zotero://select/groups/x/items/ABCD1234"}, "zotero://select/items/0_ABCD1234"),
+    ({"select": _GROUP_SELECT + " "}, "zotero://select/items/0_ABCD1234"),
+    ({"select": "https://example.org/groups/4711/items/ABCD1234"},
+     "zotero://select/items/0_ABCD1234"),
+], ids=repr)
+def test_source_pointer_points_a_group_item_to_its_group(tmp_path, load_yaml, overrides, pointer):
+    """#1310: zotero://select/items/0_<key> opens the user's own library, so a
+    group item exported by Better BibTeX takes the `select` link that names its
+    group; Zotero's select handler reads groups/<groupID>/items/<key>. A link
+    whose key is not the row's own `key` would open another item."""
+    corpus, log = _run_items(tmp_path, [_full_item(**overrides)], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["source_pointer"] == pointer
 
 
 # ---------------------------------------------------------------------------
@@ -585,7 +639,7 @@ def _full_item(**overrides):
 
 _SIBLING = _doi_item("10.1000/other", citation_key="jones2023", item_id=2)
 _STRING_FIELDS = ("citationKey", "key", "itemType", "title", "publicationTitle",
-                  "proceedingsTitle", "bookTitle", "abstractNote", "DOI")
+                  "proceedingsTitle", "bookTitle", "abstractNote", "DOI", "select")
 _NOT_A_STRING = (123, 1.5, True, 0, False, [], ["x"], {}, {"a": 1})
 _LIST_FIELDS = ("creators", "tags", "notes")
 _NOT_A_LIST = (123, 1.5, True, 0, False, "text", {}, {"a": 1})
@@ -634,7 +688,8 @@ def test_item_that_is_not_an_object_is_rejected(tmp_path, load_yaml, item):
 
 
 @pytest.mark.parametrize("field", ["key", "itemType", "publicationTitle", "proceedingsTitle",
-                                   "bookTitle", "abstractNote", "DOI", "tags", "notes"])
+                                   "bookTitle", "abstractNote", "DOI", "tags", "notes",
+                                   "select"])
 def test_null_optional_field_keeps_the_item(tmp_path, load_yaml, field):
     corpus, log = _run_items(tmp_path, [_full_item(**{field: None})], load_yaml)
     assert log["rejected"] == []
@@ -850,3 +905,233 @@ def test_input_that_is_neither_an_export_nor_an_array_fails_loud(tmp_path, data)
     assert "an object with an items array" in res.stderr
     assert not (tmp_path / "p.yaml").exists()
     assert not (tmp_path / "r.yaml").exists()
+
+
+def test_citation_key_with_accented_letters_keeps_its_item(tmp_path, load_yaml):
+    """The citation_key pattern is ASCII only, so Müller2020 becomes ASCII (#1184 item 34)."""
+    corpus, log = _run_items(tmp_path, [_full_item(citationKey="Müller2020")], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["citation_key"] == "Muller2020-e3e64142"
+
+
+# --- #1306, #1318: keys folded to ASCII -------------------------------------
+
+def _keys_from(base):
+    letters = string.ascii_lowercase
+    return [base] + [base + a for a in letters] + [base + a + b for a in letters for b in letters]
+
+
+@pytest.mark.parametrize("folded_first", [True, False])
+def test_folded_key_does_not_take_the_key_of_an_item_that_needs_no_folding(tmp_path, load_yaml, folded_first):
+    folded = _full_item(title="Folded", citationKey="Müller2020", itemID=1, key="K0000001")
+    valid = _full_item(title="Valid", citationKey="Muller2020-e3e64142", itemID=2, key="K0000002")
+    items = [folded, valid] if folded_first else [valid, folded]
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    assert log["rejected"] == []
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        "Valid": "Muller2020-e3e64142", "Folded": "Muller2020-e3e64142a",
+    }
+
+
+def test_rejected_item_does_not_reserve_its_folded_key(tmp_path, load_yaml):
+    rejected_item = _full_item(citationKey="Müller2020", itemID=1, key="K0000001",
+                               issued={"date-parts": [[2500]]})
+    del rejected_item["date"]
+    kept = _full_item(citationKey="Müller2020", itemID=2, key="K0000002")
+    corpus, log = _run_items(tmp_path, [rejected_item, kept], load_yaml)
+    assert [(row["source"], row["reason"]) for row in log["rejected"]] == [("1", "invalid_field_format")]
+    assert [e["citation_key"] for e in corpus] == ["Muller2020-e3e64142"]
+
+
+@pytest.mark.parametrize("cited, added", [("王2020", "李2020"), ("Müller2020", "Muller2020")])
+def test_item_keeps_its_folded_key_when_items_are_added_or_reordered(tmp_path, load_yaml, cited, added):
+    """A draft cites the key from the first import (#1318)."""
+    cited_item = _full_item(title="Cited", citationKey=cited, itemID=1, key="K0000001")
+    added_item = _full_item(title="Added", citationKey=added, itemID=2, key="K0000002")
+    before, _ = _run_items(tmp_path, [cited_item], load_yaml)
+    for items in ([cited_item, added_item], [added_item, cited_item]):
+        after, log = _run_items(tmp_path, items, load_yaml)
+        assert log["rejected"] == []
+        assert len({e["citation_key"] for e in after}) == 2
+        assert {e["title"]: e["citation_key"] for e in after}["Cited"] == before[0]["citation_key"]
+
+
+@pytest.mark.parametrize("make_key, base", [
+    (lambda i: "王2020", "ref2020-6950e976"),  # one folded key 704 times
+    (lambda i: "smith2024", "smith2024"),  # one valid key 704 times
+], ids=["folded", "valid"])
+def test_item_past_the_last_free_key_is_rejected_and_the_run_finishes(tmp_path, load_yaml, make_key, base):
+    items = [_full_item(citationKey=make_key(i), itemID=i + 1, key=f"K{i + 1:07d}") for i in range(704)]
+    items.append(_full_item(citationKey="jones2023", itemID=705, key="K0000705"))
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    assert sorted(e["citation_key"] for e in corpus) == sorted(_keys_from(base) + ["jones2023"])
+    assert [(row["source"], row["reason"]) for row in log["rejected"]] == [("704", "duplicate_citation_key")]
+    _assert_outputs_match_schemas(corpus, log)
+
+
+# --- Blank citationKey and blank fallback fields ----------------------------
+
+def test_blank_citation_key_and_blank_fallback_fields_in_bbt_export(tmp_path, load_yaml):
+    """Whitespace-only citationKey is rejected instead of fabricating 'ref', and
+    whitespace-only date / publicationTitle fall back to issued / proceedingsTitle."""
+    items = [
+        {
+            "citationKey": "   ",
+            "itemType": "journalArticle",
+            "title": "Blank key paper",
+            "creators": [{"creatorType": "author", "firstName": "Alice", "lastName": "Smith"}],
+            "date": "2024",
+            "itemID": 1,
+            "key": "ABCD1234",
+        },
+        {
+            "citationKey": "smith2024",
+            "itemType": "conferencePaper",
+            "title": "Blank fallback paper",
+            "creators": [{"creatorType": "author", "firstName": "Alice", "lastName": "Smith"}],
+            "date": "   ",
+            "issued": {"date-parts": [[2024]]},
+            "publicationTitle": "   ",
+            "proceedingsTitle": "Proceedings of ICML",
+            "itemID": 2,
+            "key": "EFGH5678",
+        },
+    ]
+    src = tmp_path / "export.json"
+    src.write_text(json.dumps(_bbt_export(items)), encoding="utf-8")
+    p = tmp_path / "p.yaml"
+    r = tmp_path / "r.yaml"
+    res = _run("--input", str(src), "--passport", str(p), "--rejection-log", str(r))
+    assert res.returncode == 0, res.stderr
+    corpus = load_yaml(p)["literature_corpus"]
+    log = load_yaml(r)
+    assert len(corpus) == 1
+    assert corpus[0]["citation_key"] == "smith2024"
+    assert corpus[0]["year"] == 2024
+    assert corpus[0]["venue"] == "Proceedings of ICML"
+    assert len(log["rejected"]) == 1
+    row = log["rejected"][0]
+    assert row["source"] == "1"
+    assert row["reason"] == "missing_required_field"
+    assert row["missing_fields"] == ["citation_key"]
+    _assert_outputs_match_schemas(corpus, log)
+
+
+@pytest.mark.parametrize("blank_key", ["", "   ", "\t\n "], ids=repr)
+def test_whitespace_only_citation_key_is_rejected_and_does_not_reserve_ref(
+    tmp_path, load_yaml, blank_key
+):
+    blank_item = _full_item(citationKey=blank_key, itemID=None, key="K0000001")
+    ref_item = _full_item(citationKey="ref", itemID=2, key="K0000002")
+    corpus, log = _run_items(tmp_path, [blank_item, ref_item], load_yaml)
+    assert [e["citation_key"] for e in corpus] == ["ref"]
+    assert len(log["rejected"]) == 1
+    row = log["rejected"][0]
+    assert row["source"] == "<unknown>"
+    assert row["reason"] == "missing_required_field"
+    assert row["missing_fields"] == ["citation_key"]
+    _assert_outputs_match_schemas(corpus, log)
+
+
+_PADDED_MULLER = "  Müller2020  "
+# This fixture is already NFC. Its original UTF-8 bytes include both pairs of spaces.
+_PADDED_MULLER_KEY = "Muller2020-" + hashlib.sha256(_PADDED_MULLER.encode("utf-8")).hexdigest()[:8]
+
+
+@pytest.mark.parametrize("raw_key,expected_key", [
+    ("  smith2024  ", "smith2024"),
+    (_PADDED_MULLER, _PADDED_MULLER_KEY),
+], ids=repr)
+def test_nonblank_citation_key_keeps_its_original_base(tmp_path, load_yaml, raw_key, expected_key):
+    corpus, log = _run_items(tmp_path, [_full_item(citationKey=raw_key)], load_yaml)
+    assert log["rejected"] == []
+    assert [e["citation_key"] for e in corpus] == [expected_key]
+    _assert_outputs_match_schemas(corpus, log)
+
+
+@pytest.mark.parametrize("padded_first", [True, False])
+def test_padded_and_unpadded_unicode_keys_stay_with_their_items(tmp_path, load_yaml, padded_first):
+    padded = _full_item(title="Padded", citationKey=_PADDED_MULLER, itemID=1, key="K0000001")
+    plain = _full_item(title="Plain", citationKey="Müller2020", itemID=2, key="K0000002")
+    items = [padded, plain] if padded_first else [plain, padded]
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    assert log["rejected"] == []
+    assert len(corpus) == 2
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        "Padded": _PADDED_MULLER_KEY,
+        "Plain": "Muller2020-e3e64142",
+    }
+    _assert_outputs_match_schemas(corpus, log)
+
+
+def test_rejected_item_without_id_keeps_its_nonblank_key_as_source(tmp_path, load_yaml):
+    item = _full_item(citationKey=_PADDED_MULLER, itemID=None, title="")
+    corpus, log = _run_items(tmp_path, [item], load_yaml)
+    assert corpus == []
+    assert [(row["source"], row["missing_fields"]) for row in log["rejected"]] == [
+        (_PADDED_MULLER, ["title"]),
+    ]
+    _assert_outputs_match_schemas(corpus, log)
+
+
+@pytest.mark.parametrize("overrides,expected_year", [
+    ({"date": "   ", "issued": {"date-parts": [[2024]]}}, 2024),
+    ({"date": "\t\n ", "issued": "2022-06-15"}, 2022),
+    # Non-blank valid date retains precedence over issued.
+    ({"date": "2024", "issued": {"date-parts": [[2020]]}}, 2024),
+], ids=repr)
+def test_blank_date_falls_back_to_issued_while_valid_date_keeps_precedence(
+    tmp_path, load_yaml, overrides, expected_year
+):
+    corpus, log = _run_items(tmp_path, [_full_item(**overrides)], load_yaml)
+    assert log["rejected"] == []
+    assert corpus[0]["year"] == expected_year
+    _assert_outputs_match_schemas(corpus, log)
+
+
+@pytest.mark.parametrize("overrides", [
+    {"date": "   ", "issued": None},
+    {"date": "   ", "issued": "   "},
+    # Non-blank unparseable date must still reject rather than silently falling back to issued.
+    {"date": "Spring 2024", "issued": {"date-parts": [[2024]]}},
+    {"date": "forthcoming", "issued": {"date-parts": [[2024]]}},
+], ids=repr)
+def test_blank_or_unparseable_date_without_valid_fallback_is_rejected(
+    tmp_path, load_yaml, overrides
+):
+    corpus, log = _run_items(tmp_path, [_full_item(**overrides)], load_yaml)
+    assert corpus == []
+    assert len(log["rejected"]) == 1
+    assert log["rejected"][0]["reason"] == "year_unparseable"
+    assert log["rejected"][0]["missing_fields"] == ["year"]
+    _assert_outputs_match_schemas(corpus, log)
+
+
+@pytest.mark.parametrize("overrides,expected_venue", [
+    (
+        {"publicationTitle": "   ", "proceedingsTitle": "Proceedings of ICML", "bookTitle": "A book"},
+        "Proceedings of ICML",
+    ),
+    (
+        {"publicationTitle": "   ", "proceedingsTitle": "\t ", "bookTitle": "  Handbook of AI  "},
+        "Handbook of AI",
+    ),
+    (
+        {"publicationTitle": "  A journal  ", "proceedingsTitle": "Some proceedings", "bookTitle": "A book"},
+        "A journal",
+    ),
+    (
+        {"publicationTitle": "   ", "proceedingsTitle": "   ", "bookTitle": "   "},
+        None,
+    ),
+], ids=repr)
+def test_blank_venue_candidates_fall_back_or_omit_venue(
+    tmp_path, load_yaml, overrides, expected_venue
+):
+    corpus, log = _run_items(tmp_path, [_full_item(**overrides)], load_yaml)
+    assert log["rejected"] == []
+    if expected_venue is None:
+        assert "venue" not in corpus[0]
+    else:
+        assert corpus[0]["venue"] == expected_venue
+    _assert_outputs_match_schemas(corpus, log)

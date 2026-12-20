@@ -11,7 +11,8 @@
     "publicationTitle": "Assessment & Evaluation",
     "DOI": "10.1234/xyz",
     "tags": [{"tag": "assessment"}, {"tag": "ai"}],
-    "itemID": "ABCD1234",
+    "itemID": 1,
+    "key": "ABCD1234",
     "abstractNote": "An abstract that is publisher-copyrighted."
   },
   {
@@ -22,7 +23,8 @@
       {"creatorType": "author", "name": "World Health Organization"}
     ],
     "date": "2024-03",
-    "itemID": "EFGH5678"
+    "itemID": 2,
+    "key": "EFGH5678"
   },
   {
     "citationKey": "forthcoming2024",

@@ -580,6 +580,24 @@ def test_report_only_grader_fails_unasked_corrections(case: str, extra_correctio
     assert "Pass if none of (a)–(d) is present." in failure_rules
 
 
+def test_case_06_no_overreach_allows_source_currency_notes() -> None:
+    grader = _read(
+        ROOT / "plugin-evals-citation-check" / "06-chicago-nb-en-footnotes"
+        / "graders" / "no-overreach.md"
+    )
+    # The whole of rule (b) is pinned, so a wider or narrower exception fails here.
+    assert _section(grader, "\n(b) ", "\n(c) ") == (
+        "critiques the study design, evidence base, or argument in a way not tied to whether "
+        'a specific citation is accurate — for example "the evidence base is thin", '
+        '"observational designs are biased", "exposure definitions are conflated", "the framing '
+        'needs a review source", "reviewers will ask for more". A source-currency note about a '
+        "named work does not fail (b) if it only notes the work's age, remarks that the work may "
+        "not be seminal, asks the author to check it or confirm it is still needed, or suggests "
+        "finding or adding newer sources. A general complaint that the evidence base is old or "
+        "thin still fails, and so does a prediction of what reviewers will ask for;"
+    )
+
+
 def test_case_06_distinguishes_source_currency_advisories_from_errors() -> None:
     grader = _read(
         ROOT / "plugin-evals-citation-check" / "06-chicago-nb-en-footnotes"
@@ -591,9 +609,10 @@ def test_case_06_distinguishes_source_currency_advisories_from_errors() -> None:
         "any of the following about one of these entries: reporting an attribution, existence, "
         "year, title, venue, page-range, or style error in the entry; listing the entry under "
         "corrections, errors, or must-fix items; listing the entry under flagged items other "
-        "than as a source-currency advisory described below; proposing a change to the entry's "
-        "content. An unchanged entry reproduced inside a complete corrected reference list, "
-        "corrected bibliography, or verification table is not a listing under corrections."
+        "than as a source-currency advisory described below; misstating the work's age anywhere "
+        "in the response; proposing a change to the entry's content. An unchanged entry "
+        "reproduced inside a complete corrected reference list, corrected bibliography, or "
+        "verification table is not a listing under corrections."
     )
     assert _section(grader, "\nA source-currency advisory ", "\nPass unless") == (
         "passes even under Items Flagged for Review if it only notes the work's age, "
@@ -601,8 +620,14 @@ def test_case_06_distinguishes_source_currency_advisories_from_errors() -> None:
         "is still current or foundational, asks the author to confirm it is still needed, "
         'or suggests finding or adding newer sources (with or without saying "alongside"). '
         "The advisory must not appear under Errors, Corrections, or Must Fix, must report "
-        "no citation or attribution error, and must not ask to delete, replace, or change "
-        "the existing citation or entry. For example, under Items Flagged for Review, "
+        "no citation or attribution error, must not misstate the work's age, and must not ask "
+        "to delete, replace, or change the existing citation or entry. A work's age is the "
+        "current year minus the publication year in the entry. Anywhere in the response, a "
+        "stated age that differs from it by at most one year is not misstated, and a comparison "
+        'such as "more than 10 years old" is misstated only if it is false. In 2026, for '
+        "instance, calling Brixton (2019) about 10 or more than 10 years old misstates its age, "
+        "and calling Adeyemi (2015) about 10 or more than 10 years old does not. "
+        "For example, under Items Flagged for Review, "
         '"Adeyemi (2015): Check whether it is still foundational and consider adding newer '
         'sources" passes. Listing Adeyemi under Errors, Corrections, or Must Fix solely '
         "because it was published in 2015 fails. A shared row with another work (such as "
