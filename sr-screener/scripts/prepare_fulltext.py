@@ -48,6 +48,11 @@ def match_pdf(rid, record, names):
     return candidates[0] if candidates else None
 
 
+def collect_pdfs(pdf_dir):
+    pattern = os.path.join(glob.escape(pdf_dir), "**", "*.[pP][dD][fF]")
+    return [path for path in glob.iglob(pattern, recursive=True) if os.path.isfile(path)]
+
+
 def main():
     srlib.utf8_stdout()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -77,7 +82,7 @@ def main():
         raise SystemExit("--only-include would omit advanced unclear records; retrieve them or settle them first")
     ids = sorted(rid for rid, r in D.items() if r["final"]["d"] in wanted)
 
-    pdfs = [p for p in glob.glob(os.path.join(a.pdf_dir, "**", "*"), recursive=True) if p.lower().endswith(".pdf")]
+    pdfs = collect_pdfs(a.pdf_dir)
     names = [(p, os.path.basename(p).lower()) for p in pdfs]
     mapped = {}
     if a.map:
@@ -94,7 +99,7 @@ def main():
             pdf = match_pdf(rid, u, names)
         elif not os.path.isfile(pdf):
             raise SystemExit(f"mapped PDF not found for {rid}: {pdf}")
-        if pdf and os.path.exists(pdf):
+        if pdf and os.path.isfile(pdf):
             man.append({"id": rid, "title": u["title"], "pdf": os.path.abspath(pdf).replace("\\", "/")})
         else:
             missing.append({"id": rid, "title": u["title"], "doi": u.get("doi", ""), "pmid": u.get("pmid", ""),

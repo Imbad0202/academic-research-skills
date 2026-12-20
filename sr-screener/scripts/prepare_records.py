@@ -20,7 +20,6 @@ Writes into WORK_DIR:
 import argparse
 import collections
 import csv
-import glob
 import json
 import os
 import sys
@@ -28,13 +27,19 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import srlib  # noqa: E402
 
+EXPORT_EXTENSIONS = frozenset({".ris", ".nbib", ".txt", ".csv", ".tsv"})
+
 
 def collect_inputs(paths):
     files = []
     for p in paths:
         if os.path.isdir(p):
-            for ext in ("*.ris", "*.nbib", "*.txt", "*.csv", "*.tsv", "*.RIS", "*.NBIB", "*.TXT", "*.CSV"):
-                files += glob.glob(os.path.join(p, ext))
+            with os.scandir(p) as entries:
+                for entry in entries:
+                    if entry.name.startswith("."):
+                        continue
+                    if os.path.splitext(entry.name)[1].lower() in EXPORT_EXTENSIONS and os.path.isfile(entry.path):
+                        files.append(entry.path)
         elif os.path.isfile(p):
             files.append(p)
         else:
@@ -66,8 +71,10 @@ def main():
             "use a new --work folder, or --force only if no decisions exist yet.")
     batch_dir = os.path.join(work, "batches")
     os.makedirs(batch_dir, exist_ok=True)
-    for old in glob.glob(os.path.join(batch_dir, "b*.txt")):
-        os.remove(old)
+    with os.scandir(batch_dir) as entries:
+        for entry in entries:
+            if entry.name.startswith("b") and entry.name.endswith(".txt") and os.path.isfile(entry.path):
+                os.remove(entry.path)
 
     db_over = dict(x.split("=", 1) for x in a.db)
     files = collect_inputs(a.inputs)
