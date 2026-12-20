@@ -155,10 +155,10 @@ class CitationKeysExhausted(RuntimeError):
 def citekey_needs_folding(key: str) -> bool:
     """Whether ``citekey_base`` folds ``key`` to ASCII.
 
-    Only a key with a letter or number outside ASCII, or with an accent
-    stored as a combining mark, is folded. Any other key only has
-    characters dropped, so normalization never changes it (``™`` is
-    dropped, not turned into ``TM``).
+    Only a key with a letter or number outside ASCII, or with a combining
+    mark (such as an accent stored apart from its letter), is folded. Any
+    other key only has characters dropped, so normalization never changes
+    it (``™`` is dropped, not turned into ``TM``).
     """
     return any((ch.isalnum() and not ch.isascii()) or unicodedata.combining(ch) for ch in key)
 
@@ -175,9 +175,9 @@ def citekey_base(key: str) -> str:
 
     Different keys can fold to the same text (``王2020`` and ``李2020`` both
     give ``ref2020``), so a folded base ends with a hash of the supplied
-    key in NFC form (``ref2020-6950e976``). A suffix given in input order would move to
-    another work when items are added, and a draft that cites the key would
-    then cite that work (#1318).
+    key in NFC form (``ref2020-6950e976``). A suffix given in input order
+    would move to another work when items are added, and a draft that cites
+    the key would then cite that work (#1318).
     """
     digest = ""
     if citekey_needs_folding(key):

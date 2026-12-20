@@ -405,7 +405,7 @@ def test_ensure_unique_citekey_returns_an_ascii_key(raw, expected):
     ("a＿b", "ab"),
     ("Smith：2020", "Smith2020"),
 ])
-def test_ensure_unique_citekey_does_not_fold_a_key_without_non_ascii_letters_or_digits(raw, expected):
+def test_ensure_unique_citekey_does_not_fold_symbols_or_punctuation_outside_ascii(raw, expected):
     # Such a key passes the pattern once the symbol is dropped, and its item
     # keeps that key. NFKD would turn the symbol into TM, _ or :.
     assert ensure_unique_citekey(raw, set()) == expected
