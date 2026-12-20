@@ -55,6 +55,11 @@ REQUIRED = {
         "full mode (Journal-Fit Reviewer + R1/R2/R3 + Devil's Advocate)",
         "Batas antara panel tinjauan putaran pertama dan pengiriman re-review yang diatur kontrak",
     ),
+    "README.ar-EG.md": (
+        "(Journal-Fit Reviewer + 3 مراجعين ديناميكيين + Devil's Advocate)",
+        "full mode (Journal-Fit Reviewer + R1/R2/R3 + Devil's Advocate)",
+        "الحد الفاصل بين لجنة مراجعة الجولة الأولى وتوجيه re-review المحكوم بالعقد",
+    ),
     "MODE_REGISTRY.md": (
         "Journal-Fit Reviewer quick assessment + key issues list",
     ),
