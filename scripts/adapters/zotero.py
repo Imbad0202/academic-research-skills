@@ -425,8 +425,9 @@ def main() -> int:
         base_owners.setdefault(entry["citation_key"], entry)
     seen_keys = set(base_owners)
 
+    # Assign suffixes in input order within each folding group.
     dropped: set[int] = set()
-    for entry, citekey, source, raw in keyed:
+    for entry, citekey, source, raw in sorted(keyed, key=lambda row: citekey_needs_folding(row[1])):
         if base_owners[entry["citation_key"]] is entry:
             continue
         try:

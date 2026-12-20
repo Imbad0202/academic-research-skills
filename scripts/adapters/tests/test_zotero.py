@@ -961,6 +961,22 @@ def test_duplicate_suffix_skips_supplied_key(
     }
 
 
+def test_duplicate_suffixes_assign_unfolded_keys_first(tmp_path, load_yaml):
+    base = "Muller2020-e3e64142"
+    items = [
+        _full_item(title="Folded", citationKey="Müller2020", itemID=1, key="K0000001"),
+        _full_item(title="First ASCII", citationKey=base, itemID=2, key="K0000002"),
+        _full_item(title="Second ASCII", citationKey=base, itemID=3, key="K0000003"),
+    ]
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    assert log["rejected"] == []
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        "Folded": f"{base}b",
+        "First ASCII": base,
+        "Second ASCII": f"{base}a",
+    }
+
+
 def test_duplicate_suffixes_follow_input_order_across_bases(tmp_path, load_yaml):
     supplied_keys = ["Aa"] + ["A!"] * 702 + ["Aa"]
     items = [
