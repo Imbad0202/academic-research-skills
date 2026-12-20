@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import http.client
 import io
+import json
 import sys
 import traceback
 import urllib.error
@@ -795,6 +796,66 @@ def test_parseable_csl_with_malformed_fields_is_typed_unavailable(body):
     with patch("chinese_literature_client._safe_urlopen", transport):
         with pytest.raises(ChineseLiteratureUnavailable):
             _client().doi_lookup_with_title_check(ISTIC_DOI, CN_TITLE)
+
+
+@pytest.mark.parametrize(
+    ("requested_doi", "csl_doi"),
+    [
+        (ISTIC_DOI, ISTIC_DOI.upper()),
+        ("10.5555/ars.cn.straße.2026.0042", "10.5555/ARS.CN.straße.2026.0042"),
+    ],
+)
+def test_csl_doi_comparison_folds_ascii_case_only(requested_doi, csl_doi):
+    from chinese_literature_client import DoiTitleState
+
+    payload = json.loads(_body("istic_csl_hit.json"))
+    payload["DOI"] = csl_doi
+    transport = FakeTransport([
+        (_is_doi_resolve, _ok(json.dumps(payload).encode("utf-8"))),
+    ])
+    with patch("chinese_literature_client._safe_urlopen", transport):
+        outcome = _client().doi_lookup_with_title_check(requested_doi, CN_TITLE)
+
+    assert outcome.state is DoiTitleState.MATCH
+    assert outcome.record is not None
+    assert outcome.record["doi"] == csl_doi
+
+
+@pytest.mark.parametrize(
+    ("requested_doi", "csl_doi"),
+    [
+        ("10.5555/ars.cn.ü.2026.0042", "10.5555/ars.cn.Ü.2026.0042"),
+        ("10.5555/ars.cn.ß.2026.0042", "10.5555/ars.cn.ẞ.2026.0042"),
+        ("10.5555/ars.cn.straße.2026.0042", "10.5555/ars.cn.strasse.2026.0042"),
+    ],
+)
+def test_csl_doi_comparison_rejects_non_ascii_case_variants(requested_doi, csl_doi):
+    from chinese_literature_client import ChineseLiteratureUnavailable
+
+    payload = json.loads(_body("istic_csl_hit.json"))
+    payload["DOI"] = csl_doi
+    transport = FakeTransport([
+        (_is_doi_resolve, _ok(json.dumps(payload).encode("utf-8"))),
+    ])
+    with patch("chinese_literature_client._safe_urlopen", transport):
+        with pytest.raises(ChineseLiteratureUnavailable, match="CSL DOI does not match"):
+            _client().doi_lookup_with_title_check(requested_doi, CN_TITLE)
+
+
+def test_csl_missing_doi_retains_requested_doi():
+    from chinese_literature_client import DoiTitleState
+
+    payload = json.loads(_body("istic_csl_hit.json"))
+    payload.pop("DOI")
+    transport = FakeTransport([
+        (_is_doi_resolve, _ok(json.dumps(payload).encode("utf-8"))),
+    ])
+    with patch("chinese_literature_client._safe_urlopen", transport):
+        outcome = _client().doi_lookup_with_title_check(ISTIC_DOI, CN_TITLE)
+
+    assert outcome.state is DoiTitleState.MATCH
+    assert outcome.record is not None
+    assert outcome.record["doi"] == ISTIC_DOI
 
 
 def test_handle_unknown_response_code_degrades():
@@ -1822,6 +1883,85 @@ def test_unexpected_esummary_shape_raises_unavailable(body):
     with patch("chinese_literature_client._safe_urlopen", transport):
         with pytest.raises(ChineseLiteratureUnavailable):
             _client()._esummary("999999901")
+
+
+@pytest.mark.parametrize(
+    ("first_doi", "second_doi"),
+    [
+        (ISTIC_DOI, ISTIC_DOI.upper()),
+        ("10.5555/ars.cn.straße.2026.0042", "10.5555/ARS.CN.straße.2026.0042"),
+    ],
+)
+def test_esummary_doi_comparison_folds_ascii_case_only(first_doi, second_doi):
+    payload = json.loads(_body("esummary_hit.json"))
+    payload["result"]["999999901"]["articleids"] = [
+        {"idtype": "pubmed", "idtypen": 1, "value": "999999901"},
+        {"idtype": "doi", "idtypen": 3, "value": first_doi},
+        {"idtype": "doi", "idtypen": 3, "value": second_doi},
+    ]
+    transport = FakeTransport([
+        (_is_esummary, _ok(json.dumps(payload).encode("utf-8"))),
+    ])
+    with patch("chinese_literature_client._safe_urlopen", transport):
+        record = _client()._esummary("999999901")
+
+    assert record["doi"] == second_doi
+
+
+@pytest.mark.parametrize(
+    ("first_doi", "second_doi"),
+    [
+        ("10.5555/ars.cn.ü.2026.0042", "10.5555/ars.cn.Ü.2026.0042"),
+        ("10.5555/ars.cn.ß.2026.0042", "10.5555/ars.cn.ẞ.2026.0042"),
+        ("10.5555/ars.cn.straße.2026.0042", "10.5555/ars.cn.strasse.2026.0042"),
+    ],
+)
+def test_esummary_doi_comparison_rejects_non_ascii_case_variants(first_doi, second_doi):
+    from chinese_literature_client import ChineseLiteratureUnavailable
+
+    payload = json.loads(_body("esummary_hit.json"))
+    payload["result"]["999999901"]["articleids"] = [
+        {"idtype": "pubmed", "idtypen": 1, "value": "999999901"},
+        {"idtype": "doi", "idtypen": 3, "value": first_doi},
+        {"idtype": "doi", "idtypen": 3, "value": second_doi},
+    ]
+    transport = FakeTransport([
+        (_is_esummary, _ok(json.dumps(payload).encode("utf-8"))),
+    ])
+    with patch("chinese_literature_client._safe_urlopen", transport):
+        with pytest.raises(
+            ChineseLiteratureUnavailable,
+            match="conflicting esummary DOI values",
+        ):
+            _client()._esummary("999999901")
+
+
+def test_pubmed_coordinate_matches_when_esummary_and_csl_dois_differ_only_in_ascii_case():
+    esummary_payload = json.loads(_body("esummary_hit.json"))
+    esummary_payload["result"]["999999901"]["articleids"] = [
+        {"idtype": "pubmed", "idtypen": 1, "value": "999999901"},
+        {"idtype": "doi", "idtypen": 3, "value": ISTIC_DOI},
+        {"idtype": "doi", "idtypen": 3, "value": ISTIC_DOI.upper()},
+    ]
+    esearch_bodies = [
+        _body("esearch_coverage_hit.json"),
+        _body("esearch_coordinate_hit.json"),
+    ]
+    transport = FakeTransport([
+        (_is_esearch, lambda url: _ok(esearch_bodies.pop(0))(url)),
+        (_is_esummary, _ok(json.dumps(esummary_payload).encode("utf-8"))),
+        (_is_ra, _ok(_body("ra_istic.json"))),
+        (_is_doi_resolve, _ok(_body("istic_csl_hit.json"))),
+    ])
+    with patch("chinese_literature_client._safe_urlopen", transport):
+        result = _coordinate_client().resolve(_coordinate_entry())
+
+    assert result["status"] == "matched"
+    assert result["queried_by"] == "title"
+    assert result["reason_code"] == "PUBMED_COORDINATE_VERIFIED"
+    assert result["evidence"]["doi"] == ISTIC_DOI.upper()
+    assert result["evidence"]["doi_metadata"]["doi"] == ISTIC_DOI
+    assert result["checklist_item"] is None
 
 
 def test_resolve_propagates_unavailable_rather_than_returning_a_verdict():
