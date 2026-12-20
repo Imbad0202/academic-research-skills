@@ -652,6 +652,22 @@ def test_duplicate_suffix_skips_supplied_key(
     }
 
 
+def test_duplicate_suffixes_assign_unfolded_keys_first(tmp_path, load_yaml):
+    base = "Muller2020-e3e64142"
+    notes = {
+        "a.md": _citekey_note("Müller2020", title="Folded"),
+        "b.md": _citekey_note(base, title="First ASCII"),
+        "c.md": _citekey_note(base, title="Second ASCII"),
+    }
+    corpus, log = _run_vault(tmp_path, notes, load_yaml)
+    assert log["rejected"] == []
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        "Folded": f"{base}b",
+        "First ASCII": base,
+        "Second ASCII": f"{base}a",
+    }
+
+
 def test_duplicate_suffixes_follow_vault_order_across_bases(tmp_path, load_yaml):
     supplied_keys = ["Aa"] + ["A!"] * 702 + ["Aa"]
     notes = {
