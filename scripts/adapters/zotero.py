@@ -417,13 +417,14 @@ def main() -> int:
         entries.append(entry)
         keyed.append((entry, citekey, source_key, item))
 
-    # Only accepted items reserve a key. Keys that need no folding go first,
-    # in input order, then keys folded to ASCII, so a folded key never takes
-    # the key that another item's own key gives it (#1184 item 34).
+    # Reserve accepted bases before assigning suffixes. Give unchanged keys
+    # first claim, then cleaned keys, then folded keys, with ties in input order.
+    reserved_bases = frozenset(entry["citation_key"] for entry in entries)
+    keyed.sort(key=lambda row: (citekey_needs_folding(row[1]), row[1] != row[0]["citation_key"]))
     dropped: set[int] = set()
-    for entry, citekey, source, raw in sorted(keyed, key=lambda row: citekey_needs_folding(row[1])):
+    for entry, citekey, source, raw in keyed:
         try:
-            entry["citation_key"] = ensure_unique_citekey(citekey, seen_keys)
+            entry["citation_key"] = ensure_unique_citekey(citekey, seen_keys, reserved_bases=reserved_bases)
         except CitationKeysExhausted as exc:
             dropped.add(id(entry))
             rejected.append({

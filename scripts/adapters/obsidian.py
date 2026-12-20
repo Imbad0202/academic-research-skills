@@ -359,13 +359,14 @@ def main() -> int:
         elif rejection is not None:
             rejected.append(rejection)
 
-    # Only accepted notes reserve a key. Keys that need no folding go first,
-    # in vault order, then keys folded to ASCII, so a folded key never takes
-    # the key that another note's own key gives it (#1184 item 34).
+    # Reserve accepted bases before assigning suffixes. Give unchanged keys
+    # first claim, then cleaned keys, then folded keys, with ties in vault order.
+    reserved_bases = frozenset(entry["citation_key"] for entry in entries)
+    keyed.sort(key=lambda row: (citekey_needs_folding(row[1]), row[1] != row[0]["citation_key"]))
     dropped: set[int] = set()
-    for entry, supplied_key, source in sorted(keyed, key=lambda row: citekey_needs_folding(row[1])):
+    for entry, supplied_key, source in keyed:
         try:
-            entry["citation_key"] = ensure_unique_citekey(supplied_key, existing_keys)
+            entry["citation_key"] = ensure_unique_citekey(supplied_key, existing_keys, reserved_bases=reserved_bases)
         except CitationKeysExhausted as exc:
             dropped.add(id(entry))
             rejected.append({

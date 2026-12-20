@@ -195,7 +195,9 @@ def citekey_base(key: str) -> str:
     return f"{base}-{digest}" if digest else base
 
 
-def ensure_unique_citekey(key: str, existing: set[str]) -> str:
+def ensure_unique_citekey(
+    key: str, existing: set[str], *, reserved_bases: frozenset[str] = frozenset(),
+) -> str:
     """Disambiguate a pre-existing citation key against ``existing``.
 
     Used by adapters whose source already supplies a citekey (zotero
@@ -203,6 +205,7 @@ def ensure_unique_citekey(key: str, existing: set[str]) -> str:
     key is cleaned by ``citekey_base`` to satisfy the schema pattern
     and is added to ``existing`` by reference. Collisions get an alpha
     suffix (a, b, ..., z, aa, ...) just like ``make_citation_key``.
+    Suffixes skip ``reserved_bases`` so other records can claim their bases.
     Raises ``CitationKeysExhausted`` when the base and all 702 suffixed
     keys are taken.
     """
@@ -213,7 +216,7 @@ def ensure_unique_citekey(key: str, existing: set[str]) -> str:
 
     for suffix in _alpha_suffixes():
         candidate = f"{base}{suffix}"
-        if candidate not in existing:
+        if candidate not in existing and candidate not in reserved_bases:
             existing.add(candidate)
             return candidate
     raise CitationKeysExhausted(f"{base!r} and every suffixed key up to {base + 'zz'!r} are taken")

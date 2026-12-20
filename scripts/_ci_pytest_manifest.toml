@@ -855,3 +855,13 @@ path = "scripts/test_source_verification_agent_spec.py"
 [[pytest]]
 id = "1108-manuscript-retraction-check"
 path = "scripts/test_check_manuscript_retractions.py"
+
+[[pytest]]
+id = "1319-obsidian-citekey-suffix"
+path = "scripts/adapters/tests/test_obsidian.py"
+args = ["-k", "test_duplicate_suffix_skips_supplied_key"]
+
+[[pytest]]
+id = "1319-zotero-citekey-suffix"
+path = "scripts/adapters/tests/test_zotero.py"
+args = ["-k", "test_duplicate_suffix_skips_supplied_key"]

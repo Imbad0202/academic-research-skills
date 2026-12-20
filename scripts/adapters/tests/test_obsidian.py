@@ -623,6 +623,34 @@ def test_folded_citekey_does_not_take_the_key_of_a_note_that_needs_no_folding(tm
     }
 
 
+@pytest.mark.parametrize("first_key, rejected_note, first_expected, second_expected", [
+    ("Smith2020", False, "Smith2020", "Smith2020b"),
+    ("Smith2020", True, "Smith2020", "Smith2020b"),
+    ("Smith 2020", False, "Smith2020b", "Smith2020"),
+], ids=["duplicate", "rejected-note", "cleaned-key"])
+def test_duplicate_suffix_skips_supplied_key(
+    tmp_path, load_yaml, first_key, rejected_note, first_expected, second_expected,
+):
+    notes = {
+        "a.md": _citekey_note(first_key, title="First paper"),
+        "b.md": _citekey_note("Smith2020", title="Second paper"),
+        "c.md": _citekey_note("Smith2020a", title="Third paper"),
+    }
+    if rejected_note:
+        notes["d.md"] = _citekey_note("Smith2020b", title="")
+
+    corpus, log = _run_vault(tmp_path, notes, load_yaml)
+    if rejected_note:
+        assert [(row["source"], row["reason"]) for row in log["rejected"]] == [("d.md", "missing_required_field")]
+    else:
+        assert log["rejected"] == []
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        "First paper": first_expected,
+        "Second paper": second_expected,
+        "Third paper": "Smith2020a",
+    }
+
+
 def test_rejected_note_does_not_reserve_its_folded_citekey(tmp_path, load_yaml):
     notes = {"a.md": _citekey_note("Müller2020", year=2500), "b.md": _citekey_note("Müller2020")}
     corpus, log = _run_vault(tmp_path, notes, load_yaml)
