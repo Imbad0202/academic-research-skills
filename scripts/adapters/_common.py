@@ -156,9 +156,10 @@ def citekey_needs_folding(key: str) -> bool:
     """Whether ``citekey_base`` folds ``key`` to ASCII.
 
     Only a key with a letter or number outside ASCII, or with a combining
-    mark (such as an accent stored apart from its letter), is folded. Any
-    other key only has characters dropped, so normalization never changes
-    it (``™`` is dropped, not turned into ``TM``).
+    mark whose Unicode combining class is not 0 (such as an accent stored
+    apart from its letter), is folded. Any other key only has characters
+    dropped, so normalization never changes it (``™`` is dropped, not
+    turned into ``TM``).
     """
     return any((ch.isalnum() and not ch.isascii()) or unicodedata.combining(ch) for ch in key)
 
