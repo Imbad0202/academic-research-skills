@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import time
@@ -148,6 +150,12 @@ record = {{
     "stdin_eof": False,
 }}
 
+def save_capture():
+    # A forced stop can interrupt any write. Publish only complete snapshots.
+    pending = CAPTURE.with_suffix(".tmp")
+    pending.write_text(json.dumps(record, sort_keys=True), encoding="utf-8")
+    pending.replace(CAPTURE)
+
 def emit(value):
     sys.stdout.write(json.dumps(value, sort_keys=True, separators=(",", ":")) + "\\n")
     sys.stdout.flush()
@@ -155,7 +163,7 @@ def emit(value):
 for line in sys.stdin:
     message = json.loads(line)
     record["requests"].append(message)
-    CAPTURE.write_text(json.dumps(record, sort_keys=True), encoding="utf-8")
+    save_capture()
     if SILENT_APP_SERVER:
         continue
     if message.get("id") == 1:
@@ -168,7 +176,7 @@ for line in sys.stdin:
             emit(event)
 
 record["stdin_eof"] = True
-CAPTURE.write_text(json.dumps(record, sort_keys=True), encoding="utf-8")
+save_capture()
 for event in LATE_EVENTS_AFTER_EOF:
     emit(event)
 if LATE_RAW_AFTER_EOF:
@@ -706,12 +714,50 @@ def test_second_helper_start_failure_reaps_process_group_and_stdout_helper(
     assert len(started_threads) == 1
 
 
+@pytest.mark.parametrize("next_line", ['{"id": 2}\n', ""], ids=["request", "eof"])
+def test_interrupted_fake_capture_keeps_last_request(
+    tmp_path: Path, monkeypatch, next_line: str
+) -> None:
+    fake_bin, capture_path = _make_fake_codex(tmp_path, silent_app_server=True)
+    write_text = Path.write_text
+
+    def interrupt_rewrite(path, data, **kwargs):
+        if path.parent == fake_bin and capture_path.exists():
+            write_text(path, data[:1], **kwargs)
+            raise InterruptedError("interrupted capture")
+        return write_text(path, data, **kwargs)
+
+    # Run the generated fake in-process to interrupt the second write without a race.
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "environ", {"CODEX_HOME": str(tmp_path)})
+        patch.setattr(sys, "argv", ["codex", "app-server"])
+        patch.setattr(sys, "stdin", io.StringIO('{"id": 1}\n' + next_line))
+        patch.setattr(Path, "write_text", interrupt_rewrite)
+        with pytest.raises(InterruptedError, match="interrupted capture"):
+            runpy.run_path(str(fake_bin / "codex"))
+
+    capture = json.loads(capture_path.read_text(encoding="utf-8"))
+    assert capture["requests"] == [{"id": 1}]
+    assert capture["stdin_eof"] is False
+
+
 def test_post_terminal_hang_hits_bounded_drain_and_is_reaped(
     tmp_path: Path, monkeypatch
 ) -> None:
     home = tmp_path / "custom-home"
     _make_auth(home)
     fake_bin, capture_path = _make_fake_codex(tmp_path, hang_after_eof=True)
+    # The child can be stopped before publishing its EOF snapshot. Check the
+    # host's end of the pipe when the real bounded drain starts.
+    drain = runtime._drain_app_server_after_turn
+    draining_pids: list[int] = []
+
+    def record_drain(proc, *args, **kwargs):
+        assert proc.stdin is not None and proc.stdin.closed
+        draining_pids.append(proc.pid)
+        return drain(proc, *args, **kwargs)
+
+    monkeypatch.setattr(runtime, "_drain_app_server_after_turn", record_drain)
     monkeypatch.setattr(runtime, "APP_SERVER_TIMEOUT_SECONDS", 5.0)
     monkeypatch.setattr(runtime, "APP_SERVER_DRAIN_GRACE_SECONDS", 0.05)
     with pytest.raises(runtime.TransportError) as exc_info:
@@ -724,7 +770,8 @@ def test_post_terminal_hang_hits_bounded_drain_and_is_reaped(
         )
     assert exc_info.value.code == "APP_SERVER_DRAIN_TIMEOUT"
     capture = json.loads(capture_path.read_text(encoding="utf-8"))
-    assert capture["stdin_eof"] is True
+    assert draining_pids == [capture["pid"]]
+    assert capture["requests"][-1]["method"] == "turn/start"
     with pytest.raises(ProcessLookupError):
         os.kill(capture["pid"], 0)
 
