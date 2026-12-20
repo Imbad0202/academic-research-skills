@@ -336,16 +336,19 @@ def test_bootstrap_entry_valid_crossref_date_parts_preserve_precedence_and_forma
 
 def test_bootstrap_entry_without_doi_uses_year_without_crossref_call(monkeypatch):
     module = _load_script_module()
+    requested_urls = []
 
-    class FailIfCalledRequests:
+    class RecordingRequests:
         @staticmethod
-        def get(url, timeout):
-            raise AssertionError(f"unexpected Crossref request: {url}")
+        def get(*args, **kwargs):
+            requested_urls.append(args[0] if args else kwargs.get("url"))
+            return None
 
-    monkeypatch.setattr(module, "requests", FailIfCalledRequests)
+    monkeypatch.setattr(module, "requests", RecordingRequests)
 
     out = module._bootstrap_entry({"citation_key": "nodoi2024", "year": 2024}, dry_run=False)
 
+    assert requested_urls == []
     assert out["published_date"]["value"] == "2024"
     assert out["published_date"]["provenance"]["method"] == "adapter_metadata"
 
@@ -367,14 +370,15 @@ def test_bootstrap_main_and_temporal_audit_retain_fallback_dates(monkeypatch, tm
         },
     }
 
+    requested_urls = []
+
     class FakeRequests:
         @staticmethod
-        def get(url, timeout):
-            if url not in payloads:
-                raise AssertionError(f"unexpected Crossref URL: {url}")
+        def get(url, timeout=None, **kwargs):
+            requested_urls.append(url)
 
             class FakeResponse:
-                status_code = 200
+                status_code = 200 if url in payloads else 404
 
                 def json(self):
                     return payloads[url]
@@ -419,6 +423,7 @@ def test_bootstrap_main_and_temporal_audit_retain_fallback_dates(monkeypatch, tm
     out = tmp_path / "timeline.yaml"
 
     assert module.main(["--corpus", str(corpus), "--output", str(out)]) == 0
+    assert sorted(requested_urls) == sorted(payloads)
     timeline = yaml.safe_load(out.read_text())
 
     schema = json.loads(
