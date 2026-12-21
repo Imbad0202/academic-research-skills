@@ -69,27 +69,53 @@ def _require_api_url(url: str) -> None:
 
 
 def _extract_title(message_or_item: Mapping[str, Any]) -> str:
-    """Crossref returns `title` as a list of language variants. Take first or empty.
+    """Extract the work title from a Crossref `message` or search item.
 
-    A null first variant is a missing title. A later variant is not used in
-    its place (#1171).
+    Crossref normally returns `title` as a list of language variants; take the
+    first element or empty. A plain string `title` (as in synthetic or CSL-like
+    responses) is retained whole instead of slicing its first character.
+
+    A missing/null `title`, empty list, or null first variant is a missing
+    title. A later variant is not used in its place (#1171). Any other
+    malformed `title` shape raises `CrossrefUnavailable` per the #1184
+    degradation contract.
     """
-    titles = message_or_item.get("title") or []
-    if not titles or titles[0] is None:
+    titles = message_or_item.get("title")
+    if titles is None:
         return ""
-    return titles[0]
+    if isinstance(titles, str):
+        return titles
+    if isinstance(titles, list):
+        if not titles or titles[0] is None:
+            return ""
+        if isinstance(titles[0], str):
+            return titles[0]
+        raise CrossrefUnavailable(
+            f"Crossref work title entry is a JSON {type(titles[0]).__name__}, not a string"
+        )
+    raise CrossrefUnavailable(
+        f"Crossref work title is a JSON {type(titles).__name__}, not a list or string"
+    )
 
 
 def _extract_year(item: Mapping[str, Any]) -> int | None:
     """Crossref year lives in `issued.date-parts[0][0]` (or `published-print` / `published-online`).
-    Prefer `issued` as canonical; fall through to alternatives."""
+    Prefer `issued` as canonical; fall through to alternatives when a field is
+    absent or its `date-parts` structure is malformed."""
     for key in ("issued", "published-print", "published-online"):
         val = item.get(key)
         if not isinstance(val, dict):
             continue
         date_parts = val.get("date-parts")
-        if date_parts and date_parts[0]:
-            return date_parts[0][0]
+        if not isinstance(date_parts, list) or not date_parts:
+            continue
+        first_part = date_parts[0]
+        if not isinstance(first_part, list) or not first_part:
+            continue
+        year = first_part[0]
+        # bool is a subclass of int; JSON true/false must not count as a year.
+        if isinstance(year, int) and not isinstance(year, bool):
+            return year
     return None
 
 

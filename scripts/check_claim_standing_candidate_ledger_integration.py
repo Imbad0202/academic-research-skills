@@ -33,7 +33,7 @@ FIXTURES = (
 RESOLVER_HASHES = {
     Path("scripts/semantic_scholar_client.py"): "e54bdcc2c040110f633a4ee327ac1625955f8ac1490a4442a8657539d6054761",
     Path("scripts/openalex_client.py"): "ab9794aad06c27bd155e5570036e6b6f146884116e0afc13eaea2e02a028d7fc",
-    Path("scripts/crossref_client.py"): "8c120293545ca7554b9fef2342a2716e90f6e008f848bbfce90484e6d768a02d",
+    Path("scripts/crossref_client.py"): "275d8322872d97d312390ed6a72955f857c7ba9e0718ab02072a58cecb4c62ce",
     Path("scripts/arxiv_client.py"): "db0ea54ef47fa8404e16c5066aea0ef00c782a1e6ce3b8b31ab97d082d1c2d72",
 }
 ALLOWED_RUNTIME_DIRECT_IMPORTS = {
