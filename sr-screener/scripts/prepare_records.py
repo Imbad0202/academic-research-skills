@@ -20,22 +20,44 @@ Writes into WORK_DIR:
 import argparse
 import collections
 import csv
-import glob
+import fnmatch
 import json
 import os
+import stat
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import srlib  # noqa: E402
 
+EXPORT_EXTENSIONS = frozenset({".ris", ".nbib", ".txt", ".csv", ".tsv"})
+
+
+def input_mode(path):
+    try:
+        return os.stat(path).st_mode
+    except FileNotFoundError:
+        raise SystemExit(f"input not found: {path}")
+    except OSError as exc:
+        raise SystemExit(f"cannot check input {path}: {exc}")
+
 
 def collect_inputs(paths):
     files = []
     for p in paths:
-        if os.path.isdir(p):
-            for ext in ("*.ris", "*.nbib", "*.txt", "*.csv", "*.tsv", "*.RIS", "*.NBIB", "*.TXT", "*.CSV"):
-                files += glob.glob(os.path.join(p, ext))
-        elif os.path.isfile(p):
+        mode = input_mode(p)
+        if stat.S_ISDIR(mode):
+            matches = []
+            with os.scandir(p) as entries:
+                for entry in entries:
+                    if entry.name.startswith("."):
+                        continue
+                    ext = os.path.splitext(entry.name)[1]
+                    if ext.lower() in EXPORT_EXTENSIONS and stat.S_ISREG(input_mode(entry.path)):
+                        matches.append((not ext.islower(), entry.path))
+            # Break ties within this folder before the stable basename sort below.
+            # The original globs found study.csv before study.CSV.
+            files.extend(path for _, path in sorted(matches))
+        elif stat.S_ISREG(mode):
             files.append(p)
         else:
             raise SystemExit(f"input not found: {p}")
@@ -46,6 +68,16 @@ def collect_inputs(paths):
             seen.add(key)
             out.append(f)
     return out
+
+
+def remove_old_batches(batch_dir):
+    # fnmatch ignores case on Windows, as the file system there does. Links and
+    # special files must go too: writing a new batch would follow or block on them.
+    with os.scandir(batch_dir) as entries:
+        old = [e.path for e in entries
+               if fnmatch.fnmatch(e.name, "b*.txt") and not e.is_dir(follow_symlinks=False)]
+    for path in old:
+        os.remove(path)
 
 
 def main():
@@ -66,8 +98,7 @@ def main():
             "use a new --work folder, or --force only if no decisions exist yet.")
     batch_dir = os.path.join(work, "batches")
     os.makedirs(batch_dir, exist_ok=True)
-    for old in glob.glob(os.path.join(batch_dir, "b*.txt")):
-        os.remove(old)
+    remove_old_batches(batch_dir)
 
     db_over = dict(x.split("=", 1) for x in a.db)
     files = collect_inputs(a.inputs)

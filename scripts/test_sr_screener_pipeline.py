@@ -30,11 +30,14 @@ import json
 import csv
 import importlib.util
 import io
+import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import yaml
@@ -939,6 +942,319 @@ def test_dedup_still_merges_identical_full_titles_without_conflicting_ids(tmp_pa
                       encoding="utf-8")
     ok(run("prepare_records.py", "--inputs", export, "--work", tmp_path / "work", cwd=tmp_path))
     assert LIB.load_json(tmp_path / "work" / "identification.json")["unique_total"] == 1
+
+
+def test_prepare_records_discovers_bracketed_folder_and_uppercase_tsv(tmp_path: Path) -> None:
+    exports = tmp_path / "exports [2026]"
+    exports.mkdir()
+    (exports / "pubmed.nbib").write_text(NBIB, encoding="utf-8")
+    (exports / "EXPORT.TSV").write_text(
+        "Title\tAbstract\tYear\tDOI\tAuthors\n"
+        "Urinary biomarker validation in neonatal cardiac care\t"
+        "Cohort of 42 infants undergoing cardiac surgery.\t2024\t10.1000/tsv.0001\tLee, Min\n",
+        encoding="utf-8",
+    )
+    (exports / "Extra.Ris").write_text(
+        "TY  - JOUR\n"
+        "TI  - Mixed case extension study on renal injury\n"
+        "AU  - Patel, Aria\n"
+        "PY  - 2023\n"
+        "DO  - 10.1000/ris.0001\n"
+        "AB  - Observational study of postoperative kidney injury.\n"
+        "ER  -\n",
+        encoding="utf-8",
+    )
+    (exports / "notes.md").write_text("# ignored notes\n", encoding="utf-8")
+    (exports / ".hidden.csv").write_text(
+        "Title,Abstract,Year,DOI\nHidden record,Should be ignored.,2024,10.1000/hidden.0001\n",
+        encoding="utf-8",
+    )
+    (exports / "subdir.csv").mkdir()
+
+    # Sibling folder that an unescaped glob pattern for "exports [2026]" would match.
+    decoy = tmp_path / "exports 2"
+    decoy.mkdir()
+    (decoy / "decoy.ris").write_text(
+        "TY  - JOUR\n"
+        "TI  - Decoy record from sibling folder\n"
+        "AU  - Wrong, Folder\n"
+        "PY  - 2024\n"
+        "DO  - 10.1000/decoy.0001\n"
+        "AB  - Must never be read when targeting exports [2026].\n"
+        "ER  -\n",
+        encoding="utf-8",
+    )
+
+    work = tmp_path / "work [2026]"
+    ok(run("prepare_records.py", "--inputs", exports, "--work", work, cwd=tmp_path))
+
+    ident = json.loads((work / "identification.json").read_text(encoding="utf-8"))
+    assert [entry["file"] for entry in ident["files"]] == ["EXPORT.TSV", "Extra.Ris", "pubmed.nbib"]
+    assert ident["raw_total"] == 4
+    assert ident["unique_total"] == 4
+    unique = json.loads((work / "records.json").read_text(encoding="utf-8"))["unique"]
+    dois = {u["doi"] for u in unique}
+    assert "10.1000/tsv.0001" in dois
+    assert "10.1000/ris.0001" in dois
+    assert "10.1000/test.0001" in dois
+    assert "10.1000/decoy.0001" not in dois
+    assert "10.1000/hidden.0001" not in dois
+
+    # Re-running with --force in a bracketed --work folder clears old batch files and deduplicates inputs.
+    stale_batch = work / "batches" / "b999.txt"
+    stale_batch.write_text("stale batch\n", encoding="utf-8")
+    keep_note = work / "batches" / "keep.txt"
+    keep_note.write_text("keep\n", encoding="utf-8")
+    ok(run("prepare_records.py", "--inputs", exports, exports / "EXPORT.TSV", "--work", work,
+           "--force", cwd=tmp_path))
+    assert not stale_batch.exists()
+    assert keep_note.exists()
+    assert json.loads((work / "identification.json").read_text(encoding="utf-8"))["raw_total"] == 4
+
+    # Compatibility control: a missing path still exits with "input not found".
+    missing = run("prepare_records.py", "--inputs", tmp_path / "exports [missing]",
+                  "--work", tmp_path / "work_missing", cwd=tmp_path)
+    assert missing.returncode != 0 and "input not found" in missing.stdout + missing.stderr
+
+
+def test_prepare_records_keeps_input_order_for_equal_basenames(tmp_path: Path) -> None:
+    first, second = tmp_path / "z", tmp_path / "a"
+    first.mkdir()
+    second.mkdir()
+    (first / "export.csv").write_text("Title,Year\nZinc study,2023\n", encoding="utf-8")
+    (second / "export.csv").write_text("Title,Year\nAlbumin study,2024\n", encoding="utf-8")
+
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", first, second, "--work", work, cwd=tmp_path))
+
+    unique = LIB.load_json(work / "records.json")["unique"]
+    assert [(row["id"], row["title"]) for row in unique] == [
+        ("R00001", "Zinc study"), ("R00002", "Albumin study"),
+    ]
+
+
+@pytest.fixture
+def load_script(monkeypatch):
+    # Isolate the script's sys.path change while controlling filesystem calls in-process.
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    monkeypatch.setitem(sys.modules, "srlib", LIB)
+    return lambda name: runpy.run_path(str(SCRIPTS / name))
+
+
+@pytest.fixture
+def collect_inputs(load_script):
+    return load_script("prepare_records.py")["collect_inputs"]
+
+
+def test_prepare_records_orders_case_variants_independently_of_scandir(tmp_path: Path, collect_inputs) -> None:
+    lower, upper = tmp_path / "study.csv", tmp_path / "study.CSV"
+    lower.touch()
+    if upper.exists():
+        pytest.skip("requires a case-sensitive filesystem")
+    upper.touch()
+    with os.scandir(tmp_path) as scan:
+        entries = list(scan)
+
+    for order in (entries, entries[::-1]):
+        with patch("os.scandir") as scan:
+            scan.return_value.__enter__.return_value = order
+            assert collect_inputs([str(tmp_path)]) == [str(lower), str(upper)]
+
+
+def test_prepare_records_reports_uncheckable_export(tmp_path: Path, collect_inputs) -> None:
+    (tmp_path / "readable.csv").touch()
+    blocked = tmp_path / "restricted.csv"
+    blocked.touch()
+    real_stat = os.stat
+
+    def restricted_stat(path, *args, **kwargs):
+        if path == str(blocked):
+            raise PermissionError("permission denied")
+        return real_stat(path, *args, **kwargs)
+
+    with patch("os.stat", restricted_stat), pytest.raises(SystemExit) as error:
+        collect_inputs([str(tmp_path)])
+    assert str(blocked) in str(error.value)
+    assert "permission denied" in str(error.value)
+
+
+def test_prepare_records_force_unlinks_dangling_batch_before_writing(tmp_path: Path) -> None:
+    export = tmp_path / "study.csv"
+    export.write_text("Title,Year\nZinc study,2023\nAlbumin study,2024\n", encoding="utf-8")
+    config = tmp_path / "cfg.json"
+    config.write_text(json.dumps({"batching": {"max_records": 1}}), encoding="utf-8")
+    work = tmp_path / "work [2026]"
+    batches = work / "batches"
+    batches.mkdir(parents=True)
+    first, second = batches / "b001.txt", batches / "b002.txt"
+    second.symlink_to(first.name)
+    assert second.is_symlink() and not second.exists()
+
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, "--config", config,
+           "--force", cwd=tmp_path))
+
+    assert not second.is_symlink()
+    assert "### R00001 |" in first.read_text(encoding="utf-8")
+    assert "### R00002 |" in second.read_text(encoding="utf-8")
+
+
+def test_prepare_records_batch_cleanup_matches_case_like_the_platform(tmp_path: Path, load_script) -> None:
+    remove_old_batches = load_script("prepare_records.py")["remove_old_batches"]
+    target = tmp_path / "important.txt"
+    target.write_text("keep\n", encoding="utf-8")
+    batches = tmp_path / "batches"
+    batches.mkdir()
+    stale = batches / "B001.TXT"
+    stale.symlink_to(target)
+
+    with patch("os.path.normcase", lambda name: name):  # POSIX
+        remove_old_batches(str(batches))
+    assert stale.is_symlink()
+
+    with patch("os.path.normcase", str.lower):  # Windows
+        remove_old_batches(str(batches))
+    assert not stale.is_symlink()
+    assert target.read_text(encoding="utf-8") == "keep\n"
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires named pipes")
+def test_prepare_records_batch_cleanup_removes_named_pipe_but_not_directory(tmp_path: Path, load_script) -> None:
+    pipe, folder = tmp_path / "b001.txt", tmp_path / "b-notes.txt"
+    os.mkfifo(pipe)
+    folder.mkdir()
+
+    load_script("prepare_records.py")["remove_old_batches"](str(tmp_path))
+
+    assert not pipe.exists()
+    assert folder.is_dir()
+
+
+def test_prepare_fulltext_requires_existing_literal_pdf_directory(prepared: Path) -> None:
+    _all_include(prepared)
+    work = prepared / "work"
+    pdfs = prepared / "pdfs"
+    part = pdfs / "part-1"
+    part.mkdir(parents=True)
+    pdf = part / "R00001.pdf"
+    pdf.write_bytes(b"synthetic PDF")
+
+    for invalid in (pdfs / "part-*", pdfs / "missing", pdf):
+        proc = run("prepare_fulltext.py", "--work", work, "--pdf-dir", invalid, cwd=prepared)
+        assert proc.returncode != 0
+        assert "--pdf-dir" in proc.stderr and str(invalid) in proc.stderr
+        for name in ("ft_manifest.json", "ft_not_retrieved.json", "ft_not_retrieved.csv", "ft_preparation.json"):
+            assert not (work / name).exists()
+
+    empty = pdfs / "empty"
+    empty.mkdir()
+    ok(run("prepare_fulltext.py", "--work", work, "--pdf-dir", empty, cwd=prepared))
+    assert LIB.load_json(work / "ft_manifest.json") == []
+    assert len(LIB.load_json(work / "ft_not_retrieved.json")) == 5
+
+
+def test_prepare_fulltext_follows_relative_directory_symlink(prepared: Path) -> None:
+    _all_include(prepared)
+    pdfs = prepared / "pdfs [2026]"
+    pdfs.mkdir()
+    library = prepared / "library"
+    library.mkdir()
+    (library / "R00001.PdF").write_bytes(b"synthetic linked PDF")
+    linked = pdfs / "linked"
+    linked.symlink_to("../library", target_is_directory=True)
+
+    work = prepared / "work"
+    ok(run("prepare_fulltext.py", "--work", work, "--pdf-dir", pdfs, cwd=prepared))
+
+    manifest = LIB.load_json(work / "ft_manifest.json")
+    assert [(row["id"], row["pdf"]) for row in manifest] == [
+        ("R00001", (linked / "R00001.PdF").as_posix()),
+    ]
+    missing = LIB.load_json(work / "ft_not_retrieved.json")
+    assert [row["id"] for row in missing] == ["R00002", "R00003", "R00004", "R00005"]
+
+
+def test_prepare_fulltext_matches_pdfs_in_bracketed_folders_and_ignores_pdf_dirs(prepared: Path) -> None:
+    p = prepared
+    _all_include(p)
+
+    pdfs = p / "pdfs [ta-advanced]"
+    pdfs.mkdir()
+    (pdfs / "R00001.pdf").write_bytes(b"synthetic PDF fixture")
+    nested = pdfs / "nested [2026]"
+    nested.mkdir()
+    (nested / "R00002.PDF").write_bytes(b"synthetic nested uppercase PDF fixture")
+    # Directories named *.pdf must never be matched or trigger ambiguity.
+    (pdfs / "sub" / "R00001.pdf").mkdir(parents=True)
+    (pdfs / "R00003.pdf").mkdir()
+    # Hidden files and hidden directories are skipped.
+    (pdfs / "._R00004.pdf").write_bytes(b"synthetic resource fork")
+    hidden_dir = pdfs / ".trash"
+    hidden_dir.mkdir()
+    (hidden_dir / "R00004.pdf").write_bytes(b"synthetic trashed PDF")
+
+    # Sibling folder that an unescaped glob pattern for "pdfs [ta-advanced]" would match.
+    decoy = p / "pdfs t"
+    decoy.mkdir()
+    (decoy / "R00005.pdf").write_bytes(b"synthetic sibling PDF")
+
+    ok(run("prepare_fulltext.py", "--work", p / "work", "--pdf-dir", pdfs, cwd=p))
+
+    man = LIB.load_json(p / "work" / "ft_manifest.json")
+    assert [row["id"] for row in man] == ["R00001", "R00002"]
+    assert man[0]["pdf"].endswith("pdfs [ta-advanced]/R00001.pdf")
+    assert man[1]["pdf"].endswith("pdfs [ta-advanced]/nested [2026]/R00002.PDF")
+
+    not_retrieved = LIB.load_json(p / "work" / "ft_not_retrieved.json")
+    assert [row["id"] for row in not_retrieved] == ["R00003", "R00004", "R00005"]
+    with (p / "work" / "ft_not_retrieved.csv").open(encoding="utf-8-sig", newline="") as f:
+        csv_ids = [row["id"] for row in csv.DictReader(f)]
+    assert csv_ids == ["R00003", "R00004", "R00005"]
+
+    counts = _counts(p, "ft")
+    assert counts["reports_sought_for_retrieval"] == 5
+    assert counts["reports_not_retrieved"] == 3
+    assert counts["reports_to_assess"] == 2
+
+    # Compatibility control: two real matching PDFs in a bracketed folder still fail as ambiguous.
+    (nested / "R00001 duplicate.pdf").write_bytes(b"synthetic duplicate PDF")
+    ambiguous = run("prepare_fulltext.py", "--work", p / "work", "--pdf-dir", pdfs, cwd=p)
+    assert ambiguous.returncode != 0 and "--map" in ambiguous.stdout + ambiguous.stderr
+
+
+def test_prepare_fulltext_never_hides_a_match_it_cannot_open(prepared: Path) -> None:
+    _all_include(prepared)
+    pdfs = prepared / "pdfs"
+    pdfs.mkdir()
+    (pdfs / "R00001.pdf").symlink_to("missing-target.pdf")
+
+    # On its own, a broken link means that the PDF was not retrieved.
+    ok(run("prepare_fulltext.py", "--work", prepared / "work", "--pdf-dir", pdfs, cwd=prepared))
+    assert LIB.load_json(prepared / "work" / "ft_manifest.json") == []
+
+    # Next to a second match, the user must choose. The script must not pick the draft.
+    (pdfs / "R00001 draft.pdf").write_bytes(b"synthetic draft PDF")
+    proc = run("prepare_fulltext.py", "--work", prepared / "work", "--pdf-dir", pdfs, cwd=prepared)
+    assert proc.returncode != 0 and "ambiguous PDF match for R00001" in proc.stderr
+
+
+def test_prepare_fulltext_stops_on_a_pdf_it_cannot_check(tmp_path: Path, load_script) -> None:
+    script = load_script("prepare_fulltext.py")
+    blocked, draft = tmp_path / "R00001.pdf", tmp_path / "R00001 draft.pdf"
+    blocked.touch()
+    draft.touch()
+    real_stat = os.stat
+
+    def restricted_stat(path, *args, **kwargs):
+        if path == str(blocked):
+            raise PermissionError("permission denied")
+        return real_stat(path, *args, **kwargs)
+
+    with patch("os.stat", restricted_stat):
+        assert sorted(script["collect_pdfs"](str(tmp_path))) == sorted([str(blocked), str(draft)])
+        assert script["is_pdf_file"]("R00001", str(draft))
+        with pytest.raises(SystemExit) as error:
+            script["is_pdf_file"]("R00001", str(blocked))
+    assert "R00001" in str(error.value) and "permission denied" in str(error.value)
 
 
 @pytest.mark.parametrize("case", ["doi_prefix", "pmid_prefix", "record_id_prefix", "ambiguous", "exact_id_preferred"])
