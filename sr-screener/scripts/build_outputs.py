@@ -52,8 +52,17 @@ def ascii_key(s):
     return re.sub(r"[^a-z0-9]", "", s.encode("ascii", "ignore").decode().lower())
 
 
+# PyYAML (YAML 1.1) rejects raw DEL/C1 controls (except NEL) and U+FFFE/U+FFFF,
+# folds raw NEL and Unicode line/paragraph separators inside double-quoted
+# scalars, and treats U+FEFF specially; escape them as JSON/YAML \uXXXX.
+_YAML_ESCAPE_RE = re.compile("[\x7f-\x9f\u2028\u2029\ufeff\ufffe\uffff]")
+
+
 def yq(v):
-    return json.dumps(v, ensure_ascii=False)
+    return _YAML_ESCAPE_RE.sub(
+        lambda m: f"\\u{ord(m.group(0)):04x}",
+        json.dumps(v, ensure_ascii=False),
+    )
 
 
 def write_corpus(path, rows, stage, when):

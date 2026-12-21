@@ -498,6 +498,197 @@ def test_arxiv_refuses_quote_bearing_queries_before_transport():
     assert transport.calls == []
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(
+            b"<html><body>Service Unavailable</body></html>",
+            id="html-error-page",
+        ),
+        pytest.param(
+            b"<feed><entry><title>No namespace</title></entry></feed>",
+            id="unnamespaced-feed",
+        ),
+        pytest.param(
+            b'<entry xmlns="http://www.w3.org/2005/Atom"><title>Bare entry</title></entry>',
+            id="atom-entry-root",
+        ),
+        pytest.param(
+            b"<error>rate limited</error>",
+            id="xml-error-root",
+        ),
+    ],
+)
+def test_arxiv_non_atom_200_body_is_malformed_response(body):
+    with pytest.raises(discovery.MalformedResponse):
+        discovery._arxiv_parse(body)
+    plan = _live_plan(index_ids=["arxiv"])
+    transport = FakeTransport({"arxiv.org": (200, body)})
+    retained = discovery.retrieve(plan, transport=transport)
+    attempt = retained["attempts"][0]
+    assert attempt["outcome"] == "malformed_response"
+    assert attempt["provider_reported_count"] is None
+    assert attempt["returned_count"] == 0
+    assert attempt["retained_hit_count"] == 0
+    assert retained["raw_hits"] == []
+    assert len(transport.calls) == 1
+    ledger.validate_schema(
+        retained, "retrieval_input.schema.json", "retrieval input"
+    )
+
+
+def test_arxiv_non_atom_200_body_poisons_only_its_own_attempt():
+    plan = _live_plan(index_ids=["arxiv", "crossref"])
+    transport = FakeTransport(
+        {
+            "arxiv.org": (200, b"<html><body>Service Unavailable</body></html>"),
+            "crossref.org": (200, _crossref_body()),
+        }
+    )
+    retained = discovery.retrieve(plan, transport=transport)
+    outcomes = {row["index_id"]: row["outcome"] for row in retained["attempts"]}
+    assert outcomes == {
+        "arxiv": "malformed_response",
+        "crossref": "success",
+    }
+    assert {hit["index_id"] for hit in retained["raw_hits"]} == {"crossref"}
+    ledger.validate_schema(
+        retained, "retrieval_input.schema.json", "retrieval input"
+    )
+
+
+@pytest.mark.parametrize(
+    "body, expected_total",
+    [
+        pytest.param(
+            (
+                b'<?xml version="1.0" encoding="UTF-8"?>'
+                b'<feed xmlns="http://www.w3.org/2005/Atom" '
+                b'xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">'
+                b"<title>arXiv Query</title>"
+                b"<opensearch:totalResults>0</opensearch:totalResults>"
+                b"</feed>"
+            ),
+            0,
+            id="with-zero-total-results",
+        ),
+        pytest.param(
+            b'<feed xmlns="http://www.w3.org/2005/Atom"><title>arXiv Query</title></feed>',
+            None,
+            id="without-total-results",
+        ),
+        pytest.param(
+            (
+                b'<atom:feed xmlns:atom="http://www.w3.org/2005/Atom" '
+                b'xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">'
+                b"<opensearch:totalResults> 0 </opensearch:totalResults>"
+                b"</atom:feed>"
+            ),
+            0,
+            id="prefixed-atom-feed",
+        ),
+    ],
+)
+def test_arxiv_empty_atom_feed_succeeds_with_zero_hits(body, expected_total):
+    plan = _live_plan(index_ids=["arxiv"])
+    transport = FakeTransport({"arxiv.org": (200, body)})
+    retained = discovery.retrieve(plan, transport=transport)
+    attempt = retained["attempts"][0]
+    assert attempt["outcome"] == "success"
+    assert attempt["provider_reported_count"] == expected_total
+    assert attempt["returned_count"] == 0
+    assert attempt["retained_hit_count"] == 0
+    assert retained["raw_hits"] == []
+    ledger.validate_schema(
+        retained, "retrieval_input.schema.json", "retrieval input"
+    )
+
+
+def _arxiv_body_with_total(total_text: str | None) -> bytes:
+    total_xml = (
+        "<opensearch:totalResults/>"
+        if total_text is None
+        else f"<opensearch:totalResults>{total_text}</opensearch:totalResults>"
+    )
+    return _arxiv_body().replace(
+        b"<opensearch:totalResults>1</opensearch:totalResults>",
+        total_xml.encode("utf-8"),
+    )
+
+
+@pytest.mark.parametrize(
+    "total_text",
+    [
+        pytest.param(" 5 ", id="padded-ascii"),
+        pytest.param("\u0665", id="arabic-indic"),
+        pytest.param(" \uff15 ", id="padded-fullwidth"),
+    ],
+)
+def test_arxiv_decimal_total_results_is_parsed(total_text):
+    plan = _live_plan(index_ids=["arxiv"])
+    body = _arxiv_body_with_total(total_text)
+    transport = FakeTransport({"arxiv.org": (200, body)})
+    retained = discovery.retrieve(plan, transport=transport)
+    attempt = retained["attempts"][0]
+    assert attempt["outcome"] == "success"
+    assert attempt["provider_reported_count"] == 5
+    assert attempt["returned_count"] == 1
+    assert attempt["retained_hit_count"] == 1
+    assert len(retained["raw_hits"]) == 1
+    ledger.validate_schema(
+        retained, "retrieval_input.schema.json", "retrieval input"
+    )
+
+
+@pytest.mark.parametrize(
+    "total_text",
+    [
+        pytest.param(" 0 ", id="underreported-ascii"),
+        pytest.param(" \u0660 ", id="underreported-arabic-indic"),
+        pytest.param("\u00b2", id="unicode-superscript"),
+        pytest.param(" \u00b2 ", id="padded-unicode-superscript"),
+    ],
+)
+def test_arxiv_underreported_or_superscript_total_results_is_malformed(total_text):
+    plan = _live_plan(index_ids=["arxiv"])
+    body = _arxiv_body_with_total(total_text)
+    transport = FakeTransport({"arxiv.org": (200, body)})
+    retained = discovery.retrieve(plan, transport=transport)
+    attempt = retained["attempts"][0]
+    assert attempt["outcome"] == "malformed_response"
+    assert attempt["provider_reported_count"] is None
+    assert attempt["returned_count"] == 0
+    assert attempt["retained_hit_count"] == 0
+    assert retained["raw_hits"] == []
+    ledger.validate_schema(
+        retained, "retrieval_input.schema.json", "retrieval input"
+    )
+
+
+@pytest.mark.parametrize(
+    "total_text",
+    [
+        pytest.param("abc", id="alphabetic"),
+        pytest.param("   ", id="whitespace-only"),
+        pytest.param(None, id="empty-element"),
+    ],
+)
+def test_arxiv_non_numeric_or_empty_total_results_stays_none(total_text):
+    plan = _live_plan(index_ids=["arxiv"])
+    body = _arxiv_body_with_total(total_text)
+    transport = FakeTransport({"arxiv.org": (200, body)})
+    retained = discovery.retrieve(plan, transport=transport)
+    attempt = retained["attempts"][0]
+    assert attempt["outcome"] == "success"
+    assert attempt["provider_reported_count"] is None
+    assert attempt["returned_count"] == 1
+    assert attempt["retained_hit_count"] == 1
+    assert len(retained["raw_hits"]) == 1
+    ledger.validate_schema(
+        retained, "retrieval_input.schema.json", "retrieval input"
+    )
+
+
 def test_plain_4xx_maps_to_unsupported_query():
     plan = _live_plan(index_ids=["crossref"])
     transport = FakeTransport({"crossref.org": (400, b"bad request")})

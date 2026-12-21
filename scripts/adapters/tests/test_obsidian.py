@@ -904,3 +904,34 @@ def test_mixed_vault_with_invalid_tag_escape_and_empty_list_finishes_import(tmp_
         ("06_empty_list.md", "invalid_field_format"),
     ]
     _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+def test_frontmatter_closed_at_end_of_file_without_newline_is_imported(tmp_path, load_yaml):
+    """#1323: a note that ends right after the closing --- is read as frontmatter."""
+    note = (
+        "---\n"
+        "citekey: good2023\n"
+        "title: Good One\n"
+        "authors:\n"
+        "  - family: Doe\n"
+        "    given: Ann\n"
+        "year: 2023\n"
+        "---"
+    )
+    corpus, log = _run_vault(tmp_path, {"good-nonl.md": note}, load_yaml)
+    assert log["rejected"] == []
+    assert [(e["citation_key"], e["title"], e["year"]) for e in corpus] == [
+        ("good2023", "Good One", 2023)
+    ]
+    _validator_for(ENTRY_SCHEMA_PATH).validate(corpus[0])
+
+
+def test_malformed_frontmatter_closed_at_end_of_file_without_newline_is_rejected(tmp_path, load_yaml):
+    """#1323: invalid YAML in a frontmatter closed at EOF is rejected, not read as Convention B."""
+    note = "---\ncitekey: bad2023\nbad: [unclosed\n---"
+    corpus, log = _run_vault(tmp_path, {"bad-nonl.md": note}, load_yaml)
+    assert corpus == []
+    assert [(row["source"], row["reason"]) for row in log["rejected"]] == [
+        ("bad-nonl.md", "invalid_field_format")
+    ]
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
