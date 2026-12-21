@@ -749,3 +749,386 @@ def test_title_search_non_object_item_raises_unavailable(entry):
         with patch("urllib.request.urlopen", return_value=_crossref_200(body)):
             with pytest.raises(CrossrefUnavailable):
                 CrossrefClient().title_search("Attention Is All You Need")
+
+
+# ---------- #1184 follow-up: whole string titles and malformed title/date-parts ----------
+
+
+def test_doi_lookup_retains_whole_string_title():
+    """A synthetic Crossref DOI payload with a string title must retain the whole
+    string rather than slicing titles[0] to a single character."""
+    from crossref_client import CrossrefClient
+
+    message = {"DOI": "10.1/x", "title": "Attention Is All You Need"}
+    body = json.dumps({"status": "ok", "message": message}).encode("utf-8")
+    with patch("urllib.request.urlopen", return_value=_crossref_200(body)):
+        assert CrossrefClient().doi_lookup_with_title_check(
+            "10.1/x", "Attention Is All You Need"
+        ) == message
+
+    # Compatibility controls: mismatched or blank string titles still miss.
+    for returned_title in ("Some Other Paper", "", "   "):
+        mismatch = json.dumps({
+            "status": "ok",
+            "message": {"DOI": "10.1/x", "title": returned_title},
+        }).encode("utf-8")
+        with patch("urllib.request.urlopen", return_value=_crossref_200(mismatch)):
+            assert CrossrefClient().doi_lookup_with_title_check(
+                "10.1/x", "Attention Is All You Need"
+            ) is None
+
+
+def test_title_search_retains_whole_string_title():
+    """Title search retains a whole string title on synthetic Crossref items
+    while preserving exact-title and blank-title gating."""
+    from crossref_client import CrossrefClient
+
+    item = {"DOI": "10.1/x", "title": "Attention Is All You Need"}
+    body = json.dumps({"status": "ok", "message": {"items": [item]}}).encode("utf-8")
+    with patch("urllib.request.urlopen", return_value=_crossref_200(body)):
+        assert CrossrefClient().title_search("Attention Is All You Need") == item
+
+    # Compatibility controls: non-exact string titles stay rejected, and a
+    # blank string title on candidate 1 does not hide a later exact match.
+    for rejected_title in ("Attention Is Not All You Need", "Some Other Paper", "", "   "):
+        miss_body = json.dumps({
+            "status": "ok",
+            "message": {"items": [{"DOI": "10.1/miss", "title": rejected_title}]},
+        }).encode("utf-8")
+        with patch("urllib.request.urlopen", return_value=_crossref_200(miss_body)):
+            assert CrossrefClient().title_search("Attention Is All You Need") is None
+
+    later_hit_body = json.dumps({
+        "status": "ok",
+        "message": {
+            "items": [
+                {"DOI": "10.1/blank", "title": "   "},
+                {"DOI": "10.1/list", "title": ["Attention Is All You Need"]},
+            ]
+        },
+    }).encode("utf-8")
+    with patch("urllib.request.urlopen", return_value=_crossref_200(later_hit_body)):
+        result = CrossrefClient().title_search("Attention Is All You Need")
+    assert result is not None
+    assert result["DOI"] == "10.1/list"
+
+
+@pytest.mark.parametrize(
+    "bad_title",
+    [
+        pytest.param([123], id="list-int"),
+        pytest.param([True], id="list-bool"),
+        pytest.param([{}], id="list-dict"),
+        pytest.param([[]], id="list-list"),
+        pytest.param({"en": "Attention Is All You Need"}, id="dict-nonempty"),
+        pytest.param({}, id="dict-empty"),
+        pytest.param(123, id="int-nonzero"),
+        pytest.param(0, id="int-zero"),
+        pytest.param(True, id="bool-true"),
+        pytest.param(False, id="bool-false"),
+    ],
+)
+def test_doi_lookup_malformed_title_raises_unavailable(bad_title):
+    """Malformed work title types must raise CrossrefUnavailable instead of
+    crashing with AttributeError/KeyError/TypeError or silently missing."""
+    from crossref_client import CrossrefClient, CrossrefUnavailable
+
+    body = json.dumps({
+        "status": "ok",
+        "message": {"DOI": "10.1/x", "title": bad_title},
+    }).encode("utf-8")
+    with patch("urllib.request.urlopen", return_value=_crossref_200(body)):
+        with pytest.raises(CrossrefUnavailable):
+            CrossrefClient().doi_lookup_with_title_check(
+                "10.1/x", "Attention Is All You Need"
+            )
+
+
+@pytest.mark.parametrize(
+    "bad_title",
+    [
+        pytest.param([123], id="list-int"),
+        pytest.param({"en": "Attention Is All You Need"}, id="dict-nonempty"),
+        pytest.param({}, id="dict-empty"),
+        pytest.param(123, id="int-nonzero"),
+        pytest.param(False, id="bool-false"),
+    ],
+)
+def test_title_search_malformed_title_raises_unavailable(bad_title):
+    """A malformed title in any search item raises CrossrefUnavailable, even
+    beside a valid hit."""
+    from crossref_client import CrossrefClient, CrossrefUnavailable
+
+    hit = {"DOI": "10.1/ok", "title": ["Attention Is All You Need"]}
+    bad = {"DOI": "10.1/bad", "title": bad_title}
+    for items in ([bad], [hit, bad]):
+        body = json.dumps({"status": "ok", "message": {"items": items}}).encode("utf-8")
+        with patch("urllib.request.urlopen", return_value=_crossref_200(body)):
+            with pytest.raises(CrossrefUnavailable):
+                CrossrefClient().title_search("Attention Is All You Need")
+
+
+@pytest.mark.parametrize(
+    ("bad_date_parts", "query_year"),
+    [
+        pytest.param([2024], 2024, id="flat-int-list"),
+        pytest.param("2024", 2024, id="string"),
+        pytest.param({"year": 2024}, 2024, id="dict"),
+        pytest.param(2024, 2024, id="int"),
+        pytest.param([[]], 2024, id="empty-inner-list"),
+        pytest.param([[None]], 2024, id="null-year"),
+        pytest.param([[True]], 1, id="bool-year"),
+        pytest.param([["2024"]], 2024, id="string-year"),
+        pytest.param([[2024.0]], 2024, id="float-year"),
+        pytest.param([{"year": 2024}], 2024, id="list-of-dict"),
+    ],
+)
+def test_title_search_malformed_date_parts_does_not_crash(bad_date_parts, query_year):
+    """Malformed issued.date-parts must be rejected as None (receiving no year
+    bonus) while still letting title_search return a sole matching candidate."""
+    from crossref_client import CrossrefClient, _extract_year
+
+    item = {
+        "DOI": "10.1/x",
+        "title": ["Attention Is All You Need"],
+        "issued": {"date-parts": bad_date_parts},
+    }
+    # Fails if a malformed year (such as "2024", True, or 2024.0) is accepted.
+    assert _extract_year(item) is None
+
+    # A sole matching candidate is still returned without the year bonus.
+    body = json.dumps({"status": "ok", "message": {"items": [item]}}).encode("utf-8")
+    with patch("urllib.request.urlopen", return_value=_crossref_200(body)):
+        result = CrossrefClient().title_search("Attention Is All You Need", year=query_year)
+
+    assert result == item
+
+    # Placed ahead of an exact title with a valid integer year, the malformed
+    # candidate must not earn the year bonus and beat the valid candidate.
+    valid_item = {
+        "DOI": "10.1/valid",
+        "title": ["Attention Is All You Need"],
+        "issued": {"date-parts": [[query_year]]},
+    }
+    tie_body = json.dumps({
+        "status": "ok",
+        "message": {"items": [item, valid_item]},
+    }).encode("utf-8")
+    with patch("urllib.request.urlopen", return_value=_crossref_200(tie_body)):
+        winner = CrossrefClient().title_search("Attention Is All You Need", year=query_year)
+
+    assert winner == valid_item
+
+
+@pytest.mark.parametrize(
+    ("bad_issued", "fallback_key"),
+    [
+        pytest.param({"date-parts": [2024]}, "published-print", id="flat-list-to-print"),
+        pytest.param({"date-parts": [[None]]}, "published-online", id="null-year-to-online"),
+        pytest.param({"date-parts": [[True]]}, "published-print", id="bool-year-to-print"),
+        pytest.param({"date-parts": [["2024"]]}, "published-online", id="str-year-to-online"),
+        pytest.param({"date-parts": [["1999"]]}, "published-print", id="str-other-year-to-print"),
+        pytest.param({"date-parts": [[1999.0]]}, "published-online", id="float-year-to-online"),
+        pytest.param({"date-parts": "2024"}, "published-online", id="str-parts-to-online"),
+        pytest.param({"date-parts": {"year": 2024}}, "published-print", id="dict-parts-to-print"),
+    ],
+)
+def test_title_search_malformed_issued_falls_back_to_published_dates(
+    bad_issued, fallback_key,
+):
+    """When issued.date-parts is malformed or undated, _extract_year falls
+    through to published-print / published-online for the year bonus while
+    preserving canonical issued precedence when issued is valid."""
+    from crossref_client import CrossrefClient
+
+    wrong_year = {
+        "DOI": "10.1/1999",
+        "title": ["Attention Is All You Need"],
+        "issued": {"date-parts": [[1999]]},
+    }
+    fallback_hit = {
+        "DOI": "10.1/2024",
+        "title": ["Attention Is All You Need"],
+        "issued": bad_issued,
+        fallback_key: {"date-parts": [[2024]]},
+    }
+    body = json.dumps({
+        "status": "ok",
+        "message": {"items": [wrong_year, fallback_hit]},
+    }).encode("utf-8")
+    with patch("urllib.request.urlopen", return_value=_crossref_200(body)):
+        result = CrossrefClient().title_search("Attention Is All You Need", year=2024)
+
+    assert result is not None
+    assert result["DOI"] == "10.1/2024"
+
+    # Compatibility control: a valid canonical issued year still takes
+    # precedence over published-print / published-online.
+    canonical_issued = {
+        "DOI": "10.1/issued-1999",
+        "title": ["Attention Is All You Need"],
+        "issued": {"date-parts": [[1999]]},
+        "published-print": {"date-parts": [[2024]]},
+    }
+    direct_2024 = {
+        "DOI": "10.1/issued-2024",
+        "title": ["Attention Is All You Need"],
+        "issued": {"date-parts": [[2024]]},
+    }
+    control_body = json.dumps({
+        "status": "ok",
+        "message": {"items": [canonical_issued, direct_2024]},
+    }).encode("utf-8")
+    with patch("urllib.request.urlopen", return_value=_crossref_200(control_body)):
+        control_result = CrossrefClient().title_search("Attention Is All You Need", year=2024)
+
+    assert control_result is not None
+    assert control_result["DOI"] == "10.1/issued-2024"
+
+
+def test_verify_citation_retains_whole_string_crossref_title(monkeypatch):
+    """Public consumer check: verify_citation matches a synthetic Crossref DOI
+    response whose title is a string instead of reducing it to false."""
+    from urllib.parse import parse_qs, unquote, urlsplit
+
+    from contamination_signals import resolve_crossref_unmatched
+    from crossref_client import CrossrefClient
+    from verification_gate import verify_citation
+
+    monkeypatch.setattr("crossref_client.time.sleep", lambda _: None)
+
+    class _UnmatchedDoiClient:
+        def doi_lookup_with_title_check(self, doi, expected_title):
+            return None
+
+        def title_search(self, title, year=None):
+            return None
+
+    class _UnmatchedS2Client:
+        def lookup(self, entry):
+            return {"matched": False, "paperId": None}
+
+    entry = {
+        "citation_key": "vaswani2017",
+        "title": "Attention Is All You Need",
+        "authors": [{"family": "Vaswani", "given": "Ashish"}],
+        "year": 2017,
+        "source_pointer": "kb://refs/vaswani2017",
+        "doi": "10.5555/string-title",
+        "obtained_via": "folder-scan",
+    }
+    clients = {
+        "crossref": CrossrefClient(),
+        "openalex": _UnmatchedDoiClient(),
+        "semantic_scholar": _UnmatchedS2Client(),
+        "arxiv": _UnmatchedDoiClient(),
+    }
+
+    def run_consumers(doi_title):
+        requests = []
+
+        def mock_urlopen(req, **kwargs):
+            url = urlsplit(req.full_url)
+            if url.path == "/works":
+                assert parse_qs(url.query).get("query.title") == [entry["title"]]
+                requests.append("title")
+                message = {"items": []}
+            else:
+                assert unquote(url.path) == f"/works/{entry['doi']}"
+                requests.append("doi")
+                message = {"DOI": entry["doi"], "title": doi_title}
+            body = json.dumps({"status": "ok", "message": message}).encode("utf-8")
+            return _crossref_200(body)
+
+        with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+            outcome = verify_citation(
+                entry, clients, ref_slug="vaswani-2017-attention", cache=None,
+            )
+            unmatched = resolve_crossref_unmatched(entry, CrossrefClient(), cache=None)
+        return outcome, unmatched, requests
+
+    outcome, unmatched, requests = run_consumers(entry["title"])
+
+    assert outcome["lookup_verified"] == "true"
+    assert outcome["resolver_outcomes"]["crossref"] == {
+        "status": "matched",
+        "queried_by": "id",
+        "response_summary": None,
+    }
+    assert unmatched is False
+    assert requests == ["doi", "doi"]
+
+    # Changing only the DOI record's title forces both consumers to try search.
+    miss_outcome, miss_unmatched, requests = run_consumers("Some Other Paper")
+
+    assert miss_outcome["lookup_verified"] == "false"
+    assert miss_outcome["resolver_outcomes"]["crossref"] == {
+        "status": "unmatched",
+        "queried_by": "id",
+        "response_summary": None,
+    }
+    assert miss_unmatched is True
+    assert requests == ["doi", "title", "doi", "title"]
+
+
+def test_verify_citation_degrades_cleanly_on_malformed_crossref_title():
+    """Public consumer check: a malformed Crossref work title degrades Crossref
+    to unreachable in verify_citation without aborting other resolvers."""
+    from contamination_signals import resolve_crossref_unmatched
+    from crossref_client import CrossrefClient, CrossrefUnavailable
+    from verification_gate import verify_citation
+
+    class _MatchedOpenAlex:
+        def doi_lookup_with_title_check(self, doi, expected_title):
+            return {"title": expected_title}
+
+        def title_search(self, title, year=None):
+            return None
+
+    class _UnmatchedS2Client:
+        def lookup(self, entry):
+            return {"matched": False, "paperId": None}
+
+    entry = {
+        "citation_key": "vaswani2017",
+        "title": "Attention Is All You Need",
+        "authors": [{"family": "Vaswani", "given": "Ashish"}],
+        "year": 2017,
+        "source_pointer": "kb://refs/vaswani2017",
+        "doi": "10.5555/bad-title",
+        "obtained_via": "folder-scan",
+    }
+    clients = {
+        "crossref": CrossrefClient(),
+        "openalex": _MatchedOpenAlex(),
+        "semantic_scholar": _UnmatchedS2Client(),
+        "arxiv": _MatchedOpenAlex(),
+    }
+
+    bad_body = json.dumps({
+        "status": "ok",
+        "message": {"DOI": "10.5555/bad-title", "title": [123]},
+    }).encode("utf-8")
+    with patch("urllib.request.urlopen", return_value=_crossref_200(bad_body)) as mock_open:
+        outcome = verify_citation(
+            entry, clients, ref_slug="vaswani-2017-attention", cache=None,
+        )
+
+    assert outcome["lookup_verified"] == "true"
+    assert outcome["resolver_outcomes"]["crossref"] == {
+        "status": "unreachable",
+        "queried_by": None,
+        "response_summary": None,
+    }
+    assert outcome["resolver_outcomes"]["openalex"] == {
+        "status": "matched",
+        "queried_by": "id",
+        "response_summary": None,
+    }
+    # A malformed DOI title raises CrossrefUnavailable immediately; it must not
+    # fall through to Crossref title search.
+    assert mock_open.call_count == 1
+
+    with patch("urllib.request.urlopen", return_value=_crossref_200(bad_body)):
+        with pytest.raises(CrossrefUnavailable):
+            resolve_crossref_unmatched(entry, CrossrefClient(), cache=None)

@@ -190,7 +190,7 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 
 | Error | Correction |
 |-------|-----------|
-| Missing "et al." for 3+ authors | Add "et al." to Latin-script in-text citations with 3+ authors. When same-year works share the first author, keep as many leading names as needed to tell the works apart and still shorten the remaining names with "et al.", e.g., `Smith, Brown, et al. (2024)`; a full list of 3+ authors is still an error in that case. For Chinese-script citations, apply the Chinese Citation Special Checks. |
+| Missing "et al." for 3+ authors | Add "et al." to Latin-script in-text citations with 3+ authors. When same-year works share the first author, keep as many leading names as needed to tell the works apart. If two or more names remain, shorten them with "et al.", e.g., `Smith, Brown, et al. (2024)`; a full list is still an error in that case. If one name or none remains, the full list is correct, because "et al." cannot stand for only one author. For Chinese-script citations, apply the Chinese Citation Special Checks. |
 | "&" between separate authors in a Latin-script narrative citation (any list length, personal or group authors) | Change the connector between separate authors to "and". Preserve an "and" or "&" inside a single group-author name as written. |
 | "and" between separate authors in a Latin-script parenthetical citation (any list length, personal or group authors) | Change the connector between separate authors to "&". Preserve an "and" or "&" inside a single group-author name as written. |
 | Wrong alphabetical order in multi-cite | Reorder |
@@ -448,10 +448,10 @@ For APA 7 with Chinese citations, read `references/apa7_chinese_citation_guide.m
 | 5 | Reference ordering | Under the Taiwan default, check Chinese surname stroke count within the Chinese entries and alphabetical order within Latin-script entries. Chinese/English group placement is venue-dependent; without a supplied rule, do not mark either group-first arrangement wrong. Do not replace stroke order with pinyin/alphabetical order unless the venue explicitly requires romanization. |
 | 6 | Page number notation | Use `頁` before the page or page range, e.g., （許雅雯，2024，頁 45） for one page and （許雅雯，2024，頁 45–48） for a range. A Chinese-script citation that uses `頁` is not wrong and is not missing its page. Latin-script citations use `p.` and `pp.` |
 | 7 | Multiple author connector | Join the names with the enumeration comma `、` in a two-author Chinese-script parenthetical citation, e.g., （許雅雯、周怡君，2024）. Use `與` in a two-author Chinese-script narrative citation, e.g., 許雅雯與周怡君（2024）. |
-| 8 | Three or more authors | Count authors in the matched reference: from the first in-text citation use the first Chinese author’s full name plus 「等」 or the venue’s 「等人」 (e.g., 許雅雯等（2024） / （許雅雯等，2024）). Explicitly report a fully listed 3+ author citation as a format error unless expansion is needed for disambiguation. This is an in-text rule, not permission to shorten the reference-list author field. |
+| 8 | Three or more authors | Count authors in the matched reference: from the first in-text citation use the first Chinese author’s full name plus 「等」 or the venue’s 「等人」 (e.g., 許雅雯等（2024） / （許雅雯等，2024）). Explicitly report a fully listed 3+ author citation as a format error unless the disambiguation rule below requires all names. This is an in-text rule, not permission to shorten the reference-list author field. |
 
 **Before reporting Chinese format findings:**
-- Check every matched in-text citation for author-count abbreviation, including citations that contain no 「等」 / `et al.` yet. Keep both names for two-author works. If same-year works would collapse to the same shortened form, retain enough names to distinguish them; when only the final author differs, list all names.
+- Check every matched in-text citation for author-count abbreviation, including citations that contain no 「等」 / `et al.` yet. Keep both names for two-author works. If same-year works would collapse to the same shortened form, keep as many leading names as needed to distinguish them. If two or more names remain, shorten them. If one name or none remains, for example when only the final author differs, list all names.
 - For each ordering error, identify the applicable rule and an actual adjacent inversion in that script's reference sequence. Under stroke ordering, give verified stroke counts or a cited authoritative collation source; never label a list wrong because it merely looks unfamiliar. If counts or tie-breaking cannot be verified, disclose that limited check without proposing a reorder. A supplied romanization rule takes precedence; no universal surname-to-pinyin conversion is assumed.
 - Report the exact in-text correction separately from reference-list findings. Do not treat correct reference metadata or a supported source claim as erroneous just because its in-text author list needs abbreviation.
 
@@ -478,7 +478,7 @@ Step 2: Cross-Check Consistency
       author-date key: compare the original year to the reference note and the
       edition year to the reference date element
     IF APA 7 and Ref has 3+ authors -> verify InText abbreviates from first use
-      ("et al." / Chinese 「等」 or 「等人」), unless names are needed to disambiguate
+      ("et al." / Chinese 「等」 or 「等人」), unless disambiguation requires all names
     IF InText uses an abbreviation -> verify author count and unambiguous source identity
 
 Step 3: Additional Consistency Checks

@@ -155,14 +155,23 @@ def test_item_8_author_shortening_depends_on_script_and_preserves_disambiguation
     assert 'Add "et al." to Latin-script in-text citations' in correction
     assert "unless more names are needed for disambiguation" not in correction
     assert "`Smith, Brown, et al. (2024)`" in correction
-    assert "a full list of 3+ authors is still an error" in correction
+    assert "If two or more names remain, shorten them" in correction
+    assert "a full list is still an error in that case" in correction
+    assert "If one name or none remains, the full list is correct" in correction
     assert "For Chinese-script citations, apply the Chinese Citation Special Checks" in correction
 
     checks = _section(AGENT, "Chinese Citation Special Checks")
     rule = _row(checks, "8")["Rule"]
     assert "「等」 or the venue’s 「等人」" in rule
-    assert "unless expansion is needed for disambiguation" in rule
-    assert "when only the final author differs, list all names" in checks
+    assert "unless the disambiguation rule below requires all names" in rule
+
+    guide = _section(CHINESE_GUIDE, "Chinese Journal Articles", level=2)
+    for text, everyone in ((checks, "names"), (guide, "authors")):
+        assert "If two or more names remain, shorten them." in text
+        assert (
+            "If one name or none remains, for example when only the final author differs, "
+            f"list all {everyone}."
+        ) in text
 
 
 def test_item_9_institutional_author_abbreviation_matches_citation_context() -> None:
@@ -219,5 +228,6 @@ def test_review_checklist_connectors_cover_longer_author_lists() -> None:
     checklist = _section(CHINESE_GUIDE, "Quick Checklist", level=2)
     line = next(l for l in checklist.splitlines() if "connector" in l)
     assert "Two authors are joined" not in line
-    assert "a longer list in the reference list" in line
+    assert "In the reference list: 2 to 20 authors" in line
+    assert "by `&` before the last author (English)" in line
     assert "a citation that lists every name" in line

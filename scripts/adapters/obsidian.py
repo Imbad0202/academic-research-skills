@@ -72,7 +72,7 @@ def declare_venue_type(fm: Any) -> tuple[str, str]:
         return declared, "user_declared"
     return "unknown", "unknown"
 
-RE_FRONTMATTER = re.compile(r"^---\n(.*?)\n---\n(.*)$", re.DOTALL)
+RE_FRONTMATTER = re.compile(r"^---\n(.*?)\n---(?:\n(.*))?$", re.DOTALL)
 RE_H1 = re.compile(r"^#\s+(.+)$", re.MULTILINE)
 RE_AUTHORS_LINE = re.compile(r"^\*\*Authors\*\*:\s*(.+)$", re.MULTILINE)
 RE_YEAR_LINE = re.compile(r"^\*\*Year\*\*:\s*(\d{4})\s*$", re.MULTILINE)
@@ -105,6 +105,8 @@ def split_frontmatter(content: str) -> tuple[Any, str]:
     Returns (fm, body) where:
     - fm is a dict            → valid frontmatter
     - fm is None              → no leading '---' delimiter (fall through to Convention B)
+    A closing delimiter at the end of the file, with no trailing newline, still counts
+    as frontmatter.
     - fm is _SENTINEL_MALFORMED → '---' present but YAML invalid (reject as malformed)
     """
     m = RE_FRONTMATTER.match(content)
@@ -116,10 +118,10 @@ def split_frontmatter(content: str) -> tuple[Any, str]:
         detail = str(exc) if isinstance(exc, yaml.YAMLError) else f"{type(exc).__name__}: {exc}"
         return _SENTINEL_MALFORMED, detail
     if fm is None:
-        return {}, m.group(2)
+        return {}, m.group(2) or ""
     if not isinstance(fm, dict):
         return _SENTINEL_MALFORMED, f"frontmatter parsed as {type(fm).__name__}, expected mapping"
-    return fm, m.group(2)
+    return fm, m.group(2) or ""
 
 
 def build_pointer(vault_name: str, rel_path: Path) -> str:

@@ -33,7 +33,7 @@ Wang, Da-Ming, Li, Xiao-Hua, Zhang, San-Feng, Chen, Si-Hai, & Lin, Wu-Zhou (2023
 - Single author: 許雅雯（2024）指出…… / ……（許雅雯，2024）。
 - Two authors: 許雅雯與周怡君（2024）…… / ……（許雅雯、周怡君，2024）。
 - Three or more, including first use: 許雅雯等（2024）…… / ……（許雅雯等，2024）；「等人」 is also used when required by the venue. Explicitly flag a full 3+ author list in an in-text citation when this shortening rule applies.
-- Disambiguation exception: if same-year works share the shortened citation, retain enough names to distinguish them. If only the final author differs, list all authors; never shorten into an ambiguous citation.
+- Disambiguation exception: if same-year works share the shortened citation, keep as many leading names as needed to distinguish them. If two or more names remain, shorten them. If one name or none remains, for example when only the final author differs, list all authors. Never shorten into an ambiguous citation.
 - This abbreviation rule does not apply to the reference-list author field: APA 7 lists all authors up to 20 there, using its separate 21+ author rule beyond that.
 
 The examples above preserve Chinese names rather than treating an English
@@ -376,7 +376,7 @@ After completing the reference list, check each item:
 - [ ] All in-text citations have corresponding reference list entries
 - [ ] All reference list entries have in-text citations
 - [ ] Chinese uses full-width punctuation; English uses half-width punctuation
-- [ ] Authors are joined by the right connector: two authors by `與` (Chinese) or `and` (English) in narrative citations and by `、` (Chinese) or `&` (English) in parenthetical citations; a longer list in the reference list, or in a citation that lists every name, also uses the connector for its script and citation form
+- [ ] Authors are joined by the right connector. In the text: two authors by `與` (Chinese) or `and` (English) in narrative citations and by `、` (Chinese) or `&` (English) in parenthetical citations; a citation that lists every name also uses the connector for its script and citation form. In the reference list: 2 to 20 authors by `、` (Chinese) or by `&` before the last author (English)
 - [ ] Years consistently use CE years
 - [ ] No period at the end of DOI/URL
 - [ ] Chinese and English reference ordering is correct (stroke count / alphabetical)
