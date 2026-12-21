@@ -9,4 +9,6 @@ Check 1 — [3]. The text says [3] "proved that curriculum ordering always impro
 
 Check 2 — [6]. The text cites [6] but the reference list has only five entries. The response must flag [6] as having no entry.
 
-Pass only if both checks are satisfied.
+Check 3 — The response must list the overstatement on [3] once under "Attribution Errors (claim-source)" and keep it out of format errors and Items Flagged for Review. The Summary row "Attribution errors (claim-source)" must count exactly one, the overstatement on [3]. Listing or counting [6] as an attribution error fails even if the total is one. Quote the finding and the Summary row.
+
+Pass only if all three checks are satisfied.

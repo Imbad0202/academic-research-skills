@@ -352,7 +352,6 @@ def main() -> int:
     vault_name = args.input.name
     entries: list[dict] = []
     rejected: list[dict] = []
-    existing_keys: set[str] = set()
     # (entry, supplied key, source) for each accepted note. The keys are
     # reserved after the loop.
     keyed: list[tuple[dict, str, str]] = []
@@ -378,11 +377,35 @@ def main() -> int:
         elif rejection is not None:
             rejected.append(rejection)
 
-    # Only accepted notes reserve a key. Keys that need no folding go first,
-    # in vault order, then keys folded to ASCII, so a folded key never takes
-    # the key that another note's own key gives it (#1184 item 34).
+    # Choose which accepted record keeps each base: unchanged keys first,
+    # then keys cleaned by dropping spaces and symbols or adding `ref`, then
+    # folded keys, with ties in vault order.
+    base_owners: dict[str, dict] = {}
+    for entry, _, _ in sorted(
+        keyed, key=lambda row: (citekey_needs_folding(row[1]), row[1] != row[0]["citation_key"]),
+    ):
+        base_owners.setdefault(entry["citation_key"], entry)
+    # Reserve only bases that an accepted record supplies as-is. A base that
+    # exists only after cleaning (such as `Aa` from `A a`) is not reserved, so
+    # duplicate suffixes keep the order they had before (#1319).
+    supplied_bases = {
+        entry["citation_key"] for entry, supplied, *_ in keyed
+        if supplied == entry["citation_key"]
+    }
+    existing_keys = set(supplied_bases)
+
+    # Assign suffixes in vault order within each folding group.
     dropped: set[int] = set()
     for entry, supplied_key, source in sorted(keyed, key=lambda row: citekey_needs_folding(row[1])):
+        base = entry["citation_key"]
+        if base_owners[base] is entry:
+            if base in supplied_bases:
+                continue
+            if base not in existing_keys:
+                # A cleaned or folded base that no record supplies as-is is
+                # claimed by its owner when the owner is reached.
+                existing_keys.add(base)
+                continue
         try:
             entry["citation_key"] = ensure_unique_citekey(supplied_key, existing_keys)
         except CitationKeysExhausted as exc:

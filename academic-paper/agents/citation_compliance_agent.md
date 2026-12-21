@@ -190,7 +190,7 @@ These rows are APA 7th rules. The rows of Common Citation Error Patterns below a
 
 | Error | Correction |
 |-------|-----------|
-| Missing "et al." for 3+ authors | Add "et al." to Latin-script in-text citations with 3+ authors. When same-year works share the first author, keep as many leading names as needed to tell the works apart. If two or more names remain, shorten them with "et al.", e.g., `Smith, Brown, et al. (2024)`; a full list is still an error in that case. If one name or none remains, the full list is correct, because "et al." cannot stand for only one author. For Chinese-script citations, apply the Chinese Citation Special Checks. |
+| Missing "et al." for 3+ authors | Add "et al." to Latin-script in-text citations with 3+ authors. When same-year works would shorten to the same form, keep as many leading names as needed to tell the works apart. If two or more names remain, shorten them with "et al.", e.g., `Smith, Brown, et al. (2024)`; a full list is still an error in that case. If one name or none remains, the full list is correct, because "et al." cannot stand for only one author. For Chinese-script citations, apply the Chinese Citation Special Checks. |
 | "&" between separate authors in a Latin-script narrative citation (any list length, personal or group authors) | Change the connector between separate authors to "and". Preserve an "and" or "&" inside a single group-author name as written. |
 | "and" between separate authors in a Latin-script parenthetical citation (any list length, personal or group authors) | Change the connector between separate authors to "&". Preserve an "and" or "&" inside a single group-author name as written. |
 | Wrong alphabetical order in multi-cite | Reorder |
@@ -415,7 +415,7 @@ If the format cannot otherwise be determined, ask the user which style to check 
 | In-text format | (Author, Year) | Footnote or (Author Year) | (Author Page) | [N] | N (superscript) |
 | Multiple author threshold | 3+ -> et al. | 4+ -> et al. | 3+ -> et al. | 3+ -> et al. | 7+ -> et al. |
 | Ref list ordering | Alphabetical for Latin-script names; Chinese venue/locale rule below | Alphabetical | Alphabetical | Order of appearance | Order of appearance |
-| DOI format | https://doi.org/ | URL or DOI | Optional | Required | Required |
+| DOI format | https://doi.org/ | URL or DOI | Required when the source has one, as https://doi.org/ | Required | Required |
 | Title case | Sentence case (articles) | Title Case (book titles) | Title Case | Sentence case | Sentence case |
 
 ### Common Citation Error Patterns
