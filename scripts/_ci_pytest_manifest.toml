@@ -865,3 +865,7 @@ args = ["-k", "test_duplicate_suffix"]
 id = "1319-zotero-citekey-suffix"
 path = "scripts/adapters/tests/test_zotero.py"
 args = ["-k", "test_duplicate_suffix"]
+
+[[pytest]]
+id = "1323-obsidian-frontmatter-eof"
+path = "scripts/adapters/tests/test_obsidian.py"

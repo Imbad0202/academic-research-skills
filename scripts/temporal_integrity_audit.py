@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+import unicodedata
 from datetime import date
 from pathlib import Path
 
@@ -55,7 +56,18 @@ PATTERN_B = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 
-REF_MARKER_PATTERN = re.compile(r"<!--ref:([A-Za-z][A-Za-z0-9_:-]*)-->")
+REF_SLUG_PATTERN = r"[A-Za-z][A-Za-z0-9_:-]*"
+REF_MARKER_PATTERN = re.compile(rf"<!--ref:({REF_SLUG_PATTERN})-->")
+# A single letter can be an initial or an abbreviation such as "v.".
+# Capture reference abbreviations so we can check their labels beyond pre.
+SENTENCE_START_PATTERN = re.compile(
+    r"\b[^\W\d_]\."
+    r"|\b(?i:dr|prof|mrs?|ms|st)\.(?=\s+[A-Z])"
+    r"|\b(?i:vs|e\.g|i\.e|cf|suppl)\."
+    r"|(?P<reference>\b(?i:figs?|eqs?|secs?|vols?|chs?|tabs?|refs?))?"
+    rf"(?P<boundary>[.!?])(?:\s*<!--ref:{REF_SLUG_PATTERN}-->)*\s+"
+)
+REFERENCE_LABEL_PATTERN = re.compile(r"(?:[A-Z]+\d|[A-Z]\b|[IVXLCDM]+\b)")
 
 COMPARATOR_FORM_A = re.compile(
     r"(?P<adj>prior|previous|earlier|older|preceding)\s+"
@@ -145,8 +157,20 @@ def _sentence_around(draft: str, char_pos: int) -> str:
     pre = draft[:char_pos]
     post = draft[char_pos:]
     # Find last sentence terminator before char_pos
-    m_pre = re.search(r"[.!?]\s+(?=\S)", pre[::-1])
-    start = char_pos - m_pre.start() if m_pre else 0
+    start = 0
+    for m_pre in SENTENCE_START_PATTERN.finditer(pre):
+        # The current marker or first letter may lie just outside pre.
+        pos = m_pre.end()
+        if not m_pre["boundary"] or REF_MARKER_PATTERN.match(draft, pos):
+            continue
+        if m_pre["boundary"] == "." and pos < len(draft):
+            following = draft[pos]
+            # Ps covers opening brackets, including full-width forms.
+            if following.islower() or following.isdigit() or unicodedata.category(following) == "Ps":
+                continue
+            if m_pre["reference"] and REFERENCE_LABEL_PATTERN.match(draft, pos):
+                continue
+        start = pos
     # Find next sentence terminator at/after char_pos
     m_post = re.search(r"[.!?](\s|$)", post)
     end = char_pos + m_post.end() if m_post else len(draft)
