@@ -1034,11 +1034,16 @@ def test_prepare_records_keeps_input_order_for_equal_basenames(tmp_path: Path) -
 
 
 @pytest.fixture
-def collect_inputs(monkeypatch):
+def load_script(monkeypatch):
     # Isolate the script's sys.path change while controlling filesystem calls in-process.
     monkeypatch.setattr(sys, "path", sys.path.copy())
     monkeypatch.setitem(sys.modules, "srlib", LIB)
-    return runpy.run_path(str(SCRIPTS / "prepare_records.py"))["collect_inputs"]
+    return lambda name: runpy.run_path(str(SCRIPTS / name))
+
+
+@pytest.fixture
+def collect_inputs(load_script):
+    return load_script("prepare_records.py")["collect_inputs"]
 
 
 def test_prepare_records_orders_case_variants_independently_of_scandir(tmp_path: Path, collect_inputs) -> None:
@@ -1091,6 +1096,37 @@ def test_prepare_records_force_unlinks_dangling_batch_before_writing(tmp_path: P
     assert not second.is_symlink()
     assert "### R00001 |" in first.read_text(encoding="utf-8")
     assert "### R00002 |" in second.read_text(encoding="utf-8")
+
+
+def test_prepare_records_batch_cleanup_matches_case_like_the_platform(tmp_path: Path, load_script) -> None:
+    remove_old_batches = load_script("prepare_records.py")["remove_old_batches"]
+    target = tmp_path / "important.txt"
+    target.write_text("keep\n", encoding="utf-8")
+    batches = tmp_path / "batches"
+    batches.mkdir()
+    stale = batches / "B001.TXT"
+    stale.symlink_to(target)
+
+    with patch("os.path.normcase", lambda name: name):  # POSIX
+        remove_old_batches(str(batches))
+    assert stale.is_symlink()
+
+    with patch("os.path.normcase", str.lower):  # Windows
+        remove_old_batches(str(batches))
+    assert not stale.is_symlink()
+    assert target.read_text(encoding="utf-8") == "keep\n"
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires named pipes")
+def test_prepare_records_batch_cleanup_removes_named_pipe_but_not_directory(tmp_path: Path, load_script) -> None:
+    pipe, folder = tmp_path / "b001.txt", tmp_path / "b-notes.txt"
+    os.mkfifo(pipe)
+    folder.mkdir()
+
+    load_script("prepare_records.py")["remove_old_batches"](str(tmp_path))
+
+    assert not pipe.exists()
+    assert folder.is_dir()
 
 
 def test_prepare_fulltext_requires_existing_literal_pdf_directory(prepared: Path) -> None:
@@ -1183,6 +1219,42 @@ def test_prepare_fulltext_matches_pdfs_in_bracketed_folders_and_ignores_pdf_dirs
     (nested / "R00001 duplicate.pdf").write_bytes(b"synthetic duplicate PDF")
     ambiguous = run("prepare_fulltext.py", "--work", p / "work", "--pdf-dir", pdfs, cwd=p)
     assert ambiguous.returncode != 0 and "--map" in ambiguous.stdout + ambiguous.stderr
+
+
+def test_prepare_fulltext_never_hides_a_match_it_cannot_open(prepared: Path) -> None:
+    _all_include(prepared)
+    pdfs = prepared / "pdfs"
+    pdfs.mkdir()
+    (pdfs / "R00001.pdf").symlink_to("missing-target.pdf")
+
+    # On its own, a broken link means that the PDF was not retrieved.
+    ok(run("prepare_fulltext.py", "--work", prepared / "work", "--pdf-dir", pdfs, cwd=prepared))
+    assert LIB.load_json(prepared / "work" / "ft_manifest.json") == []
+
+    # Next to a second match, the user must choose. The script must not pick the draft.
+    (pdfs / "R00001 draft.pdf").write_bytes(b"synthetic draft PDF")
+    proc = run("prepare_fulltext.py", "--work", prepared / "work", "--pdf-dir", pdfs, cwd=prepared)
+    assert proc.returncode != 0 and "ambiguous PDF match for R00001" in proc.stderr
+
+
+def test_prepare_fulltext_stops_on_a_pdf_it_cannot_check(tmp_path: Path, load_script) -> None:
+    script = load_script("prepare_fulltext.py")
+    blocked, draft = tmp_path / "R00001.pdf", tmp_path / "R00001 draft.pdf"
+    blocked.touch()
+    draft.touch()
+    real_stat = os.stat
+
+    def restricted_stat(path, *args, **kwargs):
+        if path == str(blocked):
+            raise PermissionError("permission denied")
+        return real_stat(path, *args, **kwargs)
+
+    with patch("os.stat", restricted_stat):
+        assert sorted(script["collect_pdfs"](str(tmp_path))) == sorted([str(blocked), str(draft)])
+        assert script["is_pdf_file"]("R00001", str(draft))
+        with pytest.raises(SystemExit) as error:
+            script["is_pdf_file"]("R00001", str(blocked))
+    assert "R00001" in str(error.value) and "permission denied" in str(error.value)
 
 
 @pytest.mark.parametrize("case", ["doi_prefix", "pmid_prefix", "record_id_prefix", "ambiguous", "exact_id_preferred"])

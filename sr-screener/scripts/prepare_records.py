@@ -20,6 +20,7 @@ Writes into WORK_DIR:
 import argparse
 import collections
 import csv
+import fnmatch
 import json
 import os
 import stat
@@ -69,6 +70,16 @@ def collect_inputs(paths):
     return out
 
 
+def remove_old_batches(batch_dir):
+    # fnmatch ignores case on Windows, as the file system there does. Links and
+    # special files must go too: writing a new batch would follow or block on them.
+    with os.scandir(batch_dir) as entries:
+        old = [e.path for e in entries
+               if fnmatch.fnmatch(e.name, "b*.txt") and not e.is_dir(follow_symlinks=False)]
+    for path in old:
+        os.remove(path)
+
+
 def main():
     srlib.utf8_stdout()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -87,12 +98,7 @@ def main():
             "use a new --work folder, or --force only if no decisions exist yet.")
     batch_dir = os.path.join(work, "batches")
     os.makedirs(batch_dir, exist_ok=True)
-    with os.scandir(batch_dir) as entries:
-        for entry in entries:
-            if not (entry.name.startswith("b") and entry.name.endswith(".txt")):
-                continue
-            if entry.is_symlink() or entry.is_file(follow_symlinks=False):
-                os.remove(entry.path)
+    remove_old_batches(batch_dir)
 
     db_over = dict(x.split("=", 1) for x in a.db)
     files = collect_inputs(a.inputs)
