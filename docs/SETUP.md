@@ -112,7 +112,7 @@ Only papers containing CJK text need an additional font. Use the main font for y
 
 If you maintain a curated literature corpus (Zotero, Obsidian, a folder of PDFs, etc.), you can pre-load it into a Material Passport so Phase 1 ARS agents read your library *before* searching external databases. This is opt-in and presence-based — when no corpus is supplied, ARS runs the external-DB-only flow unchanged.
 
-Three reference Python adapters ship with v3.6.4 at `scripts/adapters/`:
+Three reference Python adapters ship with v3.6.4 at `scripts/adapters/`. They need Python 3.10 or later, because PyYAML 6.0.5, which fixes CVE-2026-142207, does not install on older versions. If you installed the dependencies before, run step 1 again to update PyYAML.
 
 ```bash
 # 1. Install the dev dependencies (the adapter requirements are declared in requirements-dev.txt)

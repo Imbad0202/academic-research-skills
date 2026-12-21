@@ -112,7 +112,7 @@ curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net | sh
 
 如果你已經維護一個策展過的文獻語料（Zotero、Obsidian、PDF 資料夾等），可以先把它打包進 Material Passport，讓 Phase 1 ARS agent 在去外部資料庫搜尋之前先讀你的文獻庫。此功能採 opt-in 與 presence-based 設計。沒提供語料時，ARS 走 external-DB-only flow，行為不變。
 
-v3.6.4 附三個 reference Python adapter，位於 `scripts/adapters/`：
+v3.6.4 附三個 reference Python adapter，位於 `scripts/adapters/`。它們需要 Python 3.10 以上，因為修補 CVE-2026-142207 的 PyYAML 6.0.5 無法安裝在更舊的版本。如果之前裝過相依套件，請重跑步驟 1 來更新 PyYAML。
 
 ```bash
 # 1. Install the dev dependencies (the adapter requirements are declared in requirements-dev.txt)

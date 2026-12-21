@@ -49,7 +49,7 @@ try:
     import yaml
 except ImportError as e:
     print(
-        f"Missing dependency: {e}. Install with: pip install pyyaml",
+        f"Missing dependency: {e}. Install with: pip install \"pyyaml>=6.0.5\"",
         file=sys.stderr,
     )
     sys.exit(2)
