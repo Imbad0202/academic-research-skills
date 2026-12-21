@@ -4,6 +4,7 @@ from pathlib import Path
 import string
 import subprocess
 import json
+import sys
 
 from jsonschema import Draft202012Validator
 import pytest
@@ -19,7 +20,7 @@ EXPECTED_REJECTION = REPO_ROOT / "scripts/adapters/examples/zotero/expected_reje
 
 def _run(*args):
     return subprocess.run(
-        ["python", str(ADAPTER)] + list(args),
+        [sys.executable, str(ADAPTER)] + list(args),
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
@@ -931,6 +932,94 @@ def test_folded_key_does_not_take_the_key_of_an_item_that_needs_no_folding(tmp_p
     assert {e["title"]: e["citation_key"] for e in corpus} == {
         "Valid": "Muller2020-e3e64142", "Folded": "Muller2020-e3e64142a",
     }
+
+
+@pytest.mark.parametrize("first_key, rejected_item, first_expected, second_expected", [
+    ("Smith2020", False, "Smith2020", "Smith2020b"),
+    ("Smith2020", True, "Smith2020", "Smith2020b"),
+    ("Smith 2020", False, "Smith2020b", "Smith2020"),
+], ids=["duplicate", "rejected-item", "cleaned-key"])
+def test_duplicate_suffix_skips_supplied_key(
+    tmp_path, load_yaml, first_key, rejected_item, first_expected, second_expected,
+):
+    items = [
+        _full_item(title="First paper", citationKey=first_key, itemID=1, key="K0000001"),
+        _full_item(title="Second paper", citationKey="Smith2020", itemID=2, key="K0000002"),
+        _full_item(title="Third paper", citationKey="Smith2020a", itemID=3, key="K0000003"),
+    ]
+    if rejected_item:
+        items.append(_full_item(title="", citationKey="Smith2020b", itemID=4, key="K0000004"))
+
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    if rejected_item:
+        assert [(row["source"], row["reason"]) for row in log["rejected"]] == [("4", "missing_required_field")]
+    else:
+        assert log["rejected"] == []
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        "First paper": first_expected,
+        "Second paper": second_expected,
+        "Third paper": "Smith2020a",
+    }
+
+
+def test_duplicate_suffixes_assign_unfolded_keys_first(tmp_path, load_yaml):
+    base = "Muller2020-e3e64142"
+    items = [
+        _full_item(title="Folded", citationKey="Müller2020", itemID=1, key="K0000001"),
+        _full_item(title="First ASCII", citationKey=base, itemID=2, key="K0000002"),
+        _full_item(title="Second ASCII", citationKey=base, itemID=3, key="K0000003"),
+    ]
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    assert log["rejected"] == []
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        "Folded": f"{base}b",
+        "First ASCII": base,
+        "Second ASCII": f"{base}a",
+    }
+
+
+def test_duplicate_suffixes_follow_input_order_across_bases(tmp_path, load_yaml):
+    supplied_keys = ["Aa"] + ["A!"] * 702 + ["Aa"]
+    items = [
+        _full_item(title=f"Paper {i}", citationKey=key, itemID=i, key=f"K{i:07d}")
+        for i, key in enumerate(supplied_keys, start=1)
+    ]
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    assert log["rejected"] == []
+    expected_keys = ["Aa"] + [key for key in _keys_from("A") if key != "Aa"] + ["Aaaa"]
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        f"Paper {i}": key for i, key in enumerate(expected_keys, start=1)
+    }
+
+
+def test_duplicate_suffix_ignores_base_that_only_cleaning_produces(tmp_path, load_yaml):
+    # `A a` cleans to `Aa`, but no item supplies `Aa`, so the second `A` keeps `Aa` (#1319).
+    items = [
+        _full_item(title="First paper", citationKey="A", itemID=1, key="K0000001"),
+        _full_item(title="Second paper", citationKey="A", itemID=2, key="K0000002"),
+        _full_item(title="Third paper", citationKey="A a", itemID=3, key="K0000003"),
+    ]
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    assert log["rejected"] == []
+    assert {e["title"]: e["citation_key"] for e in corpus} == {
+        "First paper": "A",
+        "Second paper": "Aa",
+        "Third paper": "Aaa",
+    }
+
+
+def test_duplicate_suffix_exhaustion_ignores_base_that_only_cleaning_produces(tmp_path, load_yaml):
+    supplied_keys = ["A"] * 703 + ["A a"]
+    items = [
+        _full_item(title=f"Paper {i}", citationKey=key, itemID=i, key=f"K{i:07d}")
+        for i, key in enumerate(supplied_keys, start=1)
+    ]
+    corpus, log = _run_items(tmp_path, items, load_yaml)
+    by_title = {e["title"]: e["citation_key"] for e in corpus}
+    assert len(by_title) == 704
+    assert [by_title[f"Paper {i}"] for i in range(1, 704)] == _keys_from("A")
+    assert by_title["Paper 704"] == "Aaaa"
+    assert log["rejected"] == []
 
 
 def test_rejected_item_does_not_reserve_its_folded_key(tmp_path, load_yaml):

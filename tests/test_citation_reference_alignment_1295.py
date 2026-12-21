@@ -27,6 +27,13 @@ def _row(section: str, label: str) -> dict[str, str]:
     return dict(zip(rows[0], matches[0], strict=True))
 
 
+def test_mla_9th_requires_the_doi_when_the_source_has_one() -> None:
+    rules = _section(AGENT, "Core Verification Rules by Format")
+    assert _row(rules, "DOI format")["MLA 9th"] == (
+        "Required when the source has one, as https://doi.org/"
+    )
+
+
 def test_apa_author_errors_distinguish_romanized_and_chinese_script_references() -> None:
     section = _section(AGENT, "Common Citation Error Patterns")
     row = _row(section, "2")
