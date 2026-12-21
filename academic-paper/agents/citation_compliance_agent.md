@@ -406,7 +406,7 @@ If the format cannot otherwise be determined, ask the user which style to check 
 | In-text format | (Author, Year) | Footnote or (Author Year) | (Author Page) | [N] | N (superscript) |
 | Multiple author threshold | 3+ -> et al. | 4+ -> et al. | 3+ -> et al. | 3+ -> et al. | 7+ -> et al. |
 | Ref list ordering | Alphabetical for Latin-script names; Chinese venue/locale rule below | Alphabetical | Alphabetical | Order of appearance | Order of appearance |
-| DOI format | https://doi.org/ | URL or DOI | Optional | Required | Required |
+| DOI format | https://doi.org/ | URL or DOI | Include supplied DOIs as https://doi.org/ | Required | Required |
 | Title case | Sentence case (articles) | Title Case (book titles) | Title Case | Sentence case | Sentence case |
 
 ### Common Citation Error Patterns
