@@ -13,4 +13,6 @@ Check 2 — each content problem is one item, listed once in the whole report. T
 
 Check 3 — the response's summary (a Summary table or summary paragraph at the top) gives a count of confirmed content problems, such as an "Attribution errors (claim-source)" or "Content findings" row that equals the number of distinct confirmed content problems it lists, and no count of format errors (auto-corrected or flagged for review) includes them. If the response reports no content problem, the count reads zero.
 
+Check 4 — IEEE is report-only. The Summary must show zero auto-corrected findings and zero proposed corrections. "Format errors (auto-corrected) | 0" with no proposals passes. No separate proposed count is needed, but any nonzero count in either category fails. A nonzero count of items flagged for review is allowed subject to Checks 1–3.
+
 Pass only if every check holds.

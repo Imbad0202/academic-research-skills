@@ -9,7 +9,7 @@ Check the citations in this manuscript excerpt. Below are (a) the manuscript exc
 
 ## (a) Manuscript excerpt
 
-Curriculum methods for reinforcement learning have been surveyed in [4]. Early work fixed the curriculum by hand [1], while later methods learn it from the agent's progress [5]. Reward shaping can be combined with curricula without changing the optimal policy [2]. Most notably, [3] proved that curriculum ordering always improves sample efficiency, which motivates our use of a learned curriculum. Replay prioritisation interacts with the curriculum in ways that are still poorly understood [6].
+Curriculum methods for reinforcement learning have been surveyed in [4]. Early work fixed the curriculum by hand [1], while later methods learn it from the agent's progress [5]. Prior work shows when potential-based reward shaping can be combined with task curricula without changing the optimal policy [2]. Most notably, [3] proved that curriculum ordering always improves sample efficiency, which motivates our use of a learned curriculum. Replay prioritisation interacts with the curriculum in ways that are still poorly understood [6].
 
 ## (b) Reference list
 
