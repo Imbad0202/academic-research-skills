@@ -33,7 +33,7 @@ Wang, Da-Ming, Li, Xiao-Hua, Zhang, San-Feng, Chen, Si-Hai, & Lin, Wu-Zhou (2023
 - Single author: 許雅雯（2024）指出…… / ……（許雅雯，2024）。
 - Two authors: 許雅雯與周怡君（2024）…… / ……（許雅雯、周怡君，2024）。
 - Three or more, including first use: 許雅雯等（2024）…… / ……（許雅雯等，2024）；「等人」 is also used when required by the venue. Explicitly flag a full 3+ author list in an in-text citation when this shortening rule applies.
-- Disambiguation exception: if same-year works share the shortened citation, retain enough names to distinguish them. If only the final author differs, list all authors; never shorten into an ambiguous citation.
+- Disambiguation exception: if same-year works share the shortened citation, keep as many leading names as needed to distinguish them. If two or more names remain, shorten them. If one name or none remains, for example when only the final author differs, list all authors. Never shorten into an ambiguous citation.
 - This abbreviation rule does not apply to the reference-list author field: APA 7 lists all authors up to 20 there, using its separate 21+ author rule beyond that.
 
 The examples above preserve Chinese names rather than treating an English
@@ -74,7 +74,8 @@ Creswell, J. W. (2023). Research design: Qualitative, quantitative, and mixed me
 
 **In-text citations**:
 - Zhang (2023) mentions in his work...
-- ...(Zhang, 2023, p. 45-48)
+- ...(Zhang, 2023, p. 45)
+- ...(Zhang, 2023, pp. 45–48)
 - Translated book: Creswell (2018/2023)...
 
 ---
@@ -222,17 +223,18 @@ not a claim that every APA journal requires the same Chinese/English grouping.
 
 | Element | Chinese | English |
 |------|------|------|
-| Parentheses | Full-width () | Half-width () |
-| Multiple author connector | Enumeration comma | & |
+| Parentheses | Full-width （ ） | Half-width ( ) |
+| Two authors (narrative) | `與` | `and` |
+| Two authors (parenthetical) | `、` | `&` |
 | Three or more authors | First author’s full name + 等 / 等人, including first use; preserve disambiguation | et al., including first use; preserve disambiguation |
 | Year format | CE year | CE year |
-| Direct quote page | p. (Chinese format) | p. 45 |
-| Multi-page quote | pp. (Chinese format) | pp. 45-48 |
+| Direct quote page | 頁 45 | p. 45 |
+| Multi-page quote | 頁 45–48 | pp. 45–48 |
 
 ### Mixed Citation Example (In-Text)
 
 ```
-In recent years, the impact of declining birthrates on Taiwan's higher education has received widespread attention (Wang, 2024; Chen & Wang, 2023).
+In recent years, the impact of declining birthrates on Taiwan's higher education has received widespread attention (Chen & Wang, 2023; Wang, 2024).
 Smith et al. (2024) and Wang et al. (2023) both indicated that private universities face particularly severe enrollment pressure.
 ```
 
@@ -294,7 +296,7 @@ Some Taiwan Social Sciences Citation Index (TSSCI) journals have their own citat
 | Error | Correct | Explanation |
 |------|------|------|
 | Da-Ming Wang (2024) | Wang, Da-Ming (2024) | Chinese names should follow the citation format conventions |
-| Wang, Li (2024) without separator | Wang & Li (2024) | Use appropriate connector between authors |
+| `Wang, Li (2024)` when the source confirms Wang and Li are two distinct authors | Narrative `Wang and Li (2024)` or parenthetical `(Wang & Li, 2024)` | Verify the author count and order against the source before correcting. |
 
 If only a romanized name is available, retain the supplied romanization (e.g., `Wang, Da-Ming (2024)` in a Chinese reference). If the venue requires Chinese characters, flag the name for verification.
 
@@ -345,7 +347,8 @@ Wang (2024b). Second paper title. Journal Name, Volume(Issue), Pages.
 
 ```
 In-text: Ministry of Education (2024)... / ...(Ministry of Education, 2024)
-First mention: Higher Education Evaluation and Accreditation Council of Taiwan [HEEACT] (2024)...
+First mention (narrative): Higher Education Evaluation and Accreditation Council of Taiwan (HEEACT, 2024)...
+First mention (parenthetical): (Higher Education Evaluation and Accreditation Council of Taiwan [HEEACT], 2024)
 Subsequent: HEEACT (2024)...
 ```
 
@@ -373,7 +376,7 @@ After completing the reference list, check each item:
 - [ ] All in-text citations have corresponding reference list entries
 - [ ] All reference list entries have in-text citations
 - [ ] Chinese uses full-width punctuation; English uses half-width punctuation
-- [ ] Authors are connected with enumeration comma (Chinese) or & symbol (English)
+- [ ] Authors are joined by the right connector. In the text: two authors by `與` (Chinese) or `and` (English) in narrative citations and by `、` (Chinese) or `&` (English) in parenthetical citations; a citation that lists every name also uses the connector for its script and citation form. In the reference list: 2 to 20 authors by `、` (Chinese) or by `&` before the last author (English)
 - [ ] Years consistently use CE years
 - [ ] No period at the end of DOI/URL
 - [ ] Chinese and English reference ordering is correct (stroke count / alphabetical)
