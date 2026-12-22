@@ -398,12 +398,12 @@ Hanya tiga rilis terbaru yang dirangkum di sini. Riwayat rilis lengkap, termasuk
 
 > **Jika Anda menjalankan skrip Python, perbarui PyYAML sendiri.** Versi sebelum 6.0.5 memiliki CVE-2026-142207, yang memungkinkan berkas YAML yang direkayasa memakai waktu CPU secara berlebihan. Memperbarui ARS tidak memperbarui PyYAML, dan skrip tidak memeriksa versi yang terpasang. Jalankan `python3 -m pip install --upgrade "PyYAML>=6.0.5"`, yang memerlukan Python 3.10 atau lebih baru (#1344).
 >
-> **Selebihnya sebagian besar adalah perbaikan, tanpa skill atau mode baru.** Perubahan pada tingkat *prompt* belum diukur, kecuali satu pemeriksaan kecil untuk #1250: dalam tiga kali menjalankan satu kasus uji IEEE, ARS tidak melaporkan sitasi yang benar sebagai tidak memiliki referensi.
+> **Selebihnya sebagian besar adalah perbaikan, tanpa skill atau mode baru.** Sebagian besar perubahan pada tingkat *prompt* belum diukur. Dalam satu pemeriksaan kecil untuk #1250, yaitu tiga kali menjalankan satu kasus uji IEEE, ARS tidak melaporkan sitasi yang benar sebagai tidak memiliki referensi.
 >
-> - **Pemeriksaan sitasi:** Daftar bernomor `[N]` tidak lagi selalu dianggap IEEE (#1239). Setiap sitasi dicocokkan dengan kunci gayanya (#1250). Kalimat yang mengatributkan kepada suatu sumber hal yang tidak dikatakannya dihitung sebagai kesalahan atribusi, bukan kesalahan format (#1238). Beberapa aturan APA 7, Chicago, dan MLA diperbaiki (#1273, #1295, #1303, #1315).
-> - **Verifikasi sumber:** Gerbang sitasi menanyakan kepada doi.org di mana sebuah DOI terdaftar (#1232). Referensi yang tidak ditemukan oleh pencarian mana pun disimpan untuk ditinjau manusia, kecuali ada bukti bahwa referensi itu direkayasa (#1270).
+> - **Pemeriksaan sitasi:** Daftar bernomor `[N]` tidak lagi selalu dianggap IEEE (#1239). Pencocokan sitasi menggunakan kunci khusus untuk setiap gaya (#1250). Kalimat yang mengatribusikan kepada suatu sumber hal yang tidak dikatakannya dihitung sebagai kesalahan atribusi, bukan kesalahan format (#1238). Beberapa aturan APA 7, Chicago, dan MLA diperbaiki (#1273, #1295, #1303, #1315).
+> - **Verifikasi sumber:** Gerbang sitasi menanyakan kepada doi.org di mana sebuah DOI terdaftar (#1232). Dalam `deep-research`, referensi yang tidak ditemukan oleh pencarian mana pun disimpan untuk ditinjau manusia, kecuali ada bukti bahwa referensi itu direkayasa (#1270).
 > - **Impor dan penyaringan:** Adaptor Zotero membaca ekspor JSON Better BibTeX (#1297). Kunci sitasi dengan huruf non-ASCII dikonversi, tidak lagi ditolak (#1306). Catatan Obsidian dengan tanggal yang tidak valid tidak lagi menghentikan impor (#1320). `sr-screener` membaca tahun dalam ekspor CSV Covidence (#1284). Sebagian kunci sitasi dapat berubah saat Anda mengimpor lagi, jadi periksa draf yang menyitirnya.
-> - **Penggunaan sehari-hari:** Permintaan untuk menyunting satu bagian naskah masuk ke mode `revision` (#1260). Catatan kinerja merekomendasikan Claude Opus 5.6 atau Claude Fable 5.2 (#1350). Tersedia README berbahasa Indonesia (#1279).
+> - **Penggunaan sehari-hari:** Permintaan Anda untuk menyunting satu bagian naskah Anda biasanya masuk ke mode `revision` (#1260). Catatan kinerja merekomendasikan Claude Opus 5.6 atau Claude Fable 5.2 (#1350). Tersedia README berbahasa Indonesia (#1279).
 >
 > Perubahan lainnya ada di entri 3.24.7 pada [CHANGELOG](CHANGELOG.md).
 

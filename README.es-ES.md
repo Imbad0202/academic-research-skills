@@ -390,12 +390,12 @@ Aquí solo se resumen las tres versiones más recientes. El historial completo e
 
 > **Si ejecutas los scripts de Python, actualiza PyYAML tú mismo.** Las versiones anteriores a la 6.0.5 tienen la vulnerabilidad CVE-2026-142207, que permite que un archivo YAML manipulado consuma demasiado tiempo de CPU. Actualizar ARS no actualiza PyYAML, y los scripts no comprueban la versión instalada. Ejecuta `python3 -m pip install --upgrade "PyYAML>=6.0.5"`, que requiere Python 3.10 o posterior (#1344).
 >
-> **El resto son sobre todo correcciones, sin skills ni modos nuevos.** Los cambios a nivel de prompt no se han medido, salvo una pequeña comprobación de #1250: en tres ejecuciones de un caso de prueba IEEE, ARS no señaló ninguna cita correcta como carente de referencia.
+> **El resto son sobre todo correcciones, sin skills ni modos nuevos.** La mayoría de los cambios a nivel de prompt no se han medido. En una pequeña comprobación de #1250, con tres ejecuciones de un caso de prueba IEEE, ARS no señaló ninguna cita correcta como carente de referencia.
 >
-> - **Comprobación de citas:** Una lista numerada `[N]` ya no se interpreta siempre como IEEE (#1239). Cada cita se empareja con la clave de su estilo (#1250). Una frase que atribuye a una fuente algo que esta no dice cuenta como error de atribución, no de formato (#1238). Se corrigen varias reglas de APA 7, Chicago y MLA (#1273, #1295, #1303, #1315).
-> - **Verificación de fuentes:** El filtro de citas consulta en doi.org dónde está registrado un DOI (#1232). Una referencia que ninguna búsqueda encuentra se conserva para revisión humana, salvo que haya indicios de que es inventada (#1270).
+> - **Comprobación de citas:** Una lista numerada `[N]` ya no se interpreta siempre como IEEE (#1239). La comparación de citas usa claves propias de cada estilo (#1250). Una frase que atribuye a una fuente algo que esta no dice cuenta como error de atribución, no de formato (#1238). Se corrigen varias reglas de APA 7, Chicago y MLA (#1273, #1295, #1303, #1315).
+> - **Verificación de fuentes:** El filtro de citas consulta en doi.org dónde está registrado un DOI (#1232). En `deep-research`, una referencia que ninguna búsqueda encuentra se conserva para revisión humana, salvo que haya pruebas de que es inventada (#1270).
 > - **Importación y cribado:** El adaptador de Zotero lee las exportaciones JSON de Better BibTeX (#1297). Las claves de cita con letras no ASCII se convierten en lugar de rechazarse (#1306). Una nota de Obsidian con una fecha no válida ya no detiene la importación (#1320). `sr-screener` lee el año en las exportaciones CSV de Covidence (#1284). Algunas claves de cita pueden cambiar al volver a importar, así que revisa los borradores que las citan.
-> - **Uso diario:** Una petición de editar una parte de un manuscrito pasa al modo `revision` (#1260). Las notas de rendimiento recomiendan Claude Opus 5.6 o Claude Fable 5.2 (#1350). Hay un README en indonesio (#1279).
+> - **Uso diario:** Tu petición de editar una parte de tu manuscrito pasa normalmente al modo `revision` (#1260). Las notas de rendimiento recomiendan Claude Opus 5.6 o Claude Fable 5.2 (#1350). Hay un README en indonesio (#1279).
 >
 > Los demás cambios están en las entradas de 3.24.7 del [CHANGELOG](CHANGELOG.md).
 

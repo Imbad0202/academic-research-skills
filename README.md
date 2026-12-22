@@ -398,12 +398,12 @@ Only the three most recent releases are summarized here. The full release histor
 
 > **If you run the Python scripts, update PyYAML yourself.** Versions before 6.0.5 have CVE-2026-142207, which lets a crafted YAML file use excessive CPU time. Updating ARS does not update PyYAML, and the scripts do not check the installed version. Run `python3 -m pip install --upgrade "PyYAML>=6.0.5"`, which needs Python 3.10 or later (#1344).
 >
-> **The rest is mostly repairs, with no new skill or mode.** The prompt-level changes are unmeasured, except for one small check of #1250: in three runs of one IEEE test case, ARS reported no correct citation as missing its reference.
+> **The rest is mostly repairs, with no new skill or mode.** Most prompt-level changes are unmeasured. In a small check of #1250, three runs of one IEEE test case, ARS reported no correct citation as missing its reference.
 >
-> - **Citation checks:** A numbered `[N]` list is no longer always read as IEEE (#1239). Each citation is matched by the key of its style (#1250). A sentence that credits a source with something it does not say counts as an attribution error, not a format error (#1238). Several APA 7, Chicago, and MLA rules are corrected (#1273, #1295, #1303, #1315).
-> - **Source verification:** The citation gate asks doi.org where a DOI is registered (#1232). A reference that no lookup finds is kept for human review unless there is evidence of fabrication (#1270).
+> - **Citation checks:** A numbered `[N]` list is no longer always read as IEEE (#1239). Citation matching uses keys specific to each style (#1250). A sentence that credits a source with something it does not say counts as an attribution error, not a format error (#1238). Several APA 7, Chicago, and MLA rules are corrected (#1273, #1295, #1303, #1315).
+> - **Source verification:** The citation gate asks doi.org where a DOI is registered (#1232). In `deep-research`, a reference that no lookup finds is kept for human review unless there is evidence of fabrication (#1270).
 > - **Imports and screening:** The Zotero adapter reads Better BibTeX JSON exports (#1297). Citation keys with non-ASCII letters are converted instead of rejected (#1306). An Obsidian note with an invalid date no longer stops the import (#1320). `sr-screener` reads the year in Covidence CSV exports (#1284). Some citation keys can change when you import again, so check the drafts that cite them.
-> - **Everyday use:** A request to edit one part of a manuscript goes to `revision` mode (#1260). The performance notes recommend Claude Opus 5.6 or Claude Fable 5.2 (#1350). There is an Indonesian README (#1279).
+> - **Everyday use:** Your request to edit one part of your manuscript normally goes to `revision` mode (#1260). The performance notes recommend Claude Opus 5.6 or Claude Fable 5.2 (#1350). There is an Indonesian README (#1279).
 >
 > The other changes are in the 3.24.7 entries of the [CHANGELOG](CHANGELOG.md).
 
