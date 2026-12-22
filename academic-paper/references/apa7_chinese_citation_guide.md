@@ -59,7 +59,7 @@ Zhang, San (2023). A history of Taiwan's higher education development. Wu-Nan Bo
 
 **Edited book**:
 ```
-Wang, Wu (Ed.) (2023). Higher education quality management: Theory and practice. Higher Education Publishing.
+Wang, Wu (Ed.). (2023). Higher education quality management: Theory and practice. Higher Education Publishing.
 ```
 
 **Multiple editions**:
@@ -105,19 +105,20 @@ Chen, Mei-Ling (2024). The practice of university social responsibility. In Z.-C
 ### Basic Format
 
 ```
-Author (Year). Thesis title (Unpublished master's/doctoral dissertation). University name.
+Author (Year). Thesis title [Unpublished master's thesis]. University name.
+Author (Year). Thesis title [Unpublished doctoral dissertation]. University name.
 ```
 
 ### Examples
 
 **Unpublished thesis/dissertation**:
 ```
-Chen, Liu (2024). The impact of AI-assisted instruction on student learning outcomes: A case study of National Taiwan University (Unpublished master's thesis). National Taiwan University.
+Chen, Liu (2024). The impact of AI-assisted instruction on student learning outcomes: A case study of National Taiwan University [Unpublished master's thesis]. National Taiwan University.
 ```
 
 **Published (with DOI or database)**:
 ```
-Huang, Qi (2023). A case study of private university transformation strategies (Doctoral dissertation, National Chengchi University). National Digital Library of Theses and Dissertations in Taiwan. https://hdl.handle.net/11296/xxxxx
+Huang, Qi (2023). A case study of private university transformation strategies [Doctoral dissertation, National Chengchi University]. National Digital Library of Theses and Dissertations in Taiwan. https://hdl.handle.net/11296/xxxxx
 ```
 
 **In-text citations**:

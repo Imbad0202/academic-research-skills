@@ -849,6 +849,10 @@ id = "1295-citation-reference-alignment"
 path = "tests/test_citation_reference_alignment_1295.py"
 
 [[pytest]]
+id = "1315-chinese-apa7-reference-punctuation"
+path = "tests/test_apa7_chinese_citation_guide_1315.py"
+
+[[pytest]]
 id = "1303-citation-reference-alignment"
 path = "tests/test_citation_reference_alignment_1303.py"
 
