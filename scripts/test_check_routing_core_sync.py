@@ -219,9 +219,8 @@ def test_announce_points_to_the_project_copy_in_a_checkout(tree: Path, source: s
     # #1348: the checkout's CLAUDE.md already carries the core, and an installed
     # plugin may be older than it. Everything before the block stays the same.
     plain = _announce(ANNOUNCE, source)
-    before_block = plain[:len(plain) - len(_canonical_block().split("\n\n"))]
-    assert before_block[-1].startswith("ARS routing discipline")
-    assert _announce(ANNOUNCE, source, project=tree) == [*before_block, POINTER]
+    lead = next(i for i, p in enumerate(plain) if p.startswith("ARS routing discipline"))
+    assert _announce(ANNOUNCE, source, project=tree) == [*plain[:lead + 1], POINTER]
 
 
 def test_announce_points_to_a_crlf_project_copy(tree: Path) -> None:

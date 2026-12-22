@@ -125,9 +125,9 @@ read_routing_core() {
   return 1
 }
 ROUTING_CORE=$(LC_ALL=C; read_routing_core "${_CORE_FILE}" 2>/dev/null) || ROUTING_CORE=""
-# #1348: a session started in an ARS checkout loads the core from the project's
-# .claude/CLAUDE.md, and an installed plugin may be older than that copy. Point
-# to the project's copy instead of sending a second one.
+# #1348: a session started at the root of an ARS checkout already loads the core
+# from the project's .claude/CLAUDE.md. Point to that copy instead of sending
+# the plugin's own, which can be a different version.
 if [[ -n "${CLAUDE_PROJECT_DIR:-}" ]]; then
   _PROJECT_CORE=$(LC_ALL=C; read_routing_core "${CLAUDE_PROJECT_DIR}/.claude/CLAUDE.md" 2>/dev/null) || _PROJECT_CORE=""
   if [[ -n "${_PROJECT_CORE}" ]]; then
