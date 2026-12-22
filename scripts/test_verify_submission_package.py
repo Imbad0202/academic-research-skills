@@ -416,6 +416,14 @@ def test_ordinary_subheading_is_not_back_matter(tmp_path, title):
     # An underlined heading is not seen, so the range is unclear.
     ("## Abstract\n### Background\none two\n\nIntroduction\n------------\n"
      "alpha beta\n\n## References\nref\n", (8, 0)),
+    # An indented heading, or one with no space after "#", is not seen either.
+    ("## Abstract\n### Background\none\n ## Introduction\ntwo\n"
+     "## Discussion\nthree\n", (9, 0)),
+    ("## Abstract\n### Background\none\n##Introduction\ntwo\n"
+     "## Discussion\nthree\n", (8, 0)),
+    # The whole abstract is an example inside a code block.
+    ("```md\n## Abstract\n### Background\none\n## Introduction\ntwo\n```\n",
+     (8, 0)),
     # Reference sections are not grouped.
     ("## Introduction\none\n## References\nref\n### Primary\nref\n", (6, None)),
 ])
@@ -431,6 +439,8 @@ def test_unclear_abstract_range_ends_at_next_heading(
     "List of References", "Online Appendix", "A.1 Appendix", "S1. Appendix",
     "引用文献", "__References__", "1. __References__", "_Appendix_",
     "S1. Reference", "II. Reference", "Appendix1",
+    "1.1References", "1.1Reference", "參考書目", "参考书目", "參考資料", "徵引書目",
+    "附件一",
 ])
 def test_back_matter_under_abstract_is_not_a_structured_abstract(
         tmp_path, title):

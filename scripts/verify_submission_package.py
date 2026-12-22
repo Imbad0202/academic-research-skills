@@ -583,17 +583,22 @@ _BARE_ABSTRACT_RE = re.compile(
     r"[*_\s]*abstract(?:[*_\s]*[:：])?[*_\s]*", re.IGNORECASE)
 # Reference-list or appendix words anywhere in a title, or a title that is only
 # "Reference" plus a label. Matching too much is the safe direction here: the
-# abstract then ends at its first subheading.
+# abstract then ends at its first subheading. A digit may touch the word
+# ("1.1References"), so the edges exclude letters, not digits.
 _BACK_MATTER_RE = re.compile(
-    r"\b(?:references|reference\s+lists?|bibliograph\w*|(?:works|literature)\s+cited"
-    r"|appendix\w*|appendices|annex(?:es)?|supplement(?:s|al|ary)?)\b"
-    r"|^\W*(?:\w{1,4}\W+)*reference\W*$"
-    r"|參考文獻|参考文献|引用文獻|引用文献|附錄|附录|付録",
+    r"(?<![^\W\d_])(?:references|reference\s+lists?|bibliograph\w*"
+    r"|(?:works|literature)\s+cited"
+    r"|appendix\w*|appendices|annex(?:es)?|supplement(?:s|al|ary)?)(?![^\W\d_])"
+    r"|^\W*(?:\w{1,4}\W+)*\d*reference\W*$"
+    r"|(?:參考|参考|引用|徵引|征引)(?:文獻|文献|書目|书目|資料|资料)"
+    r"|附錄|附录|付録|附件",
     re.IGNORECASE)
-# A code fence or a setext underline: _MD_HEADING_RE reads a "#" comment in the
-# first as a heading and misses the heading above the second.
+# _MD_HEADING_RE reads a "#" line inside a code fence as a heading.
+_CODE_FENCE_RE = re.compile(r"^[^\S\n]*(?:```|~~~)", re.MULTILINE)
+# Headings _MD_HEADING_RE misses: indented, no space after "#", or underlined.
 _UNREAD_HEADING_RE = re.compile(
-    r"^[ \t]*(?:```|~~~)|^[^\S\n]*\S[^\n]*\n {0,3}(?:=+|-+)[ \t\r]*$",
+    r"^[^\S\n]+#|^#+[^#\s]"
+    r"|^[^\S\n]*\S[^\n]*\n {0,3}(?:=+|-+)[ \t\r]*$",
     re.MULTILINE)
 
 
@@ -654,7 +659,10 @@ def _structured_abstract(text: str) -> Optional[tuple[int, int, int]]:
         return None
     for m in heads[first + 1:]:
         if len(m.group(1)) <= level:
-            if _UNREAD_HEADING_RE.search(text, head.end(), m.start()):
+            # The fence search starts at the top: the abstract heading itself
+            # may be inside a code block.
+            if (_CODE_FENCE_RE.search(text, 0, m.start())
+                    or _UNREAD_HEADING_RE.search(text, head.end(), m.start())):
                 return None
             return head.start(), head.end(), m.start()
         # "_" is a word character, so "__References__" has no word boundary.
