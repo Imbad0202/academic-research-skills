@@ -698,6 +698,81 @@ class TestReadmeIdSections(unittest.TestCase):
             self.assertTrue(any("README.id-ID.md" in e and "v3.0.0" in e for e in csc.ERRORS))
 
 
+AR_README = f"""# Academic Research Skills
+
+[![Version](https://img.shields.io/badge/version-v{CUR_VER}-blue)](https://github.com/Imbad0202/academic-research-skills/releases/tag/v{CUR_VER})
+
+#### Deep Research (8 أوضاع)
+
+#### Academic Paper (11 وضعًا)
+
+#### Academic Paper Reviewer (6 أوضاع)
+
+#### Academic Pipeline (المنسِّق)
+
+### Deep Research (v{DR_VER})
+### Academic Paper (v{AP_VER})
+### Academic Paper Reviewer (v{APR_VER})
+### Academic Pipeline (v{CUR_VER})
+
+- DOCX (عبر Pandoc عند توفره)
+
+## سجل التغييرات
+
+[CHANGELOG.md](CHANGELOG.md)
+
+{ASCII_KEPT}"""
+
+
+def _write_ar_readme(root: Path, text: str = AR_README) -> None:
+    (root / "CHANGELOG.md").write_text("# Changelog\n", encoding="utf-8")
+    (root / "README.ar-EG.md").write_text(text, encoding="utf-8")
+
+
+class TestReadmeArSections(unittest.TestCase):
+    def setUp(self) -> None:
+        self._orig_root = csc.ROOT
+        self._orig_errors = list(csc.ERRORS)
+        csc.ERRORS.clear()
+
+    def tearDown(self) -> None:
+        csc.ROOT = self._orig_root
+        csc.ERRORS.clear()
+        csc.ERRORS.extend(self._orig_errors)
+
+    def test_aligned_ar_readme_passes(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            csc.ROOT = root
+            _write_ar_readme(root)
+            csc.check_readme_ar_sections()
+            self.assertEqual(csc.ERRORS, [])
+
+    def test_stale_ar_badge_fails(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            csc.ROOT = root
+            _write_ar_readme(root, AR_README.replace(f"version-v{CUR_VER}-blue", "version-v3.9.4.0-blue").replace(f"releases/tag/v{CUR_VER}", "releases/tag/v3.9.4.0"))
+            csc.check_readme_ar_sections()
+            self.assertTrue(any("README.ar-EG.md" in e and f"v{CUR_VER}" in e for e in csc.ERRORS))
+
+    def test_missing_arabic_mode_heading_fails(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            csc.ROOT = root
+            _write_ar_readme(root, AR_README.replace("#### Deep Research (8 أوضاع)", "#### Deep Research (8 modes)"))
+            csc.check_readme_ar_sections()
+            self.assertTrue(any("README.ar-EG.md" in e and "8 أوضاع" in e for e in csc.ERRORS))
+
+    def test_fourth_release_heading_fails(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            csc.ROOT = root
+            _write_ar_readme(root, AR_README + "### v3.0.0 (2026-04-03) — old release\n")
+            csc.check_readme_ar_sections()
+            self.assertTrue(any("README.ar-EG.md" in e and "v3.0.0" in e for e in csc.ERRORS))
+
+
 class TestReadmeZhSections(unittest.TestCase):
     """Coverage for the ZH_README_CONFIGS tuple branch added when zh-CN
     joined zh-TW under check_readme_zh_sections. check_readme_zh_sections

@@ -213,6 +213,12 @@ README_CJK_SENTENCES = (
         "[font CJK](docs/SETUP.md) untuk keluaran PDF.",
         id="id-ID",
     ),
+    pytest.param(
+        "README.ar-EG.md",
+        "تحتاج الأوراق التي تحتوي على نصوص CJK أيضًا إلى "
+        "[خط CJK](docs/SETUP.md) لإخراج PDF.",
+        id="ar-EG",
+    ),
 )
 
 
