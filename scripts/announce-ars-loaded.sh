@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# version: 1.5.0
+# version: 1.6.0
 #
 # SessionStart hook script for the ARS Claude Code plugin (v3.7.0+).
 #
@@ -125,6 +125,15 @@ read_routing_core() {
   return 1
 }
 ROUTING_CORE=$(LC_ALL=C; read_routing_core "${_CORE_FILE}" 2>/dev/null) || ROUTING_CORE=""
+# #1348: a session started in an ARS checkout loads the core from the project's
+# .claude/CLAUDE.md, and an installed plugin may be older than that copy. Point
+# to the project's copy instead of sending a second one.
+if [[ -n "${CLAUDE_PROJECT_DIR:-}" ]]; then
+  _PROJECT_CORE=$(LC_ALL=C; read_routing_core "${CLAUDE_PROJECT_DIR}/.claude/CLAUDE.md" 2>/dev/null) || _PROJECT_CORE=""
+  if [[ -n "${_PROJECT_CORE}" ]]; then
+    ROUTING_CORE="The routing core is in this project's \`.claude/CLAUDE.md\`: use that copy. If it is not in your context, read it there before you route a request."
+  fi
+fi
 if [[ -n "${ROUTING_CORE}" ]]; then
   case "${SOURCE}" in
     compact|resume|fork)

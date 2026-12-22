@@ -168,10 +168,14 @@ def test_cli_exit_codes(tree: Path) -> None:
     assert f"required file missing: {CLAUDE_MD}" in result.stderr
 
 
-def _announce(script: Path, source: str, path: str | None = None) -> list[str]:
-    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PLUGIN_ROOT"}
+def _announce(script: Path, source: str, path: str | None = None,
+              project: Path | None = None) -> list[str]:
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("CLAUDE_PLUGIN_ROOT", "CLAUDE_PROJECT_DIR")}
     if path is not None:
         env["PATH"] = path
+    if project is not None:
+        env["CLAUDE_PROJECT_DIR"] = str(project)
     result = subprocess.run(
         [shutil.which("bash"), str(script)], input=json.dumps({"source": source}), text=True,
         capture_output=True, env=env, check=True,
@@ -202,6 +206,42 @@ def test_announce_carries_the_block_for_every_source(source: str, lead: str) -> 
         "revision (including the user's own request to edit one part of their manuscript)"
     ) in paragraphs[at - 1]
     assert "\n\n".join(paragraphs[at + 1:]) == _canonical_block()
+
+
+POINTER = (
+    "The routing core is in this project's `.claude/CLAUDE.md`: use that copy. "
+    "If it is not in your context, read it there before you route a request."
+)
+
+
+@pytest.mark.parametrize("source", ["startup", "clear", "resume", "compact", "fork"])
+def test_announce_points_to_the_project_copy_in_a_checkout(tree: Path, source: str) -> None:
+    # #1348: the checkout's CLAUDE.md already carries the core, and an installed
+    # plugin may be older than it. Everything before the block stays the same.
+    plain = _announce(ANNOUNCE, source)
+    before_block = plain[:len(plain) - len(_canonical_block().split("\n\n"))]
+    assert before_block[-1].startswith("ARS routing discipline")
+    assert _announce(ANNOUNCE, source, project=tree) == [*before_block, POINTER]
+
+
+def test_announce_points_to_a_crlf_project_copy(tree: Path) -> None:
+    _to_crlf(tree / CLAUDE_MD)
+    assert _announce(ANNOUNCE, "startup", project=tree)[-1] == POINTER
+
+
+@pytest.mark.parametrize("claude_md", [
+    None,
+    "# Another project\n",
+    f"{BEGIN}\nNo end marker.\n",
+    f"{BEGIN}\n{END}\n",
+], ids=["no-file", "no-markers", "no-end-marker", "empty-block"])
+def test_announce_keeps_the_block_when_the_project_has_no_copy(
+    tmp_path: Path, claude_md: str | None
+) -> None:
+    if claude_md is not None:
+        (tmp_path / CLAUDE_MD).parent.mkdir()
+        (tmp_path / CLAUDE_MD).write_text(claude_md, encoding="utf-8")
+    assert _announce(ANNOUNCE, "startup", project=tmp_path) == _announce(ANNOUNCE, "startup")
 
 
 def _plugin_copy(tmp_path: Path) -> Path:
