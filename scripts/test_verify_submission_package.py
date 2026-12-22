@@ -8,6 +8,7 @@ that fails it and a test proving the failure fires.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import zipfile
 from pathlib import Path
@@ -326,6 +327,147 @@ def test_abstract_tolerance_and_b5_no_reference_list(tmp_path):
         assert by_id["B2"]["status"] == expected, n_words
         assert by_id["B5"]["status"] == "not_checked"
         assert "no machine-readable reference list" in by_id["B5"]["detail"]
+
+
+def _markdown_counts(tmp_path, paper, scope="body_only"):
+    """(B1 count, B2 count) for a markdown manuscript; B2 None if unchecked."""
+    package = tmp_path / "pkg"
+    package.mkdir()
+    (package / "paper.md").write_text(paper, encoding="utf-8")
+    profile = tmp_path / "profile.yaml"
+    profile.write_text(
+        f"word_limit: 1000\nword_count_scope: {scope}\n"
+        "abstract_word_limit: 1000\ndeclared_by: scholar\n",
+        encoding="utf-8")
+    _, report = run_dir(package, extra_args=["--venue-profile", str(profile)])
+    by_id = checks_by_id(report)
+    counts = [re.search(r": (\d+) vs declared limit", by_id[i]["detail"])
+              for i in ("B1", "B2")]
+    return tuple(int(m.group(1)) if m else None for m in counts)
+
+
+@pytest.mark.parametrize("scope", ["body_only", "body_plus_references"])
+@pytest.mark.parametrize("heading", [
+    "## Abstract", "## ABSTRACT:", "## **Abstract**", "## **Abstract:**",
+    "## __Abstract__：", "## *Abstract*", "## Abstract ##", "## Abstract\n<!-- marker -->",
+])
+def test_structured_abstract_is_one_range_for_b1_and_b2(
+        tmp_path, scope, heading):
+    # Abstract content: 6 words plus the four tokens of its two subheadings.
+    paper = (f"# Title\n{heading}\n\n### Background\none two\n"
+             "### Results\nthree four five six\n"
+             "## Introduction\nalpha beta gamma\n")
+    assert _markdown_counts(tmp_path, paper, scope) == (7, 10)
+
+
+def test_structured_abstract_keywords_line_counts_nowhere(tmp_path):
+    paper = ("## Abstract\n### Background\none two\n\n**Keywords:** a, b\n\n"
+             "## Introduction\nalpha\n")
+    assert _markdown_counts(tmp_path, paper) == (3, 4)
+
+
+@pytest.mark.parametrize("keywords", ["Keywords: alpha, beta", "Keywords:"])
+def test_keywords_line_before_structured_abstract_keeps_next_heading(
+        tmp_path, keywords):
+    paper = (f"# Title\nintro\n{keywords}\n## Abstract\n### Background\n"
+             "one two\n## References\nref1 ref2\n")
+    b1, b2 = _markdown_counts(tmp_path, paper)
+    # The reference section after the abstract is still recognised and dropped.
+    assert (b1, b2) == (3 if "alpha" in keywords else 4, 4)
+
+
+def test_higher_level_heading_closes_a_structured_abstract(tmp_path):
+    paper = ("# Title\n### Abstract\n#### Background\none two\n"
+             "# Introduction\nalpha\n")
+    assert _markdown_counts(tmp_path, paper) == (5, 4)
+
+
+@pytest.mark.parametrize("title", [
+    "Reference standard", "Vitamin D supplementation", "Patient preferences",
+])
+def test_ordinary_subheading_is_not_back_matter(tmp_path, title):
+    paper = (f"## Abstract\n### {title}\none\n## Introduction\ntwo\n")
+    assert _markdown_counts(tmp_path, paper) == (3, len(title.split()) + 2)
+
+
+# Each paper here must be counted exactly as if every heading ended the
+# section before it: B1 keeps the text wherever the abstract's end is unclear.
+@pytest.mark.parametrize("paper, expected", [
+    # Level-1 abstract: the body can be nested or sit beside it.
+    ("# Abstract\n### Background\none\n### Results\ntwo\n"
+     "## 1. 緒論\nthree\n## 2. 方法\nfour\n# References\nref\n", (14, 0)),
+    ("# Abstract\n## Background\none\n## 1. References\nref\n"
+     "# Appendix\ntwo\n", (10, 0)),
+    # Titles with anything after "Abstract" still end at the next heading.
+    ("## Abstract & Keywords\n### Background\none\n## Introduction\ntwo\n",
+     (6, 0)),
+    ("## Abstract（中文）\n### Background\none\n## Introduction\ntwo\n",
+     (6, 0)),
+    ("## Abstract 摘要\n### Background\none\n## Introduction\ntwo\n", (6, 0)),
+    ("## Abstract & Keywords\none two\n## Introduction\nthree\n", (3, 2)),
+    # Text before the first subheading.
+    ("## Abstract\none\n### Background\ntwo\n## Introduction\nthree\n",
+     (6, 1)),
+    # The next heading is not deeper.
+    ("## Abstract\n## Background\none\n# Introduction\ntwo\n", (6, 0)),
+    # A "#" comment in fenced code must not close a nested body.
+    ("## Abstract\n### Introduction\none two three\n### Implementation\n"
+     "```python\n# setup step\nx = 1\n```\n", (15, 0)),
+    # An underlined heading is not seen, so the range is unclear.
+    ("## Abstract\n### Background\none two\n\nIntroduction\n------------\n"
+     "alpha beta\n\n## References\nref\n", (8, 0)),
+    # An indented heading, or one with no space after "#", is not seen either.
+    ("## Abstract\n### Background\none\n ## Introduction\ntwo\n"
+     "## Discussion\nthree\n", (9, 0)),
+    ("## Abstract\n### Background\none\n##Introduction\ntwo\n"
+     "## Discussion\nthree\n", (8, 0)),
+    # "#" marks without a title would join the next line and hide its level.
+    ("## Abstract\n### Background\none\n###\n## Introduction\ntwo\n"
+     "## References\nref\n", (7, 0)),
+    ("## Abstract\n##\n### Background\none\n## Closing\ntwo\n", (6, 0)),
+    # The whole abstract is an example inside a code block.
+    ("```md\n## Abstract\n### Background\none\n## Introduction\ntwo\n```\n",
+     (8, 0)),
+    # Reference sections are not grouped.
+    ("## Introduction\none\n## References\nref\n### Primary\nref\n", (6, None)),
+])
+def test_unclear_abstract_range_ends_at_next_heading(
+        tmp_path, paper, expected):
+    assert _markdown_counts(tmp_path, paper) == expected
+
+
+@pytest.mark.parametrize("title", [
+    "References", "1. References", "**Bibliography**", "參考文獻", "六、參考文獻",
+    "Appendix", "Appendix A: Survey", "A. Appendix", "2 Appendices", "附錄 A",
+    "1. Reference", "1 - References", "**1.** References", "1.1.References",
+    "List of References", "Online Appendix", "A.1 Appendix", "S1. Appendix",
+    "引用文献", "__References__", "1. __References__", "_Appendix_",
+    "S1. Reference", "II. Reference", "Appendix1",
+    "1.1References", "1.1Reference", "參考書目", "参考书目", "參考資料", "徵引書目",
+    "附件一",
+])
+def test_back_matter_under_abstract_is_not_a_structured_abstract(
+        tmp_path, title):
+    paper = (f"## Abstract\n### Background\none\n### {title}\ntwo\n"
+             "## Closing\nthree\n")
+    b1, b2 = _markdown_counts(tmp_path, paper)
+    assert b2 == 0
+    # Background (3) and Closing (3) always count; an exact reference title is
+    # still dropped on its own, anything else is counted.
+    exact = title.strip("*_").lower() in {
+        "references", "bibliography", "參考文獻"}
+    assert b1 == 6 + (0 if exact else len(title.split()) + 2)
+
+
+def test_body_nested_under_abstract_follows_the_closing_heading(tmp_path):
+    # Accepted limit: a closing heading makes a nested body the abstract.
+    nested = ("## Abstract\n### Introduction\none two\n"
+              "### Methods\nthree four\n")
+    closed, unclosed = tmp_path / "closed", tmp_path / "unclosed"
+    closed.mkdir()
+    unclosed.mkdir()
+    assert _markdown_counts(closed, nested + "## References\nref\n") == (0, 8)
+    assert _markdown_counts(unclosed, nested) == (8, 0)
 
 
 def test_profile_with_no_manuscript_not_checked(tmp_path):

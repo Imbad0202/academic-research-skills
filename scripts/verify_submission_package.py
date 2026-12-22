@@ -578,6 +578,30 @@ _TEX_BIBLIO_RE = re.compile(
     r"\\begin\{thebibliography\}.*?\\end\{thebibliography\}|\\bibliography\s*\{[^}]*\}",
     re.DOTALL)
 _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+# Only a bare "Abstract" title may own subsections (_structured_abstract).
+_BARE_ABSTRACT_RE = re.compile(
+    r"[*_\s]*abstract(?:[*_\s]*[:：])?[*_\s]*", re.IGNORECASE)
+# Reference-list or appendix words anywhere in a title, or a title that is only
+# "Reference" plus a label. Matching too much is the safe direction here: the
+# abstract then ends at its first subheading. A digit may touch the word
+# ("1.1References"), so the edges exclude letters, not digits.
+_BACK_MATTER_RE = re.compile(
+    r"(?<![^\W\d_])(?:references|reference\s+lists?|bibliograph\w*"
+    r"|(?:works|literature)\s+cited"
+    r"|appendix\w*|appendices|annex(?:es)?|supplement(?:s|al|ary)?)(?![^\W\d_])"
+    r"|^\W*(?:\w{1,4}\W+)*\d*reference\W*$"
+    r"|(?:參考|参考|引用|徵引|征引)(?:文獻|文献|書目|书目|資料|资料)"
+    r"|附錄|附录|付録|附件",
+    re.IGNORECASE)
+# _MD_HEADING_RE reads a "#" line inside a code fence as a heading.
+_CODE_FENCE_RE = re.compile(r"^[^\S\n]*(?:```|~~~)", re.MULTILINE)
+# Lines _MD_HEADING_RE does not read as a heading of their own: any "#" line
+# that is not "#" marks, a space and a title (indented, no space, or no title,
+# which joins the next line), and underlined headings.
+_UNREAD_HEADING_RE = re.compile(
+    r"^(?!#{1,6}[^\S\n]+\S)[^\S\n]*#"
+    r"|^[^\S\n]*\S[^\n]*\n {0,3}(?:=+|-+)[ \t\r]*$",
+    re.MULTILINE)
 
 
 def _word_count(text: str) -> int:
@@ -616,6 +640,51 @@ def _md_drop_sections(text: str, title_predicates) -> str:
     return "".join(keep)
 
 
+def _structured_abstract(text: str) -> Optional[tuple[int, int, int]]:
+    """(heading start, content start, end) when the first abstract in ``text``
+    (HTML comments already stripped) clearly owns its subsections, else None.
+
+    B1 and B2 both take the range from here. Headings alone often cannot show
+    where an abstract ends, so anything short of these conditions keeps the
+    next-heading rule, under which B1 still counts the text."""
+    heads = list(_MD_HEADING_RE.finditer(text))
+    first = next((i for i, m in enumerate(heads)
+                  if _is_abstract_title(m.group(2))), None)
+    if first is None or first + 1 == len(heads):
+        return None
+    head, child = heads[first], heads[first + 1]
+    level = len(head.group(1))
+    if (level < 2
+            or not _BARE_ABSTRACT_RE.fullmatch(head.group(2))
+            or len(child.group(1)) <= level
+            or text[head.end():child.start()].strip()):
+        return None
+    for m in heads[first + 1:]:
+        if len(m.group(1)) <= level:
+            # The fence search starts at the top: the abstract heading itself
+            # may be inside a code block.
+            if (_CODE_FENCE_RE.search(text, 0, m.start())
+                    or _UNREAD_HEADING_RE.search(text, head.start(), m.start())):
+                return None
+            return head.start(), head.end(), m.start()
+        # "_" is a word character, which hides the title in "__Reference__".
+        if _BACK_MATTER_RE.search(m.group(2).replace("_", " ")):
+            return None
+    return None  # nothing closes it: this could be the whole paper
+
+
+def _md_body(text: str, title_predicates) -> str:
+    """Comment-stripped markdown without keywords lines, a structured abstract
+    and the sections whose title matches a predicate."""
+    found = _structured_abstract(text)
+    parts = [text[:found[0]], text[found[2]:]] if found else [text]
+    # Per part and joined with a newline: the keywords pattern can span lines,
+    # and must not reach or indent the heading after the abstract.
+    return _md_drop_sections(
+        "\n".join(_KEYWORDS_LINE_RE.sub(" ", part) for part in parts),
+        title_predicates)
+
+
 def _detex(text: str) -> str:
     """Naive detex (§10 item 4, adjudicated at slice 2: naive detex +
     whitespace-split, the method is DECLARED in the report and never promised
@@ -638,12 +707,10 @@ def _countable_body(rel: str, text: str, scope: str) -> tuple[str, str]:
         return _detex(text), "naive detex; everything counted"
     text = _HTML_COMMENT_RE.sub(" ", text)
     if scope == "body_only":
-        return (_md_drop_sections(_KEYWORDS_LINE_RE.sub(" ", text),
-                                  (_is_abstract_title, _is_refs_title)),
+        return (_md_body(text, (_is_abstract_title, _is_refs_title)),
                 "abstract + references + keywords line excluded")
     if scope == "body_plus_references":
-        return (_md_drop_sections(_KEYWORDS_LINE_RE.sub(" ", text),
-                                  (_is_abstract_title,)),
+        return (_md_body(text, (_is_abstract_title,)),
                 "abstract + keywords line excluded")
     # `all` counts everything the author wrote — only the ARS tool markers
     # (HTML comments) are stripped, and that is declared.
@@ -654,6 +721,10 @@ def _abstract_text(rel: str, text: str) -> Optional[str]:
     if rel.lower().endswith(".tex"):
         m = _TEX_ABSTRACT_RE.search(text)
         return _detex(m.group(1)) if m else None
+    stripped = _HTML_COMMENT_RE.sub(" ", text)
+    found = _structured_abstract(stripped)
+    if found:
+        return _KEYWORDS_LINE_RE.sub(" ", stripped[found[1]:found[2]])
     for title, start, end in _md_sections(text):
         if _is_abstract_title(title):
             body = _HTML_COMMENT_RE.sub(" ", text[start:end])
