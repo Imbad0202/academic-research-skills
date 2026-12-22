@@ -595,9 +595,11 @@ _BACK_MATTER_RE = re.compile(
     re.IGNORECASE)
 # _MD_HEADING_RE reads a "#" line inside a code fence as a heading.
 _CODE_FENCE_RE = re.compile(r"^[^\S\n]*(?:```|~~~)", re.MULTILINE)
-# Headings _MD_HEADING_RE misses: indented, no space after "#", or underlined.
+# Lines _MD_HEADING_RE does not read as a heading of their own: any "#" line
+# that is not "#" marks, a space and a title (indented, no space, or no title,
+# which joins the next line), and underlined headings.
 _UNREAD_HEADING_RE = re.compile(
-    r"^[^\S\n]+#|^#+[^#\s]"
+    r"^(?!#{1,6}[^\S\n]+\S)[^\S\n]*#"
     r"|^[^\S\n]*\S[^\n]*\n {0,3}(?:=+|-+)[ \t\r]*$",
     re.MULTILINE)
 
@@ -662,10 +664,10 @@ def _structured_abstract(text: str) -> Optional[tuple[int, int, int]]:
             # The fence search starts at the top: the abstract heading itself
             # may be inside a code block.
             if (_CODE_FENCE_RE.search(text, 0, m.start())
-                    or _UNREAD_HEADING_RE.search(text, head.end(), m.start())):
+                    or _UNREAD_HEADING_RE.search(text, head.start(), m.start())):
                 return None
             return head.start(), head.end(), m.start()
-        # "_" is a word character, so "__References__" has no word boundary.
+        # "_" is a word character, which hides the title in "__Reference__".
         if _BACK_MATTER_RE.search(m.group(2).replace("_", " ")):
             return None
     return None  # nothing closes it: this could be the whole paper

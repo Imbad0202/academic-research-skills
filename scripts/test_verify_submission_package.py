@@ -421,6 +421,10 @@ def test_ordinary_subheading_is_not_back_matter(tmp_path, title):
      "## Discussion\nthree\n", (9, 0)),
     ("## Abstract\n### Background\none\n##Introduction\ntwo\n"
      "## Discussion\nthree\n", (8, 0)),
+    # "#" marks without a title would join the next line and hide its level.
+    ("## Abstract\n### Background\none\n###\n## Introduction\ntwo\n"
+     "## References\nref\n", (7, 0)),
+    ("## Abstract\n##\n### Background\none\n## Closing\ntwo\n", (6, 0)),
     # The whole abstract is an example inside a code block.
     ("```md\n## Abstract\n### Background\none\n## Introduction\ntwo\n```\n",
      (8, 0)),
