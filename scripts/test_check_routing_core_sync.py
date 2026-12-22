@@ -168,13 +168,17 @@ def test_cli_exit_codes(tree: Path) -> None:
     assert f"required file missing: {CLAUDE_MD}" in result.stderr
 
 
-def _announce(script: Path, source: str, path: str | None = None) -> list[str]:
-    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PLUGIN_ROOT"}
+def _announce(script: Path, source: str, path: str | None = None,
+              project: Path | None = None) -> list[str]:
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("CLAUDE_PLUGIN_ROOT", "CLAUDE_PROJECT_DIR")}
     if path is not None:
         env["PATH"] = path
+    if project is not None:
+        env["CLAUDE_PROJECT_DIR"] = str(project)
     result = subprocess.run(
         [shutil.which("bash"), str(script)], input=json.dumps({"source": source}), text=True,
-        capture_output=True, env=env, check=True,
+        capture_output=True, env=env, check=True, timeout=10,
     )
     return json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"].split("\n\n")
 
@@ -204,6 +208,50 @@ def test_announce_carries_the_block_for_every_source(source: str, lead: str) -> 
     assert "\n\n".join(paragraphs[at + 1:]) == _canonical_block()
 
 
+POINTER = (
+    "The routing core is in this project's `.claude/CLAUDE.md`: use that copy. "
+    "If it is not in your context, read it there before you route a request."
+)
+
+
+@pytest.mark.parametrize("source", ["startup", "clear", "resume", "compact", "fork"])
+def test_announce_points_to_the_project_copy_in_a_checkout(tree: Path, source: str) -> None:
+    # #1348: the checkout's CLAUDE.md already carries the core. Its text may differ
+    # from the plugin's; everything before the block stays the same.
+    _edit(tree, CLAUDE_MD, "Do NOT auto-route", "Do not auto-route")
+    plain = _announce(ANNOUNCE, source)
+    lead = next(i for i, p in enumerate(plain) if p.startswith("ARS routing discipline"))
+    assert _announce(ANNOUNCE, source, project=tree) == [*plain[:lead + 1], POINTER]
+
+
+def test_announce_points_to_a_crlf_project_copy(tree: Path) -> None:
+    _to_crlf(tree / CLAUDE_MD)
+    assert _announce(ANNOUNCE, "startup", project=tree)[-1] == POINTER
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
+def test_announce_does_not_block_on_a_special_project_file(tmp_path: Path) -> None:
+    # Reading a pipe with no writer, or a link to /dev/zero, would never return.
+    (tmp_path / CLAUDE_MD).parent.mkdir()
+    os.mkfifo(tmp_path / CLAUDE_MD)
+    assert _announce(ANNOUNCE, "startup", project=tmp_path) == _announce(ANNOUNCE, "startup")
+
+
+@pytest.mark.parametrize("claude_md", [
+    None,
+    "# Another project\n",
+    f"{BEGIN}\nNo end marker.\n",
+    f"{BEGIN}\n{END}\n",
+], ids=["no-file", "no-markers", "no-end-marker", "empty-block"])
+def test_announce_keeps_the_block_when_the_project_has_no_copy(
+    tmp_path: Path, claude_md: str | None
+) -> None:
+    if claude_md is not None:
+        (tmp_path / CLAUDE_MD).parent.mkdir()
+        (tmp_path / CLAUDE_MD).write_text(claude_md, encoding="utf-8")
+    assert _announce(ANNOUNCE, "startup", project=tmp_path) == _announce(ANNOUNCE, "startup")
+
+
 def _plugin_copy(tmp_path: Path) -> Path:
     """The announce script and the canonical file in a plugin-shaped temp tree."""
     script = tmp_path / "scripts" / ANNOUNCE.name
@@ -221,13 +269,15 @@ def test_announce_reads_a_crlf_core_file(tmp_path: Path) -> None:
     assert _announce(script, "startup") == _announce(ANNOUNCE, "startup")
 
 
-def test_announce_keeps_the_core_on_a_minimal_path(tmp_path: Path) -> None:
+def test_announce_is_the_same_on_a_minimal_path(tmp_path: Path, tree: Path) -> None:
     # Only bash and cat: no sed, dirname, or tr (the reader uses builtins).
     bindir = tmp_path / "bin"
     bindir.mkdir()
     for name in ("bash", "cat"):
         (bindir / name).symlink_to(shutil.which(name))
-    assert _announce(ANNOUNCE, "startup", path=str(bindir)) == _announce(ANNOUNCE, "startup")
+    for project in (None, tree):
+        assert (_announce(ANNOUNCE, "startup", path=str(bindir), project=project)
+                == _announce(ANNOUNCE, "startup", project=project))
 
 
 def test_announce_without_the_core_file_still_emits_valid_json(tmp_path: Path) -> None:
