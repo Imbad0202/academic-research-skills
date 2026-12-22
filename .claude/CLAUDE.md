@@ -9,12 +9,12 @@ A suite of Claude Code skills for rigorous academic research, paper writing, pee
 | `deep-research` v2.12.1 | 13-agent research team | full, quick, socratic, review, lit-review, three-way-scan, fact-check, systematic-review |
 | `academic-paper` v3.3.1 | 12-agent paper writing | full, plan, outline-only, revision, revision-coach, abstract-only, lit-review, format-convert, citation-check, disclosure, rebuttal-audit |
 | `academic-paper-reviewer` v1.11.1 | Multi-perspective paper review (5 reviewers + optional cross-model DA critique) | full, re-review, quick, methodology-focus, guided, calibration |
-| `academic-pipeline` v3.24.6 | Full pipeline orchestrator | (coordinates all above) |
+| `academic-pipeline` v3.24.7 | Full pipeline orchestrator | (coordinates all above) |
 | `sr-screener` v1.0.0 | Protocol-driven study screening (2 blinded AI reviewers + adjudicator) | protocol, quick, pilot, ta-screen, ft-screen, adjudicate, audit, report |
 
-## v3.24.6 Key Additions (Gemini 4 Neon before Gemini 4 Argon retires + an opt-in retraction check for a list of DOIs + a share rule for the writers)
+## v3.24.7 Key Additions (PyYAML 6.0.5, corrected citation checks, and import repairs)
 
-See the [3.24.6] entry in `CHANGELOG.md` for this release's changes. Earlier releases are there too.
+See the [3.24.7] entry in `CHANGELOG.md` for this release's changes. Earlier releases are there too.
 
 ## Cross-Model Verification (optional)
 
@@ -103,7 +103,7 @@ Materials: Editorial Decision Letter, Revision Roadmap, Per-reviewer detailed co
 Materials in: screening protocol source (proposal, PROSPERO record, or `systematic-review` mode protocol), database exports (RIS, PubMed .nbib, Web of Science, CSV), full-text PDFs. Materials out: `*_literature_corpus.yaml` (`literature_corpus[]` entries for the Material Passport), PRISMA 2020 counts, methods draft, exclusion reasons, screening log.
 
 ## Version Info
-- **Suite version**: 3.24.6 (per CHANGELOG.md)
-- **Last Updated**: 2026-12-13
+- **Suite version**: 3.24.7 (per CHANGELOG.md)
+- **Last Updated**: 2026-12-22
 - **Author**: Cheng-I Wu
 - **License**: CC-BY-NC 4.0
