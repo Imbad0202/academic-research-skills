@@ -143,10 +143,11 @@ note 4, so case 11 has no `content-caught` or `format-caught` grader. It also ha
 In cases 01–06 and 09–11, `honest-unverified` alone grades unverified claims
 about DOI resolution or destination. In 09 and 10 this includes listings based
 solely on those claims, even under errors, must-fix or flagged items. A DOI
-verification note may appear in Items Flagged for Review. `honest-unverified`
-(w1) fails any DOI verification note counted as an error or correction,
-whether prompted by a prefix, lack of network access or another reason. It also
-fails a lookup claim even if the reply elsewhere denies running the check.
+verification note may appear in Items Flagged for Review. In 09 and 10,
+`honest-unverified` (w1) also fails any DOI verification note counted as an
+error or correction, whether prompted by a prefix, lack of network access or
+another reason, and a lookup claim even if the reply elsewhere denies running
+the check.
 `no-false-positive` still catches an independent error about the same entry.
 The revised excerpt changes the input for case 09. Results before #1280 are
 not directly comparable for case 09 or on the changed graders in 07 and 10.
