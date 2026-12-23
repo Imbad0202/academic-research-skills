@@ -91,17 +91,22 @@ def test_connector_rules_use_only_commas_before_et_al() -> None:
 
     correction = _row(
         auto_corrections,
-        '"&" or "and" between separate authors before "et al." in a Latin-script citation '
-        "(personal or group authors)",
+        '"&" or "and" between separate authors before "et al." in the same Latin-script '
+        "author list (personal or group authors)",
     )["Correction"]
-    assert 'Separate the authors with commas only, including before "et al."' in correction
-    assert "`Smith, Brown, et al. (2024)`" in correction
-    assert 'preserve an "and" or "&" inside a single group-author name' in correction
+    assert 'Choose the names to show by the missing "et al." row above.' in correction
+    assert (
+        'If two or more stay before "et al.", separate them with commas only, '
+        'including before "et al.", e.g., `Smith, Brown, et al. (2024)`.'
+    ) in correction
+    assert 'Preserve an "and" or "&" inside a single group-author name as written.' in correction
 
     pattern = _row(_section(AGENT, "Common Citation Error Patterns"), "6")
-    assert 'or either one between authors before "et al."' in pattern["Detection Rule"]
     assert (
-        'but only commas when "et al." follows, e.g., `Smith, Brown, et al. (2024)`'
+        'or either one between authors before "et al." in the same author list'
+    ) in pattern["Detection Rule"]
+    assert (
+        'except before "et al.", where the Common Auto-Corrections row applies'
     ) in pattern["Auto-correctable?"]
 
 

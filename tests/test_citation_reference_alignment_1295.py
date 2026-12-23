@@ -102,12 +102,12 @@ def test_apa_two_author_connectors_agree_across_citation_checks() -> None:
         '"and" between separate authors in a Latin-script parenthetical citation or '
         '"&" between separate authors in a Latin-script narrative citation '
         "(any list length, for personal or group authors), "
-        'or either one between authors before "et al."'
+        'or either one between authors before "et al." in the same author list'
     )
     assert connector_row["Auto-correctable?"] == (
         'Yes -> use "&" in parentheses and "and" in narrative text as the connector '
         "between separate authors (in lists of any length, including adjacent group authors), "
-        'but only commas when "et al." follows, e.g., `Smith, Brown, et al. (2024)`. '
+        'except before "et al.", where the Common Auto-Corrections row applies. '
         'Preserve an "and" or "&" inside a single group-author name as written.'
     )
 
