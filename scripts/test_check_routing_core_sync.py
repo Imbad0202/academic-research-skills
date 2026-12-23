@@ -120,7 +120,7 @@ def test_one_changed_byte_in_a_copy_fails(tree: Path) -> None:
 
 
 def _to_crlf(path: Path) -> None:
-    path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
 
 
 def test_a_tree_checked_out_with_crlf_passes(tree: Path) -> None:
