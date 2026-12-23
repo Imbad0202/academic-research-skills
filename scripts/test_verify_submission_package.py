@@ -389,6 +389,7 @@ def test_empty_keywords_line_does_not_take_the_next_heading(tmp_path, label):
 @pytest.mark.parametrize("keywords", [
     "Keywords:\nalpha, beta", "Keywords:\n\nalpha, beta",
     "Keywords: \n#alpha, #beta", "Keywords: #alpha, beta",
+    "Keywords: # alpha, beta",
 ])
 def test_keywords_may_start_on_the_line_after_the_label(tmp_path, keywords):
     paper = f"## Abstract\none two\n\n{keywords}\n## Introduction\nthree\n"
@@ -397,8 +398,9 @@ def test_keywords_may_start_on_the_line_after_the_label(tmp_path, keywords):
     assert len(verify._keyword_list(paper)) == 2
 
 
-def test_empty_keywords_line_before_a_heading_is_not_a_keyword_list():
-    assert verify._keyword_list("Keywords:\n## Introduction\none\n") is None
+def test_empty_keywords_line_before_a_heading_is_an_empty_list():
+    assert verify._keyword_list("Keywords:\n## Introduction\none\n") == []
+    assert verify._keyword_list("Keywords:\n   ### Results\n") == []
     assert verify._keyword_list(
         "Keywords:\n## Abstract\nKeywords: a, b\n") == ["a", " b"]
 

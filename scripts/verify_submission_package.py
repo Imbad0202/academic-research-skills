@@ -567,10 +567,10 @@ _FAMILY_B_IDS = tuple(
 _WORD_COUNT_TOLERANCE = 1.02  # §3.2: ±2% before fail (format-conversion noise)
 
 _MD_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$", re.MULTILINE)
+_KEYWORDS_LABEL = r"^\s*(?:\*\*|__)?\s*keywords?\s*(?:\*\*|__)?\s*[:：]"
 # The list may start on a later line than the label, but never on a heading.
 _KEYWORDS_LINE_RE = re.compile(
-    r"^\s*(?:\*\*|__)?\s*keywords?\s*(?:\*\*|__)?\s*[:：]"
-    r"(?!\s*^[^\S\n]*#{1,6}\s)\s*(.+?)\s*$",
+    _KEYWORDS_LABEL + r"(?!\s*^[^\S\n]*#{1,6}\s)\s*(.+?)\s*$",
     re.IGNORECASE | re.MULTILINE)
 _TEX_KEYWORDS_RE = re.compile(r"\\keywords\s*\{([^}]*)\}", re.IGNORECASE)
 _TEX_SECTION_RE = re.compile(r"\\(?:sub)*section\*?\s*\{([^}]*)\}")
@@ -736,7 +736,9 @@ def _abstract_text(rel: str, text: str) -> Optional[str]:
 def _keyword_list(text: str) -> Optional[list[str]]:
     m = _KEYWORDS_LINE_RE.search(text) or _TEX_KEYWORDS_RE.search(text)
     if not m:
-        return None
+        # A label with no list is an empty list, not a missing line.
+        label = re.search(_KEYWORDS_LABEL, text, re.IGNORECASE | re.MULTILINE)
+        return [] if label else None
     return [k for k in re.split(r"[,;、；]", m.group(1)) if k.strip()]
 
 
