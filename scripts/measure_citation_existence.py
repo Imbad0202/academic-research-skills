@@ -58,6 +58,7 @@ from verify_passport import _real_clients  # noqa: E402
 
 REPO_ROOT = SCRIPTS.parent
 MAX_UNANSWERED = 5
+PER_KIND = range(10, 501)  # sampling stops after 10 requests of up to 100 records
 FAULTY_KINDS = (
     "fake_doi_fake_title", "real_doi_fake_title", "doi_of_another_work",
     "wrong_year", "wrong_authors",
@@ -84,12 +85,14 @@ def get_json(url: str) -> dict[str, Any]:
 def _record(stratum: str, title: Any, doi: Any, year: Any, families: list[Any]) -> dict | None:
     """A usable reference, or None.
 
-    Skipped: short titles such as "Editorial", which name many works, and titles
-    with < or >, where markup and comparison signs cannot be told apart.
+    Skipped: short titles such as "Editorial", which name many works; titles
+    with < or >, where markup and comparison signs cannot be told apart; and
+    records without a family name for the first author, whom the gate reads.
     """
     title = " ".join(html.unescape(title or "").split())
-    authors = [{"family": family.strip()} for family in families if family and family.strip()]
-    if not (doi and year and authors) or "<" in title or ">" in title:
+    names = [(family or "").strip() for family in families]
+    authors = [{"family": name} for name in names if name]
+    if not (doi and year and names and names[0]) or "<" in title or ">" in title:
         return None
     if len(title.split()) < 4 and not _CJK_TITLE.search(title):
         return None
@@ -118,7 +121,7 @@ def _openalex(stratum: str, language: str, fetch: Callable) -> list[dict | None]
         names = [(a.get("author") or {}).get("display_name") for a in m.get("authorships") or []]
         out.append(_record(
             stratum, m.get("title"), (m.get("doi") or "").removeprefix("https://doi.org/"),
-            m.get("publication_year"), [n.split()[-1] for n in names if n and n.strip()]))
+            m.get("publication_year"), [n.split()[-1] if n and n.strip() else "" for n in names]))
     return out
 
 
@@ -127,7 +130,7 @@ def _datacite(stratum: str, resource_type: str, fetch: Callable) -> list[dict | 
         "random": "true", "resource-type-id": resource_type, "page[size]": 100}))
     return [
         _record(stratum, ((m.get("titles") or [{}])[0]).get("title"), m.get("doi"), m.get("publicationYear"),
-                [c.get("familyName") or (c.get("name") or "").split(",")[0] for c in m.get("creators") or []])
+                [(c.get("familyName") or "").strip() or (c.get("name") or "").split(",")[0] for c in m.get("creators") or []])
         for m in (row["attributes"] for row in data["data"])
     ]
 
@@ -191,7 +194,7 @@ def make_faulty(genuine: list[dict], n: int, rng: random.Random, fetch: Callable
     rng.shuffle(source)
     items = []
     for a in source[:n]:
-        others = [g for g in source if g["title"].casefold() != a["title"].casefold()
+        others = [g for g in source if not exact_normalized_title(g["title"], a["title"])
                   and _families(g).isdisjoint(_families(a))]
         for _ in range(20):
             if len(others) < 2:
@@ -316,14 +319,14 @@ def report(items: list[dict], rows: list[dict], asked: tuple[str, ...]) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--per-kind", type=int, default=50, help="references per kind (default 50, at least 10)")
+    parser.add_argument("--per-kind", type=int, default=50, help="references per kind, 10 to 500 (default 50)")
     parser.add_argument("--items", type=Path, help="reuse the items.json of an earlier run")
     args = parser.parse_args(argv)
     out = args.out.expanduser().resolve()
     if out.is_relative_to(REPO_ROOT):
         parser.error(f"--out is inside the repository: {out}")
-    if args.per_kind < 10:
-        parser.error("--per-kind must be at least 10")
+    if args.per_kind not in PER_KIND:
+        parser.error("--per-kind must be from 10 to 500")
 
     given = json.loads(args.items.expanduser().read_text(encoding="utf-8")) if args.items else None
     items_path, results = out / "items.json", out / "results.jsonl"
@@ -344,10 +347,12 @@ def main(argv: list[str] | None = None) -> int:
         asked += ("semantic_scholar",)
     else:
         clients["semantic_scholar"] = _NoSemanticScholar()
+    report_path = out / "report.json"
+    report_path.unlink(missing_ok=True)  # a stopped run must not leave the counts of the run before
     run(items, results, clients, asked)
 
     summary = report(items, read_results(results), asked)
-    (out / "report.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    _replace(report_path, json.dumps(summary, ensure_ascii=False, indent=1))
     print(f"indexes asked: {', '.join(asked)}")
     print(f"{'kind':32}{'n':>5}{'true':>6}{'false':>7}{'unresolvable':>14}{'DOI unmatched':>15}{'not measured':>14}")
     for name, cell in summary["kinds"].items():

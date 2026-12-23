@@ -30,21 +30,25 @@ def fake_fetch(url: str) -> dict:
         raise http_error(url, 404, {"responseCode": 100})
     tag = "".join(ch for ch in query.get("filter") or query["resource-type-id"] if ch.isalnum())
     if host == "api.crossref.org":
-        def record(i, title, date_parts):
-            return {"DOI": f"10.1/{tag}.{i}", "title": [title], "author": [{"family": f" Fam{tag}{i} "}, {}],
+        def record(i, title, date_parts, authors=None):
+            return {"DOI": f"10.1/{tag}.{i}", "title": [title], "author": authors or [{"family": f" Fam{tag}{i} "}, {}, {"family": "  "}],
                     "issued": {"date-parts": date_parts}}
         records = [record(i, f"Made&#32;up {tag} title {i}", [[1950 + i]]) for i in range(60)]
         unusable = [record("short", "Editorial", [[2010]]), record("undated", "A title with no year", [[]]),
                     record("markup", "Growth of <i>E. coli</i> in water", [[2010]]),
-                    record("signs", "Doses when 0&lt;x+1 and y&gt;2 hold", [[2010]])]
+                    record("less", "Doses when 0&lt;x+1 in all groups", [[2010]]),
+                    record("more", "Doses when y&gt;2 in all groups", [[2010]]),
+                    record("nofirst", "A title whose first author has no name", [[2010]], [{}, {"family": "Wu"}])]
         return {"message": {"items": unusable + records}}
     if host == "api.openalex.org":
-        # The same first DOI in each language: a work must not be sampled twice.
-        return {"results": [{"doi": f"https://doi.org/10.2/{tag if i else 'same'}.{i}", "title": f"系友對系所教育之反應{i}",
+        # The same first DOI in each language, in another case: a work must not be sampled twice.
+        same = "SAME" if "zh" in tag else "same"
+        return {"results": [{"doi": f"https://doi.org/10.2/{tag if i else same}.{i}", "title": f"系友對系所教育之反應{i}",
                              "publication_year": 2011, "authorships": [{"author": {"display_name": "Ann Bo"}}]}
                             for i in range(60)]}
     return {"data": [{"attributes": {"doi": f"10.3/{i}", "titles": [{"title": f"Made up data title {i}"}],
-                                     "publicationYear": 2012, "creators": [{"name": "Bo, Ann"}]}}
+                                     "publicationYear": 2012,
+                                     "creators": [{"familyName": " ", "name": "Bo, Ann"}]}}
                      for i in range(60)]}
 
 
@@ -105,8 +109,8 @@ def test_genuine_references_are_usable_and_sampled_once(items):
     genuine = [i for i in items if i["kind"] == "genuine"]
     sampled = {stratum: sum(g["stratum"] == stratum for g in genuine) for stratum, *_ in mod.strata(11)}
     assert sampled == {stratum: size for stratum, _, _, size in mod.strata(11)}
-    assert len({g["doi"] for g in genuine}) == 33
-    assert not any(g["doi"].endswith(("short", "undated", "markup", "signs")) for g in genuine)
+    assert len({g["doi"].lower() for g in genuine}) == 33
+    assert not any(g["doi"].endswith(("short", "undated", "markup", "less", "more", "nofirst")) for g in genuine)
     for g in genuine:
         if g["stratum"].startswith("crossref"):
             assert g["title"].startswith("Made up ")
@@ -157,6 +161,21 @@ def test_joined_titles_are_never_real_titles():
     for seed in range(40):
         made = mod.make_faulty(list(source), 1, random.Random(seed), fake_fetch)
         assert not real & {" ".join(i["title"].split()).casefold() for i in made if i["kind"].endswith("fake_title")}
+
+
+def test_titles_are_compared_as_the_gate_compares_them():
+    # To the gate, a title with other punctuation is the same title.
+    titles = ["Cost\u2013benefit\u2013risk ratios in adults", "Cost benefit risk ratios in adults", "Uptake among very young children",
+              "Whales and their songs", "Rivers in dry years", "Seven kinds of glass"]
+    source = crossref_records(titles, [[f"F{i}"] for i in range(len(titles))])
+    joined = mod._splice(titles[0], titles[2])
+    source.append({**source[0], "stratum": "datacite_text", "title": joined.replace("\u2013", " "), "doi": "10.1/d"})
+    for seed in range(60):
+        made = {i["kind"]: i for i in mod.make_faulty(list(source), 1, random.Random(seed), fake_fetch)}
+        assert joined not in (made["fake_doi_fake_title"]["title"], made["real_doi_fake_title"]["title"])
+        other = made["doi_of_another_work"]
+        owner = next(g for g in source if g["doi"] == other["doi"])
+        assert {other["title"], owner["title"]} != set(titles[:2])
 
 
 def test_joining_gives_up_when_every_join_is_a_real_title():
@@ -219,8 +238,9 @@ def test_run_measures_a_reference_again_when_its_line_was_cut_off(items, gate, t
     run(items[:3], results)
     results.write_text(results.read_text(encoding="utf-8")[:-10], encoding="utf-8")
     assert ids(results) == ["0000", "0001"]
+    gate.seen.clear()
     run(items[:3], results)
-    assert ids(results) == ["0000", "0001", "0002"]
+    assert (gate.seen, ids(results)) == (["0002"], ["0000", "0001", "0002"])
 
 
 def test_run_refuses_to_mix_two_sets_of_indexes(items, gate, tmp_path):
@@ -231,14 +251,15 @@ def test_run_refuses_to_mix_two_sets_of_indexes(items, gate, tmp_path):
         run(items, results, (*INDEXES, "semantic_scholar"))
 
 
+@pytest.mark.parametrize("verdict", ["true", "false", "unresolvable"])
 @pytest.mark.parametrize("down, asked, measured", [
     (("semantic_scholar",), INDEXES, True),
     (("semantic_scholar",), (*INDEXES, "semantic_scholar"), False),
     (("crossref",), INDEXES, False),
     (("openalex",), INDEXES, False),
 ])
-def test_a_reference_is_unmeasured_when_any_asked_index_is_down(items, gate, tmp_path, down, asked, measured):
-    gate.answers["0000"] = summary(verdict="unresolvable", down=down)
+def test_a_reference_is_unmeasured_when_any_asked_index_is_down(items, gate, tmp_path, verdict, down, asked, measured):
+    gate.answers["0000"] = summary(verdict=verdict, down=down)
     run(items[:1], tmp_path / "r.jsonl", asked)
     assert ids(tmp_path / "r.jsonl") == (["0000"] if measured else [])
 
@@ -264,14 +285,18 @@ def test_a_failed_write_keeps_the_finished_results(items, gate, tmp_path, monkey
 @pytest.mark.parametrize("answer", ["DataCite", None, "down"])
 def test_a_doi_authority_outage_is_not_a_result_and_an_empty_record_is(
         items, tmp_path, monkeypatch, method, args, answer):
-    class Authority:
-        def ask(self, *given):
-            assert given == args
-            if answer == "down":
-                raise mod.DoiAuthorityUnavailable("down")
-            return answer
+    def reply(called, *given):
+        assert (called, given) == (method, args)
+        if answer == "down":
+            raise mod.DoiAuthorityUnavailable("down")
+        return answer
 
-        registration_agency = metadata = ask
+    class Authority:
+        def registration_agency(self, doi):
+            return reply("registration_agency", doi)
+
+        def metadata(self, doi, agency):
+            return reply("metadata", doi, agency)
 
     def verify(entry, clients, *, ref_slug, cache):
         if ref_slug == "0000":
@@ -293,12 +318,13 @@ def test_report_counts_verdicts_doi_matches_and_unmeasured_references():
     items.append({"id": "9", "kind": "genuine", "stratum": "datacite_text"})
     answers = [summary(doi_match=False), summary(verdict="unresolvable"), summary(doi_match=False),
                summary("unmatched", "false", False)]
-    rows = [{"id": str(i), "summary": s} for i, s in enumerate(answers)]
+    rows = [{"id": str(i), "summary": s} for i, s in zip((9, 4, 0, 3, 1), [summary("unmatched", "false"), *answers])]
     kinds = mod.report(items, rows, INDEXES)["kinds"]
     assert kinds["doi_of_another_work"] == {
         "n": 4, "not_measured": 1, "lookup_verified": {"true": 2, "false": 1, "unresolvable": 1},
         "doi_not_matched_by_any_index": 3}
-    assert (kinds["genuine/datacite_text"]["n"], kinds["genuine/datacite_text"]["not_measured"]) == (0, 1)
+    assert kinds["genuine/datacite_text"] == {
+        "n": 1, "not_measured": 0, "lookup_verified": {"false": 1}, "doi_not_matched_by_any_index": 0}
 
 
 def test_main_repeats_given_items_resumes_and_refuses_other_ones(items, gate, tmp_path, monkeypatch, capsys):
@@ -343,6 +369,12 @@ def test_main_samples_once_and_asks_semantic_scholar_only_with_a_key(items, gate
         monkeypatch.delenv("S2_API_KEY", raising=False)
     sizes = []
     monkeypatch.setattr(mod, "build_items", lambda size, _rng: sizes.append(size) or items[:2])
+
+    def verify(entry, clients, **kwargs):
+        assert isinstance(clients["semantic_scholar"], mod._NoSemanticScholar) == (key is None)
+        return gate(entry, clients, **kwargs)
+
+    monkeypatch.setattr(mod, "verify_citation", verify)
     gate.answers = {i["id"]: summary(down=()) for i in items}
     for _ in range(2):
         assert mod.main(["--out", str(tmp_path / "run"), "--per-kind", "12"]) == 0
@@ -352,6 +384,41 @@ def test_main_samples_once_and_asks_semantic_scholar_only_with_a_key(items, gate
     (tmp_path / "run" / "items.json").unlink()
     with pytest.raises(SystemExit):
         mod.main(["--out", str(tmp_path / "run")])
+
+
+def test_main_leaves_no_half_items_file_and_no_old_report(items, gate, tmp_path, monkeypatch):
+    monkeypatch.delenv("S2_API_KEY", raising=False)
+    monkeypatch.setattr(mod, "build_items", lambda *_args: items[:2])
+    out, write_text = tmp_path / "run", Path.write_text
+    gate.answers = {i["id"]: summary() for i in items}
+
+    def full_disk(path, text, **kwargs):
+        write_text(path, text[:5], **kwargs)
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "write_text", full_disk)
+        with pytest.raises(OSError):
+            mod.main(["--out", str(out)])
+    assert not (out / "items.json").exists()
+    assert mod.main(["--out", str(out)]) == 0
+    assert (out / "report.json").exists()
+
+    def stopped(*_args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(mod, "run", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        mod.main(["--out", str(out)])
+    assert not (out / "report.json").exists()
+
+
+@pytest.mark.parametrize("size", ["9", "501"])
+def test_a_size_that_sampling_cannot_reach_is_refused(size, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(mod, "build_items", lambda *_args: pytest.fail("not refused"))
+    with pytest.raises(SystemExit):
+        mod.main(["--out", str(tmp_path / "run"), "--per-kind", size])
+    assert "10 to 500" in capsys.readouterr().err
 
 
 def test_output_inside_the_repository_is_refused(capsys, monkeypatch):
