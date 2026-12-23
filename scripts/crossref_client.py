@@ -17,6 +17,7 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -157,6 +158,9 @@ class CrossrefClient:
         if query:
             url += "?" + urllib.parse.urlencode(query)
         _require_api_url(url)
+        # A setup error, not an outage.
+        if re.search(r"[\r\n]|[^\x00-\xff]", self._user_agent):
+            raise ValueError("the Crossref contact e-mail has a character that an HTTP header cannot carry")
         req = urllib.request.Request(url, headers={"User-Agent": self._user_agent})
 
         self._throttle()
@@ -168,9 +172,6 @@ class CrossrefClient:
                 try:
                     response = urllib.request.urlopen(req, timeout=30)  # nosec B310
                 except ValueError as e:
-                    # A bad e-mail in a header is a setup error and stays visible.
-                    if str(e).startswith("Invalid header") or getattr(e, "encoding", "") == "latin-1":
-                        raise
                     # Such as a redirect target urllib cannot parse.
                     raise CrossrefUnavailable(
                         "Crossref request failed: unusable redirect target or proxy setting"

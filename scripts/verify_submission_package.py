@@ -567,7 +567,8 @@ _FAMILY_B_IDS = tuple(
 _WORD_COUNT_TOLERANCE = 1.02  # §3.2: ±2% before fail (format-conversion noise)
 
 _MD_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$", re.MULTILINE)
-_KEYWORDS_LABEL = r"^\s*(?:\*\*|__)?\s*keywords?\s*(?:\*\*|__)?\s*[:：]"
+# Never two "\s*" side by side: that is cubic on a run of blank lines.
+_KEYWORDS_LABEL = r"^\s*(?:(?:\*\*|__)\s*)?keywords?\s*(?:(?:\*\*|__)\s*)?[:：]"
 # The list may start on a later line than the label, but never on a heading.
 _KEYWORDS_LINE_RE = re.compile(
     _KEYWORDS_LABEL + r"(?!\s*^[^\S\n]*#{1,6}\s)\s*(.+?)\s*$",
@@ -707,7 +708,6 @@ def _countable_body(rel: str, text: str, scope: str) -> tuple[str, str]:
             return (_detex(_TEX_ABSTRACT_RE.sub(" ", text)),
                     "naive detex; abstract excluded")
         return _detex(text), "naive detex; everything counted"
-    text = _HTML_COMMENT_RE.sub(" ", text)
     if scope == "body_only":
         return (_md_body(text, (_is_abstract_title, _is_refs_title)),
                 "abstract + references + keywords line excluded")
@@ -723,13 +723,12 @@ def _abstract_text(rel: str, text: str) -> Optional[str]:
     if rel.lower().endswith(".tex"):
         m = _TEX_ABSTRACT_RE.search(text)
         return _detex(m.group(1)) if m else None
-    stripped = _HTML_COMMENT_RE.sub(" ", text)
-    found = _structured_abstract(stripped)
+    found = _structured_abstract(text)
     if found:
-        return _KEYWORDS_LINE_RE.sub(" ", stripped[found[1]:found[2]])
-    for title, start, end in _md_sections(stripped):
+        return _KEYWORDS_LINE_RE.sub(" ", text[found[1]:found[2]])
+    for title, start, end in _md_sections(text):
         if _is_abstract_title(title):
-            return _KEYWORDS_LINE_RE.sub(" ", stripped[start:end])
+            return _KEYWORDS_LINE_RE.sub(" ", text[start:end])
     return None
 
 
@@ -807,6 +806,8 @@ def run_family_b(manuscripts: dict[str, str],
 
     checks: list[dict[str, Any]] = []
     rel, text, no_manuscript_reason = _primary_manuscript(manuscripts)
+    if rel is not None and not rel.lower().endswith(".tex"):
+        text = _HTML_COMMENT_RE.sub(" ", text)  # commented-out text is not in the paper
 
     def not_declared(check_id: str, field: str) -> dict[str, Any]:
         return _check(check_id, "not_checked",

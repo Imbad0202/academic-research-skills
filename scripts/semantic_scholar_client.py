@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import http.client
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -197,6 +198,9 @@ class SemanticScholarClient:
         _require_api_url(url)
         headers = {"User-Agent": "ARS-migration/1.0"}
         if self._api_key:
+            # A setup error, not an outage. The message must not show the key.
+            if re.search(r"[\r\n]|[^\x00-\xff]", self._api_key):
+                raise ValueError("the Semantic Scholar API key has a character that an HTTP header cannot carry")
             headers["x-api-key"] = self._api_key
         req = urllib.request.Request(url, headers=headers)
 
@@ -206,9 +210,6 @@ class SemanticScholarClient:
                 try:
                     response = urllib.request.urlopen(req, timeout=30)  # nosec B310
                 except ValueError as e:
-                    # A bad key in a header is a setup error and stays visible.
-                    if str(e).startswith("Invalid header") or getattr(e, "encoding", "") == "latin-1":
-                        raise
                     # Such as a redirect target urllib cannot parse.
                     raise SemanticScholarUnavailable(
                         "S2 API request failed: unusable redirect target or proxy setting"

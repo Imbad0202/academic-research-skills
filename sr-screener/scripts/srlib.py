@@ -705,11 +705,9 @@ def parse_csv(text):
                     kws += [k.strip() for k in re.split(r";\s*", v) if k.strip()]
                 out["KW"] = kws
             elif tag == "PY":
-                for v in vals:
-                    m = re.search(r"(1[89]\d\d|20\d\d|2100)", v)
-                    if m:
-                        out["PY"] = [m.group(1)]
-                        break
+                m = re.search(r"(1[89]\d\d|20\d\d|2100)", "\n".join(vals))  # first column that holds a year
+                if m:
+                    out["PY"] = [m.group(1)]
             else:
                 out[tag] = [vals[0]]
         if out.get("TI") or out.get("AB"):

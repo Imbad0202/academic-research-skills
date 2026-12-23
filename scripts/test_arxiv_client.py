@@ -331,13 +331,15 @@ def test_network_error_raises_unavailable():
         http.client.RemoteDisconnected("closed before status"),
         http.client.BadStatusLine("garbled status"),
         OSError("connection failed"),
+        ValueError("Invalid IPv6 URL"),  # a redirect to http://[::1/x (#1184 item 1)
     ],
-    ids=["RemoteDisconnected", "BadStatusLine", "OSError"],
+    ids=["RemoteDisconnected", "BadStatusLine", "OSError", "unparseable redirect"],
 )
 def test_urlopen_transport_failure_raises_unavailable(exc):
     """urlopen itself raises before a response arrives. A drop before the
-    status line, a garbled status line, or a bare OSError must become
-    ArxivUnavailable, with the injected instance as the cause."""
+    status line, a garbled status line, a bare OSError, or a redirect target
+    that urllib cannot parse must become ArxivUnavailable, with the injected
+    instance as the cause."""
     from arxiv_client import ArxivClient, ArxivUnavailable
 
     with patch("urllib.request.urlopen", side_effect=exc) as urlopen:
@@ -346,21 +348,6 @@ def test_urlopen_transport_failure_raises_unavailable(exc):
             client.title_search("anything")
 
     assert raised.value.__cause__ is exc
-    assert urlopen.call_count == 1
-
-
-def test_unparseable_redirect_target_raises_unavailable():
-    """A Location header such as http://[::1/x makes urlopen raise ValueError
-    (#1184 item 1)."""
-    from arxiv_client import ArxivClient, ArxivUnavailable
-
-    error = ValueError("Invalid IPv6 URL")
-    with patch("urllib.request.urlopen", side_effect=error) as urlopen:
-        client = ArxivClient()
-        with pytest.raises(ArxivUnavailable) as raised:
-            client.title_search("anything")
-
-    assert raised.value.__cause__ is error
     assert urlopen.call_count == 1
 
 

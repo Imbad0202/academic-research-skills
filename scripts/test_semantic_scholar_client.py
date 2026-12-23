@@ -683,8 +683,9 @@ class OutageLatchTest(unittest.TestCase):
                 client = ssc.SemanticScholarClient(api_key=key, sleep=MagicMock())
                 with patch("socket.create_connection",
                            side_effect=AssertionError("network")):
-                    with self.assertRaises(ValueError):
+                    with self.assertRaisesRegex(ValueError, "API key") as raised:
                         client.lookup({"title": "T", "doi": "10.1/y"})
+                self.assertNotIn("made-up", str(raised.exception))
 
     def test_reset_outage_latch_restores_normal_behavior(self) -> None:
         """A long-running tool between passport batches can call

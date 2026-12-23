@@ -394,7 +394,6 @@ def test_empty_keywords_line_does_not_take_the_next_heading(tmp_path, label):
 def test_keywords_may_start_on_the_line_after_the_label(tmp_path, keywords):
     paper = f"## Abstract\none two\n\n{keywords}\n## Introduction\nthree\n"
     assert _markdown_counts(tmp_path, paper) == (3, 2)
-    assert verify._keyword_list(paper) is not None
     assert len(verify._keyword_list(paper)) == 2
 
 
@@ -412,6 +411,23 @@ def test_empty_keywords_line_before_a_heading_is_an_empty_list():
 ])
 def test_heading_in_a_comment_does_not_bound_the_abstract(tmp_path, paper):
     assert _markdown_counts(tmp_path, paper) == (3, 2)
+
+
+def test_keywords_and_sections_in_a_comment_do_not_count(tmp_path):
+    package = tmp_path / "pkg"
+    package.mkdir()
+    (package / "paper.md").write_text(
+        "## Introduction\none\n<!--\nKeywords: a, b, c\n\n"
+        "## Data Availability\ntwo\n-->\n", encoding="utf-8")
+    profile = tmp_path / "profile.yaml"
+    profile.write_text(
+        "keyword_range: {min: 3, max: 5}\n"
+        "required_sections: [Data Availability]\ndeclared_by: scholar\n",
+        encoding="utf-8")
+    _, report = run_dir(package, extra_args=["--venue-profile", str(profile)])
+    by_id = checks_by_id(report)
+    assert by_id["B3"]["status"] == "not_checked"
+    assert by_id["B4"]["status"] == "fail"
 
 
 def test_higher_level_heading_closes_a_structured_abstract(tmp_path):
