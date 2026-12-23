@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`scripts/fetch_calibration_corpus.py` can capture an ICLR 2027 calibration corpus (toward #828 and #653).** With `--venue-id` and `--seed` it lists the accepted and rejected papers, orders them by the seed, and downloads PDFs until each class has enough within the page cap whose first page still shows the anonymous submission layout. Any other PDF, such as an early camera-ready one, is recorded in `exclusions.json`, and the next candidate takes its place. A paper whose decision or OpenReview partition does not fit its pool stops the script, and so does a PDF that `pypdf` cannot read in full. The same command continues an interrupted run. PDFs are saved outside the repository, and a PDF folder inside it is refused. Rebuilding the ICLR 2026 manifest works as before, and a newly fetched paper from another venue now stops the script instead of being recorded as ICLR 2026. `freeze` now names the captured venue in the label rule instead of a fixed "ICLR 2026". The suite README gives the commands, the time limit (before about mid-February 2027), how to drop a paper by hand, and the limits: these PDFs are the last anonymous versions, not the original submissions. `RUN_PLAN.md` now says so and requires every published number to say so. Tested offline with a fake client; no real capture has been run.
+
 ### Fixed
 
 - **`sr-screener` no longer treats a PDF folder it cannot list as an empty one (#1184 items 44, 47 and 48).** `sr-screener/scripts/prepare_fulltext.py` skipped a folder under `--pdf-dir` that it could not list, so its PDFs were reported as not retrieved. It now stops and names the folder. It also finds the PDFs in a folder with brackets in its name when the parent folder cannot be listed. A matching PDF link whose path goes through a regular file counts as not retrieved again, instead of stopping the run. A linked folder that leads back to a folder above it is read once.

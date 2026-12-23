@@ -19,8 +19,8 @@ against shipping a built-in gold set stands unamended: this directory ships
 > accepted-pool sample. Submission-time revisions are not readable by an
 > ordinary account. This manifest is retained to exercise the dispatch /
 > scoring / measurement-envelope path end to end; **no error profile may be
-> published from it.** The gold corpus will be an ICLR 2027 submission-time
-> capture (PDFs fetched before decisions, labels attached after).
+> published from it.** The gold corpus will be an ICLR 2027 capture whose PDFs
+> are fetched before the camera-ready replacement (§ ICLR 2027 capture).
 > Since the layout-tell guard landed in `assemble_calibration_corpus.py`
 > (2026-09-06), `verify` FAILs on this corpus by design (every signal is 6/0
 > across the classes); `freeze` refuses any corpus whose page-1 layout is not
@@ -70,9 +70,66 @@ their actual outcome; one candidate (`nCEs0tSwc2`) reported knowing the paper
 itself but not its decision and was retained — recorded here so readers can
 weigh it. Two facts now cut against this venue for a *measured* run: the
 layout leak above, and the subject model's move to Claude Fable 5.1 (stated
-cutoff 2026-06), which places the ICLR 2026 decisions inside training. Both
-are resolved by the ICLR 2027 capture; the probe is re-run on the subject
-model actually dispatched.
+cutoff 2026-06), which places the ICLR 2026 decisions inside training. The
+ICLR 2027 capture resolves the first, and the second only for a subject model
+whose training data ends before the decisions of 2026-12-16 (the reviews came
+out on 2026-11-05); the probe is re-run on the subject model actually dispatched.
+
+### ICLR 2027 capture (#828)
+
+**Fetch the PDFs before about mid-February 2027.** The official ICLR 2027 pages
+(read 2026-12-23) give final decisions on 2026-12-16, author revisions until
+the public discussion ended on 2026-11-18, and an email with camera-ready
+upload instructions in mid-February 2027. The labels are therefore already
+public, and accepted papers' PDFs can be replaced from about that email on.
+
+With `openreview-py` and `pypdf` installed and `OPENREVIEW_USERNAME` /
+`OPENREVIEW_PASSWORD` exported, from the repo root:
+
+```bash
+python3 scripts/fetch_calibration_corpus.py --venue-id ICLR.cc/2027/Conference \
+  --seed ars-653-reviewer-calibration-iclr2027-v1 --per-class 12
+
+# Not time-bound; run after the contamination probe.
+OUT=~/ars-calibration-corpus/ICLR.cc-2027-Conference
+python3 scripts/assemble_calibration_corpus.py freeze --selection "$OUT/selection.json" \
+  --metadata "$OUT/fetched_metadata.json" --pdf-dir "$OUT/pdfs" --out-dir "$OUT"
+python3 scripts/assemble_calibration_corpus.py verify --out-dir "$OUT" --pdf-dir "$OUT/pdfs"
+```
+
+The first command lists both pools, orders them by the seed, and downloads
+candidates until each class has 12 PDFs (6 plus spares) within the page cap and
+with the anonymous submission layout on page 1. It writes any other PDF to
+`$OUT/exclusions.json` with the reason, and `papers.json` lists it too. It looks
+at the first 120 papers of each class at most. It stops on a paper whose
+decision or OpenReview partition does not fit its pool, and on a PDF that
+`pypdf` cannot read in full.
+
+To drop a paper by hand, add a row to that file (create it if it is missing):
+
+```json
+[{"paper_id": "...", "reason": "contamination_probe_hit", "note": ""}]
+```
+
+Other reasons are in `EXCLUSION_REASONS` in the assembler; `other` needs a
+note. Then run the first command again: unchanged if it had stopped on that
+paper, or with `--per-class 6` after a probe hit. That uses the spares already
+on disk. They cover six dropped papers in a class; a seventh needs a download,
+and for an accepted paper that works only before the replacement.
+
+Limits of this corpus:
+
+- **Not the original submissions.** Each PDF is the last anonymous version. It
+  may include changes made during the public discussion, so it can already
+  answer its reviewers; the page-1 check does not detect that. `RUN_PLAN.md`
+  requires every published number to say so. The decisions came after those
+  changes, so the labels still apply. The human reviews were written for the
+  earlier version, so do not compare a panel's comments with them.
+- **Early camera-ready uploads are left out**, so the accepted side
+  under-represents authors who upload early.
+- **Accepted PDFs cannot be fetched again later.** After the replacement, a
+  third party can check the pools, selection and labels, but not the accepted
+  papers' hashes. Keep `$OUT/pdfs`; it never enters the repo.
 
 ### Known corpus limits (declared up front)
 
