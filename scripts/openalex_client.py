@@ -140,7 +140,14 @@ class OpenAlexClient:
         for attempt in range(_MAX_RETRIES + 1):
             try:
                 # URL is fixed-host HTTPS after _require_api_url().
-                with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310
+                try:
+                    response = urllib.request.urlopen(req, timeout=30)  # nosec B310
+                except ValueError as e:
+                    # Such as a redirect target urllib cannot parse.
+                    raise OpenAlexUnavailable(
+                        "OpenAlex request failed: unusable redirect target or proxy setting"
+                    ) from e
+                with response as resp:
                     # Wrap response body read + decode + parse in a narrow
                     # except so transient socket drops mid-stream, garbled
                     # bodies, or HTML error pages slipped through with 200
