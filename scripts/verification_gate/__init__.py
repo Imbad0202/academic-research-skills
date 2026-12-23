@@ -251,6 +251,8 @@ def verify_citation(
     doi / arxiv_id, obtained_via. `clients` is a mapping {crossref, openalex,
     semantic_scholar, arxiv} of resolver clients (injected so callers control
     network / cache). The optional doi_authority client checks the full DOI.
+    A title match after a DOI lookup adds a DOI check to the resolver's
+    `response_summary`.
 
     `ref_slug` is the writer-prose `<!--ref:slug-->` marker this citation renders
     under, supplied by the caller — never read off the corpus entry (same
@@ -321,6 +323,18 @@ def verify_citation(
         }
         resolver_outcomes = {name: outcome for name, (outcome, _, _) in ran.items()}
         any_from_cache = any(from_cache for _, from_cache, _ in ran.values())
+        doi = entry.get("doi")
+        for outcome, _, source in ran.values():
+            if (
+                doi
+                and source == "title"
+                and outcome["queried_by"] == "id"
+                and outcome["status"] == STATUS_MATCHED
+            ):
+                outcome["response_summary"] = (
+                    f"Matched by title after DOI lookup. Check whether DOI {doi} "
+                    f"belongs to {entry.get('title', '')!r}."
+                )
         if authority is not None:
             s2_outcome, _, s2_source = ran["semantic_scholar"]
             if s2_outcome["status"] == STATUS_MATCHED and s2_source in ("doi", "title"):

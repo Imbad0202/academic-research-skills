@@ -87,6 +87,41 @@ def test_matched_yields_true_and_id_queried():
     assert outcome["lookup_verified"] == "true"
     assert outcome["resolver_outcomes"]["crossref"]["status"] == "matched"
     assert outcome["resolver_outcomes"]["crossref"]["queried_by"] == "id"
+    assert outcome["resolver_outcomes"]["crossref"]["response_summary"] is None
+
+
+@pytest.mark.parametrize("resolver", ["crossref", "openalex", "semantic_scholar"])
+@pytest.mark.parametrize("doi", ["10.5555/paper-a", None], ids=["doi-fallback", "title-only"])
+def test_title_match_warns_after_doi_attempt(resolver, doi):
+    from verification_gate import verify_citation
+
+    entry = _entry(doi=doi, title="Title of paper B")
+    clients = _clients()
+    clients["doi_authority"] = MagicMock()
+    clients["doi_authority"].registration_agency.return_value = "Crossref"
+    index = clients[resolver]
+    if resolver == "semantic_scholar":
+        index.lookup_with_match_source = MagicMock(return_value=({"matched": True}, "title"))
+    else:
+        index.title_search.return_value = {"title": entry["title"]}
+
+    cold = verify_citation(entry, clients, ref_slug=_DEFAULT_REF_SLUG)
+    warm = verify_citation(entry, clients, ref_slug=_DEFAULT_REF_SLUG)
+
+    assert cold["lookup_verified"] == warm["lookup_verified"] == "true"
+    assert "cache_age_days" in warm
+    result = cold["resolver_outcomes"][resolver]
+    assert result == warm["resolver_outcomes"][resolver]
+    assert result["status"] == "matched"
+    assert result["queried_by"] == ("id" if doi else "title")
+    warning = result["response_summary"]
+    if doi:
+        assert warning is not None
+        assert doi in warning
+        assert entry["title"] in warning
+        assert "check" in warning.lower()
+    else:
+        assert warning is None
 
 
 def test_id_keyed_unmatched_yields_false():

@@ -1,0 +1,90 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index df268c8656b181da8ca82f0fe5a52e8fb74a70c5..52a674d8c22f4658195faee96f33c82e3d4ef5ff 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file.
+ 
+ ### Fixed
+ 
++- **The citation verification gate asks readers to check the DOI against the title when a resolver falls back to a title match (#1353).**
+ - **`sr-screener` no longer treats a PDF folder it cannot list as an empty one (#1184 items 44, 47 and 48).** `sr-screener/scripts/prepare_fulltext.py` skipped a folder under `--pdf-dir` that it could not list, so its PDFs were reported as not retrieved. It now stops and names the folder. It also finds the PDFs in a folder with brackets in its name when the parent folder cannot be listed. A matching PDF link whose path goes through a regular file counts as not retrieved again, instead of stopping the run. A linked folder that leads back to a folder above it is read once.
+ - **`sr-screener` reads the year from a later CSV column when the first year column has none (#1184 item 33).** With `N/A` in `Year` and `2019` in `Published Year`, the record had no year.
+ - **The submission check no longer reads the next heading as the keyword list (#1184 item 51).** After an empty `Keywords:` line, `scripts/verify_submission_package.py` took the following heading as the list. The heading was missing from the word counts (B1, B2) and counted as one keyword (B3). B3 now counts an empty line as 0 keywords, and the label is left out wherever a keywords line is. A list on the line after the label is still read.
+diff --git a/scripts/test_verification_gate.py b/scripts/test_verification_gate.py
+index f9a6440b784657178d2db94cd6613b388d197199..a2576bb6d3115f85b418a88a17a956af9ca9060f 100644
+--- a/scripts/test_verification_gate.py
++++ b/scripts/test_verification_gate.py
+@@ -87,6 +87,41 @@ def test_matched_yields_true_and_id_queried():
+     assert outcome["lookup_verified"] == "true"
+     assert outcome["resolver_outcomes"]["crossref"]["status"] == "matched"
+     assert outcome["resolver_outcomes"]["crossref"]["queried_by"] == "id"
++    assert outcome["resolver_outcomes"]["crossref"]["response_summary"] is None
++
++
++@pytest.mark.parametrize("resolver", ["crossref", "openalex", "semantic_scholar"])
++@pytest.mark.parametrize("doi", ["10.5555/paper-a", None], ids=["doi-fallback", "title-only"])
++def test_title_match_warns_after_doi_attempt(resolver, doi):
++    from verification_gate import verify_citation
++
++    entry = _entry(doi=doi, title="Title of paper B")
++    clients = _clients()
++    clients["doi_authority"] = MagicMock()
++    clients["doi_authority"].registration_agency.return_value = "Crossref"
++    index = clients[resolver]
++    if resolver == "semantic_scholar":
++        index.lookup_with_match_source = MagicMock(return_value=({"matched": True}, "title"))
++    else:
++        index.title_search.return_value = {"title": entry["title"]}
++
++    cold = verify_citation(entry, clients, ref_slug=_DEFAULT_REF_SLUG)
++    warm = verify_citation(entry, clients, ref_slug=_DEFAULT_REF_SLUG)
++
++    assert cold["lookup_verified"] == warm["lookup_verified"] == "true"
++    assert "cache_age_days" in warm
++    result = cold["resolver_outcomes"][resolver]
++    assert result == warm["resolver_outcomes"][resolver]
++    assert result["status"] == "matched"
++    assert result["queried_by"] == ("id" if doi else "title")
++    warning = result["response_summary"]
++    if doi:
++        assert warning is not None
++        assert doi in warning
++        assert entry["title"] in warning
++        assert "check" in warning.lower()
++    else:
++        assert warning is None
+ 
+ 
+ def test_id_keyed_unmatched_yields_false():
+diff --git a/scripts/verification_gate/__init__.py b/scripts/verification_gate/__init__.py
+index d4f738204170ac73f399f52bd6ffc4561ffbcc77..3a45ba94db74f5d3e7e31a7da62710f4cc0e8054 100644
+--- a/scripts/verification_gate/__init__.py
++++ b/scripts/verification_gate/__init__.py
+@@ -251,6 +251,8 @@ def verify_citation(
+     doi / arxiv_id, obtained_via. `clients` is a mapping {crossref, openalex,
+     semantic_scholar, arxiv} of resolver clients (injected so callers control
+     network / cache). The optional doi_authority client checks the full DOI.
++    A title match after a DOI lookup adds a DOI check to the resolver's
++    `response_summary`.
+ 
+     `ref_slug` is the writer-prose `<!--ref:slug-->` marker this citation renders
+     under, supplied by the caller — never read off the corpus entry (same
+@@ -321,6 +323,18 @@ def verify_citation(
+         }
+         resolver_outcomes = {name: outcome for name, (outcome, _, _) in ran.items()}
+         any_from_cache = any(from_cache for _, from_cache, _ in ran.values())
++        doi = entry.get("doi")
++        for outcome, _, source in ran.values():
++            if (
++                doi
++                and source == "title"
++                and outcome["queried_by"] == "id"
++                and outcome["status"] == STATUS_MATCHED
++            ):
++                outcome["response_summary"] = (
++                    f"Matched by title after DOI lookup. Check whether DOI {doi} "
++                    f"belongs to {entry.get('title', '')!r}."
++                )
+         if authority is not None:
+             s2_outcome, _, s2_source = ran["semantic_scholar"]
+             if s2_outcome["status"] == STATUS_MATCHED and s2_source in ("doi", "title"):
