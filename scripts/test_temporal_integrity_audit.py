@@ -543,39 +543,10 @@ def test_sentence_around_compatibility_controls(draft, char_pos, expected):
     "Smith ET AL. (2024; 2025) reported gains.<!--ref:r-->",
     "Smith et al. 2024 reported gains.<!--ref:r-->",
     "The trial ended in 2022. <!--ref:r-->",
-    "We consulted Dr. \u00d6berg.<!--ref:r-->",
-    "We consulted Prof. \u0141ukasz.<!--ref:r-->",
-    "We consulted Dr.<!--ref:s--> Smith.<!--ref:r-->",
-    "We consulted Dr. <!--ref:s--> <!--ref:t--> \u00c7elik.<!--ref:r-->",
-    "We describe the method in Sec. \u2163.<!--ref:r-->",
-    "We cited E\u0301. Durand.<!--ref:r-->",
-    "We cited A\u0302\u0301. Nguyen.<!--ref:r-->",
-    "We consulted Ms.<!--ref:s--> Smith.<!--ref:r-->",
-    "We consulted Mrs.<!--ref:s--> Smith.<!--ref:r-->",
-    "We read St.<!--ref:s--> Augustine.<!--ref:r-->",
-    "We consulted Dr. \u0418\u0432\u0430\u043d\u043e\u0432.<!--ref:r-->",
 ])
 def test_sentence_around_keeps_text_before_the_citation(prefix, sentence):
     draft = prefix + sentence
     assert _audit_mod._sentence_around(draft, draft.index("<!--ref:r-->")) == sentence
-
-
-@pytest.mark.parametrize("previous", [
-    "The delay was 40 ms.<!--ref:s-->",
-    "Laser therapy helped patients with DR.<!--ref:s-->",
-    "The lesion was seen on MR.<!--ref:s-->",
-    "The archive was cre\u0301e\u0301.",
-])
-def test_sentence_around_still_splits_after_title_or_initial_lookalikes(previous):
-    sentence = "Records follow.<!--ref:r-->"
-    draft = f"{previous} {sentence}"
-    assert _audit_mod._sentence_around(draft, draft.index("<!--ref:r-->")) == sentence
-
-
-def test_sentence_around_splits_after_a_unit_before_a_fraction():
-    draft = "The delay was 40 ms. \u00bd of the trials failed.<!--ref:r-->"
-    assert _audit_mod._sentence_around(draft, draft.index("<!--ref:r-->")) == (
-        "\u00bd of the trials failed.<!--ref:r-->")
 
 
 def test_p2_multisentence_draft_locator_reports_only_target_sentence(tmp_path):

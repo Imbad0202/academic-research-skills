@@ -58,21 +58,16 @@ PATTERN_B = re.compile(
 
 REF_SLUG_PATTERN = r"[A-Za-z][A-Za-z0-9_:-]*"
 REF_MARKER_PATTERN = re.compile(rf"<!--ref:({REF_SLUG_PATTERN})-->")
-# A capital that can start a name: ASCII, accented Latin, Greek or Cyrillic.
-NAME_CAPITAL = r"[A-Z\u00c0-\u00d6\u00d8-\u00de\u0100-\u024f\u0370-\u052f\u1e00-\u1fff]"
 # A single letter can be an initial or an abbreviation such as "v.".
-# It may carry combining accents. "ms." or "DR." can end a sentence before a
-# marker, so only capitalized titles are recognized across markers.
 # Capture reference abbreviations so we can check their labels beyond pre.
 SENTENCE_START_PATTERN = re.compile(
-    r"(?<![\u0300-\u036f])\b[^\W\d_][\u0300-\u036f]*\."
-    rf"|\b(?i:dr|prof|mrs?|ms|st)\.(?=\s+{NAME_CAPITAL})"
-    rf"|\b(?:Dr|Prof|Mrs?|Ms|St)\.(?=(?:\s*<!--ref:{REF_SLUG_PATTERN}-->)+\s+{NAME_CAPITAL})"
+    r"\b[^\W\d_]\."
+    r"|\b(?i:dr|prof|mrs?|ms|st)\.(?=\s+[A-Z])"
     r"|\b(?i:vs|e\.g|i\.e|cf|suppl)\."
     r"|(?P<reference>\b(?i:figs?|eqs?|secs?|vols?|chs?|tabs?|refs?))?"
     rf"(?P<boundary>[.!?])(?:\s*<!--ref:{REF_SLUG_PATTERN}-->)*\s+"
 )
-REFERENCE_LABEL_PATTERN = re.compile(r"(?:[A-Z]+\d|[A-Z]\b|[IVXLCDM\u2160-\u216F]+\b)")
+REFERENCE_LABEL_PATTERN = re.compile(r"(?:[A-Z]+\d|[A-Z]\b|[IVXLCDM]+\b)")
 
 COMPARATOR_FORM_A = re.compile(
     r"(?P<adj>prior|previous|earlier|older|preceding)\s+"

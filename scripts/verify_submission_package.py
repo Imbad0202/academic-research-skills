@@ -566,14 +566,12 @@ _FAMILY_B_IDS = tuple(
 
 _WORD_COUNT_TOLERANCE = 1.02  # §3.2: ±2% before fail (format-conversion noise)
 
-# The title starts on the line of its "#" marks, never on the next line.
-_MD_HEADING_RE = re.compile(
-    r"^(#{1,6})[^\S\n]+(\S.*?)\s*#*\s*$", re.MULTILINE)
+_MD_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$", re.MULTILINE)
 # Never two "\s*" side by side: that is cubic on a run of blank lines.
 _KEYWORDS_LABEL = r"^\s*(?:(?:\*\*|__)\s*)?keywords?\s*(?:(?:\*\*|__)\s*)?[:：]"
 # The list may start on a later line than the label, but never on a heading.
 _KEYWORDS_LINE_RE = re.compile(
-    _KEYWORDS_LABEL + r"(?!\s*^[^\S\n]*#{1,6}\s)\s*(.+?)\s*$",
+    _KEYWORDS_LABEL + r"(?!\s*^[^\S\n]*#{1,6}(?:\s|\Z))\s*(.+?)\s*$",
     re.IGNORECASE | re.MULTILINE)
 _EMPTY_KEYWORDS_RE = re.compile(
     _KEYWORDS_LABEL + r"[^\S\n]*$", re.IGNORECASE | re.MULTILINE)
@@ -584,11 +582,7 @@ _TEX_ABSTRACT_RE = re.compile(
 _TEX_BIBLIO_RE = re.compile(
     r"\\begin\{thebibliography\}.*?\\end\{thebibliography\}|\\bibliography\s*\{[^}]*\}",
     re.DOTALL)
-# A comment, or an inline code span, which keeps its text: "`<!--ref:`" in a
-# sentence names the mark and does not open a comment.
-_COMMENT_OR_CODE_RE = re.compile(
-    r"<!--.*?-->|(?P<code>(?P<ticks>`+)(?!`)[^\n]*?(?<!`)(?P=ticks)(?!`))",
-    re.DOTALL)
+_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 # Only a bare "Abstract" title may own subsections (_structured_abstract).
 _BARE_ABSTRACT_RE = re.compile(
     r"[*_\s]*abstract(?:[*_\s]*[:：])?[*_\s]*", re.IGNORECASE)
@@ -607,8 +601,8 @@ _BACK_MATTER_RE = re.compile(
 # _MD_HEADING_RE reads a "#" line inside a code fence as a heading.
 _CODE_FENCE_RE = re.compile(r"^[^\S\n]*(?:```|~~~)", re.MULTILINE)
 # Lines _MD_HEADING_RE does not read as a heading of their own: any "#" line
-# that is not "#" marks, a space and a title (indented, no space, or no title),
-# and underlined headings.
+# that is not "#" marks, a space and a title (indented, no space, or no title,
+# which joins the next line), and underlined headings.
 _UNREAD_HEADING_RE = re.compile(
     r"^(?!#{1,6}[^\S\n]+\S)[^\S\n]*#"
     r"|^[^\S\n]*\S[^\n]*\n {0,3}(?:=+|-+)[ \t\r]*$",
@@ -618,10 +612,6 @@ _UNREAD_HEADING_RE = re.compile(
 def _word_count(text: str) -> int:
     """Canonical whitespace-split (shared/references/word_count_conventions.md)."""
     return len(text.split())
-
-
-def _strip_comments(text: str) -> str:
-    return _COMMENT_OR_CODE_RE.sub(lambda m: m["code"] or " ", text)
 
 
 def _md_sections(text: str) -> list[tuple[str, int, int]]:
@@ -725,7 +715,7 @@ def _countable_body(rel: str, text: str, scope: str) -> tuple[str, str]:
             return (_detex(_TEX_ABSTRACT_RE.sub(" ", text)),
                     "naive detex; abstract excluded")
         return _detex(text), "naive detex; everything counted"
-    text = _strip_comments(text)
+    text = _HTML_COMMENT_RE.sub(" ", text)
     if scope == "body_only":
         return (_md_body(text, (_is_abstract_title, _is_refs_title)),
                 "abstract + references + keywords line excluded")
@@ -741,13 +731,14 @@ def _abstract_text(rel: str, text: str) -> Optional[str]:
     if rel.lower().endswith(".tex"):
         m = _TEX_ABSTRACT_RE.search(text)
         return _detex(m.group(1)) if m else None
-    text = _strip_comments(text)  # first: a heading in a comment ends nothing
-    found = _structured_abstract(text)
+    stripped = _HTML_COMMENT_RE.sub(" ", text)
+    found = _structured_abstract(stripped)
     if found:
-        return _drop_keywords(text[found[1]:found[2]])
+        return _drop_keywords(stripped[found[1]:found[2]])
     for title, start, end in _md_sections(text):
         if _is_abstract_title(title):
-            return _drop_keywords(text[start:end])
+            body = _HTML_COMMENT_RE.sub(" ", text[start:end])
+            return _drop_keywords(body)
     return None
 
 

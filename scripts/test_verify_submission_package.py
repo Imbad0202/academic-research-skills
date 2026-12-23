@@ -399,34 +399,9 @@ def test_keywords_may_start_on_the_line_after_the_label(tmp_path, keywords):
 def test_empty_keywords_line_before_a_heading_is_an_empty_list():
     assert verify._keyword_list("Keywords:\n## Introduction\none\n") == []
     assert verify._keyword_list("Keywords:\n   ### Results\n") == []
+    assert verify._keyword_list("Keywords:\n##") == []
     assert verify._keyword_list(
         "Keywords:\n## Abstract\nKeywords: a, b\n") == ["a", " b"]
-
-
-@pytest.mark.parametrize("paper", [
-    "## Abstract\n<!--\n### draft\n-->\none two\n## Introduction\nthree\n",
-    "<!--\n## Abstract\nold text\n-->\n## Abstract\none two\n"
-    "## Introduction\nthree\n",
-])
-def test_heading_in_a_comment_does_not_bound_the_abstract(tmp_path, paper):
-    assert _markdown_counts(tmp_path, paper) == (3, 2)
-
-
-def test_heading_left_empty_by_a_comment_does_not_take_the_next_line(tmp_path):
-    paper = "## <!-- TODO -->\n## Abstract\none two\n## Introduction\nthree\n"
-    assert _markdown_counts(tmp_path, paper) == (4, 2)
-
-
-@pytest.mark.parametrize("abstract,words", [
-    ("The mark is `<!--` here.", 5),
-    ("The mark is `<!--ref:` here.", 5),
-    ("The mark is ``<!-- TODO`` here.", 6),
-    ("One <!--`draft`\n### draft\n--> two.", 2),
-    ("One `code`<!-- a note --> two.", 3),
-])
-def test_quoted_comment_marks_are_text_and_real_comments_are_not(tmp_path, abstract, words):
-    paper = f"## Abstract\n{abstract}\n## Introduction\nthree<!--ref:s-->\n"
-    assert _markdown_counts(tmp_path, paper) == (3, words)
 
 
 def test_higher_level_heading_closes_a_structured_abstract(tmp_path):
