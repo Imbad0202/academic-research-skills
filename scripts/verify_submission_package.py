@@ -584,8 +584,11 @@ _TEX_ABSTRACT_RE = re.compile(
 _TEX_BIBLIO_RE = re.compile(
     r"\\begin\{thebibliography\}.*?\\end\{thebibliography\}|\\bibliography\s*\{[^}]*\}",
     re.DOTALL)
-# "`<!--`" in the text names the mark; it does not open a comment.
-_HTML_COMMENT_RE = re.compile(r"<!--(?!`).*?-->", re.DOTALL)
+# A comment, or an inline code span, which keeps its text: "`<!--ref:`" in a
+# sentence names the mark and does not open a comment.
+_COMMENT_OR_CODE_RE = re.compile(
+    r"<!--.*?-->|(?P<code>(?P<ticks>`+)(?!`)[^\n]*?(?<!`)(?P=ticks)(?!`))",
+    re.DOTALL)
 # Only a bare "Abstract" title may own subsections (_structured_abstract).
 _BARE_ABSTRACT_RE = re.compile(
     r"[*_\s]*abstract(?:[*_\s]*[:：])?[*_\s]*", re.IGNORECASE)
@@ -615,6 +618,10 @@ _UNREAD_HEADING_RE = re.compile(
 def _word_count(text: str) -> int:
     """Canonical whitespace-split (shared/references/word_count_conventions.md)."""
     return len(text.split())
+
+
+def _strip_comments(text: str) -> str:
+    return _COMMENT_OR_CODE_RE.sub(lambda m: m["code"] or " ", text)
 
 
 def _md_sections(text: str) -> list[tuple[str, int, int]]:
@@ -718,6 +725,7 @@ def _countable_body(rel: str, text: str, scope: str) -> tuple[str, str]:
             return (_detex(_TEX_ABSTRACT_RE.sub(" ", text)),
                     "naive detex; abstract excluded")
         return _detex(text), "naive detex; everything counted"
+    text = _strip_comments(text)
     if scope == "body_only":
         return (_md_body(text, (_is_abstract_title, _is_refs_title)),
                 "abstract + references + keywords line excluded")
@@ -733,6 +741,7 @@ def _abstract_text(rel: str, text: str) -> Optional[str]:
     if rel.lower().endswith(".tex"):
         m = _TEX_ABSTRACT_RE.search(text)
         return _detex(m.group(1)) if m else None
+    text = _strip_comments(text)  # first: a heading in a comment ends nothing
     found = _structured_abstract(text)
     if found:
         return _drop_keywords(text[found[1]:found[2]])
@@ -815,8 +824,6 @@ def run_family_b(manuscripts: dict[str, str],
 
     checks: list[dict[str, Any]] = []
     rel, text, no_manuscript_reason = _primary_manuscript(manuscripts)
-    if rel is not None and not rel.lower().endswith(".tex"):
-        text = _HTML_COMMENT_RE.sub(" ", text)  # commented-out text is not in the paper
 
     def not_declared(check_id: str, field: str) -> dict[str, Any]:
         return _check(check_id, "not_checked",

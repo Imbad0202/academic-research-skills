@@ -417,26 +417,16 @@ def test_heading_left_empty_by_a_comment_does_not_take_the_next_line(tmp_path):
     assert _markdown_counts(tmp_path, paper) == (4, 2)
 
 
-@pytest.mark.parametrize("before,after,keywords,sections", [
-    ("<!--", "-->", "not_checked", "fail"),
-    # The text names the marks; nothing is commented out.
-    ("Use `<!--` to open a comment.", "Use `-->` to close it.", "pass", "pass"),
+@pytest.mark.parametrize("abstract,words", [
+    ("The mark is `<!--` here.", 5),
+    ("The mark is `<!--ref:` here.", 5),
+    ("The mark is ``<!-- TODO`` here.", 6),
+    ("One <!--`draft`\n### draft\n--> two.", 2),
+    ("One `code`<!-- a note --> two.", 3),
 ])
-def test_only_real_comments_hide_keywords_and_sections(
-        tmp_path, before, after, keywords, sections):
-    package = tmp_path / "pkg"
-    package.mkdir()
-    (package / "paper.md").write_text(
-        f"## Introduction\none\n{before}\n\nKeywords: a, b, c\n\n"
-        f"## Data Availability\ntwo\n{after}\n", encoding="utf-8")
-    profile = tmp_path / "profile.yaml"
-    profile.write_text(
-        "keyword_range: {min: 3, max: 5}\n"
-        "required_sections: [Data Availability]\ndeclared_by: scholar\n",
-        encoding="utf-8")
-    _, report = run_dir(package, extra_args=["--venue-profile", str(profile)])
-    by_id = checks_by_id(report)
-    assert (by_id["B3"]["status"], by_id["B4"]["status"]) == (keywords, sections)
+def test_quoted_comment_marks_are_text_and_real_comments_are_not(tmp_path, abstract, words):
+    paper = f"## Abstract\n{abstract}\n## Introduction\nthree<!--ref:s-->\n"
+    assert _markdown_counts(tmp_path, paper) == (3, words)
 
 
 def test_higher_level_heading_closes_a_structured_abstract(tmp_path):

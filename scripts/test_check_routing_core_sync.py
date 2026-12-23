@@ -181,6 +181,8 @@ def _announce(script: Path, source: str, path: str | None = None,
         input=json.dumps({"source": source}) if stdin is None else None,
         capture_output=True, env=env, check=True, timeout=10,
     )
+    if stdin is not None:
+        assert result.stderr == ""  # the read error stays out of the user's terminal
     return json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"].split("\n\n")
 
 

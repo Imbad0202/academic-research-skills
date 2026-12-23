@@ -976,7 +976,7 @@ def test_detection_says_why_a_gemini_alias_gets_no_verdict(tmp_path, fake_curl_b
     block = _documented_block("  id_status() {", "availability detector")
     completed, _ = _run_documented(block, tmp_path, fake_curl_bin, "gemini-flash-latest")
     assert "CROSS_MODEL_ID_STATUS=unlisted" in completed.stdout.splitlines()
-    assert "gemini_model_not_confirmed" in completed.stdout
+    assert "gemini_model_not_confirmed when the reply names the model behind it" in completed.stdout
 
 
 @pytest.mark.parametrize("requested,version,counts", [
@@ -993,6 +993,8 @@ def test_detection_says_why_a_gemini_alias_gets_no_verdict(tmp_path, fake_curl_b
     ("gemini-4-neon", "gemini-4-neon-customtools\n-001", False),
     ("gemini-3.1-pro-preview", "gemini-3.1-pro-preview-customtools", False),  # another model
     ("gemini-4-neon-001", "gemini-4-neon-002", False),
+    ("gemini-flash-latest", "gemini-flash-latest", True),  # an alias, named or replaced
+    ("gemini-flash-latest", "gemini-4-flash", False),
     ("gemini-4-neon", "-001", False),
     ("gemini-4-neon", "", False),
     ("gemini-4-neon", 4, False),

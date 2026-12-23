@@ -552,6 +552,8 @@ def test_sentence_around_compatibility_controls(draft, char_pos, expected):
     "We cited A\u0302\u0301. Nguyen.<!--ref:r-->",
     "We consulted Ms.<!--ref:s--> Smith.<!--ref:r-->",
     "We consulted Mrs.<!--ref:s--> Smith.<!--ref:r-->",
+    "We read St.<!--ref:s--> Augustine.<!--ref:r-->",
+    "We consulted Dr. \u0418\u0432\u0430\u043d\u043e\u0432.<!--ref:r-->",
 ])
 def test_sentence_around_keeps_text_before_the_citation(prefix, sentence):
     draft = prefix + sentence
@@ -568,6 +570,12 @@ def test_sentence_around_still_splits_after_title_or_initial_lookalikes(previous
     sentence = "Records follow.<!--ref:r-->"
     draft = f"{previous} {sentence}"
     assert _audit_mod._sentence_around(draft, draft.index("<!--ref:r-->")) == sentence
+
+
+def test_sentence_around_splits_after_a_unit_before_a_fraction():
+    draft = "The delay was 40 ms. \u00bd of the trials failed.<!--ref:r-->"
+    assert _audit_mod._sentence_around(draft, draft.index("<!--ref:r-->")) == (
+        "\u00bd of the trials failed.<!--ref:r-->")
 
 
 def test_p2_multisentence_draft_locator_reports_only_target_sentence(tmp_path):
