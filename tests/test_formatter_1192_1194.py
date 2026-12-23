@@ -39,7 +39,8 @@ COMPILABILITY_ROW = (
     "tectonic, build with `--keep-logs` to get both files; other warnings "
     "acceptable) | Fix compilation errors, citation keys, or the bibliography "
     "step; if the incoming list has no entry for a citation, keep that citation "
-    "as verbatim text and add no entry |"
+    "as verbatim text, add no entry, and report it, naming any entry that now "
+    "has the same number |"
 )
 
 PDF_DELIVERY_LINE = (
