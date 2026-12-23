@@ -877,3 +877,7 @@ args = ["-k", "test_duplicate_suffix"]
 [[pytest]]
 id = "1323-obsidian-frontmatter-eof"
 path = "scripts/adapters/tests/test_obsidian.py"
+
+[[pytest]]
+id = "1234-citation-existence-measurement"
+path = "scripts/test_measure_citation_existence.py"
