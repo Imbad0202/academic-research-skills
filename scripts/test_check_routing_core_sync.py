@@ -169,7 +169,7 @@ def test_cli_exit_codes(tree: Path) -> None:
 
 
 def _announce(script: Path, source: str, path: str | None = None,
-              project: Path | None = None) -> list[str]:
+              project: Path | None = None, stdin: int | None = None) -> list[str]:
     env = {k: v for k, v in os.environ.items()
            if k not in ("CLAUDE_PLUGIN_ROOT", "CLAUDE_PROJECT_DIR")}
     if path is not None:
@@ -177,7 +177,8 @@ def _announce(script: Path, source: str, path: str | None = None,
     if project is not None:
         env["CLAUDE_PROJECT_DIR"] = str(project)
     result = subprocess.run(
-        [shutil.which("bash"), str(script)], input=json.dumps({"source": source}), text=True,
+        [shutil.which("bash"), str(script)], stdin=stdin, text=True,
+        input=json.dumps({"source": source}) if stdin is None else None,
         capture_output=True, env=env, check=True, timeout=10,
     )
     return json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"].split("\n\n")
@@ -267,6 +268,16 @@ def test_announce_reads_a_crlf_core_file(tmp_path: Path) -> None:
     script = _plugin_copy(tmp_path)
     _to_crlf(tmp_path / CANONICAL)
     assert _announce(script, "startup") == _announce(ANNOUNCE, "startup")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs a directory as standard input")
+def test_announce_runs_when_stdin_cannot_be_read(tmp_path: Path) -> None:
+    fd = os.open(tmp_path, os.O_RDONLY)
+    try:
+        unreadable = _announce(ANNOUNCE, "startup", stdin=fd)
+    finally:
+        os.close(fd)
+    assert unreadable == _announce(ANNOUNCE, "startup")
 
 
 def test_announce_is_the_same_on_a_minimal_path(tmp_path: Path, tree: Path) -> None:

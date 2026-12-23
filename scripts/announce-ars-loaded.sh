@@ -34,7 +34,7 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 INPUT=""
 if [[ ! -t 0 ]]; then
-  INPUT=$(cat)
+  INPUT=$(cat) || INPUT=""
 fi
 
 SOURCE="startup"
