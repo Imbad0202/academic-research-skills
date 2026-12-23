@@ -83,14 +83,14 @@ def test_apa_two_author_connectors_agree_across_citation_checks() -> None:
     auto_corrections = _section(AGENT, "Common Auto-Corrections")
     assert _row(
         auto_corrections,
-        '"&" between separate authors in a Latin-script narrative citation (any list length, personal or group authors)',
+        '"&" between separate authors in a Latin-script narrative citation (any list length without "et al.", personal or group authors)',
     )["Correction"] == (
         'Change the connector between separate authors to "and". '
         'Preserve an "and" or "&" inside a single group-author name as written.'
     )
     assert _row(
         auto_corrections,
-        '"and" between separate authors in a Latin-script parenthetical citation (any list length, personal or group authors)',
+        '"and" between separate authors in a Latin-script parenthetical citation (any list length without "et al.", personal or group authors)',
     )["Correction"] == (
         'Change the connector between separate authors to "&". '
         'Preserve an "and" or "&" inside a single group-author name as written.'
@@ -101,11 +101,13 @@ def test_apa_two_author_connectors_agree_across_citation_checks() -> None:
     assert connector_row["Detection Rule"] == (
         '"and" between separate authors in a Latin-script parenthetical citation or '
         '"&" between separate authors in a Latin-script narrative citation '
-        "(any list length, for personal or group authors)"
+        "(any list length, for personal or group authors), "
+        'or either one between authors before "et al." in the same author list'
     )
     assert connector_row["Auto-correctable?"] == (
         'Yes -> use "&" in parentheses and "and" in narrative text as the connector '
-        "between separate authors (in lists of any length, including adjacent group authors). "
+        "between separate authors (in lists of any length, including adjacent group authors), "
+        'except before "et al.", where the Common Auto-Corrections row applies. '
         'Preserve an "and" or "&" inside a single group-author name as written.'
     )
 

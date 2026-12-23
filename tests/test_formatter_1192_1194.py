@@ -24,9 +24,9 @@ BIBTEX_RULE = (
     "configuration explicitly selects `backend=bibtex`."
 )
 TECTONIC_RULE = (
-    "- When tectonic is installed, run `tectonic paper.tex`. For a biblatex "
-    "file using its default or explicit Biber backend, also install `biber`: "
-    "tectonic calls it during the build."
+    "- When tectonic is installed, run `tectonic --keep-logs paper.tex`. For a "
+    "biblatex file using its default or explicit Biber backend, also install "
+    "`biber`: tectonic calls it during the build."
 )
 OTHERWISE_LINE = (
     "- Otherwise, use XeLaTeX and select the bibliography backend from the "
@@ -34,7 +34,10 @@ OTHERWISE_LINE = (
 )
 COMPILABILITY_ROW = (
     "| LaTeX compilability | The selected build command under PDF (via LaTeX) "
-    "completes without errors (warnings acceptable) | Fix compilation errors |"
+    "completes without errors, and `paper.log` and `paper.blg` report no "
+    "undefined citation or missing database entry (other warnings acceptable) | "
+    "Fix compilation errors, citation keys, or the bibliography step, without "
+    "adding a reference that the incoming list does not have |"
 )
 
 PDF_DELIVERY_LINE = (
@@ -42,10 +45,10 @@ PDF_DELIVERY_LINE = (
     "deliver `paper.tex` and `references.bib`. Give a build command only "
     "when both files are delivered, to run in the directory containing both "
     "files. If the formatter compiled the PDF, give the command it used. If "
-    "it did not, give both routes under PDF (via LaTeX): `tectonic paper.tex`, "
-    "and the XeLaTeX sequence for the bibliography backend of the generated "
-    "`paper.tex`. For zh-TW content, configure the CJK font in `paper.tex` "
-    "before compilation."
+    "it did not, give both routes under PDF (via LaTeX): `tectonic --keep-logs "
+    "paper.tex`, and the XeLaTeX sequence for the bibliography backend of the "
+    "generated `paper.tex`. For zh-TW content, configure the CJK font in "
+    "`paper.tex` before compilation."
 )
 PDF_SOURCE_DELIVERY_LINES = (
     "      │            deliver paper.tex and references.bib when "
@@ -55,8 +58,8 @@ PDF_SOURCE_DELIVERY_LINES = (
 )
 
 APA_BIBTEX_PROSE = (
-    "- When tectonic is installed, run `tectonic paper.tex`. The mandatory "
-    "`apa7` class option `natbib` uses BibTeX, which tectonic runs itself.\n"
+    "- When tectonic is installed, run `tectonic --keep-logs paper.tex`. The "
+    "mandatory `apa7` class option `natbib` uses BibTeX, which tectonic runs itself.\n"
     "- Otherwise, compile the generated APA `paper.tex` with XeLaTeX and "
     "BibTeX:"
 )

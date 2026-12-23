@@ -127,6 +127,6 @@ share first authorship.
 ## Notes
 
 - CRediT roles should be discussed and agreed upon by **all co-authors** before submission
-- The contribution matrix serves as an internal record; the text statement is what appears in the manuscript
+- The contribution matrix serves as an internal record; the text statement is what appears in the manuscript, but not in the blind-review version
 - Some journals use their own submission system to collect CRediT data — in that case, use this template for preparation and enter the data into the journal's system during submission
 - For single-author papers, a CRediT statement is typically not required, but the sole author is understood to have performed all roles
