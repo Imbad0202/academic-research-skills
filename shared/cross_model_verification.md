@@ -694,7 +694,7 @@ if [ -n "$ARS_CROSS_MODEL" ]; then
         esac ;;
       unlisted)
         case "$ARS_CROSS_MODEL" in
-          gemini-*) echo "WARNING: $ARS_CROSS_MODEL matches a first-party prefix and routes grounded, but is NOT a known-good id — the API may reject it. Check the id, and verify one known citation through the Gemini block before trusting results (no Gemini smoke script ships)." ;;
+          gemini-*) echo "WARNING: $ARS_CROSS_MODEL matches a first-party prefix and routes grounded, but is NOT a known-good id — the API may reject it. Check the id: an alias such as gemini-flash-latest ends in gemini_model_not_confirmed, because the reply names the model behind it, so set that model's id. Verify one known citation through the Gemini block before trusting results (no Gemini smoke script ships)." ;;
           *)       echo "WARNING: $ARS_CROSS_MODEL matches a first-party prefix and routes grounded, but is NOT a known-good id — the API may reject it. Check the id, or run scripts/cross_model_smoke_test.sh before trusting results." ;;
         esac ;;
     esac

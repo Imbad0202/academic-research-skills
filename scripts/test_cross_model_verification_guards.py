@@ -972,13 +972,23 @@ def test_detection_leaves_ids_without_the_gemini_prefix_to_the_compatible_route(
     assert completed.stdout.splitlines() == ["CROSS_MODEL_AVAILABLE=openai_compatible"]
 
 
+def test_detection_says_why_a_gemini_alias_gets_no_verdict(tmp_path, fake_curl_bin):
+    block = _documented_block("  id_status() {", "availability detector")
+    completed, _ = _run_documented(block, tmp_path, fake_curl_bin, "gemini-flash-latest")
+    assert "CROSS_MODEL_ID_STATUS=unlisted" in completed.stdout.splitlines()
+    assert "gemini_model_not_confirmed" in completed.stdout
+
+
 @pytest.mark.parametrize("requested,version,counts", [
     ("gemini-4-neon", "gemini-4-neon", True),
     ("gemini-4-carbon", "gemini-4-carbon", True),
     ("gemini-3.1-pro-preview", "gemini-3.1-pro-preview", True),
     ("gemini-4-neon", "gemini-4-neon-001", True),  # a pinned or dated version of the requested id
     ("gemini-3.1-pro-preview", "gemini-3.1-pro-preview-03-2026", True),
+    ("gemini-4-neon", "models/gemini-4-neon", True),  # some replies carry the full resource name
     ("gemini-4-neon", "gemini-4-carbon", False),
+    ("gemini-4-neon", "models/gemini-4-carbon", False),
+    ("gemini-4-neon", "gemini-4-neon-1", False),
     ("gemini-3.1-pro-preview", "gemini-3.1-pro-preview-customtools", False),  # another model
     ("gemini-4-neon-001", "gemini-4-neon-002", False),
     ("gemini-4-neon", "-001", False),
@@ -997,9 +1007,13 @@ def test_gemini_reply_counts_only_from_the_requested_model(tmp_path, fake_curl_b
         else ["CROSS-MODEL-ERROR: gemini_model_not_confirmed"])
 
 
-def test_gemini_ungrounded_reply_from_the_requested_model_stays_not_searched(tmp_path, fake_curl_bin):
+@pytest.mark.parametrize("version,line", [
+    ("gemini-4-neon", "NOT_SEARCHED: no_grounding_support"),
+    ("gemini-4-carbon", "CROSS-MODEL-ERROR: gemini_model_not_confirmed"),
+])
+def test_gemini_model_is_checked_before_grounding(tmp_path, fake_curl_bin, version, line):
     _require_jq()
     block = _documented_block("generativelanguage.googleapis.com", "Gemini request block")
-    body = {**GEMINI_SEARCH_NO_SUPPORT, "modelVersion": "gemini-4-neon"}
+    body = {**GEMINI_SEARCH_NO_SUPPORT, "modelVersion": version}
     completed, _ = _run_documented(block, tmp_path, fake_curl_bin, "gemini-4-neon", ARS_TEST_BODY=json.dumps(body))
-    assert completed.stdout.splitlines() == ["NOT_SEARCHED: no_grounding_support"]
+    assert completed.stdout.splitlines() == [line]
