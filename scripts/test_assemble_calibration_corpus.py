@@ -493,7 +493,11 @@ def fake_2027(n: int = 20) -> FakeOpenReview:
 
 def test_capture_replaces_an_unusable_pdf_and_records_it(fetch, tmp_path, monkeypatch):
     client = fake_2027()
-    dropped = sorted(client.accepted, key=lambda pid: mod.order_key("s1", "accepted", pid))[:2]
+    accepted, rejected = (
+        sorted(client.pools[fetch.pool_venueid(VENUE_2027, cls)], key=lambda pid: mod.order_key("s1", cls, pid))
+        for cls in mod.CLASSES
+    )
+    dropped = accepted[:2]
     camera_ready, too_long = dropped
     monkeypatch.setattr(
         mod, "first_page_text", lambda path: CAMERA_READY if path.stem == camera_ready else SUBMISSION
@@ -512,7 +516,7 @@ def test_capture_replaces_an_unusable_pdf_and_records_it(fetch, tmp_path, monkey
     assert "published_header=True" in selection["exclusions_applied"][0]["note"]
     assert not set(dropped) & set(selection["selected"]["accepted"])
     asked = [call.removeprefix("pdf ") for call in client.calls if call.startswith("pdf ")]
-    assert len(asked) == 7 + 7 + 2
+    assert asked == accepted[:7 + 2] + rejected[:7]
     assert sorted(asked) == sorted(path.stem for path in (out / "pdfs").iterdir())
     assert asked == [p["paper_id"] for p in json.loads((out / "fetched_metadata.json").read_text())["papers"]]
 
@@ -553,6 +557,33 @@ def test_capture_stops_when_too_few_usable_papers_remain(fetch, monkeypatch):
     )
     with pytest.raises(SystemExit, match="accepted: only 6 of 7"):
         fetch.main(["--venue-id", VENUE_2027, "--seed", "s1", "--per-class", "7"], client=client)
+
+
+def test_capture_looks_at_the_same_candidates_on_every_run(fetch, monkeypatch):
+    client = fake_2027()
+    monkeypatch.setattr(fetch, "MAX_CANDIDATES", 10)
+    monkeypatch.setattr(
+        mod, "first_page_text", lambda path: CAMERA_READY if path.stem in client.accepted else SUBMISSION
+    )
+    for _ in range(2):
+        with pytest.raises(SystemExit, match="accepted: only 0 of 7 usable papers in the first 10 "):
+            fetch.main(["--venue-id", VENUE_2027, "--seed", "s1", "--per-class", "7"], client=client)
+    assert len([call for call in client.calls if call.startswith("pdf a")]) == 10
+
+
+def test_capture_stops_on_a_pdf_with_a_later_page_it_cannot_read(fetch, monkeypatch):
+    client = fake_2027()
+    first = min(client.accepted, key=lambda pid: mod.order_key("s1", "accepted", pid))
+    client.pages = {first: 2}
+
+    def extract_text(page, *_args, **_kwargs):
+        if page.indirect_reference != page.pdf.pages[0].indirect_reference:
+            raise pypdf.errors.PdfReadError("made-up fault")
+        return SUBMISSION
+
+    monkeypatch.setattr(pypdf.PageObject, "extract_text", extract_text)
+    with pytest.raises(SystemExit, match=f"{first}: pypdf cannot read"):
+        fetch.main(["--venue-id", VENUE_2027, "--seed", "s1"], client=client)
 
 
 @pytest.mark.parametrize("accepted,rejected,asked", [
@@ -677,13 +708,14 @@ def test_each_layout_mark_and_the_page_cap_decide_alone(
     assert (problem and problem[0]) == reason
 
 
+@pytest.mark.parametrize("dry_run_first", [False, True])
 @pytest.mark.parametrize("cls,field,value", [
     ("accepted", "venueid", f"{VENUE_2027}/Desk_Rejected_Submission"),
     ("accepted", "decision", "Accept (Something New)"),
     ("rejected", "decision", "Desk Reject"),
 ])
 def test_capture_stops_on_a_paper_that_does_not_fit_its_pool(
-        fetch, tmp_path, monkeypatch, cls, field, value):
+        fetch, tmp_path, monkeypatch, cls, field, value, dry_run_first):
     client = fake_2027()
     pool = client.pools[fetch.pool_venueid(VENUE_2027, cls)]
     first = min(pool, key=lambda pid: mod.order_key("s1", cls, pid))
@@ -697,12 +729,15 @@ def test_capture_stops_on_a_paper_that_does_not_fit_its_pool(
             note.content[field] = {"value": value}
         return found
 
-    monkeypatch.setattr(client, call, changed)
     monkeypatch.setattr(mod, "first_page_text", lambda _path: SUBMISSION)
     capture = ["--venue-id", VENUE_2027, "--seed", "s1", "--per-class", "7"]
+    if dry_run_first:  # saves a record from before the change
+        assert fetch.main([*capture, "--dry-run"], client=client) == 0
+    monkeypatch.setattr(client, call, changed)
     for _ in range(2):
         with pytest.raises(SystemExit, match=f"{first} does not fit the {cls} pool"):
             fetch.main(capture, client=client)
+    assert f"pdf {first}" not in client.calls
     ledger = tmp_path / "ars-calibration-corpus" / "ICLR.cc-2027-Conference" / "exclusions.json"
     ledger.write_text(json.dumps([{"paper_id": first, "reason": "other", "note": "left the pool"}]))
     assert fetch.main(capture, client=client) == 0
@@ -720,8 +755,8 @@ def test_capture_stops_on_a_paper_that_does_not_fit_its_pool(
         fetch.main(capture, client=client)
 
 
-@pytest.mark.parametrize("extra", [["--only", "a1"], ["--per-class", "5"]])
-def test_capture_refuses_options_that_leave_the_sample_short(fetch, extra):
+@pytest.mark.parametrize("extra", [["--only", "a1"], ["--per-class", "5"], ["--per-class", "121"]])
+def test_capture_refuses_options_that_cannot_fill_the_sample(fetch, extra):
     client = fake_2027()
     with pytest.raises(SystemExit) as stopped:
         fetch.main(["--venue-id", VENUE_2027, "--seed", "s1", *extra], client=client)

@@ -23,8 +23,9 @@ PDFs within the page cap whose page 1 still shows the anonymous submission
 layout. Any other PDF, such as an early camera-ready one, goes to
 <out>/exclusions.json and the next candidate takes its place. The same command
 again continues where it stopped and honours rows added to exclusions.json by
-hand. It looks at 10 x N candidates per class at most: a run that starts after
-the camera-ready replacement stops there instead of downloading a whole pool.
+hand. It looks at the first 120 candidates per class at most: a run that starts
+after the camera-ready replacement stops there instead of downloading a whole
+pool.
 
 Reconstruct the committed ICLR 2026 manifest:
   python3 scripts/fetch_calibration_corpus.py \
@@ -50,6 +51,7 @@ import assemble_calibration_corpus as corpus
 
 VENUE_ID = "ICLR.cc/2026/Conference"  # the committed manifest's venue
 REPO_ROOT = Path(__file__).resolve().parent.parent
+MAX_CANDIDATES = 120  # per class, whatever --per-class is: a rerun must not walk further
 
 
 def utcnow() -> str:
@@ -73,7 +75,7 @@ def write_json(path: Path, value) -> None:
     write_whole(path, (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
 
 
-def fetch_one(client, venue_id: str, paper_id: str, pdf_dir: Path, dry: bool) -> dict:
+def fetch_one(client, venue_id: str, paper_id: str) -> dict:
     note = client.get_note(paper_id)
     c = note.content
     title = val(c, "title")
@@ -96,14 +98,6 @@ def fetch_one(client, venue_id: str, paper_id: str, pdf_dir: Path, dry: bool) ->
     if not isinstance(decision_raw, str) or not decision_raw:
         raise SystemExit(f"{paper_id}: Decision note {dec.id} has no decision string")
 
-    pdf_url = f"https://openreview.net/pdf?id={paper_id}"
-    pdf_path = pdf_dir / f"{paper_id}.pdf"
-    if not dry:
-        if not pdf_path.is_file():
-            data = client.get_attachment("pdf", paper_id)
-            if not data or data[:4] != b"%PDF":
-                raise SystemExit(f"{paper_id}: attachment is not a PDF ({len(data or b'')} bytes)")
-            write_whole(pdf_path, data)
     return {
         "paper_id": paper_id,
         "number": number,
@@ -112,9 +106,16 @@ def fetch_one(client, venue_id: str, paper_id: str, pdf_dir: Path, dry: bool) ->
         "venueid": venueid,
         "decision_note_id": dec.id,
         "decision_raw": decision_raw,
-        "pdf_url": pdf_url,
+        "pdf_url": f"https://openreview.net/pdf?id={paper_id}",
         "retrieved_at": utcnow(),
     }
+
+
+def fetch_pdf(client, paper_id: str, pdf_path: Path) -> None:
+    data = client.get_attachment("pdf", paper_id)
+    if not data or data[:4] != b"%PDF":
+        raise SystemExit(f"{paper_id}: attachment is not a PDF ({len(data or b'')} bytes)")
+    write_whole(pdf_path, data)
 
 
 def pool_venueid(venue_id: str, cls: str) -> str:
@@ -145,20 +146,20 @@ def unusable(pdf_path: Path) -> tuple[str, str] | None:
     tells = corpus.layout_tells(corpus.first_page_text(pdf_path))
     if tells != corpus.SUBMISSION_LAYOUT:
         return "not_submission_layout", "page 1: " + ", ".join(f"{sig}={hit}" for sig, hit in tells.items())
-    pages = corpus.pdf_facts(pdf_path, extract_text=False)[2]
+    pages = corpus.pdf_facts(pdf_path)[2]  # reads the text of every page, as `freeze` will
     if pages > corpus.PAGE_CAP:
         return "page_count_exceeds_cap", f"{pages} pages > cap {corpus.PAGE_CAP}"
     return None
 
 
-def select(out_dir: Path, pools: dict[str, Path], seed: str, depth: int) -> dict:
+def select(out_dir: Path, pools: dict[str, Path], seed: str) -> dict:
     out_path = out_dir / "selection.json"
     ledger = out_dir / "exclusions.json"
     corpus.main(
         [
             "select", "--accepted-pool", str(pools["accepted"]),
             "--rejected-pool", str(pools["rejected"]), "--seed", seed,
-            "--candidate-depth", str(depth), "--ids-out-dir", str(out_dir / "corpus"),
+            "--candidate-depth", str(MAX_CANDIDATES), "--ids-out-dir", str(out_dir / "corpus"),
             "--out", str(out_path),
             *(["--exclusions", str(ledger)] if ledger.is_file() else []),
         ]
@@ -185,8 +186,11 @@ def main(argv: list[str] | None = None, client=None) -> int:
             ap.error("give --venue-id and --seed to capture a venue, or --selection to reconstruct one")
         if args.only is not None:
             ap.error("--only needs --selection")
-        if args.per_class < corpus.SAMPLE_PER_CLASS:
-            ap.error(f"--per-class must be at least {corpus.SAMPLE_PER_CLASS}, the sample size of each class")
+        if not corpus.SAMPLE_PER_CLASS <= args.per_class <= MAX_CANDIDATES:
+            ap.error(
+                f"--per-class must be from {corpus.SAMPLE_PER_CLASS} (the sample size of each class) "
+                f"to {MAX_CANDIDATES} (the candidates a run looks at)"
+            )
     venue_id = args.venue_id or VENUE_ID
 
     out_dir = Path(args.out or Path.home() / "ars-calibration-corpus" / venue_id.replace("/", "-"))
@@ -222,10 +226,12 @@ def main(argv: list[str] | None = None, client=None) -> int:
         pools = {cls: out_dir / f"pool_{cls}.json" for cls in corpus.CLASSES}
         if not all(path.is_file() for path in pools.values()):
             fetch_pools(client, venue_id, pools)
-        depth = args.per_class * 10
-        sel = select(out_dir, pools, args.seed, depth)
+        sel = select(out_dir, pools, args.seed)
         excluded = {row["paper_id"] for row in sel["exclusions_applied"]}
-        queue = {cls: [pid for pid in sel["candidates"][cls] if pid not in excluded] for cls in corpus.CLASSES}
+        queue = {
+            cls: [pid for pid in sel["candidates"][cls][:MAX_CANDIDATES] if pid not in excluded]
+            for cls in corpus.CLASSES
+        }
     else:
         sel = json.loads(Path(args.selection).read_text(encoding="utf-8"))
         queue = {cls: sel["candidates"][cls][: args.per_class] for cls in corpus.CLASSES}
@@ -243,8 +249,9 @@ def main(argv: list[str] | None = None, client=None) -> int:
             held[cls] += 1
             pdf_path = pdf_dir / f"{pid}.pdf"
             cached = pid in papers and (args.dry_run or pdf_path.is_file())
-            rec = papers[pid] if cached else fetch_one(client, venue_id, pid, pdf_dir, args.dry_run)
-            if capture and not fits_pool(rec, venue_id, cls):  # before it is recorded: the next run asks again
+            rec = papers[pid] if cached else fetch_one(client, venue_id, pid)
+            # Before the PDF and the record are saved, so that the next run asks again.
+            if capture and not fits_pool(rec, venue_id, cls):
                 raise SystemExit(
                     f"{pid} does not fit the {cls} pool: venueid {rec['venueid']!r}, "
                     f"decision {rec['decision_raw']!r}. To leave it out, add it to {ledger}"
@@ -252,6 +259,8 @@ def main(argv: list[str] | None = None, client=None) -> int:
             if cached:
                 print(f"skip {cls} {pid} (cached)")
             else:
+                if not args.dry_run and not pdf_path.is_file():
+                    fetch_pdf(client, pid, pdf_path)
                 papers[pid] = rec
                 size = pdf_path.stat().st_size if pdf_path.is_file() else None
                 print(f"ok   {cls} {pid} n={rec['number']} decision={rec['decision_raw']!r} pdf_bytes={size}")
@@ -274,10 +283,12 @@ def main(argv: list[str] | None = None, client=None) -> int:
                 print(f"excluded {cls} {pid}: {reason} ({note})")
     print(f"wrote {out_path} ({len(papers)} papers)")
     if capture:
-        select(out_dir, pools, args.seed, depth)  # carry the new exclusions into selection.json
+        select(out_dir, pools, args.seed)  # carry the new exclusions into selection.json
         for cls, n in held.items():
             if n < args.per_class:
-                raise SystemExit(f"{cls}: only {n} of {args.per_class} usable papers in the first {depth} candidates")
+                raise SystemExit(
+                    f"{cls}: only {n} of {args.per_class} usable papers in the first {MAX_CANDIDATES} candidates"
+                )
     return 0
 
 

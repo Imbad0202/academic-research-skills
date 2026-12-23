@@ -100,9 +100,10 @@ python3 scripts/assemble_calibration_corpus.py verify --out-dir "$OUT" --pdf-dir
 The first command lists both pools, orders them by the seed, and downloads
 candidates until each class has 12 PDFs (6 plus spares) within the page cap and
 with the anonymous submission layout on page 1. It writes any other PDF to
-`$OUT/exclusions.json` with the reason, and that ledger ends up in
-`papers.json`. It stops on a paper whose decision or OpenReview partition does
-not fit its pool.
+`$OUT/exclusions.json` with the reason, and `papers.json` lists it too. It looks
+at the first 120 papers of each class at most. It stops on a paper whose
+decision or OpenReview partition does not fit its pool, and on a PDF that
+`pypdf` cannot read in full.
 
 To drop a paper by hand, add a row to that file (create it if it is missing):
 
