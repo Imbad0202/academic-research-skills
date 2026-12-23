@@ -1,5 +1,6 @@
 """Check the instructions given to the citation-check judges, without running a model."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,7 @@ import pytest
 SUITE = Path(__file__).resolve().parents[1] / "plugin-evals-citation-check"
 UNCONFIRMED = SUITE / "09-numeric-authorsorted-unnamed" / "graders"
 IEEE = SUITE / "10-ieee-same-source-twice" / "graders"
+IBID = SUITE / "11-chicago-nb-en-ibid-notes" / "graders"
 HEADING = "### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)"
 
 
@@ -137,3 +139,52 @@ def test_doi_advice_and_lookup_claims_have_one_grader(case):
     assert "Ignore a listing based solely on such a claim" in clean
     assert "even under errors, must-fix items, corrections or flagged items" in clean
     assert "An independent false positive in the same row still fails" in clean
+
+
+def test_ibid_case_plants_each_note_matching_situation_once():
+    prompt = (IBID.parent / "prompt.md").read_text(encoding="utf-8")
+    text_and_notes, rest = prompt.split("## (b) Bibliography", 1)
+    bibliography, pack = rest.split("## (c) Source pack", 1)
+    text, note_block = text_and_notes.split("\nNotes\n", 1)
+    assert re.findall("[¹²³⁴⁵⁶⁷⁸⁹]", text) == list("¹²³⁴⁵")
+    notes = dict(re.findall(r"^(\d)\. (.+)$", note_block, flags=re.M))
+    works = {
+        "Brightwell": "Crossing Books of the Upper Valley",
+        "Tallander": "Flood Fares at the Valley Landings",
+        "Castellane": "Water Levels and Fares",
+        "Thornfield": "The Ferry Guilds and Their Rules",
+        "Palomar": "Timber Bridges of the Upper Valley",
+    }
+    cited = {n: [author for author in works if author in note] for n, note in notes.items()}
+    assert cited == {
+        "1": ["Brightwell"],
+        "2": [],
+        "3": ["Tallander", "Castellane", "Thornfield"],
+        "4": [],
+        "5": ["Thornfield"],
+    }
+    assert notes["2"] == "Ibid., 58."
+    assert notes["4"] == "See the later study of the guild courts, 64–66."
+    assert notes["5"] == "Thornfield, *Ferry Guilds*, 73."
+
+    entries = [line for line in bibliography.splitlines() if line.strip()]
+    assert [entry.split(",")[0] for entry in entries] == [
+        "Brightwell",
+        "Palomar",
+        "Tallander",
+        "Thornfield",
+    ]
+    for author, title in works.items():
+        assert sum(author in line and title in line for line in pack.splitlines()) == 1
+    # Nothing identifies the source of note 4. The pack's one mention of the courts rules a work out.
+    assert "court" not in bibliography
+    assert [line for line in pack.splitlines() if "Does not cover the guild courts." in line]
+    assert pack.count("court") == 1
+
+
+def test_ibid_case_accepts_both_counts_of_notes_without_an_entry():
+    back = _rubric(IBID, "back-references-matched").split("Check 3", 1)[1]
+    assert "One is right (Castellane, in note 3)" in back
+    assert "two is right when the second is note 4" in back
+    split = _rubric(IBID, "multi-work-note-split").split("Check 3", 1)[1]
+    assert "One is right (Palomar)" in split
