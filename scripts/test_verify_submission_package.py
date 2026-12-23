@@ -17,6 +17,7 @@ import jsonschema
 import pytest
 import yaml
 
+import verify_submission_package as verify
 from verify_submission_package import run
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -371,9 +372,41 @@ def test_keywords_line_before_structured_abstract_keeps_next_heading(
         tmp_path, keywords):
     paper = (f"# Title\nintro\n{keywords}\n## Abstract\n### Background\n"
              "one two\n## References\nref1 ref2\n")
-    b1, b2 = _markdown_counts(tmp_path, paper)
     # The reference section after the abstract is still recognised and dropped.
-    assert (b1, b2) == (3 if "alpha" in keywords else 4, 4)
+    assert _markdown_counts(tmp_path, paper) == (3, 4)
+
+
+@pytest.mark.parametrize("label", [
+    "Keywords:", "Keywords: ", "Keywords:\n", "Keywords：", "**Keywords**:",
+])
+def test_empty_keywords_line_does_not_take_the_next_heading(tmp_path, label):
+    paper = (f"## Abstract\n### Background\none\n{label}\n### Results\ntwo\n"
+             f"## Introduction\nalpha\n{label}\n## Methods\nbeta\n")
+    assert _markdown_counts(tmp_path, paper) == (6, 6)
+
+
+def test_empty_keywords_line_in_a_plain_abstract_is_not_a_word(tmp_path):
+    paper = "## Abstract\none two\nKeywords:\n## Introduction\nthree\n"
+    assert _markdown_counts(tmp_path, paper) == (3, 2)
+
+
+@pytest.mark.parametrize("keywords", [
+    "Keywords:\nalpha, beta", "Keywords:\n\nalpha, beta",
+    "Keywords: \n#alpha, #beta", "Keywords: #alpha, beta",
+    "Keywords: # alpha, beta",
+])
+def test_keywords_may_start_on_the_line_after_the_label(tmp_path, keywords):
+    paper = f"## Abstract\none two\n\n{keywords}\n## Introduction\nthree\n"
+    assert _markdown_counts(tmp_path, paper) == (3, 2)
+    assert len(verify._keyword_list(paper)) == 2
+
+
+def test_empty_keywords_line_before_a_heading_is_an_empty_list():
+    assert verify._keyword_list("Keywords:\n## Introduction\none\n") == []
+    assert verify._keyword_list("Keywords:\n   ### Results\n") == []
+    assert verify._keyword_list("Keywords:\n##") == []
+    assert verify._keyword_list(
+        "Keywords:\n## Abstract\nKeywords: a, b\n") == ["a", " b"]
 
 
 def test_higher_level_heading_closes_a_structured_abstract(tmp_path):

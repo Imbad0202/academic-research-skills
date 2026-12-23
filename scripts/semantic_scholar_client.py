@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import http.client
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -197,13 +198,23 @@ class SemanticScholarClient:
         _require_api_url(url)
         headers = {"User-Agent": "ARS-migration/1.0"}
         if self._api_key:
+            # A setup error, not an outage. The message must not show the key.
+            if re.search(r"[^\t\x20-\x7e\x80-\xff]", self._api_key):
+                raise ValueError("the Semantic Scholar API key has a character that an HTTP header cannot carry")
             headers["x-api-key"] = self._api_key
         req = urllib.request.Request(url, headers=headers)
 
         for attempt in range(_MAX_RETRIES + 1):
             try:
                 # URL is fixed-host HTTPS after _require_api_url().
-                with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310
+                try:
+                    response = urllib.request.urlopen(req, timeout=30)  # nosec B310
+                except ValueError as e:
+                    # Such as a redirect target urllib cannot parse.
+                    raise SemanticScholarUnavailable(
+                        "S2 API request failed: unusable redirect target or proxy setting"
+                    ) from e
+                with response as resp:
                     import json
                     body = resp.read()
                     # A garbled 200 body is S2 degradation, not a crash and not

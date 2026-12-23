@@ -32,6 +32,7 @@ REQUIRED_FILTERS = [
     "openai_has_completed_web_search.jq",
     "openai_text.jq",
     "openai_sources.jq",
+    "gemini_model_matches.jq",
     "gemini_is_grounded.jq",
     "gemini_sources.jq",
 ]

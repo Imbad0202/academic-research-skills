@@ -122,7 +122,14 @@ class ArxivClient:
 
         for attempt in range(_MAX_RETRIES + 1):
             try:
-                with urllib.request.urlopen(req, timeout=30) as resp:
+                try:
+                    response = urllib.request.urlopen(req, timeout=30)
+                except ValueError as e:
+                    # Such as a redirect target urllib cannot parse.
+                    raise ArxivUnavailable(
+                        "arXiv request failed: unusable redirect target or proxy setting"
+                    ) from e
+                with response as resp:
                     # Wrap read + parse in a narrow except so transient socket
                     # drops mid-stream and truncated / malformed bodies surface
                     # as ArxivUnavailable -- honoring the per-API degradation
