@@ -705,9 +705,11 @@ def parse_csv(text):
                     kws += [k.strip() for k in re.split(r";\s*", v) if k.strip()]
                 out["KW"] = kws
             elif tag == "PY":
-                m = re.search(r"(1[89]\d\d|20\d\d|2100)", vals[0])
-                if m:
-                    out["PY"] = [m.group(1)]
+                for v in vals:
+                    m = re.search(r"(1[89]\d\d|20\d\d|2100)", v)
+                    if m:
+                        out["PY"] = [m.group(1)]
+                        break
             else:
                 out[tag] = [vals[0]]
         if out.get("TI") or out.get("AB"):
