@@ -112,8 +112,9 @@ To drop a paper by hand, add a row to that file (create it if it is missing):
 
 Other reasons are in `EXCLUSION_REASONS` in the assembler; `other` needs a
 note. Then run the first command again: unchanged if it had stopped on that
-paper, or with `--per-class 6` after a probe hit, which uses the spares already
-on disk instead of downloading a new one.
+paper, or with `--per-class 6` after a probe hit. That uses the spares already
+on disk. They cover six dropped papers in a class; a seventh needs a download,
+and for an accepted paper that works only before the replacement.
 
 Limits of this corpus:
 

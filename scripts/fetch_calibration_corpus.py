@@ -16,13 +16,15 @@ Capture a new venue (#828):
   python3 scripts/fetch_calibration_corpus.py \
       --venue-id ICLR.cc/2027/Conference --seed SEED [--per-class N]
 
+--per-class N defaults to 12: the 6 selected plus 6 spares.
 Lists the accepted and rejected pools, runs `assemble_calibration_corpus.py
 select` on them, and downloads candidates in that order until each class has N
 PDFs within the page cap whose page 1 still shows the anonymous submission
 layout. Any other PDF, such as an early camera-ready one, goes to
 <out>/exclusions.json and the next candidate takes its place. The same command
 again continues where it stopped and honours rows added to exclusions.json by
-hand.
+hand. It looks at 10 x N candidates per class at most: a run that starts after
+the camera-ready replacement stops there instead of downloading a whole pool.
 
 Reconstruct the committed ICLR 2026 manifest:
   python3 scripts/fetch_calibration_corpus.py \
@@ -77,7 +79,7 @@ def fetch_one(client, venue_id: str, paper_id: str, pdf_dir: Path, dry: bool) ->
     title = val(c, "title")
     venue_string = val(c, "venue")
     venueid = val(c, "venueid")
-    if venueid and not venueid.startswith(venue_id):
+    if venueid and not f"{venueid}/".startswith(f"{venue_id}/"):
         raise SystemExit(f"{paper_id} is under {venueid}, not {venue_id}: check --venue-id")
     number = note.number
     # Decision note: a reply on the forum under the Submission<N>/-/Decision invitation.
@@ -131,11 +133,11 @@ def fetch_pools(client, venue_id: str, paths: dict[str, Path]) -> None:
 
 
 def fits_pool(rec: dict, venue_id: str, cls: str) -> bool:
-    """`freeze` checks the decision too, but it may run too late to fetch another paper."""
-    label = "accept" if cls == "accepted" else "reject"
-    return rec["venueid"] == pool_venueid(venue_id, cls) and corpus.label_matches_decision(
-        label, rec["decision_raw"]
-    )
+    """Checked before `freeze`, which may run too late to fetch another paper.
+    `freeze` would also take a "Desk Reject"; a pool must not."""
+    decision = rec["decision_raw"]
+    plain = corpus.ACCEPT_DECISION_RE.match(decision) if cls == "accepted" else decision == "Reject"
+    return bool(plain) and rec["venueid"] == pool_venueid(venue_id, cls)
 
 
 def unusable(pdf_path: Path) -> tuple[str, str] | None:
@@ -171,11 +173,13 @@ def main(argv: list[str] | None = None, client=None) -> int:
     ap.add_argument("--seed", help="selection seed, required for a capture")
     ap.add_argument("--out")
     ap.add_argument("--pdf-dir")
-    ap.add_argument("--per-class", type=int, default=8)
+    ap.add_argument("--per-class", type=int, help="default: 12 for a capture, 8 with --selection")
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--dry-run", action="store_true", help="metadata only, no PDF download")
     args = ap.parse_args(argv)
     capture = args.selection is None
+    if args.per_class is None:
+        args.per_class = 12 if capture else 8
     if capture:
         if not (args.venue_id and args.seed):
             ap.error("give --venue-id and --seed to capture a venue, or --selection to reconstruct one")
@@ -187,7 +191,9 @@ def main(argv: list[str] | None = None, client=None) -> int:
 
     out_dir = Path(args.out or Path.home() / "ars-calibration-corpus" / venue_id.replace("/", "-"))
     pdf_dir = Path(args.pdf_dir or out_dir / "pdfs")
-    if pdf_dir.resolve().is_relative_to(REPO_ROOT):
+    # Compared as folders, not as text: macOS keeps the letter case that was typed.
+    folder = pdf_dir.resolve()
+    if any(path.exists() and path.samefile(REPO_ROOT) for path in (folder, *folder.parents)):
         raise SystemExit(f"--pdf-dir is inside the repository: {pdf_dir}")
 
     if client is None:
@@ -218,22 +224,23 @@ def main(argv: list[str] | None = None, client=None) -> int:
             fetch_pools(client, venue_id, pools)
         depth = args.per_class * 10
         sel = select(out_dir, pools, args.seed, depth)
+        excluded = {row["paper_id"] for row in sel["exclusions_applied"]}
+        queue = {cls: [pid for pid in sel["candidates"][cls] if pid not in excluded] for cls in corpus.CLASSES}
     else:
         sel = json.loads(Path(args.selection).read_text(encoding="utf-8"))
-    excluded = {row["paper_id"] for row in sel["exclusions_applied"]}
+        queue = {cls: sel["candidates"][cls][: args.per_class] for cls in corpus.CLASSES}
+    for pid in [pid for ids in queue.values() for pid in ids]:
+        if not corpus.PAPER_ID_RE.match(pid):  # ids become file names below
+            raise SystemExit(f"malformed paper id in selection: {pid!r}")
 
     held = dict.fromkeys(corpus.CLASSES, 0)
-    for cls in corpus.CLASSES:
-        for pid in sel["candidates"][cls]:
-            if held[cls] == args.per_class:
+    for cls, ids in queue.items():
+        for pid in ids:
+            if capture and held[cls] == args.per_class:
                 break
-            if pid in excluded:
-                continue
-            if not corpus.PAPER_ID_RE.match(pid):  # ids become file names below
-                raise SystemExit(f"malformed paper id in selection: {pid!r}")
-            held[cls] += 1
             if args.only and pid not in args.only:
                 continue
+            held[cls] += 1
             pdf_path = pdf_dir / f"{pid}.pdf"
             if pid in papers and (args.dry_run or pdf_path.is_file()):
                 print(f"skip {cls} {pid} (cached)")
@@ -251,7 +258,13 @@ def main(argv: list[str] | None = None, client=None) -> int:
                     f"{pid} does not fit the {cls} pool: venueid {papers[pid]['venueid']!r}, "
                     f"decision {papers[pid]['decision_raw']!r}. To leave it out, add it to {ledger}"
                 )
-            problem = None if args.dry_run else unusable(pdf_path)
+            try:
+                problem = None if args.dry_run else unusable(pdf_path)
+            except corpus.pypdf.errors.PyPdfError as e:
+                raise SystemExit(
+                    f"{pid}: pypdf cannot read {pdf_path} ({type(e).__name__}). Delete the file to download it "
+                    f"again. If that does not help, add the paper to {ledger} to leave it out"
+                ) from e
             if problem:
                 held[cls] -= 1
                 reason, note = problem
