@@ -1,11 +1,14 @@
-"""Mutation tests for assemble_calibration_corpus.py (#653)."""
+"""Mutation tests for assemble_calibration_corpus.py and fetch_calibration_corpus.py (#653)."""
 
 from __future__ import annotations
 
+import importlib
+import io
 import json
 import hashlib
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -424,3 +427,149 @@ def test_verify_warns_on_manifest_without_layout_block(tmp_path, monkeypatch, ca
     papers_path.write_text(json.dumps(payload, indent=2) + "\n")
     assert mod.main(["verify", "--out-dir", str(tmp_path), "--pdf-dir", str(env["pdf_dir"])]) == 0
     assert "predates the layout-tell check" in capsys.readouterr().out
+
+
+# --- capture (#828): fetch_calibration_corpus.py against a fake client -----
+
+VENUE_2027 = "ICLR.cc/2027/Conference"
+
+
+class FakeOpenReview:
+    """The four client calls the fetch script makes, over made-up papers."""
+
+    def __init__(self, venue_id: str, accepted: list[str], rejected: list[str]) -> None:
+        self.accepted = accepted
+        self.pools = {venue_id: accepted, f"{venue_id}/Rejected_Submission": rejected}
+        self.venue_id = venue_id
+        self.calls: list[str] = []
+
+    def get_all_notes(self, content):
+        self.calls.append(f"pool {content['venueid']}")
+        return [self.get_note(pid) for pid in self.pools[content["venueid"]]]
+
+    def get_note(self, paper_id):
+        content = {"title": {"value": f"Title {paper_id}"}, "venue": {"value": "made up"}}
+        return SimpleNamespace(id=paper_id, number=int(paper_id[1:]), content=content)
+
+    def get_notes(self, forum, invitation):
+        assert invitation == f"{self.venue_id}/Submission{forum[1:]}/-/Decision"
+        decision = "Accept (Poster)" if forum in self.accepted else "Reject"
+        return [SimpleNamespace(id=f"dec-{forum}", content={"decision": {"value": decision}})]
+
+    def get_attachment(self, field_name, paper_id):
+        self.calls.append(f"{field_name} {paper_id}")
+        writer = pypdf.PdfWriter()
+        writer.add_blank_page(width=200, height=200)
+        buffer = io.BytesIO()
+        writer.write(buffer)
+        return buffer.getvalue()
+
+
+@pytest.fixture
+def fetch(monkeypatch, tmp_path):
+    """The fetch module, imported as on a machine without openreview-py."""
+    monkeypatch.setitem(sys.modules, "openreview", None)
+    monkeypatch.delitem(sys.modules, "fetch_calibration_corpus", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    module = importlib.import_module("fetch_calibration_corpus")
+    monkeypatch.setattr(module.time, "sleep", lambda _seconds: None)
+    return module
+
+
+def fake_2027(n: int = 20) -> FakeOpenReview:
+    return FakeOpenReview(
+        VENUE_2027, [f"a{i}" for i in range(n)], [f"r{i}" for i in range(n, 2 * n)]
+    )
+
+
+def test_capture_replaces_a_camera_ready_pdf_and_records_it(fetch, tmp_path, monkeypatch):
+    client = fake_2027()
+    early = min(client.accepted, key=lambda pid: mod.order_key("s1", "accepted", pid))
+    monkeypatch.setattr(
+        mod, "first_page_text", lambda path: CAMERA_READY if path.stem == early else SUBMISSION
+    )
+    capture = ["--venue-id", VENUE_2027, "--seed", "s1", "--per-class", "7"]
+    assert fetch.main(capture, client=client) == 0
+
+    out = tmp_path / "ars-calibration-corpus" / "ICLR.cc-2027-Conference"
+    selection = json.loads((out / "selection.json").read_text())
+    assert [(e["paper_id"], e["reason"]) for e in selection["exclusions_applied"]] == [
+        (early, "not_submission_layout")
+    ]
+    assert "published_header=True" in selection["exclusions_applied"][0]["note"]
+    assert early not in selection["selected"]["accepted"]
+    assert len([c for c in client.calls if c.startswith("pdf")]) == 7 + 7 + 1
+
+    freeze = ["--metadata", str(out / "fetched_metadata.json"), "--pdf-dir", str(out / "pdfs")]
+    assert mod.main(
+        ["freeze", "--selection", str(out / "selection.json"), "--out-dir", str(out), *freeze]
+    ) == 0
+    papers = json.loads((out / "corpus" / "papers.json").read_text())
+    assert papers["source"]["venue_id"] == VENUE_2027
+    assert [e["paper_id"] for e in papers["selection"]["exclusions"]] == [early]
+    labels = json.loads((out / "manifests" / "gold_labels.json").read_text())
+    assert labels["label_transform"].startswith("ICLR 2027 public decision")
+    assert mod.main(["verify", "--out-dir", str(out), "--pdf-dir", str(out / "pdfs")]) == 0
+
+    # The same command again reuses the pools, the ledger and the PDFs.
+    before = list(client.calls)
+    assert fetch.main(capture, client=client) == 0
+    assert client.calls == before
+
+
+def test_capture_stops_when_too_few_usable_papers_remain(fetch, tmp_path, monkeypatch):
+    client = fake_2027(8)
+    monkeypatch.setattr(
+        mod, "first_page_text", lambda path: CAMERA_READY if path.stem in ("a1", "a2") else SUBMISSION
+    )
+    with pytest.raises(SystemExit, match="accepted: only 6 of 7"):
+        fetch.main(["--venue-id", VENUE_2027, "--seed", "s1", "--per-class", "7"], client=client)
+
+
+def test_capture_refuses_an_empty_pool_and_asks_again_next_time(fetch, tmp_path):
+    client = FakeOpenReview(VENUE_2027, [], ["r1"])
+    capture = ["--venue-id", VENUE_2027, "--seed", "s1", "--out", str(tmp_path / "out")]
+    for _ in range(2):
+        with pytest.raises(SystemExit, match="no papers"):
+            fetch.main(capture, client=client)
+    assert client.calls == [f"pool {VENUE_2027}"] * 2
+
+
+def test_reconstruction_keeps_the_2026_defaults_and_does_not_screen(fetch, tmp_path, monkeypatch):
+    client = FakeOpenReview(
+        "ICLR.cc/2026/Conference", ["a1", "a2", "a3", "a4"], ["r1", "r2", "r3", "r4"]
+    )
+    selection = run_select(tmp_path)
+    monkeypatch.setattr(mod, "first_page_text", lambda _path: CAMERA_READY)
+    out = tmp_path / "out"
+    assert fetch.main(
+        ["--selection", str(tmp_path / "selection.json"), "--out", str(out),
+         "--pdf-dir", str(tmp_path / "pdfs"), "--per-class", "2"],
+        client=client,
+    ) == 0
+    fetched = json.loads((out / "fetched_metadata.json").read_text())
+    assert fetched["venue_id"] == "ICLR.cc/2026/Conference"
+    assert [p["paper_id"] for p in fetched["papers"]] == (
+        selection["selected"]["accepted"] + selection["selected"]["rejected"]
+    )
+    assert not (out / "exclusions.json").exists()
+
+
+def test_fetch_refuses_a_pdf_folder_inside_the_repo(fetch, tmp_path, monkeypatch):
+    assert fetch.REPO_ROOT == Path(mod.__file__).resolve().parent.parent
+    monkeypatch.setattr(fetch, "REPO_ROOT", tmp_path / "repo")
+    inside = tmp_path / "repo" / "evals" / "pdfs"
+    with pytest.raises(SystemExit, match="inside the repository"):
+        fetch.main(
+            ["--venue-id", VENUE_2027, "--seed", "s1", "--out", str(tmp_path / "out"),
+             "--pdf-dir", str(inside)],
+            client=fake_2027(),
+        )
+    assert not inside.exists()
+
+
+def test_fetch_reads_the_login_from_the_environment_only(fetch, monkeypatch, capsys):
+    monkeypatch.delenv("OPENREVIEW_USERNAME", raising=False)
+    monkeypatch.delenv("OPENREVIEW_PASSWORD", raising=False)
+    assert fetch.main(["--venue-id", VENUE_2027, "--seed", "s1"]) == 2
+    assert "OPENREVIEW_USERNAME" in capsys.readouterr().err

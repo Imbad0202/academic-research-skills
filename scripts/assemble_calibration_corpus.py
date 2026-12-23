@@ -80,6 +80,13 @@ LAYOUT_SIGNALS = (
     "anonymous_authors",    # "Anonymous authors"
     "line_numbers",         # >= LINE_NUMBER_MIN lines that are bare 3-digit numbers
 )
+# Page 1 of an anonymous submission PDF; the fetch script skips anything else.
+SUBMISSION_LAYOUT = {
+    "published_header": False,
+    "under_review_header": True,
+    "anonymous_authors": True,
+    "line_numbers": True,
+}
 LINE_NUMBER_MIN = 10
 _BARE_LINE_NUMBER = re.compile(r"^\s*\d{3}\s*$", re.MULTILINE)
 LAYOUT_RULE = (
@@ -135,8 +142,8 @@ def _layout_failure(counts: dict, separating: list[str]) -> str:
     )
     return (
         f"layout-tell guard: page-1 layout is not constant across the corpus ({detail}); "
-        "the PDFs are not all the same document kind — capture submission-time "
-        "PDFs for every paper (see #828)"
+        "the PDFs are not all the same document kind — capture every paper's PDF "
+        "before OpenReview replaces it with the camera-ready one (see #828)"
     )
 
 EXCLUSION_REASONS = frozenset(
@@ -144,6 +151,7 @@ EXCLUSION_REASONS = frozenset(
         "no_pdf",
         "contamination_probe_hit",
         "page_count_exceeds_cap",
+        "not_submission_layout",
         "pdf_fetch_failed",
         "duplicate_of_selected",
         "other",
@@ -438,9 +446,10 @@ def cmd_freeze(args: argparse.Namespace) -> int:
     (corpus_dir / "papers.json").write_text(
         json.dumps(papers_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
+    venue, year = metadata["venue_id"].split("/")[:2]
     labels_payload = {
         "label_transform": (
-            "ICLR 2026 public decision -> binary gold label: 'Accept "
+            f"{venue.removesuffix('.cc')} {year} public decision -> binary gold label: 'Accept "
             "(Poster|Spotlight|Oral)' -> accept; Rejected_Submission pool "
             "decisions -> reject. Withdrawn and desk-rejected submissions sit "
             "in separate OpenReview venue partitions and never enter a pool."
