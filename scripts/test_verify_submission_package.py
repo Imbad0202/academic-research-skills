@@ -385,6 +385,11 @@ def test_empty_keywords_line_does_not_take_the_next_heading(tmp_path, label):
     assert _markdown_counts(tmp_path, paper) == (6, 6)
 
 
+def test_empty_keywords_line_in_a_plain_abstract_is_not_a_word(tmp_path):
+    paper = "## Abstract\none two\nKeywords:\n## Introduction\nthree\n"
+    assert _markdown_counts(tmp_path, paper) == (3, 2)
+
+
 @pytest.mark.parametrize("keywords", [
     "Keywords:\nalpha, beta", "Keywords:\n\nalpha, beta",
     "Keywords: \n#alpha, #beta", "Keywords: #alpha, beta",
