@@ -18,10 +18,11 @@ Capture a new venue (#828):
 
 Lists the accepted and rejected pools, runs `assemble_calibration_corpus.py
 select` on them, and downloads candidates in that order until each class has N
-PDFs whose page 1 still shows the anonymous submission layout. Any other PDF,
-such as an early camera-ready one, goes to <out>/exclusions.json and the next
-candidate takes its place. The same command again continues where it stopped
-and honours rows added to exclusions.json by hand.
+PDFs within the page cap whose page 1 still shows the anonymous submission
+layout. Any other PDF, such as an early camera-ready one, goes to
+<out>/exclusions.json and the next candidate takes its place. The same command
+again continues where it stopped and honours rows added to exclusions.json by
+hand.
 
 Reconstruct the committed ICLR 2026 manifest:
   python3 scripts/fetch_calibration_corpus.py \
@@ -60,6 +61,16 @@ def val(content: dict, key: str, default=None):
     return v if v is not None else default
 
 
+def write_whole(path: Path, data: bytes) -> None:
+    part = path.with_suffix(".part")  # a cut-off write must not pass for the file
+    part.write_bytes(data)
+    part.replace(path)
+
+
+def write_json(path: Path, value) -> None:
+    write_whole(path, (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+
+
 def fetch_one(client, venue_id: str, paper_id: str, pdf_dir: Path, dry: bool) -> dict:
     note = client.get_note(paper_id)
     c = note.content
@@ -90,9 +101,7 @@ def fetch_one(client, venue_id: str, paper_id: str, pdf_dir: Path, dry: bool) ->
             data = client.get_attachment("pdf", paper_id)
             if not data or data[:4] != b"%PDF":
                 raise SystemExit(f"{paper_id}: attachment is not a PDF ({len(data or b'')} bytes)")
-            part = pdf_path.with_suffix(".part")  # a cut-off write must not pass for the PDF
-            part.write_bytes(data)
-            part.replace(pdf_path)
+            write_whole(pdf_path, data)
     return {
         "paper_id": paper_id,
         "number": number,
@@ -106,16 +115,38 @@ def fetch_one(client, venue_id: str, paper_id: str, pdf_dir: Path, dry: bool) ->
     }
 
 
-def fetch_pools(client, venue_id: str, paths: dict[str, Path]) -> None:
+def pool_venueid(venue_id: str, cls: str) -> str:
     # Once decisions are posted, a submission's venueid is the venue itself
     # (accepted) or its Rejected_Submission partition.
-    venueids = {"accepted": venue_id, "rejected": f"{venue_id}/Rejected_Submission"}
+    return venue_id if cls == "accepted" else f"{venue_id}/Rejected_Submission"
+
+
+def fetch_pools(client, venue_id: str, paths: dict[str, Path]) -> None:
     for cls, path in paths.items():
-        notes = client.get_all_notes(content={"venueid": venueids[cls]})
+        venueid = pool_venueid(venue_id, cls)
+        notes = client.get_all_notes(content={"venueid": venueid})
         if not notes:
-            raise SystemExit(f"no papers under venueid {venueids[cls]}: decisions not posted there yet?")
-        rows = [{"id": n.id, "number": n.number, "venue": val(n.content, "venue")} for n in notes]
-        path.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+            raise SystemExit(f"no papers under venueid {venueid}: decisions not posted there yet?")
+        write_json(path, [{"id": n.id, "number": n.number, "venue": val(n.content, "venue")} for n in notes])
+
+
+def fits_pool(rec: dict, venue_id: str, cls: str) -> bool:
+    """`freeze` checks the decision too, but it may run too late to fetch another paper."""
+    label = "accept" if cls == "accepted" else "reject"
+    return rec["venueid"] == pool_venueid(venue_id, cls) and corpus.label_matches_decision(
+        label, rec["decision_raw"]
+    )
+
+
+def unusable(pdf_path: Path) -> tuple[str, str] | None:
+    """(exclusion reason, note) for a PDF that cannot be in the corpus, else None."""
+    tells = corpus.layout_tells(corpus.first_page_text(pdf_path))
+    if tells != corpus.SUBMISSION_LAYOUT:
+        return "not_submission_layout", "page 1: " + ", ".join(f"{sig}={hit}" for sig, hit in tells.items())
+    pages = corpus.pdf_facts(pdf_path, extract_text=False)[2]
+    if pages > corpus.PAGE_CAP:
+        return "page_count_exceeds_cap", f"{pages} pages > cap {corpus.PAGE_CAP}"
+    return None
 
 
 def select(out_dir: Path, pools: dict[str, Path], seed: str, depth: int) -> dict:
@@ -145,8 +176,13 @@ def main(argv: list[str] | None = None, client=None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="metadata only, no PDF download")
     args = ap.parse_args(argv)
     capture = args.selection is None
-    if capture and not (args.venue_id and args.seed):
-        ap.error("give --venue-id and --seed to capture a venue, or --selection to reconstruct one")
+    if capture:
+        if not (args.venue_id and args.seed):
+            ap.error("give --venue-id and --seed to capture a venue, or --selection to reconstruct one")
+        if args.only is not None:
+            ap.error("--only needs --selection")
+        if args.per_class < corpus.SAMPLE_PER_CLASS:
+            ap.error(f"--per-class must be at least {corpus.SAMPLE_PER_CLASS}, the sample size of each class")
     venue_id = args.venue_id or VENUE_ID
 
     out_dir = Path(args.out or Path.home() / "ars-calibration-corpus" / venue_id.replace("/", "-"))
@@ -168,6 +204,13 @@ def main(argv: list[str] | None = None, client=None) -> int:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     pdf_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / "fetched_metadata.json"
+    papers: dict[str, dict] = {}
+    if out_path.is_file():
+        fetched = json.loads(out_path.read_text(encoding="utf-8"))
+        if fetched["venue_id"] != venue_id:
+            raise SystemExit(f"{out_path} is for {fetched['venue_id']}, not {venue_id}: use another --out")
+        papers = {p["paper_id"]: p for p in fetched["papers"]}
     ledger = out_dir / "exclusions.json"
     if capture:
         pools = {cls: out_dir / f"pool_{cls}.json" for cls in corpus.CLASSES}
@@ -178,11 +221,6 @@ def main(argv: list[str] | None = None, client=None) -> int:
     else:
         sel = json.loads(Path(args.selection).read_text(encoding="utf-8"))
     excluded = {row["paper_id"] for row in sel["exclusions_applied"]}
-
-    out_path = out_dir / "fetched_metadata.json"
-    papers: dict[str, dict] = {}
-    if out_path.is_file():
-        papers = {p["paper_id"]: p for p in json.loads(out_path.read_text(encoding="utf-8"))["papers"]}
 
     held = dict.fromkeys(corpus.CLASSES, 0)
     for cls in corpus.CLASSES:
@@ -204,20 +242,22 @@ def main(argv: list[str] | None = None, client=None) -> int:
                 papers[pid] = rec
                 size = pdf_path.stat().st_size if pdf_path.is_file() else None
                 print(f"ok   {cls} {pid} n={rec['number']} decision={rec['decision_raw']!r} pdf_bytes={size}")
-                out_path.write_text(
-                    json.dumps({"venue_id": venue_id, "papers": list(papers.values())}, indent=2, ensure_ascii=False),
-                    encoding="utf-8",
-                )
+                write_json(out_path, {"venue_id": venue_id, "papers": list(papers.values())})
                 time.sleep(1.0)
-            if capture and not args.dry_run:
-                tells = corpus.layout_tells(corpus.first_page_text(pdf_path))
-                if tells != corpus.SUBMISSION_LAYOUT:
-                    held[cls] -= 1
-                    note = "page 1: " + ", ".join(f"{sig}={hit}" for sig, hit in tells.items())
-                    rows = json.loads(ledger.read_text(encoding="utf-8")) if ledger.is_file() else []
-                    rows.append({"paper_id": pid, "reason": "not_submission_layout", "note": note})
-                    ledger.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
-                    print(f"excluded {cls} {pid}: not the anonymous submission layout ({note})")
+            if not capture:
+                continue
+            if not fits_pool(papers[pid], venue_id, cls):
+                raise SystemExit(
+                    f"{pid} does not fit the {cls} pool: venueid {papers[pid]['venueid']!r}, "
+                    f"decision {papers[pid]['decision_raw']!r}. To leave it out, add it to {ledger}"
+                )
+            problem = None if args.dry_run else unusable(pdf_path)
+            if problem:
+                held[cls] -= 1
+                reason, note = problem
+                rows = json.loads(ledger.read_text(encoding="utf-8")) if ledger.is_file() else []
+                write_json(ledger, [*rows, {"paper_id": pid, "reason": reason, "note": note}])
+                print(f"excluded {cls} {pid}: {reason} ({note})")
     print(f"wrote {out_path} ({len(papers)} papers)")
     if capture:
         select(out_dir, pools, args.seed, depth)  # carry the new exclusions into selection.json

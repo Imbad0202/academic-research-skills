@@ -92,15 +92,17 @@ python3 scripts/fetch_calibration_corpus.py --venue-id ICLR.cc/2027/Conference \
 
 # Not time-bound; run after the contamination probe.
 OUT=~/ars-calibration-corpus/ICLR.cc-2027-Conference
-python3 scripts/assemble_calibration_corpus.py freeze --selection $OUT/selection.json \
-  --metadata $OUT/fetched_metadata.json --pdf-dir $OUT/pdfs --out-dir $OUT
-python3 scripts/assemble_calibration_corpus.py verify --out-dir $OUT --pdf-dir $OUT/pdfs
+python3 scripts/assemble_calibration_corpus.py freeze --selection "$OUT/selection.json" \
+  --metadata "$OUT/fetched_metadata.json" --pdf-dir "$OUT/pdfs" --out-dir "$OUT"
+python3 scripts/assemble_calibration_corpus.py verify --out-dir "$OUT" --pdf-dir "$OUT/pdfs"
 ```
 
 The first command lists both pools, orders them by the seed, and downloads
-candidates until each class has 12 PDFs (6 plus spares) with the anonymous
-submission layout on page 1. It writes any other PDF to `$OUT/exclusions.json`
-with the signals it saw, and that ledger ends up in `papers.json`.
+candidates until each class has 12 PDFs (6 plus spares) within the page cap and
+with the anonymous submission layout on page 1. It writes any other PDF to
+`$OUT/exclusions.json` with the reason, and that ledger ends up in
+`papers.json`. It stops on a paper whose decision or OpenReview partition does
+not fit its pool.
 
 To drop a paper by hand, add a row to that file (create it if it is missing):
 

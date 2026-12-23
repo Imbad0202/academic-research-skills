@@ -67,6 +67,8 @@ from _calibration_pdf_text import (  # noqa: E402
 US = "\x1f"  # unit separator: unambiguous key joiner (ids are ASCII base64-ish)
 
 CLASSES = ("accepted", "rejected")
+SAMPLE_PER_CLASS = 6
+PAGE_CAP = 60
 
 # Layout tells (#828): a venue template's page-1 marks that separate a
 # camera-ready PDF from an anonymous submission PDF. OpenReview swaps an
@@ -442,10 +444,10 @@ def cmd_freeze(args: argparse.Namespace) -> int:
     (corpus_dir / "papers.json").write_text(
         json.dumps(papers_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
-    venue, year = metadata["venue_id"].split("/")[:2]
+    venue_name = " ".join(metadata["venue_id"].split("/")[:2]).replace(".cc ", " ")
     labels_payload = {
         "label_transform": (
-            f"{venue.removesuffix('.cc')} {year} public decision -> binary gold label: 'Accept "
+            f"{venue_name} public decision -> binary gold label: 'Accept "
             "(Poster|Spotlight|Oral)' -> accept; Rejected_Submission pool "
             "decisions -> reject. Withdrawn and desk-rejected submissions sit "
             "in separate OpenReview venue partitions and never enter a pool."
@@ -581,8 +583,8 @@ def main(argv: list[str] | None = None) -> int:
     p_sel.add_argument("--accepted-pool", nargs="+", required=True)
     p_sel.add_argument("--rejected-pool", nargs="+", required=True)
     p_sel.add_argument("--seed", required=True)
-    p_sel.add_argument("--n-accepted", type=int, default=6)
-    p_sel.add_argument("--n-rejected", type=int, default=6)
+    p_sel.add_argument("--n-accepted", type=int, default=SAMPLE_PER_CLASS)
+    p_sel.add_argument("--n-rejected", type=int, default=SAMPLE_PER_CLASS)
     p_sel.add_argument("--candidate-depth", type=int, default=18)
     p_sel.add_argument("--exclusions")
     p_sel.add_argument("--ids-out-dir")
@@ -594,7 +596,7 @@ def main(argv: list[str] | None = None) -> int:
     p_frz.add_argument("--metadata", required=True)
     p_frz.add_argument("--pdf-dir", required=True)
     p_frz.add_argument("--out-dir", required=True)
-    p_frz.add_argument("--page-cap", type=int, default=60)
+    p_frz.add_argument("--page-cap", type=int, default=PAGE_CAP)
     p_frz.set_defaults(func=cmd_freeze)
 
     p_ver = sub.add_parser("verify", help="recompute and cross-check the manifest")
