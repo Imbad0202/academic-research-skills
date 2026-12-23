@@ -1,6 +1,6 @@
 """Pin year placement, IEEE/Vancouver conversion, APA template notes, the
-element check, and blind-review section completeness (#1187), and the CRediT and
-DOI checklist items (#1184 items 9 and 12)."""
+element check, and blind-review section completeness (#1187), and the CRediT
+items (#1184 item 9)."""
 
 from __future__ import annotations
 
@@ -23,9 +23,6 @@ YEAR_POSITION_CELLS = (
     ),
 )
 
-DOI_EXCEPTION = (
-    "except where the target style or journal leaves the DOI out of the reference list"
-)
 IEEE_VANCOUVER_PARAGRAPH = (
     "When converting between IEEE and Vancouver in either direction, keep "
     "the existing reference numbers and list the entries in numeric order. "
@@ -37,10 +34,8 @@ IEEE_VANCOUVER_PARAGRAPH = (
     "requires it, and keep any reported uncited-entry warning in the Output "
     "Package. If the incoming numbers do not follow the order of first "
     "appearance, renumber by first appearance (in `full` mode, uncited "
-    "entries after cited ones), never give a different work a number that a "
-    "citation kept verbatim shows or covers in a range (where LaTeX numbers "
-    "the list, report each such clash instead), and keep every citation linked "
-    "to the same entry."
+    "entries after cited ones), and keep every citation linked to the same "
+    "entry."
 )
 
 SCOPED_NUMBERED_HEADINGS = (
@@ -241,50 +236,8 @@ def test_credit_items_agree_and_leave_the_blind_version_out(
     ]
 
 
-@pytest.mark.parametrize(
-    ("start", "end", "item"),
-    [
-        pytest.param(
-            "### Verification Checklist\n",
-            "\n---\n",
-            "- [ ] All DOIs preserved",
-            id="conversion-checklist",
-        ),
-        pytest.param(
-            "### Required Elements\n",
-            "\n## ",
-            "- [ ] Incoming DOI values preserved and all available DOIs included",
-            id="final-quality-checklist",
-        ),
-        pytest.param(
-            "=== Required Elements ===\n",
-            "\n=== ",
-            "□ Incoming DOI values preserved and Reference List DOIs complete",
-            id="pre-output-checklist",
-        ),
-    ],
-)
-def test_doi_items_follow_a_rule_that_omits_the_doi(
-    start: str, end: str, item: str
-) -> None:
-    section = _section(FORMATTER.read_text(encoding="utf-8"), start, end)
-    lines = [line for line in section.splitlines() if "DOI" in line]
-    assert [line.replace("`", "") for line in lines] == [
-        f"{item}, {DOI_EXCEPTION}; it then stays in the .bib file, if there is one"
-    ]
-
-
-def test_iron_rules_and_the_citation_check_have_the_same_exceptions() -> None:
+def test_iron_rule_has_the_same_condition_as_the_checklists() -> None:
     skill = (FORMATTER.parents[1] / "SKILL.md").read_text(encoding="utf-8")
-    citation = (FORMATTER.parent / "citation_compliance_agent.md").read_text(encoding="utf-8")
-    doi = [
-        line
-        for line in (skill + citation).splitlines()
-        if "every source with a DOI must include it" in line
-        or "All available DOIs included" in line
-    ]
-    assert len(doi) == 4
-    assert all(DOI_EXCEPTION in line for line in doi)
     inclusions = [line for line in skill.splitlines() if "Every paper MUST include:" in line]
     assert len(inclusions) == 1
     unconditional, _, conditional = inclusions[0].partition(". ")

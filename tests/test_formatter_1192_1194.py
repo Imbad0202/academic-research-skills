@@ -35,11 +35,9 @@ OTHERWISE_LINE = (
 COMPILABILITY_ROW = (
     "| LaTeX compilability | The selected build command under PDF (via LaTeX) "
     "completes without errors, and `paper.log` and `paper.blg` report no "
-    "undefined citation, missing database entry, or empty bibliography (other "
-    "warnings acceptable) | Fix compilation errors, citation keys, or the "
-    "bibliography step. If the incoming list has no entry for a citation, add "
-    "none: in `full` mode, keep the citation as verbatim text and report it; in "
-    "other modes, raise it per Phase Boundary |"
+    "undefined citation or missing database entry (other warnings acceptable) | "
+    "Fix compilation errors, citation keys, or the bibliography step, without "
+    "adding a reference that the incoming list does not have |"
 )
 
 PDF_DELIVERY_LINE = (

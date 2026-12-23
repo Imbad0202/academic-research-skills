@@ -660,7 +660,7 @@ On a `full`-mode re-check, verify the sources as usual, record a confirmed claim
 
 ### Citation Quality
 10. **Format compliance** — 100% adherence to selected citation style
-11. ⚠️ IRON RULE: **DOI inclusion** — every source with a DOI must include it, except where the target style or journal leaves the DOI out of the reference list; every citation must be verified via DOI or WebSearch. While the citation style is unconfirmed, `citation_compliance_agent` reports DOI completeness as `Not run (style unconfirmed)` and applies the DOI inclusion requirement once a style is selected (named by the user, confirmed by detection, or the APA 7th default). This exception does not defer source verification
+11. ⚠️ IRON RULE: **DOI inclusion** — every source with a DOI must include it; every citation must be verified via DOI or WebSearch. While the citation style is unconfirmed, `citation_compliance_agent` reports DOI completeness as `Not run (style unconfirmed)` and applies the DOI inclusion requirement once a style is selected (named by the user, confirmed by detection, or the APA 7th default). This exception does not defer source verification
 12. **Currency** — flag sources older than 10 years (unless seminal works)
 13. **Self-citation ratio** — flag if >15%
 
