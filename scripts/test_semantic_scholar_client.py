@@ -663,6 +663,20 @@ class OutageLatchTest(unittest.TestCase):
                         client.lookup({"title": "Other", "doi": "10.1/z"})
                     self.assertEqual(urlopen.call_count, 1)
 
+    def test_unparseable_redirect_target_raises_unavailable(self) -> None:
+        """A Location header such as http://[::1/x makes urlopen raise
+        ValueError (#1184 item 1). The server answered, so the batch does not
+        latch and the next lookup still reaches the network."""
+        client = ssc.SemanticScholarClient(sleep=MagicMock())
+        error = ValueError("Invalid IPv6 URL")
+        urlopen = MagicMock(side_effect=error)
+        with patch("urllib.request.urlopen", urlopen):
+            for calls in (1, 2):
+                with self.assertRaises(SemanticScholarUnavailable) as ctx:
+                    client.lookup({"title": "T", "doi": "10.1/y"})
+                self.assertIs(ctx.exception.__cause__, error)
+                self.assertEqual(urlopen.call_count, calls)
+
     def test_reset_outage_latch_restores_normal_behavior(self) -> None:
         """A long-running tool between passport batches can call
         reset_outage_latch() to retry the network."""

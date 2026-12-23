@@ -373,6 +373,21 @@ def test_urlopen_transport_failure_raises_unavailable(exc):
     assert urlopen.call_count == 1
 
 
+def test_unparseable_redirect_target_raises_unavailable():
+    """A Location header such as http://[::1/x makes urlopen raise ValueError
+    (#1184 item 1)."""
+    from crossref_client import CrossrefClient, CrossrefUnavailable
+
+    error = ValueError("Invalid IPv6 URL")
+    with patch("urllib.request.urlopen", side_effect=error) as urlopen:
+        client = CrossrefClient()
+        with pytest.raises(CrossrefUnavailable) as raised:
+            client.title_search("any title")
+
+    assert raised.value.__cause__ is error
+    assert urlopen.call_count == 1
+
+
 def test_oserror_during_read_raises_unavailable(monkeypatch):
     """urlopen succeeds, but resp.read() raises OSError (socket drop / timeout
     mid-stream). Per v3.9.0 spec §3.7 degradation contract, this MUST be

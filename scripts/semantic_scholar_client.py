@@ -203,7 +203,14 @@ class SemanticScholarClient:
         for attempt in range(_MAX_RETRIES + 1):
             try:
                 # URL is fixed-host HTTPS after _require_api_url().
-                with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310
+                try:
+                    response = urllib.request.urlopen(req, timeout=30)  # nosec B310
+                except ValueError as e:
+                    # Such as a redirect target urllib cannot parse.
+                    raise SemanticScholarUnavailable(
+                        "S2 API request failed: unusable redirect target or request header"
+                    ) from e
+                with response as resp:
                     import json
                     body = resp.read()
                     # A garbled 200 body is S2 degradation, not a crash and not
