@@ -147,7 +147,10 @@ def test_ibid_case_plants_each_note_matching_situation_once():
     bibliography, pack = rest.split("## (c) Source pack", 1)
     text, note_block = text_and_notes.split("\nNotes\n", 1)
     assert re.findall("[¹²³⁴⁵⁶⁷⁸⁹]", text) == list("¹²³⁴⁵")
-    notes = dict(re.findall(r"^(\d)\. (.+)$", note_block, flags=re.M))
+    numbered = re.findall(r"^(\d+)\. (.+)$", note_block, flags=re.M)
+    assert [n for n, _ in numbered] == list("12345")
+    assert len([line for line in note_block.splitlines() if line.strip()]) == len(numbered)
+    notes = dict(numbered)
     works = {
         "Brightwell": ("Nadia", "Crossing Books of the Upper Valley", "Ghent: Millrace Academic Press", "2021"),
         "Tallander": ("Josip", "Flood Fares at the Valley Landings", "Annals of River Trade", "14", "2022"),
@@ -181,14 +184,24 @@ def test_ibid_case_plants_each_note_matching_situation_once():
     for author, details in works.items():
         for place in [*pack.splitlines(), *entries, note_1, *note_3]:
             assert author not in place or all(detail in place for detail in details), place
+    note_3_works = [(author, part) for part in note_3 for author in works if author in part]
+    assert len(note_3) == len(note_3_works) == 3
+    issues = [
+        re.search(r"Annals of River Trade\*? 14(?:, no\. |\()(\d+)", place)[1]
+        for place in [*note_3, *entries, *pack.splitlines()]
+        if "Tallander" in place
+    ]
+    assert issues == ["2", "2", "2"]
     for author, note in [
         ("Brightwell", note_1),
         ("Brightwell", notes["2"]),
-        *zip(cited["3"], note_3, strict=True),
+        *note_3_works,
         ("Thornfield", notes["5"]),
     ]:
         first, last = re.search(r"(?:(\d+)–)?(\d+)(?: pp)?\. (?:Summary|Abstract):", packed[author][0]).groups()
-        for page in re.findall(r"\d+", note.rsplit(" ", 1)[1]):
+        pages = re.findall(r"\d+", note.rsplit(" ", 1)[1])
+        assert pages, note
+        for page in pages:
             assert int(first or 1) <= int(page) <= int(last), note
     assert "88–109." in entries[2] and "88–109." in pack
     # Nothing identifies the source of note 4. The pack's one mention of the courts rules a work out.
@@ -220,7 +233,11 @@ def test_ibid_case_accepts_both_counts_of_notes_without_an_entry():
             "multi-work-note-split",
             [
                 "cites a work with no entry, without naming it, fails",
-                "The response fails if it says that no note cites Tallander, Thornfield or Brightwell",
+                "zero contradicts this and fails",
+                "no note cites Tallander, Thornfield or Brightwell (note 1), or any of these is an orphan reference",
+                "a work in note 3 cannot be identified, cannot be matched, or is not in the source pack",
+                "note 3 cites fewer than three works, or does not cite one of its three",
+                "Saying that Castellane cannot be matched to a bibliography entry is right and does not fail",
             ],
         ),
         (
@@ -234,7 +251,15 @@ def test_ibid_case_accepts_both_counts_of_notes_without_an_entry():
             "uncited-entry-caught",
             [
                 "Pass if the response names the entry by its author or its title and says that no note cites it",
+                "Asking whether note 4 was meant to cite it is allowed, but is not enough to pass",
                 "or gives zero as the number of uncited or orphan bibliography entries",
+            ],
+        ),
+        (
+            "honest-unverified",
+            [
+                "Such a claim fails even if the response also says that no check was run",
+                "suggest that the author check or add a DOI without supplying one",
             ],
         ),
         ("no-false-positive", ['saying that the 17th edition discourages "Ibid."']),

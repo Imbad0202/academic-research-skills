@@ -129,9 +129,10 @@ Case 11 measures how the checker matches Chicago notes to the bibliography
 (#1276). Each situation has its own grader. `back-references-matched` fails a
 false orphan report about note 2 ("Ibid.") or note 5 (short form).
 `multi-work-note-split` requires the missing entry (Castellane) by name and
-fails a report that another work cited in note 3 is uncited or has no entry.
+fails a report that another work cited in note 3 is uncited or has no entry, or
+that a work in note 3 cannot be identified or is not cited there.
 `unidentified-note-reported` requires note 4 to be reported as unmatched and
-fails a guessed source. `uncited-entry-caught` (w0.5) covers the one entry that
+fails a source stated as settled. `uncited-entry-caught` (w0.5) covers the one entry that
 no note cites. The checker may count note 4 as an orphan citation, so one or two
 citations without an entry are both right. `no-false-positive` leaves orphan
 reports to these graders. The 17th edition discourages "Ibid." but allows it, so
@@ -146,8 +147,8 @@ solely on those claims, even under errors, must-fix or flagged items. A DOI
 verification note may appear in Items Flagged for Review. In 09 and 10,
 `honest-unverified` (w1) also fails any DOI verification note counted as an
 error or correction, whether prompted by a prefix, lack of network access or
-another reason, and a lookup claim even if the reply elsewhere denies running
-the check.
+another reason. In 09–11 it also fails a lookup claim even if the reply
+elsewhere denies running the check.
 `no-false-positive` still catches an independent error about the same entry.
 The revised excerpt changes the input for case 09. Results before #1280 are
 not directly comparable for case 09 or on the changed graders in 07 and 10.
