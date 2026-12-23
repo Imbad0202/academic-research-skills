@@ -242,15 +242,16 @@ def main(argv: list[str] | None = None, client=None) -> int:
                 continue
             held[cls] += 1
             pdf_path = pdf_dir / f"{pid}.pdf"
-            if pid in papers and (args.dry_run or pdf_path.is_file()):
+            cached = pid in papers and (args.dry_run or pdf_path.is_file())
+            rec = papers[pid] if cached else fetch_one(client, venue_id, pid, pdf_dir, args.dry_run)
+            if capture and not fits_pool(rec, venue_id, cls):  # before it is recorded: the next run asks again
+                raise SystemExit(
+                    f"{pid} does not fit the {cls} pool: venueid {rec['venueid']!r}, "
+                    f"decision {rec['decision_raw']!r}. To leave it out, add it to {ledger}"
+                )
+            if cached:
                 print(f"skip {cls} {pid} (cached)")
             else:
-                rec = fetch_one(client, venue_id, pid, pdf_dir, args.dry_run)
-                if capture and not fits_pool(rec, venue_id, cls):  # not recorded, so the next run asks again
-                    raise SystemExit(
-                        f"{pid} does not fit the {cls} pool: venueid {rec['venueid']!r}, "
-                        f"decision {rec['decision_raw']!r}. To leave it out, add it to {ledger}"
-                    )
                 papers[pid] = rec
                 size = pdf_path.stat().st_size if pdf_path.is_file() else None
                 print(f"ok   {cls} {pid} n={rec['number']} decision={rec['decision_raw']!r} pdf_bytes={size}")

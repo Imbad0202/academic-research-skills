@@ -711,6 +711,13 @@ def test_capture_stops_on_a_paper_that_does_not_fit_its_pool(
     monkeypatch.setattr(client, call, original)
     assert fetch.main(capture, client=client) == 0
     assert first in json.loads((ledger.parent / "selection.json").read_text())["selected"][cls]
+    # A saved record is checked too.
+    metadata = ledger.parent / "fetched_metadata.json"
+    saved = json.loads(metadata.read_text())
+    next(p for p in saved["papers"] if p["paper_id"] == first)["decision_raw"] = "Withdrawn"
+    metadata.write_text(json.dumps(saved))
+    with pytest.raises(SystemExit, match=f"{first} does not fit the {cls} pool"):
+        fetch.main(capture, client=client)
 
 
 @pytest.mark.parametrize("extra", [["--only", "a1"], ["--per-class", "5"]])
