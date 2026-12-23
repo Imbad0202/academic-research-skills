@@ -11,6 +11,7 @@ GUIDE = (
 @pytest.mark.parametrize(
     ("opening", "required"),
     [
+        ("Author1", "Author1, & Author2 (Year). Article title."),
         ("Wang, Wu ", "(Ed.). (2023)."),
         ("Author (Year). Thesis title ", "[Unpublished master's thesis]. University name."),
         ("Author (Year). Thesis title ", "[Unpublished doctoral dissertation]. University name."),
@@ -18,6 +19,7 @@ GUIDE = (
         ("Huang, Qi (2023). ", "[Doctoral dissertation, National Chengchi University]."),
     ],
     ids=[
+        "two-author-journal-template",
         "edited-book",
         "masters-template",
         "doctoral-template",
