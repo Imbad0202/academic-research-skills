@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`scripts/fetch_calibration_corpus.py` can capture an ICLR 2027 calibration corpus (toward #828 and #653).** With `--venue-id` and `--seed` it lists the accepted and rejected papers, orders them by the seed, and downloads PDFs until each class has enough whose first page still shows the anonymous submission layout. Any other PDF, such as an early camera-ready one, is recorded in `exclusions.json`, and the next candidate takes its place. The same command continues an interrupted run. PDFs are saved outside the repository, and a PDF folder inside it is refused. Rebuilding the ICLR 2026 manifest works as before. `freeze` now names the captured venue in the label rule instead of a fixed "ICLR 2026". The suite README gives the commands, the time limit (before about mid-February 2027), how to drop a paper by hand, and the limits: these PDFs are the last anonymous versions, not the original submissions. Tested offline with a fake client; no real capture has been run.
+
 ## [3.24.7] - 2026-12-22 — PyYAML 6.0.5, corrected citation checks, and import repairs
 
 > **If you run the Python scripts, update PyYAML yourself.** Versions before 6.0.5 have CVE-2026-142207, which lets a crafted YAML file use excessive CPU time. Updating ARS does not update PyYAML, and the scripts do not check the installed version. Run `python3 -m pip install --upgrade "PyYAML>=6.0.5"`, which needs Python 3.10 or later (#1344).
