@@ -118,7 +118,9 @@ Limits of this corpus:
 - **Not the original submissions.** Each PDF is the last anonymous version. It
   may include changes made during the public discussion, so it can already
   answer its reviewers; the page-1 check does not detect that. `RUN_PLAN.md`
-  calls this corpus "submission-time"; read it with this correction.
+  requires every published number to say so. The decisions came after those
+  changes, so the labels still apply. The human reviews were written for the
+  earlier version, so do not compare a panel's comments with them.
 - **Early camera-ready uploads are left out**, so the accepted side
   under-represents authors who upload early.
 - **Accepted PDFs cannot be fetched again later.** After the replacement, a

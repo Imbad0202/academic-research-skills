@@ -448,7 +448,9 @@ class FakeOpenReview:
         return [self.get_note(pid) for pid in self.pools[content["venueid"]]]
 
     def get_note(self, paper_id):
-        content = {"title": {"value": f"Title {paper_id}"}, "venue": {"value": "made up"}}
+        venueid = next(v for v, ids in self.pools.items() if paper_id in ids)
+        content = {"title": f"Title {paper_id}", "venue": "made up", "venueid": venueid}
+        content = {key: {"value": value} for key, value in content.items()}
         return SimpleNamespace(id=paper_id, number=int(paper_id[1:]), content=content)
 
     def get_notes(self, forum, invitation):
@@ -512,10 +514,12 @@ def test_capture_replaces_a_camera_ready_pdf_and_records_it(fetch, tmp_path, mon
     assert fetch.main(capture, client=client) == 0
     assert len(client.calls) == len(before) + 1
 
-    freeze = ["--metadata", str(out / "fetched_metadata.json"), "--pdf-dir", str(out / "pdfs")]
-    assert mod.main(
-        ["freeze", "--selection", str(out / "selection.json"), "--out-dir", str(out), *freeze]
-    ) == 0
+    run_freeze(
+        {
+            "selection_path": out / "selection.json", "meta_path": out / "fetched_metadata.json",
+            "pdf_dir": out / "pdfs", "out_dir": out,
+        }
+    )
     papers = json.loads((out / "corpus" / "papers.json").read_text())
     assert papers["source"]["venue_id"] == VENUE_2027
     assert [e["paper_id"] for e in papers["selection"]["exclusions"]] == [*early, hit]
@@ -529,7 +533,7 @@ def test_capture_replaces_a_camera_ready_pdf_and_records_it(fetch, tmp_path, mon
     assert client.calls == before
 
 
-def test_capture_stops_when_too_few_usable_papers_remain(fetch, tmp_path, monkeypatch):
+def test_capture_stops_when_too_few_usable_papers_remain(fetch, monkeypatch):
     client = fake_2027(8)
     monkeypatch.setattr(
         mod, "first_page_text", lambda path: CAMERA_READY if path.stem in ("a1", "a2") else SUBMISSION
@@ -565,6 +569,38 @@ def test_reconstruction_keeps_the_2026_defaults_and_does_not_screen(fetch, tmp_p
         selection["selected"]["accepted"] + selection["selected"]["rejected"]
     )
     assert not (out / "exclusions.json").exists()
+
+
+def test_reconstruction_refuses_a_selection_from_another_venue(fetch, tmp_path):
+    """A selection does not name its venue, and the default is ICLR 2026."""
+    client = FakeOpenReview(VENUE_2027, ["a1", "a2", "a3", "a4"], ["r1", "r2", "r3", "r4"])
+    run_select(tmp_path)
+    with pytest.raises(SystemExit, match="check --venue-id"):
+        fetch.main(
+            ["--selection", str(tmp_path / "selection.json"), "--out", str(tmp_path / "out"),
+             "--pdf-dir", str(tmp_path / "pdfs"), "--per-class", "2"],
+            client=client,
+        )
+
+
+def test_a_cut_off_pdf_write_is_downloaded_again(fetch, tmp_path, monkeypatch):
+    client = fake_2027()
+    capture = ["--venue-id", VENUE_2027, "--seed", "s1", "--per-class", "7"]
+    monkeypatch.setattr(mod, "first_page_text", lambda _path: SUBMISSION)
+
+    def disk_full(self, data):
+        with self.open("wb") as handle:
+            handle.write(data[:10])
+        raise OSError("No space left on device")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "write_bytes", disk_full)
+        with pytest.raises(OSError):
+            fetch.main(capture, client=client)
+    assert fetch.main(capture, client=client) == 0
+    pdfs = sorted((tmp_path / "ars-calibration-corpus" / "ICLR.cc-2027-Conference" / "pdfs").iterdir())
+    assert len(pdfs) == 14
+    assert all(path.suffix == ".pdf" and path.stat().st_size > 10 for path in pdfs)
 
 
 def test_fetch_refuses_a_pdf_folder_inside_the_repo(fetch, tmp_path, monkeypatch):

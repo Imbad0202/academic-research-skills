@@ -39,7 +39,6 @@ import argparse
 import datetime as dt
 import json
 import os
-import re
 import sys
 import time
 from pathlib import Path
@@ -48,7 +47,6 @@ import assemble_calibration_corpus as corpus
 
 VENUE_ID = "ICLR.cc/2026/Conference"  # the committed manifest's venue
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PAPER_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")  # ids become file names below
 
 
 def utcnow() -> str:
@@ -68,6 +66,8 @@ def fetch_one(client, venue_id: str, paper_id: str, pdf_dir: Path, dry: bool) ->
     title = val(c, "title")
     venue_string = val(c, "venue")
     venueid = val(c, "venueid")
+    if venueid and not venueid.startswith(venue_id):
+        raise SystemExit(f"{paper_id} is under {venueid}, not {venue_id}: check --venue-id")
     number = note.number
     # Decision note: a reply on the forum under the Submission<N>/-/Decision invitation.
     dec_inv = f"{venue_id}/Submission{number}/-/Decision"
@@ -90,7 +90,9 @@ def fetch_one(client, venue_id: str, paper_id: str, pdf_dir: Path, dry: bool) ->
             data = client.get_attachment("pdf", paper_id)
             if not data or data[:4] != b"%PDF":
                 raise SystemExit(f"{paper_id}: attachment is not a PDF ({len(data or b'')} bytes)")
-            pdf_path.write_bytes(data)
+            part = pdf_path.with_suffix(".part")  # a cut-off write must not pass for the PDF
+            part.write_bytes(data)
+            part.replace(pdf_path)
     return {
         "paper_id": paper_id,
         "number": number,
@@ -189,7 +191,7 @@ def main(argv: list[str] | None = None, client=None) -> int:
                 break
             if pid in excluded:
                 continue
-            if not PAPER_ID_RE.match(pid):
+            if not corpus.PAPER_ID_RE.match(pid):  # ids become file names below
                 raise SystemExit(f"malformed paper id in selection: {pid!r}")
             held[cls] += 1
             if args.only and pid not in args.only:

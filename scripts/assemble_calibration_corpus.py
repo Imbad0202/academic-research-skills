@@ -74,19 +74,15 @@ CLASSES = ("accepted", "rejected")
 # assembled corpus these marks ARE the label. Each signal is a page-1
 # boolean; `freeze` refuses any corpus where a signal's share differs
 # between the two classes, and `verify` recomputes the same check.
-LAYOUT_SIGNALS = (
-    "published_header",     # "Published as a conference paper at ..."
-    "under_review_header",  # "Under review as a conference paper at ..."
-    "anonymous_authors",    # "Anonymous authors"
-    "line_numbers",         # >= LINE_NUMBER_MIN lines that are bare 3-digit numbers
-)
-# Page 1 of an anonymous submission PDF; the fetch script skips anything else.
+# The values are those of an anonymous submission PDF; the fetch script skips
+# anything else.
 SUBMISSION_LAYOUT = {
-    "published_header": False,
-    "under_review_header": True,
-    "anonymous_authors": True,
-    "line_numbers": True,
+    "published_header": False,    # "Published as a conference paper at ..."
+    "under_review_header": True,  # "Under review as a conference paper at ..."
+    "anonymous_authors": True,    # "Anonymous authors"
+    "line_numbers": True,         # >= LINE_NUMBER_MIN lines that are bare 3-digit numbers
 }
+LAYOUT_SIGNALS = tuple(SUBMISSION_LAYOUT)
 LINE_NUMBER_MIN = 10
 _BARE_LINE_NUMBER = re.compile(r"^\s*\d{3}\s*$", re.MULTILINE)
 LAYOUT_RULE = (
