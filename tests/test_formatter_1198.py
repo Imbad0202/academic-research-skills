@@ -1,4 +1,5 @@
-"""Pin the APA 7 XeTeX font stack so xeCJK loads only for CJK text (#1198)."""
+"""Pin the APA 7 XeTeX font stack so xeCJK loads only for CJK text (#1198), the
+APA text justification fix, and Chinese section numbering (#1184 items 10, 14, 15)."""
 
 from __future__ import annotations
 
@@ -36,6 +37,15 @@ TEMPLATE_CJK_COMMENT = (
     "% then uncomment both lines.\n"
     "% \\usepackage{xeCJK}\n"
     "% \\setCJKmainfont{<installed font>}"
+)
+
+JUSTIFICATION_OVERRIDE = (
+    "\\let\\oldraggedright\\raggedright\n"
+    "\\renewcommand{\\raggedright}{\\justifying}\n"
+)
+TABLE_RAGGED_RIGHT = (
+    "\\AtBeginEnvironment{longtable}{\\let\\raggedright\\oldraggedright}\n"
+    "\\AtBeginEnvironment{tabular}{\\let\\raggedright\\oldraggedright}\n"
 )
 
 SETUP_EN = ROOT / "docs" / "SETUP.md"
@@ -122,6 +132,29 @@ def test_apa_font_stack_loads_xecjk_only_for_cjk_text(
     ]
     assert cjk_active == []
     assert block.count(cjk_comment) == 1
+
+
+@pytest.mark.parametrize("path", [FORMATTER, TEMPLATE], ids=["formatter", "template"])
+def test_apa_justification_fix_leaves_table_columns_ragged_right(path: Path) -> None:
+    """The global override must not justify `\\raggedright` table columns."""
+    text = path.read_text(encoding="utf-8")
+    assert text.count(JUSTIFICATION_OVERRIDE) == 1
+    assert text.count("\n" + JUSTIFICATION_OVERRIDE + TABLE_RAGGED_RIGHT) == 1
+    assert "no code path can re-enable ragged-right" not in text
+
+
+def test_chinese_section_numbering_uses_a_defined_command() -> None:
+    r"""xeCJK defines no `\chinese`; `\zhnum` comes from zhnumber."""
+    section = _between(
+        FORMATTER.read_text(encoding="utf-8"),
+        "### Chinese LaTeX Compilation Settings\n",
+        "\n### ",
+    )
+    lines = [line for line in section.splitlines() if r"\thesection" in line]
+    assert lines == [
+        r"- Section numbering in Chinese -> `\usepackage{zhnumber}` and "
+        r"`\renewcommand{\thesection}{\zhnum{section}}` (optional)"
+    ]
 
 
 @pytest.mark.parametrize(

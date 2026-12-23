@@ -9,8 +9,10 @@ A Chinese APA 7.0 citation format guide based on Taiwan academic conventions. Th
 ### Basic Format
 
 ```
-Author1, Author2 (Year). Article title. Journal Name, Volume(Issue), Pages. https://doi.org/xxxxx
+Author1, & Author2 (Year). Article title. Journal Name, Volume(Issue), Pages. https://doi.org/xxxxx
 ```
+
+This form is for romanized names. Join names in Chinese characters with `、`.
 
 ### Examples
 

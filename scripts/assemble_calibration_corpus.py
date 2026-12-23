@@ -67,6 +67,8 @@ from _calibration_pdf_text import (  # noqa: E402
 US = "\x1f"  # unit separator: unambiguous key joiner (ids are ASCII base64-ish)
 
 CLASSES = ("accepted", "rejected")
+SAMPLE_PER_CLASS = 6
+PAGE_CAP = 60
 
 # Layout tells (#828): a venue template's page-1 marks that separate a
 # camera-ready PDF from an anonymous submission PDF. OpenReview swaps an
@@ -74,12 +76,15 @@ CLASSES = ("accepted", "rejected")
 # assembled corpus these marks ARE the label. Each signal is a page-1
 # boolean; `freeze` refuses any corpus where a signal's share differs
 # between the two classes, and `verify` recomputes the same check.
-LAYOUT_SIGNALS = (
-    "published_header",     # "Published as a conference paper at ..."
-    "under_review_header",  # "Under review as a conference paper at ..."
-    "anonymous_authors",    # "Anonymous authors"
-    "line_numbers",         # >= LINE_NUMBER_MIN lines that are bare 3-digit numbers
-)
+# The values are those of an anonymous submission PDF; the fetch script skips
+# anything else.
+SUBMISSION_LAYOUT = {
+    "published_header": False,    # "Published as a conference paper at ..."
+    "under_review_header": True,  # "Under review as a conference paper at ..."
+    "anonymous_authors": True,    # "Anonymous authors"
+    "line_numbers": True,         # >= LINE_NUMBER_MIN lines that are bare 3-digit numbers
+}
+LAYOUT_SIGNALS = tuple(SUBMISSION_LAYOUT)
 LINE_NUMBER_MIN = 10
 _BARE_LINE_NUMBER = re.compile(r"^\s*\d{3}\s*$", re.MULTILINE)
 LAYOUT_RULE = (
@@ -135,8 +140,8 @@ def _layout_failure(counts: dict, separating: list[str]) -> str:
     )
     return (
         f"layout-tell guard: page-1 layout is not constant across the corpus ({detail}); "
-        "the PDFs are not all the same document kind — capture submission-time "
-        "PDFs for every paper (see #828)"
+        "the PDFs are not all the same document kind — capture every paper's PDF "
+        "before OpenReview replaces it with the camera-ready one (see #828)"
     )
 
 EXCLUSION_REASONS = frozenset(
@@ -144,6 +149,7 @@ EXCLUSION_REASONS = frozenset(
         "no_pdf",
         "contamination_probe_hit",
         "page_count_exceeds_cap",
+        "not_submission_layout",
         "pdf_fetch_failed",
         "duplicate_of_selected",
         "other",
@@ -438,9 +444,10 @@ def cmd_freeze(args: argparse.Namespace) -> int:
     (corpus_dir / "papers.json").write_text(
         json.dumps(papers_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
+    venue_name = " ".join(metadata["venue_id"].split("/")[:2]).replace(".cc ", " ")
     labels_payload = {
         "label_transform": (
-            "ICLR 2026 public decision -> binary gold label: 'Accept "
+            f"{venue_name} public decision -> binary gold label: 'Accept "
             "(Poster|Spotlight|Oral)' -> accept; Rejected_Submission pool "
             "decisions -> reject. Withdrawn and desk-rejected submissions sit "
             "in separate OpenReview venue partitions and never enter a pool."
@@ -576,8 +583,8 @@ def main(argv: list[str] | None = None) -> int:
     p_sel.add_argument("--accepted-pool", nargs="+", required=True)
     p_sel.add_argument("--rejected-pool", nargs="+", required=True)
     p_sel.add_argument("--seed", required=True)
-    p_sel.add_argument("--n-accepted", type=int, default=6)
-    p_sel.add_argument("--n-rejected", type=int, default=6)
+    p_sel.add_argument("--n-accepted", type=int, default=SAMPLE_PER_CLASS)
+    p_sel.add_argument("--n-rejected", type=int, default=SAMPLE_PER_CLASS)
     p_sel.add_argument("--candidate-depth", type=int, default=18)
     p_sel.add_argument("--exclusions")
     p_sel.add_argument("--ids-out-dir")
@@ -589,7 +596,7 @@ def main(argv: list[str] | None = None) -> int:
     p_frz.add_argument("--metadata", required=True)
     p_frz.add_argument("--pdf-dir", required=True)
     p_frz.add_argument("--out-dir", required=True)
-    p_frz.add_argument("--page-cap", type=int, default=60)
+    p_frz.add_argument("--page-cap", type=int, default=PAGE_CAP)
     p_frz.set_defaults(func=cmd_freeze)
 
     p_ver = sub.add_parser("verify", help="recompute and cross-check the manifest")

@@ -331,13 +331,15 @@ def test_network_error_raises_unavailable():
         http.client.RemoteDisconnected("closed before status"),
         http.client.BadStatusLine("garbled status"),
         OSError("connection failed"),
+        ValueError("Invalid IPv6 URL"),  # a redirect to http://[::1/x (#1184 item 1)
     ],
-    ids=["RemoteDisconnected", "BadStatusLine", "OSError"],
+    ids=["RemoteDisconnected", "BadStatusLine", "OSError", "unparseable redirect"],
 )
 def test_urlopen_transport_failure_raises_unavailable(exc):
     """urlopen itself raises before a response arrives. A drop before the
-    status line, a garbled status line, or a bare OSError must become
-    ArxivUnavailable, with the injected instance as the cause."""
+    status line, a garbled status line, a bare OSError, or a redirect target
+    that urllib cannot parse must become ArxivUnavailable, with the injected
+    instance as the cause."""
     from arxiv_client import ArxivClient, ArxivUnavailable
 
     with patch("urllib.request.urlopen", side_effect=exc) as urlopen:

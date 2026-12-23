@@ -1,5 +1,6 @@
 """Pin year placement, IEEE/Vancouver conversion, APA template notes, the
-element check, and blind-review section completeness (#1187)."""
+element check, and blind-review section completeness (#1187), and the CRediT
+items (#1184 item 9)."""
 
 from __future__ import annotations
 
@@ -205,3 +206,60 @@ def test_preoutput_checklist_allows_blind_review_section_removal() -> None:
     ]
     assert len(lines) == 1
     assert lines[0] == PREOUTPUT_SECTIONS
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "item"),
+    [
+        pytest.param(
+            "### Required Elements\n",
+            "\n## ",
+            "- [ ] CRediT author contribution statement included",
+            id="final-quality-checklist",
+        ),
+        pytest.param(
+            "=== Submission Package ===\n",
+            "\n```",
+            "□ CRediT Statement present",
+            id="pre-output-checklist",
+        ),
+    ],
+)
+def test_credit_items_agree_and_leave_the_blind_version_out(
+    start: str, end: str, item: str
+) -> None:
+    section = _section(FORMATTER.read_text(encoding="utf-8"), start, end)
+    lines = [line for line in section.splitlines() if "CRediT" in line]
+    assert lines == [
+        item + " (if multi-author or the journal requires it); left out of the "
+        "blind-review version"
+    ]
+
+
+def test_iron_rule_has_the_same_condition_as_the_checklists() -> None:
+    skill = (FORMATTER.parents[1] / "SKILL.md").read_text(encoding="utf-8")
+    inclusions = [line for line in skill.splitlines() if "Every paper MUST include:" in line]
+    assert len(inclusions) == 1
+    unconditional, _, conditional = inclusions[0].partition(". ")
+    assert "Contributions" not in unconditional
+    assert conditional == (
+        "A multi-author paper, or a paper whose journal requires it, MUST also "
+        "include Author Contributions (CRediT), but not in the blind-review version."
+    )
+
+
+def test_credit_statement_is_written_under_the_same_condition() -> None:
+    step = [
+        line.strip()
+        for line in FORMATTER.read_text(encoding="utf-8").splitlines()
+        if "-> CRediT Author Statement" in line
+    ]
+    assert step == [
+        "-> CRediT Author Statement (if multi-author or the journal requires it; "
+        "not in the blind-review version) -> use 14 contribution role assignments"
+    ]
+    template = FORMATTER.parents[1] / "templates" / "credit_statement_template.md"
+    assert (
+        "the text statement is what appears in the manuscript, but not in the "
+        "blind-review version\n"
+    ) in template.read_text(encoding="utf-8")

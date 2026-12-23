@@ -66,7 +66,7 @@ def test_item_4_connector_rules_preserve_group_author_names() -> None:
     for wrong, right, citation_type in (("and", "&", "parenthetical"), ("&", "and", "narrative")):
         error = (
             f'"{wrong}" between separate authors in a Latin-script {citation_type} citation '
-            "(any list length, personal or group authors)"
+            '(any list length without "et al.", personal or group authors)'
         )
         correction = _row(auto_corrections, error)["Correction"]
         assert f'Change the connector between separate authors to "{right}"' in correction
@@ -78,6 +78,36 @@ def test_item_4_connector_rules_preserve_group_author_names() -> None:
     assert "any list length, for personal or group authors" in detection["Detection Rule"]
     assert "lists of any length, including adjacent group authors" in detection["Auto-correctable?"]
     assert 'Preserve an "and" or "&" inside a single group-author name as written.' in detection["Auto-correctable?"]
+
+
+def test_connector_rules_use_only_commas_before_et_al() -> None:
+    """#1184 item 45: the "&"/"and" swap covers full author lists, not names before "et al."."""
+    auto_corrections = _section(AGENT, "Common Auto-Corrections")
+    swap_rows = [
+        line for line in auto_corrections.splitlines() if "Change the connector" in line
+    ]
+    assert len(swap_rows) == 2
+    assert all('any list length without "et al."' in line for line in swap_rows)
+
+    correction = _row(
+        auto_corrections,
+        '"&" or "and" between separate authors before "et al." in the same Latin-script '
+        "author list (personal or group authors)",
+    )["Correction"]
+    assert 'Choose the names to show by the missing "et al." row above.' in correction
+    assert (
+        'If two or more stay before "et al.", separate them with commas only, '
+        'including before "et al.", e.g., `Smith, Brown, et al. (2024)`.'
+    ) in correction
+    assert 'Preserve an "and" or "&" inside a single group-author name as written.' in correction
+
+    pattern = _row(_section(AGENT, "Common Citation Error Patterns"), "6")
+    assert (
+        'or either one between authors before "et al." in the same author list'
+    ) in pattern["Detection Rule"]
+    assert (
+        'except before "et al.", where the Common Auto-Corrections row applies'
+    ) in pattern["Auto-correctable?"]
 
 
 def test_item_5_chicago_detection_distinguishes_author_date_and_notes() -> None:

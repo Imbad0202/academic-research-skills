@@ -1221,11 +1221,13 @@ def test_prepare_fulltext_matches_pdfs_in_bracketed_folders_and_ignores_pdf_dirs
     assert ambiguous.returncode != 0 and "--map" in ambiguous.stdout + ambiguous.stderr
 
 
-def test_prepare_fulltext_never_hides_a_match_it_cannot_open(prepared: Path) -> None:
+@pytest.mark.parametrize("target", ["missing-target.pdf", "archive/full.pdf"])
+def test_prepare_fulltext_never_hides_a_match_it_cannot_open(prepared: Path, target: str) -> None:
     _all_include(prepared)
     pdfs = prepared / "pdfs"
     pdfs.mkdir()
-    (pdfs / "R00001.pdf").symlink_to("missing-target.pdf")
+    (pdfs / "archive").touch()  # #1184 item 48: the second link goes through a regular file.
+    (pdfs / "R00001.pdf").symlink_to(target)
 
     # On its own, a broken link means that the PDF was not retrieved.
     ok(run("prepare_fulltext.py", "--work", prepared / "work", "--pdf-dir", pdfs, cwd=prepared))
@@ -1255,6 +1257,56 @@ def test_prepare_fulltext_stops_on_a_pdf_it_cannot_check(tmp_path: Path, load_sc
         with pytest.raises(SystemExit) as error:
             script["is_pdf_file"]("R00001", str(blocked))
     assert "R00001" in str(error.value) and "permission denied" in str(error.value)
+
+
+needs_permissions = pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0,
+                                       reason="needs file permissions that apply to this user")
+
+
+@needs_permissions
+@pytest.mark.parametrize("blocked", ["pdfs", "pdfs/sub", "pdfs/linked"])
+def test_prepare_fulltext_stops_on_a_folder_it_cannot_list(tmp_path: Path, load_script, blocked: str) -> None:
+    """#1184 item 44: an unlisted folder must not read as a folder without PDFs."""
+    collect_pdfs = load_script("prepare_fulltext.py")["collect_pdfs"]
+    (tmp_path / "pdfs" / "sub").mkdir(parents=True)
+    (tmp_path / "vault" / "papers").mkdir(parents=True)
+    (tmp_path / "pdfs" / "linked").symlink_to(tmp_path / "vault" / "papers")
+    locked = tmp_path / ("vault" if blocked == "pdfs/linked" else blocked)
+    locked.chmod(0)
+    try:
+        with pytest.raises(SystemExit) as error:
+            collect_pdfs(str(tmp_path / "pdfs"))
+    finally:
+        locked.chmod(0o700)
+    message = "cannot check" if blocked == "pdfs/linked" else "cannot list"
+    assert message in str(error.value) and str(tmp_path / blocked) in str(error.value)
+
+
+@needs_permissions
+def test_prepare_fulltext_reads_a_bracketed_folder_under_an_unlisted_parent(tmp_path: Path, load_script) -> None:
+    """#1184 item 47: finding PDFs must not need to list the parent of --pdf-dir."""
+    collect_pdfs = load_script("prepare_fulltext.py")["collect_pdfs"]
+    parent = tmp_path / "parent"
+    pdfs = parent / "pdfs [ta-advanced]"
+    pdfs.mkdir(parents=True)
+    (pdfs / "R00001.pdf").touch()
+    parent.chmod(0o100)
+    try:
+        assert collect_pdfs(str(pdfs)) == [str(pdfs / "R00001.pdf")]
+    finally:
+        parent.chmod(0o700)
+
+
+def test_prepare_fulltext_follows_linked_folders_once(tmp_path: Path, load_script) -> None:
+    collect_pdfs = load_script("prepare_fulltext.py")["collect_pdfs"]
+    pdfs, shelf = tmp_path / "pdfs", tmp_path / "shelf"
+    (pdfs / "sub").mkdir(parents=True)
+    shelf.mkdir()
+    (pdfs / "R00001.pdf").touch()
+    (shelf / "R00002.pdf").touch()
+    (pdfs / "linked").symlink_to(shelf)
+    (pdfs / "sub" / "up").symlink_to("..")  # a link cycle
+    assert sorted(collect_pdfs(str(pdfs))) == [str(pdfs / "R00001.pdf"), str(pdfs / "linked" / "R00002.pdf")]
 
 
 @pytest.mark.parametrize("case", ["doi_prefix", "pmid_prefix", "record_id_prefix", "ambiguous", "exact_id_preferred"])
@@ -1913,6 +1965,14 @@ def test_parse_csv_reads_the_covidence_year_column() -> None:
     """Covidence CSV exports name the year column "Published Year"."""
     records = LIB.parse_csv('"Title","Abstract","Published Year"\n"Study","Plain abstract","2019"\n')
     assert records[0]["PY"] == ["2019"]
+
+
+def test_parse_csv_reads_the_year_from_a_later_year_column() -> None:
+    """#1184 item 33: a year column without a year must not hide the next one."""
+    records = LIB.parse_csv('"Title","Year","Published Year"\n"Study","N/A","2019"\n')
+    assert records[0]["PY"] == ["2019"]
+    records = LIB.parse_csv('"Title","Publication Year","Date"\n"Study","2018","2019-01-01"\n')
+    assert records[0]["PY"] == ["2018"]
 
 
 def test_qc_prompts_stay_blind_to_earlier_decisions(prepared: Path) -> None:

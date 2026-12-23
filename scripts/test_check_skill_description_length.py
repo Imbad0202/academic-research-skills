@@ -27,6 +27,13 @@ def test_current_descriptions_pass():
     assert set(counts) == set(SKILLS)
 
 
+def test_academic_paper_description_has_traditional_chinese_revision_triggers():
+    """#1267: a skills-copy install sees only the description before it loads the skill."""
+    text = (REPO / "academic-paper/SKILL.md").read_text(encoding="utf-8")
+    triggers = yaml.safe_load(text.split("---\n", 2)[1])["description"].split("Triggers: ", 1)[1]
+    assert {"修改論文", "改論文的一段"} <= set(triggers.split(", "))
+
+
 @pytest.mark.parametrize("length,valid", [(1023, True), (1024, True), (1025, False)])
 def test_exact_boundary(root, length, valid):
     write(root, yaml.safe_dump({"description": "x" * length}))
