@@ -567,9 +567,14 @@ _FAMILY_B_IDS = tuple(
 _WORD_COUNT_TOLERANCE = 1.02  # §3.2: ±2% before fail (format-conversion noise)
 
 _MD_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$", re.MULTILINE)
+# Never two "\s*" side by side: that is cubic on a run of blank lines.
+_KEYWORDS_LABEL = r"^\s*(?:(?:\*\*|__)\s*)?keywords?\s*(?:(?:\*\*|__)\s*)?[:：]"
+# The list may start on a later line than the label, but never on a heading.
 _KEYWORDS_LINE_RE = re.compile(
-    r"^\s*(?:\*\*|__)?\s*keywords?\s*(?:\*\*|__)?\s*[:：]\s*(.+?)\s*$",
+    _KEYWORDS_LABEL + r"(?!\s*^[^\S\n]*#{1,6}(?:\s|\Z))\s*(.+?)\s*$",
     re.IGNORECASE | re.MULTILINE)
+_EMPTY_KEYWORDS_RE = re.compile(
+    _KEYWORDS_LABEL + r"[^\S\n]*$", re.IGNORECASE | re.MULTILINE)
 _TEX_KEYWORDS_RE = re.compile(r"\\keywords\s*\{([^}]*)\}", re.IGNORECASE)
 _TEX_SECTION_RE = re.compile(r"\\(?:sub)*section\*?\s*\{([^}]*)\}")
 _TEX_ABSTRACT_RE = re.compile(
@@ -673,6 +678,11 @@ def _structured_abstract(text: str) -> Optional[tuple[int, int, int]]:
     return None  # nothing closes it: this could be the whole paper
 
 
+def _drop_keywords(text: str) -> str:
+    """Without the keywords lines, including a label that has no list."""
+    return _EMPTY_KEYWORDS_RE.sub(" ", _KEYWORDS_LINE_RE.sub(" ", text))
+
+
 def _md_body(text: str, title_predicates) -> str:
     """Comment-stripped markdown without keywords lines, a structured abstract
     and the sections whose title matches a predicate."""
@@ -681,7 +691,7 @@ def _md_body(text: str, title_predicates) -> str:
     # Per part and joined with a newline: the keywords pattern can span lines,
     # and must not reach or indent the heading after the abstract.
     return _md_drop_sections(
-        "\n".join(_KEYWORDS_LINE_RE.sub(" ", part) for part in parts),
+        "\n".join(_drop_keywords(part) for part in parts),
         title_predicates)
 
 
@@ -724,18 +734,19 @@ def _abstract_text(rel: str, text: str) -> Optional[str]:
     stripped = _HTML_COMMENT_RE.sub(" ", text)
     found = _structured_abstract(stripped)
     if found:
-        return _KEYWORDS_LINE_RE.sub(" ", stripped[found[1]:found[2]])
+        return _drop_keywords(stripped[found[1]:found[2]])
     for title, start, end in _md_sections(text):
         if _is_abstract_title(title):
             body = _HTML_COMMENT_RE.sub(" ", text[start:end])
-            return _KEYWORDS_LINE_RE.sub(" ", body)
+            return _drop_keywords(body)
     return None
 
 
 def _keyword_list(text: str) -> Optional[list[str]]:
     m = _KEYWORDS_LINE_RE.search(text) or _TEX_KEYWORDS_RE.search(text)
     if not m:
-        return None
+        # A label with no list is an empty list, not a missing line.
+        return [] if _EMPTY_KEYWORDS_RE.search(text) else None
     return [k for k in re.split(r"[,;、；]", m.group(1)) if k.strip()]
 
 

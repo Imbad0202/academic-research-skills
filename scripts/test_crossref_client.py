@@ -355,13 +355,15 @@ def test_polite_pool_email_in_user_agent(monkeypatch):
         http.client.RemoteDisconnected("closed before status"),
         http.client.BadStatusLine("garbled status"),
         OSError("connection failed"),
+        ValueError("Invalid IPv6 URL"),  # a redirect to http://[::1/x (#1184 item 1)
     ],
-    ids=["RemoteDisconnected", "BadStatusLine", "OSError"],
+    ids=["RemoteDisconnected", "BadStatusLine", "OSError", "unparseable redirect"],
 )
 def test_urlopen_transport_failure_raises_unavailable(exc):
     """urlopen itself raises before a response arrives. A drop before the
-    status line, a garbled status line, or a bare OSError must become
-    CrossrefUnavailable, with the injected instance as the cause."""
+    status line, a garbled status line, a bare OSError, or a redirect target
+    that urllib cannot parse must become CrossrefUnavailable, with the injected
+    instance as the cause."""
     from crossref_client import CrossrefClient, CrossrefUnavailable
 
     with patch("urllib.request.urlopen", side_effect=exc) as urlopen:
@@ -371,6 +373,16 @@ def test_urlopen_transport_failure_raises_unavailable(exc):
 
     assert raised.value.__cause__ is exc
     assert urlopen.call_count == 1
+
+
+@pytest.mark.parametrize("email", ["made-up\n", "made-up\x7f", "made-up\u4e2d"])
+def test_email_unfit_for_a_header_is_not_reported_as_unavailable(email):
+    from crossref_client import CrossrefClient
+
+    with patch("socket.create_connection", side_effect=AssertionError("network")):
+        with pytest.raises(ValueError, match="contact e-mail") as raised:
+            CrossrefClient(polite_email=email).title_search("any title")
+    assert "made-up" not in str(raised.value)
 
 
 def test_oserror_during_read_raises_unavailable(monkeypatch):

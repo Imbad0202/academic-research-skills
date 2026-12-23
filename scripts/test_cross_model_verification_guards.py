@@ -31,10 +31,11 @@ GUARD_DIR = Path(__file__).resolve().parent / "cross_model_verification"
 OPENAI_GUARD = GUARD_DIR / "openai_has_completed_web_search.jq"
 OPENAI_TEXT = GUARD_DIR / "openai_text.jq"
 OPENAI_SOURCES = GUARD_DIR / "openai_sources.jq"
+GEMINI_MODEL = GUARD_DIR / "gemini_model_matches.jq"
 GEMINI_GUARD = GUARD_DIR / "gemini_is_grounded.jq"
 GEMINI_SOURCES = GUARD_DIR / "gemini_sources.jq"
 
-ALL_FILTERS = [OPENAI_GUARD, OPENAI_TEXT, OPENAI_SOURCES, GEMINI_GUARD, GEMINI_SOURCES]
+ALL_FILTERS = [OPENAI_GUARD, OPENAI_TEXT, OPENAI_SOURCES, GEMINI_MODEL, GEMINI_GUARD, GEMINI_SOURCES]
 
 
 # Resolved once at import — repeated shutil.which() across every assertion is wasted I/O, and a
@@ -53,7 +54,7 @@ def _require_jq() -> str:
 def _run_jq_raw(filter_path: Path, json_text: str, *, raw: bool = False, exit_test: bool = False):
     """Run `jq [-r] [-e] -f <filter>` over a pre-serialized JSON string. Returns (rc, stdout)."""
     jq = _require_jq()
-    args = [jq]
+    args = [jq, "--arg", "model", "gemini-4-neon"]  # read by GEMINI_MODEL only
     if exit_test:
         args.append("-e")
     if raw:
@@ -820,9 +821,11 @@ def fake_curl_bin(tmp_path_factory) -> Path:
     fake_bin = tmp_path_factory.mktemp("fake-curl-bin")
     curl = fake_bin / "curl"
     # POSIX sh, not an interpreter start: argv NUL-separated to $ARS_TEST_CAPTURE,
-    # then a synthetic non-2xx body so the surface stops after the transport check.
+    # then $ARS_TEST_BODY as a 200 when a test sets it, else a synthetic non-2xx body so the
+    # surface stops after the transport check.
     curl.write_text(
         "#!/bin/sh\nprintf '%s\\0' \"$@\" > \"$ARS_TEST_CAPTURE\"\n"
+        "[ -z \"$ARS_TEST_BODY\" ] || { printf '%s\\n200\\n' \"$ARS_TEST_BODY\"; exit 0; }\n"
         "printf '%s\\n%s\\n' '{\"error\": \"synthetic transport stop\"}' 400\n",
         encoding="utf-8",
     )
@@ -905,13 +908,14 @@ def _documented_block(marker: str, what: str) -> str:
     return hits[0]
 
 
-def _run_documented(block: str, tmp_path: Path, fake_curl_bin: Path, model: str):
+def _run_documented(block: str, tmp_path: Path, fake_curl_bin: Path, model: str, **extra_env: str):
     capture = tmp_path / "curl-argv"
     env = {
         "PATH": str(fake_curl_bin) + os.pathsep + os.environ.get("PATH", os.defpath),
         "GOOGLE_AI_API_KEY": "synthetic-test-only",
         "ARS_CROSS_MODEL": model,
         "ARS_TEST_CAPTURE": str(capture),
+        **extra_env,
     }
     completed = subprocess.run(
         ["bash", "-c", "PROMPT='Synthetic reference fixture'\n" + block],
@@ -951,3 +955,79 @@ def test_gemini_request_block_never_sends_argon(tmp_path, fake_curl_bin, model, 
     else:
         assert completed.stdout.strip() == "CROSS-MODEL-ERROR: gemini_model_retired"
         assert not capture.exists(), "gemini-4-argon reached curl"
+
+
+# ---------------------------------------------------------------------------
+# #1184 items 25 and 26 — a Gemini reply counts only when it names the requested model, and
+# only a gemini-* id takes the Google route.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("model", ["gemini_proxy", "gemini3-local"])
+def test_detection_leaves_ids_without_the_gemini_prefix_to_the_compatible_route(tmp_path, fake_curl_bin, model):
+    block = _documented_block("  id_status() {", "availability detector")
+    completed, _ = _run_documented(
+        block, tmp_path, fake_curl_bin, model,
+        ARS_OPENAI_COMPAT_BASE_URL="https://compat.example/v1", ARS_OPENAI_COMPAT_API_KEY="synthetic-test-only")
+    assert completed.stdout.splitlines() == ["CROSS_MODEL_AVAILABLE=openai_compatible"]
+
+
+def test_detection_says_why_a_gemini_alias_gets_no_verdict(tmp_path, fake_curl_bin):
+    block = _documented_block("  id_status() {", "availability detector")
+    completed, _ = _run_documented(block, tmp_path, fake_curl_bin, "gemini-flash-latest")
+    assert "CROSS_MODEL_ID_STATUS=unlisted" in completed.stdout.splitlines()
+    assert "gemini_model_not_confirmed when the reply names the model behind it" in completed.stdout
+
+
+@pytest.mark.parametrize("requested,version,counts", [
+    ("gemini-4-neon", "gemini-4-neon", True),
+    ("gemini-4-carbon", "gemini-4-carbon", True),
+    ("gemini-3.1-pro-preview", "gemini-3.1-pro-preview", True),
+    ("gemini-4-neon", "gemini-4-neon-001", True),  # a pinned or dated version of the requested id
+    ("gemini-3.1-pro-preview", "gemini-3.1-pro-preview-03-2026", True),
+    ("gemini-4-neon", "models/gemini-4-neon", True),  # some replies carry the full resource name
+    ("gemini-4-neon", "gemini-4-carbon", False),
+    ("gemini-4-neon", "models/gemini-4-carbon", False),
+    ("gemini-4-neon", "gemini-4-neon-1", False),
+    ("gemini-4-neon", "gemini-4-neon\n", False),
+    ("gemini-4-neon", "gemini-4-neon-customtools\n-001", False),
+    ("gemini-3.1-pro-preview", "gemini-3.1-pro-preview-customtools", False),  # another model
+    ("gemini-4-neon-001", "gemini-4-neon-002", False),
+    ("gemini-flash-latest", "gemini-flash-latest", True),  # an alias, named or replaced
+    ("gemini-flash-latest", "gemini-4-flash", False),
+    ("gemini-4-neon", "-001", False),
+    ("gemini-4-neon", "", False),
+    ("gemini-4-neon", 4, False),
+    ("gemini-4-neon", None, False),  # the reply does not name a model
+])
+def test_gemini_reply_counts_only_from_the_requested_model(tmp_path, fake_curl_bin, requested, version, counts):
+    _require_jq()
+    block = _documented_block("generativelanguage.googleapis.com", "Gemini request block")
+    body = GEMINI_GROUNDED if version is None else {**GEMINI_GROUNDED, "modelVersion": version}
+    completed, _ = _run_documented(block, tmp_path, fake_curl_bin, requested, ARS_TEST_BODY=json.dumps(body))
+    assert completed.stderr == ""
+    assert completed.stdout.splitlines() == (
+        ["VERIFIED", "SOURCES: https://doi.org/10.1/a, https://example.org/b"] if counts
+        else ["CROSS-MODEL-ERROR: gemini_model_not_confirmed"])
+
+
+def test_gemini_reply_with_a_second_json_value_is_refused(tmp_path, fake_curl_bin):
+    _require_jq()
+    block = _documented_block("generativelanguage.googleapis.com", "Gemini request block")
+    replies = [json.dumps({**GEMINI_GROUNDED, "modelVersion": model})
+               for model in ("gemini-4-carbon", "gemini-4-neon")]
+    for body in ("\n".join(replies), "\n".join(reversed(replies))):
+        completed, _ = _run_documented(block, tmp_path, fake_curl_bin, "gemini-4-neon", ARS_TEST_BODY=body)
+        assert completed.stdout.splitlines() == ["CROSS-MODEL-ERROR: gemini_model_not_confirmed"]
+
+
+@pytest.mark.parametrize("version,line", [
+    ("gemini-4-neon", "NOT_SEARCHED: no_grounding_support"),
+    ("gemini-4-carbon", "CROSS-MODEL-ERROR: gemini_model_not_confirmed"),
+])
+def test_gemini_model_is_checked_before_grounding(tmp_path, fake_curl_bin, version, line):
+    _require_jq()
+    block = _documented_block("generativelanguage.googleapis.com", "Gemini request block")
+    body = {**GEMINI_SEARCH_NO_SUPPORT, "modelVersion": version}
+    completed, _ = _run_documented(block, tmp_path, fake_curl_bin, "gemini-4-neon", ARS_TEST_BODY=json.dumps(body))
+    assert completed.stdout.splitlines() == [line]
