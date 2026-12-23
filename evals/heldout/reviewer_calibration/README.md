@@ -100,9 +100,18 @@ python3 scripts/assemble_calibration_corpus.py verify --out-dir $OUT --pdf-dir $
 The first command lists both pools, orders them by the seed, and downloads
 candidates until each class has 12 PDFs (6 plus spares) with the anonymous
 submission layout on page 1. It writes any other PDF to `$OUT/exclusions.json`
-with the signals it saw, and that ledger ends up in `papers.json`. To drop a
-paper by hand (a probe hit, or a paper the command stops on), add a row there
-and run the first command again; it continues where it stopped.
+with the signals it saw, and that ledger ends up in `papers.json`.
+
+To drop a paper by hand, add a row to that file (create it if it is missing):
+
+```json
+[{"paper_id": "...", "reason": "contamination_probe_hit", "note": ""}]
+```
+
+Other reasons are in `EXCLUSION_REASONS` in the assembler; `other` needs a
+note. Then run the first command again: unchanged if it had stopped on that
+paper, or with `--per-class 6` after a probe hit, which uses the spares already
+on disk instead of downloading a new one.
 
 Limits of this corpus:
 

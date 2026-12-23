@@ -484,21 +484,33 @@ def fake_2027(n: int = 20) -> FakeOpenReview:
 
 def test_capture_replaces_a_camera_ready_pdf_and_records_it(fetch, tmp_path, monkeypatch):
     client = fake_2027()
-    early = min(client.accepted, key=lambda pid: mod.order_key("s1", "accepted", pid))
+    early = sorted(client.accepted, key=lambda pid: mod.order_key("s1", "accepted", pid))[:2]
     monkeypatch.setattr(
-        mod, "first_page_text", lambda path: CAMERA_READY if path.stem == early else SUBMISSION
+        mod, "first_page_text", lambda path: CAMERA_READY if path.stem in early else SUBMISSION
     )
     capture = ["--venue-id", VENUE_2027, "--seed", "s1", "--per-class", "7"]
     assert fetch.main(capture, client=client) == 0
 
     out = tmp_path / "ars-calibration-corpus" / "ICLR.cc-2027-Conference"
     selection = json.loads((out / "selection.json").read_text())
+    assert selection["seed"] == "s1"
     assert [(e["paper_id"], e["reason"]) for e in selection["exclusions_applied"]] == [
-        (early, "not_submission_layout")
+        (pid, "not_submission_layout") for pid in early
     ]
     assert "published_header=True" in selection["exclusions_applied"][0]["note"]
-    assert early not in selection["selected"]["accepted"]
-    assert len([c for c in client.calls if c.startswith("pdf")]) == 7 + 7 + 1
+    assert not set(early) & set(selection["selected"]["accepted"])
+    assert len([c for c in client.calls if c.startswith("pdf")]) == 7 + 7 + 2
+
+    # A paper dropped by hand: --per-class 6 uses the spare, the capture command replaces it.
+    hit = selection["selected"]["accepted"][0]
+    ledger = out / "exclusions.json"
+    rows = json.loads(ledger.read_text()) + [{"paper_id": hit, "reason": "contamination_probe_hit"}]
+    ledger.write_text(json.dumps(rows))
+    before = list(client.calls)
+    assert fetch.main([*capture[:-1], "6"], client=client) == 0
+    assert client.calls == before
+    assert fetch.main(capture, client=client) == 0
+    assert len(client.calls) == len(before) + 1
 
     freeze = ["--metadata", str(out / "fetched_metadata.json"), "--pdf-dir", str(out / "pdfs")]
     assert mod.main(
@@ -506,7 +518,7 @@ def test_capture_replaces_a_camera_ready_pdf_and_records_it(fetch, tmp_path, mon
     ) == 0
     papers = json.loads((out / "corpus" / "papers.json").read_text())
     assert papers["source"]["venue_id"] == VENUE_2027
-    assert [e["paper_id"] for e in papers["selection"]["exclusions"]] == [early]
+    assert [e["paper_id"] for e in papers["selection"]["exclusions"]] == [*early, hit]
     labels = json.loads((out / "manifests" / "gold_labels.json").read_text())
     assert labels["label_transform"].startswith("ICLR 2027 public decision")
     assert mod.main(["verify", "--out-dir", str(out), "--pdf-dir", str(out / "pdfs")]) == 0
