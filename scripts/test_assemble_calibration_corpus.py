@@ -700,12 +700,17 @@ def test_capture_stops_on_a_paper_that_does_not_fit_its_pool(
     monkeypatch.setattr(client, call, changed)
     monkeypatch.setattr(mod, "first_page_text", lambda _path: SUBMISSION)
     capture = ["--venue-id", VENUE_2027, "--seed", "s1", "--per-class", "7"]
-    for _ in range(2):  # the second run reads the paper from the saved metadata
+    for _ in range(2):
         with pytest.raises(SystemExit, match=f"{first} does not fit the {cls} pool"):
             fetch.main(capture, client=client)
     ledger = tmp_path / "ars-calibration-corpus" / "ICLR.cc-2027-Conference" / "exclusions.json"
     ledger.write_text(json.dumps([{"paper_id": first, "reason": "other", "note": "left the pool"}]))
     assert fetch.main(capture, client=client) == 0
+    # Corrected on OpenReview: the stop left no record behind, so the next run takes the paper.
+    ledger.unlink()
+    monkeypatch.setattr(client, call, original)
+    assert fetch.main(capture, client=client) == 0
+    assert first in json.loads((ledger.parent / "selection.json").read_text())["selected"][cls]
 
 
 @pytest.mark.parametrize("extra", [["--only", "a1"], ["--per-class", "5"]])

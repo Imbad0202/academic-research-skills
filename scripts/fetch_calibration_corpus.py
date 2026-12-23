@@ -246,6 +246,11 @@ def main(argv: list[str] | None = None, client=None) -> int:
                 print(f"skip {cls} {pid} (cached)")
             else:
                 rec = fetch_one(client, venue_id, pid, pdf_dir, args.dry_run)
+                if capture and not fits_pool(rec, venue_id, cls):  # not recorded, so the next run asks again
+                    raise SystemExit(
+                        f"{pid} does not fit the {cls} pool: venueid {rec['venueid']!r}, "
+                        f"decision {rec['decision_raw']!r}. To leave it out, add it to {ledger}"
+                    )
                 papers[pid] = rec
                 size = pdf_path.stat().st_size if pdf_path.is_file() else None
                 print(f"ok   {cls} {pid} n={rec['number']} decision={rec['decision_raw']!r} pdf_bytes={size}")
@@ -253,11 +258,6 @@ def main(argv: list[str] | None = None, client=None) -> int:
                 time.sleep(1.0)
             if not capture:
                 continue
-            if not fits_pool(papers[pid], venue_id, cls):
-                raise SystemExit(
-                    f"{pid} does not fit the {cls} pool: venueid {papers[pid]['venueid']!r}, "
-                    f"decision {papers[pid]['decision_raw']!r}. To leave it out, add it to {ledger}"
-                )
             try:
                 problem = None if args.dry_run else unusable(pdf_path)
             except corpus.pypdf.errors.PyPdfError as e:
