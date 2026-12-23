@@ -127,7 +127,7 @@ class ArxivClient:
                 except ValueError as e:
                     # Such as a redirect target urllib cannot parse.
                     raise ArxivUnavailable(
-                        "arXiv request failed: unusable redirect target or request header"
+                        "arXiv request failed: unusable redirect target or proxy setting"
                     ) from e
                 with response as resp:
                     # Wrap read + parse in a narrow except so transient socket

@@ -388,6 +388,15 @@ def test_unparseable_redirect_target_raises_unavailable():
     assert urlopen.call_count == 1
 
 
+@pytest.mark.parametrize("email", ["made-up\n", "made-up\u4e2d"])
+def test_email_unfit_for_a_header_is_not_reported_as_unavailable(email):
+    from crossref_client import CrossrefClient
+
+    with patch("socket.create_connection", side_effect=AssertionError("network")):
+        with pytest.raises(ValueError):
+            CrossrefClient(polite_email=email).title_search("any title")
+
+
 def test_oserror_during_read_raises_unavailable(monkeypatch):
     """urlopen succeeds, but resp.read() raises OSError (socket drop / timeout
     mid-stream). Per v3.9.0 spec §3.7 degradation contract, this MUST be

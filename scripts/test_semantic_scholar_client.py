@@ -677,6 +677,15 @@ class OutageLatchTest(unittest.TestCase):
                 self.assertIs(ctx.exception.__cause__, error)
                 self.assertEqual(urlopen.call_count, calls)
 
+    def test_key_unfit_for_a_header_is_not_reported_as_unavailable(self) -> None:
+        for key in ("made-up\n", "made-up\u4e2d"):
+            with self.subTest(key=key):
+                client = ssc.SemanticScholarClient(api_key=key, sleep=MagicMock())
+                with patch("socket.create_connection",
+                           side_effect=AssertionError("network")):
+                    with self.assertRaises(ValueError):
+                        client.lookup({"title": "T", "doi": "10.1/y"})
+
     def test_reset_outage_latch_restores_normal_behavior(self) -> None:
         """A long-running tool between passport batches can call
         reset_outage_latch() to retry the network."""

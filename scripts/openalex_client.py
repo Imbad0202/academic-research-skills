@@ -145,7 +145,7 @@ class OpenAlexClient:
                 except ValueError as e:
                     # Such as a redirect target urllib cannot parse.
                     raise OpenAlexUnavailable(
-                        "OpenAlex request failed: unusable redirect target or request header"
+                        "OpenAlex request failed: unusable redirect target or proxy setting"
                     ) from e
                 with response as resp:
                     # Wrap response body read + decode + parse in a narrow

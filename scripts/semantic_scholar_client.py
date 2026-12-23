@@ -206,9 +206,12 @@ class SemanticScholarClient:
                 try:
                     response = urllib.request.urlopen(req, timeout=30)  # nosec B310
                 except ValueError as e:
+                    # A bad key in a header is a setup error and stays visible.
+                    if str(e).startswith("Invalid header") or getattr(e, "encoding", "") == "latin-1":
+                        raise
                     # Such as a redirect target urllib cannot parse.
                     raise SemanticScholarUnavailable(
-                        "S2 API request failed: unusable redirect target or request header"
+                        "S2 API request failed: unusable redirect target or proxy setting"
                     ) from e
                 with response as resp:
                     import json
