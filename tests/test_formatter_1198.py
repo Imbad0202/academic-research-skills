@@ -139,7 +139,7 @@ def test_apa_justification_fix_leaves_table_columns_ragged_right(path: Path) -> 
     """The global override must not justify `\\raggedright` table columns."""
     text = path.read_text(encoding="utf-8")
     assert text.count(JUSTIFICATION_OVERRIDE) == 1
-    assert text.count(JUSTIFICATION_OVERRIDE + TABLE_RAGGED_RIGHT) == 1
+    assert text.count("\n" + JUSTIFICATION_OVERRIDE + TABLE_RAGGED_RIGHT) == 1
     assert "no code path can re-enable ragged-right" not in text
 
 

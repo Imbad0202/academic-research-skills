@@ -670,7 +670,7 @@ On a `full`-mode re-check, verify the sources as usual, record a confirmed claim
 16. **Max 2 revision rounds** — when the user picks Option A, unresolved items become Acknowledged Limitations (Checkpoint Rule 6)
 
 ### Mandatory Inclusions
-⚠️ **IRON RULE**: Every paper MUST include: Data Availability Statement, Ethics Declaration, Author Contributions (CRediT), Conflict of Interest Statement, Funding Acknowledgment. Author Contributions are required for a multi-author paper or when the journal requires them, and stay out of the blind-review version.
+⚠️ **IRON RULE**: Every paper MUST include: Data Availability Statement, Ethics Declaration, Conflict of Interest Statement, Funding Acknowledgment. A multi-author paper, or a paper whose journal requires it, MUST also include Author Contributions (CRediT), but not in the blind-review version.
 17. **AI-use reporting** — normal `full` / `format-convert` flows include the existing generic AI tool-usage statement; standalone `disclosure` mode instead follows the selected venue applicability/status or policy-anchor rendering contract
 18. **Limitations section** — explicitly discuss study limitations
 19. **Ethics statement** — when applicable (human subjects, sensitive data)

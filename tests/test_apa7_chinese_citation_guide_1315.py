@@ -30,3 +30,11 @@ GUIDE = (
 def test_chinese_apa7_reference_punctuation(opening: str, required: str) -> None:
     lines = GUIDE.read_text(encoding="utf-8").splitlines()
     assert any(line.startswith(opening) and required in line for line in lines)
+
+
+def test_two_author_template_is_for_romanized_names() -> None:
+    text = GUIDE.read_text(encoding="utf-8")
+    after_template = text.split("Author1, & Author2 (Year).", 1)[1].split("### Examples", 1)[0]
+    assert (
+        "This form is for romanized names. Join names in Chinese characters with `、`."
+    ) in after_template

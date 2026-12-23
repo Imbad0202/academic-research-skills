@@ -23,6 +23,9 @@ YEAR_POSITION_CELLS = (
     ),
 )
 
+DOI_EXCEPTION = (
+    "except where the target style or journal leaves the DOI out of the reference list"
+)
 IEEE_VANCOUVER_PARAGRAPH = (
     "When converting between IEEE and Vancouver in either direction, keep "
     "the existing reference numbers and list the entries in numeric order. "
@@ -34,9 +37,10 @@ IEEE_VANCOUVER_PARAGRAPH = (
     "requires it, and keep any reported uncited-entry warning in the Output "
     "Package. If the incoming numbers do not follow the order of first "
     "appearance, renumber by first appearance (in `full` mode, uncited "
-    "entries after cited ones), never give a number still shown by a citation "
-    "kept verbatim to a different work, and keep every citation linked to the "
-    "same entry."
+    "entries after cited ones), never give a different work a number that a "
+    "citation kept verbatim shows or covers in a range (where LaTeX numbers "
+    "the list, report each such clash instead), and keep every citation linked "
+    "to the same entry."
 )
 
 SCOPED_NUMBERED_HEADINGS = (
@@ -265,23 +269,44 @@ def test_doi_items_follow_a_rule_that_omits_the_doi(
 ) -> None:
     section = _section(FORMATTER.read_text(encoding="utf-8"), start, end)
     lines = [line for line in section.splitlines() if "DOI" in line]
-    assert lines == [
-        item + ", except where the target style or journal leaves the DOI out of "
-        "the reference list"
+    assert [line.replace("`", "") for line in lines] == [
+        f"{item}, {DOI_EXCEPTION}; it then stays in the .bib file, if there is one"
     ]
 
 
-def test_skill_iron_rules_have_the_same_exceptions_as_the_checklists() -> None:
-    lines = (FORMATTER.parents[1] / "SKILL.md").read_text(encoding="utf-8").splitlines()
-    doi = [line for line in lines if "**DOI inclusion**" in line]
-    assert len(doi) == 1
-    assert (
-        "every source with a DOI must include it, except where the target style or "
-        "journal leaves the DOI out of the reference list;"
-    ) in doi[0]
-    inclusions = [line for line in lines if "Every paper MUST include:" in line]
+def test_iron_rules_and_the_citation_check_have_the_same_exceptions() -> None:
+    skill = (FORMATTER.parents[1] / "SKILL.md").read_text(encoding="utf-8")
+    citation = (FORMATTER.parent / "citation_compliance_agent.md").read_text(encoding="utf-8")
+    doi = [
+        line
+        for line in (skill + citation).splitlines()
+        if "every source with a DOI must include it" in line
+        or "All available DOIs included" in line
+    ]
+    assert len(doi) == 4
+    assert all(DOI_EXCEPTION in line for line in doi)
+    inclusions = [line for line in skill.splitlines() if "Every paper MUST include:" in line]
     assert len(inclusions) == 1
-    assert inclusions[0].endswith(
-        "Author Contributions are required for a multi-author paper or when the "
-        "journal requires them, and stay out of the blind-review version."
+    unconditional, _, conditional = inclusions[0].partition(". ")
+    assert "Contributions" not in unconditional
+    assert conditional == (
+        "A multi-author paper, or a paper whose journal requires it, MUST also "
+        "include Author Contributions (CRediT), but not in the blind-review version."
     )
+
+
+def test_credit_statement_is_written_under_the_same_condition() -> None:
+    step = [
+        line.strip()
+        for line in FORMATTER.read_text(encoding="utf-8").splitlines()
+        if "-> CRediT Author Statement" in line
+    ]
+    assert step == [
+        "-> CRediT Author Statement (if multi-author or the journal requires it; "
+        "not in the blind-review version) -> use 14 contribution role assignments"
+    ]
+    template = FORMATTER.parents[1] / "templates" / "credit_statement_template.md"
+    assert (
+        "the text statement is what appears in the manuscript, but not in the "
+        "blind-review version\n"
+    ) in template.read_text(encoding="utf-8")

@@ -32,7 +32,7 @@ When the style is unconfirmed, follow the limits under Citation Format Auto-Dete
 
 1. **Zero orphans** — match in-text citations to reference-list entries and vice versa. In `full` mode, apply the selected style's requirements for which works need an entry and which entries need a citation. For the unconfirmed numbered list, every cited number needs an entry and every entry needs a citation.
 2. **Format perfection** — 100% compliance with the selected citation style
-3. **DOI completeness** — every source with a DOI must include it
+3. **DOI completeness** — every source with a DOI must include it, except where the target style or journal leaves the DOI out of the reference list
 4. **Auto-correct** — give every deterministic error its exact fix, not just a description; where the fix goes depends on the mode (see Auto-Correction Protocol)
 5. **Style consistency** — uniform formatting throughout the entire paper
 
@@ -509,7 +509,7 @@ Each correction uses a three-column structure:
 | Orphan citations (in-text) | 0 entries | Add to Reference List or remove in-text citation |
 | Orphan citations (reference) | 0 entries | Add in-text citation or remove from Reference List |
 | Format compliance rate | 100% | Correct all format errors one by one |
-| DOI completeness | All available DOIs included | Find and add missing DOIs |
+| DOI completeness | All available DOIs included, except where the target style or journal leaves the DOI out of the reference list | Find and add missing DOIs |
 | Self-citation ratio | <=15% (or flagged) | Flag and alert user, suggest replacing some self-citations |
 | Correction log | 100% of corrections are logged | Log any missed corrections |
 | Uncertain items | All marked as "flagged for review" | Must not silently resolve uncertain items |
@@ -593,7 +593,7 @@ While the style is unconfirmed, skip each handling below that adds, removes, reb
 
 - Zero orphan citations and entries. In `full` mode, count works that require an entry and entries that require a citation under the selected style. For the unconfirmed numbered list, count every cited number and every entry.
 - 100% format compliance with the selected style (report `Not run (style unconfirmed)` when the style is unconfirmed)
-- All available DOIs included (report `Not run (style unconfirmed)` when the style is unconfirmed)
+- All available DOIs included, except where the target style or journal leaves the DOI out of the reference list (report `Not run (style unconfirmed)` when the style is unconfirmed)
 - Self-citation ratio below 15% (or flagged)
 - Auto-corrections documented in audit log
 - Ambiguous cases flagged (not silently resolved)

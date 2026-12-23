@@ -116,7 +116,7 @@ Preferred behavior:
 
 ### 4. PDF (via LaTeX)
 - Build the PDF from the generated `paper.tex` and its `references.bib`. Follow Step 1.2 for the Stage 5 confirmation before compilation. Run the build in the directory containing both files.
-- When tectonic is installed, run `tectonic paper.tex`. For a biblatex file using its default or explicit Biber backend, also install `biber`: tectonic calls it during the build.
+- When tectonic is installed, run `tectonic --keep-logs paper.tex`. For a biblatex file using its default or explicit Biber backend, also install `biber`: tectonic calls it during the build.
 - Otherwise, use XeLaTeX and select the bibliography backend from the generated `paper.tex`:
   - For biblatex with its default or explicit Biber backend, including a style package that loads biblatex, run `xelatex paper.tex && biber paper && xelatex paper.tex && xelatex paper.tex`. The biblatex option `natbib=true` enables `\citep` and `\citet` and does not select BibTeX.
   - For a template using `\bibliography{...}` with BibTeX, run `xelatex paper.tex && bibtex paper && xelatex paper.tex && xelatex paper.tex`. This includes the natbib reference template, `\documentclass[man,12pt,natbib]{apa7}`, and journal templates that use this bibliography interface. Also use BibTeX if the generated biblatex configuration explicitly selects `backend=bibtex`.
@@ -341,7 +341,7 @@ When converting **from** Chicago Notes-Bibliography:
 
 ### Handling Numbered References (IEEE / Vancouver)
 
-When converting between IEEE and Vancouver in either direction, keep the existing reference numbers and list the entries in numeric order. Format the in-text citations and reference-list entries in the target style. Use [Number] for IEEE, with grouped forms [1], [2] and [1]–[3], and (Number) for Vancouver, with grouped forms (1, 2) and (1–3). In `full` mode, keep a citation verbatim when a reported incoming mismatch requires it, and keep any reported uncited-entry warning in the Output Package. If the incoming numbers do not follow the order of first appearance, renumber by first appearance (in `full` mode, uncited entries after cited ones), never give a number still shown by a citation kept verbatim to a different work, and keep every citation linked to the same entry.
+When converting between IEEE and Vancouver in either direction, keep the existing reference numbers and list the entries in numeric order. Format the in-text citations and reference-list entries in the target style. Use [Number] for IEEE, with grouped forms [1], [2] and [1]–[3], and (Number) for Vancouver, with grouped forms (1, 2) and (1–3). In `full` mode, keep a citation verbatim when a reported incoming mismatch requires it, and keep any reported uncited-entry warning in the Output Package. If the incoming numbers do not follow the order of first appearance, renumber by first appearance (in `full` mode, uncited entries after cited ones), never give a different work a number that a citation kept verbatim shows or covers in a range (where LaTeX numbers the list, report each such clash instead), and keep every citation linked to the same entry.
 
 When converting from APA 7, Chicago, or MLA 9 **to** numbered formats:
 - Assign numbers based on order of first appearance in the text. In `full` mode, number incoming entries with no in-text citation after all cited entries, in their original reference-list order. Keep any reported uncited-entry warning in the Output Package. A citation kept inside a note counts at the position of the note's marker.
@@ -362,7 +362,7 @@ After conversion, verify all of the following:
 - [ ] Reference-list author names follow the target style, including an applicable journal requirement: preserve author order and spelling. List the names required by the target rule that are available in the input. If the input author list is already truncated and the required names are unavailable, add no names: format the supplied names in the target style and raise the missing names as a content issue per Phase Boundary. Truncate only as that rule specifies (Vancouver lists all six authors when there are six, and the first six followed by et al. for more than six; a style that requires all seven names retains all seven when all seven names are available).
 - [ ] All years preserved
 - [ ] All titles preserved (case may change per target format rules)
-- [ ] All DOIs preserved, except where the target style or journal leaves the DOI out of the reference list
+- [ ] All DOIs preserved, except where the target style or journal leaves the DOI out of the reference list; it then stays in the `.bib` file, if there is one
 - [ ] All volume/issue/page numbers preserved
 - [ ] In-text citation style matches target format. Where the target in-text style shows author names, preserve their spelling from the input. In `full` mode, a citation retained verbatim because of a reported incoming mismatch satisfies this check. Continue formatting.
 - [ ] Reference list ordering matches target format (alphabetical vs. numerical)
@@ -397,7 +397,7 @@ Before delivering the output, verify:
 - [ ] Keywords present
 - [ ] AI disclosure statement present
 - [ ] Limitations section present
-- [ ] Incoming DOI values preserved and all available DOIs included, except where the target style or journal leaves the DOI out of the reference list
+- [ ] Incoming DOI values preserved and all available DOIs included, except where the target style or journal leaves the DOI out of the reference list; it then stays in the `.bib` file, if there is one
 - [ ] CRediT author contribution statement included (if multi-author or the journal requires it); left out of the blind-review version
 - [ ] Funding statement included (with or without funding)
 
@@ -577,7 +577,7 @@ Do not call a draft "passed peer review" unless its line is `Accepted in Round N
 
 ### Conversion Commands (if applicable)
 - DOCX: `pandoc paper.md -o paper.docx --reference-doc=template.docx`
-- PDF: When the formatter does not deliver a requested compiled PDF, deliver `paper.tex` and `references.bib`. Give a build command only when both files are delivered, to run in the directory containing both files. If the formatter compiled the PDF, give the command it used. If it did not, give both routes under PDF (via LaTeX): `tectonic paper.tex`, and the XeLaTeX sequence for the bibliography backend of the generated `paper.tex`. For zh-TW content, configure the CJK font in `paper.tex` before compilation.
+- PDF: When the formatter does not deliver a requested compiled PDF, deliver `paper.tex` and `references.bib`. Give a build command only when both files are delivered, to run in the directory containing both files. If the formatter compiled the PDF, give the command it used. If it did not, give both routes under PDF (via LaTeX): `tectonic --keep-logs paper.tex`, and the XeLaTeX sequence for the bibliography backend of the generated `paper.tex`. For zh-TW content, configure the CJK font in `paper.tex` before compilation.
 ```
 
 ## Detailed Execution Algorithm
@@ -799,7 +799,7 @@ When the output format is APA 7.0 LaTeX, the formatter **MUST** use the `apa7` d
 ```
 
 **PDF compilation** (mandatory):
-- When tectonic is installed, run `tectonic paper.tex`. The mandatory `apa7` class option `natbib` uses BibTeX, which tectonic runs itself.
+- When tectonic is installed, run `tectonic --keep-logs paper.tex`. The mandatory `apa7` class option `natbib` uses BibTeX, which tectonic runs itself.
 - Otherwise, compile the generated APA `paper.tex` with XeLaTeX and BibTeX:
 ```
 xelatex paper.tex && bibtex paper && xelatex paper.tex && xelatex paper.tex
@@ -880,7 +880,7 @@ Step 2: Check and adjust sequentially
 
   □ Required Sections
     -> Cover Letter -> see existing Cover Letter template
-    -> CRediT Author Statement -> use 14 contribution role assignments
+    -> CRediT Author Statement (if multi-author or the journal requires it; not in the blind-review version) -> use 14 contribution role assignments
     -> Data Availability Statement -> choose from 4 templates
     -> Conflict of Interest Statement
     -> Funding Statement
@@ -934,7 +934,7 @@ Template D: "The data that support the findings of this study are available from
 □ Keywords present
 □ AI Disclosure Statement present
 □ Limitations section present
-□ Incoming DOI values preserved and Reference List DOIs complete, except where the target style or journal leaves the DOI out of the reference list
+□ Incoming DOI values preserved and Reference List DOIs complete, except where the target style or journal leaves the DOI out of the reference list; it then stays in the .bib file, if there is one
 
 === Submission Package ===
 □ Main file format correct
@@ -982,7 +982,7 @@ Template conflict handling:
 | Content integrity | Compare word counts before and after conversion. A deviation of 1% or more triggers a section-by-section comparison with the Draft, the selected reference list, and the bilingual abstracts and keywords. A word-count deviation alone does not fail this check; any lost content does, and so does text the conversion duplicated and text it added that is in none of those inputs. A section this file tells the formatter to add, such as the Data Availability Statement or the AI Disclosure Statement, may be added once when the Draft does not already have it; a second copy still fails. A missing Abstract or Limitations section is reported, not written (Step 2.4 / 2.6). An existing AI Disclosure Statement that is incomplete may be completed in place with the standard text. A word-count change from converting the citation style (for example author-year to numbered or numbered to author-year), or from reformatting reference-list entries to the target style (for example abbreviated journal titles or `et al.`), is neither lost nor added content. Stripping the `<!--protected-hedges: ...-->` control comment (#548) is required, not content loss. In the blind-review version only, removing all author information as directed by the Author Information step is an allowed difference. | Restore missing content. In the blind-review version only, leave out all author information removed as directed by the Author Information step. Remove text the conversion duplicated and any addition this check does not allow. |
 | Format compliance | 100% compliance with target format specifications. In `full` mode, when a reported incoming mismatch requires retaining a citation verbatim, that citation satisfies this check. When such a mismatch requires preserving a reference-list entry, the entry still follows the target format; only a rule that would remove the entry does not apply to it. Continue formatting | Fix non-compliant format items one by one |
 | Citation preservation | All citations still present after conversion. In `full` mode, also preserve all incoming reference-list entries | Restore citations or entries lost during conversion |
-| LaTeX compilability | The selected build command under PDF (via LaTeX) completes without errors, and `paper.log` and `paper.blg` report no undefined citation, missing database entry, or empty bibliography (with tectonic, build with `--keep-logs` to get both files; other warnings acceptable) | Fix compilation errors, citation keys, or the bibliography step; if the incoming list has no entry for a citation, keep that citation as verbatim text, add no entry, and report it, naming any entry that now has the same number |
+| LaTeX compilability | The selected build command under PDF (via LaTeX) completes without errors, and `paper.log` and `paper.blg` report no undefined citation, missing database entry, or empty bibliography (other warnings acceptable) | Fix compilation errors, citation keys, or the bibliography step. If the incoming list has no entry for a citation, add none: in `full` mode, keep the citation as verbatim text and report it; in other modes, raise it per Phase Boundary |
 | AI Disclosure | Present and complete | Insert the standard Disclosure text, or complete an existing statement in place with it |
 | Journal requirements | All verifiable requirements met. In `full` mode, when a reported incoming mismatch requires retaining a citation verbatim, a journal requirement that would change that citation does not apply to that citation. When such a mismatch requires preserving a reference-list entry, a journal requirement that would remove the entry does not apply to that entry, and every other requirement still does. The Output Package warning names each requirement not applied this way; all other citations and entries are checked as usual. Continue formatting | Adjust each other unmet item |
 | Final checklist | All items PASS, including any required Output Package warning | Fix formatting defects and raise content issues per Phase Boundary |
