@@ -23,6 +23,7 @@ works they did not write.
 
 Limits. The genuine references come from services that the gate itself asks,
 with the title as the service has it, so the result for them is a best case.
+Titles with markup, such as an italic species name, are not sampled.
 OpenAlex gives author names as one string, so the family name in the
 non-English references is a guess (the last word); the gate reads it only for
 DataCite and JaLC DOIs. Semantic Scholar is asked only when S2_API_KEY is set,
@@ -51,7 +52,7 @@ if str(SCRIPTS) not in sys.path:
 
 # The exception classes as the gate sees them, whichever way it imported them.
 from verification_gate import (  # noqa: E402
-    DoiAuthorityUnavailable, SemanticScholarUnavailable, verify_citation,
+    DoiAuthorityUnavailable, SemanticScholarUnavailable, exact_normalized_title, verify_citation,
 )
 from verify_passport import _real_clients  # noqa: E402
 
@@ -80,15 +81,17 @@ def get_json(url: str) -> dict[str, Any]:
     raise AssertionError("unreachable")
 
 
-def _clean(title: Any) -> str:
-    # Tags only: "ages < 5 and > 65" is part of a title.
-    return re.sub(r"\s+", " ", re.sub(r"</?[A-Za-z][^<>]*>", "", html.unescape(title or ""))).strip()
+def _record(stratum: str, title: Any, doi: Any, year: Any, families: list[Any]) -> dict | None:
+    """A usable reference, or None.
 
-
-def _record(stratum: str, title: Any, doi: Any, year: Any, authors: list[dict]) -> dict | None:
-    """A usable reference, or None. Short titles such as "Editorial" name many works."""
-    title = _clean(title)
-    if not (doi and year and authors and (len(title.split()) >= 4 or _CJK_TITLE.search(title))):
+    Skipped: short titles such as "Editorial", which name many works, and titles
+    with < or >, where markup and comparison signs cannot be told apart.
+    """
+    title = " ".join(html.unescape(title or "").split())
+    authors = [{"family": family.strip()} for family in families if family and family.strip()]
+    if not (doi and year and authors) or "<" in title or ">" in title:
+        return None
+    if len(title.split()) < 4 and not _CJK_TITLE.search(title):
         return None
     return {"kind": "genuine", "stratum": stratum, "title": title, "doi": doi,
             "year": year, "authors": authors}
@@ -101,8 +104,7 @@ def _crossref(stratum: str, work_type: str, fetch: Callable) -> list[dict | None
     return [
         _record(stratum, (m.get("title") or [""])[0], m.get("DOI"),
                 (((m.get("issued") or {}).get("date-parts") or [[]])[0] or [None])[0],
-                [{"family": a["family"], "given": a.get("given", "")}
-                 for a in m.get("author") or [] if a.get("family")])
+                [a.get("family") for a in m.get("author") or []])
         for m in data["message"]["items"]
     ]
 
@@ -116,8 +118,7 @@ def _openalex(stratum: str, language: str, fetch: Callable) -> list[dict | None]
         names = [(a.get("author") or {}).get("display_name") for a in m.get("authorships") or []]
         out.append(_record(
             stratum, m.get("title"), (m.get("doi") or "").removeprefix("https://doi.org/"),
-            m.get("publication_year"),
-            [{"family": n.split()[-1], "given": " ".join(n.split()[:-1])} for n in names if n and n.strip()]))
+            m.get("publication_year"), [n.split()[-1] for n in names if n and n.strip()]))
     return out
 
 
@@ -126,8 +127,7 @@ def _datacite(stratum: str, resource_type: str, fetch: Callable) -> list[dict | 
         "random": "true", "resource-type-id": resource_type, "page[size]": 100}))
     return [
         _record(stratum, ((m.get("titles") or [{}])[0]).get("title"), m.get("doi"), m.get("publicationYear"),
-                [{"family": c.get("familyName") or c["name"].split(",")[0], "given": c.get("givenName") or ""}
-                 for c in m.get("creators") or [] if c.get("name")])
+                [c.get("familyName") or (c.get("name") or "").split(",")[0] for c in m.get("creators") or []])
         for m in (row["attributes"] for row in data["data"])
     ]
 
@@ -145,15 +145,19 @@ def strata(n: int) -> list[tuple[str, Callable, str, int]]:
     ]
 
 
-def sample(stratum: str, sampler: Callable, arg: str, n: int, fetch: Callable) -> list[dict]:
-    found: dict[str, dict] = {}
-    for _ in range(10):  # each request gives up to 100 random records
-        for record in sampler(stratum, arg, fetch):
-            if record:
-                found.setdefault(record["doi"].lower(), record)
-        if len(found) >= n:
-            return list(found.values())[:n]
-    raise SystemExit(f"{stratum}: only {len(found)} of {n} usable records after 10 requests")
+def sample_genuine(per_kind: int, fetch: Callable) -> list[dict]:
+    found: dict[str, dict] = {}  # by DOI, so that no work is in two strata
+    for stratum, sampler, arg, size in strata(per_kind):
+        wanted = len(found) + size
+        for _ in range(10):  # each request gives up to 100 random records
+            for record in sampler(stratum, arg, fetch):
+                if record and len(found) < wanted:
+                    found.setdefault(record["doi"].lower(), record)
+            if len(found) == wanted:
+                break
+        else:
+            raise SystemExit(f"{stratum}: too few usable records after 10 requests; run the command again")
+    return list(found.values())
 
 
 def _unregistered_doi(like: str, rng: random.Random, fetch: Callable) -> str:
@@ -185,7 +189,6 @@ def _families(item: dict) -> set[str]:
 def make_faulty(genuine: list[dict], n: int, rng: random.Random, fetch: Callable) -> list[dict]:
     source = [g for g in genuine if g["stratum"].startswith("crossref")]
     rng.shuffle(source)
-    titles = {g["title"].casefold() for g in genuine}
     items = []
     for a in source[:n]:
         others = [g for g in source if g["title"].casefold() != a["title"].casefold()
@@ -195,7 +198,7 @@ def make_faulty(genuine: list[dict], n: int, rng: random.Random, fetch: Callable
                 raise SystemExit("too few different Crossref records; run the command again")
             b, c = rng.sample(others, 2)
             spliced = _splice(a["title"], b["title"]), _splice(b["title"], c["title"])
-            if titles.isdisjoint(title.casefold() for title in spliced):
+            if not any(exact_normalized_title(title, g["title"]) for title in spliced for g in genuine):
                 break
         else:
             raise SystemExit("the joined titles are real titles; run the command again")
@@ -211,8 +214,7 @@ def make_faulty(genuine: list[dict], n: int, rng: random.Random, fetch: Callable
 
 
 def build_items(per_kind: int, rng: random.Random, fetch: Callable = get_json) -> list[dict]:
-    genuine = [record for stratum, sampler, arg, size in strata(per_kind)
-               for record in sample(stratum, sampler, arg, size, fetch)]
+    genuine = sample_genuine(per_kind, fetch)
     items = genuine + make_faulty(genuine, per_kind, rng, fetch)
     return [{"id": f"{i:04d}", **item} for i, item in enumerate(items)]
 
@@ -250,7 +252,7 @@ def run(items: list[dict], results: Path, clients: dict, asked: tuple[str, ...])
     rows = read_results(results)
     if any(row["asked"] != list(asked) for row in rows):
         raise SystemExit(f"{results} was measured with another S2_API_KEY setting; restore it or use a new --out")
-    results.write_text("".join(_line(row) for row in rows), encoding="utf-8")  # without a cut-off last line
+    _replace(results, "".join(_line(row) for row in rows))  # without a cut-off last line
     done = {row["id"] for row in rows}
     streak = 0
     for item in items:
@@ -274,6 +276,13 @@ def run(items: list[dict], results: Path, clients: dict, asked: tuple[str, ...])
         streak = 0
         with results.open("a", encoding="utf-8") as f:
             f.write(_line({"id": item["id"], "asked": asked, "summary": summary}))
+
+
+def _replace(path: Path, text: str) -> None:
+    """Write the whole file or leave the old one."""
+    part = path.with_name(path.name + ".part")
+    part.write_text(text, encoding="utf-8")
+    part.replace(path)
 
 
 def _line(row: dict) -> str:
@@ -327,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         items = given if given is not None else build_items(args.per_kind, random.Random())
         out.mkdir(parents=True, exist_ok=True)
-        items_path.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+        _replace(items_path, json.dumps(items, ensure_ascii=False, indent=1))
 
     clients = _real_clients()
     asked: tuple[str, ...] = ("crossref", "openalex")
