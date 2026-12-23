@@ -567,8 +567,10 @@ _FAMILY_B_IDS = tuple(
 _WORD_COUNT_TOLERANCE = 1.02  # §3.2: ±2% before fail (format-conversion noise)
 
 _MD_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$", re.MULTILINE)
+# The list may start on a later line than the label, but never on a heading.
 _KEYWORDS_LINE_RE = re.compile(
-    r"^\s*(?:\*\*|__)?\s*keywords?\s*(?:\*\*|__)?\s*[:：]\s*(.+?)\s*$",
+    r"^\s*(?:\*\*|__)?\s*keywords?\s*(?:\*\*|__)?\s*[:：]"
+    r"(?!\s*^[^\S\n]*#{1,6}\s)\s*(.+?)\s*$",
     re.IGNORECASE | re.MULTILINE)
 _TEX_KEYWORDS_RE = re.compile(r"\\keywords\s*\{([^}]*)\}", re.IGNORECASE)
 _TEX_SECTION_RE = re.compile(r"\\(?:sub)*section\*?\s*\{([^}]*)\}")
@@ -725,10 +727,9 @@ def _abstract_text(rel: str, text: str) -> Optional[str]:
     found = _structured_abstract(stripped)
     if found:
         return _KEYWORDS_LINE_RE.sub(" ", stripped[found[1]:found[2]])
-    for title, start, end in _md_sections(text):
+    for title, start, end in _md_sections(stripped):
         if _is_abstract_title(title):
-            body = _HTML_COMMENT_RE.sub(" ", text[start:end])
-            return _KEYWORDS_LINE_RE.sub(" ", body)
+            return _KEYWORDS_LINE_RE.sub(" ", stripped[start:end])
     return None
 
 
