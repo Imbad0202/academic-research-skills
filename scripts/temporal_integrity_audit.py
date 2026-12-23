@@ -59,15 +59,18 @@ PATTERN_B = re.compile(
 REF_SLUG_PATTERN = r"[A-Za-z][A-Za-z0-9_:-]*"
 REF_MARKER_PATTERN = re.compile(rf"<!--ref:({REF_SLUG_PATTERN})-->")
 # A single letter can be an initial or an abbreviation such as "v.".
+# It may carry combining accents. A lowercase "ms." can end a sentence before
+# a marker, so only some titles are recognized across markers.
 # Capture reference abbreviations so we can check their labels beyond pre.
 SENTENCE_START_PATTERN = re.compile(
-    r"\b[^\W\d_]\."
-    r"|\b(?i:dr|prof|mrs?|ms|st)\.(?=\s+[A-Z])"
+    r"(?<![\u0300-\u036f])\b[^\W\d_][\u0300-\u036f]*\."
+    r"|\b(?i:ms|st)\.(?=\s+[^\W\d_a-z])"
+    rf"|\b(?:(?i:dr|prof|mrs?)|Ms)\.(?=(?:\s*<!--ref:{REF_SLUG_PATTERN}-->)*\s+[^\W\d_a-z])"
     r"|\b(?i:vs|e\.g|i\.e|cf|suppl)\."
     r"|(?P<reference>\b(?i:figs?|eqs?|secs?|vols?|chs?|tabs?|refs?))?"
     rf"(?P<boundary>[.!?])(?:\s*<!--ref:{REF_SLUG_PATTERN}-->)*\s+"
 )
-REFERENCE_LABEL_PATTERN = re.compile(r"(?:[A-Z]+\d|[A-Z]\b|[IVXLCDM]+\b)")
+REFERENCE_LABEL_PATTERN = re.compile(r"(?:[A-Z]+\d|[A-Z]\b|[IVXLCDM\u2160-\u216F]+\b)")
 
 COMPARATOR_FORM_A = re.compile(
     r"(?P<adj>prior|previous|earlier|older|preceding)\s+"

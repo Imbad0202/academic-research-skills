@@ -543,9 +543,25 @@ def test_sentence_around_compatibility_controls(draft, char_pos, expected):
     "Smith ET AL. (2024; 2025) reported gains.<!--ref:r-->",
     "Smith et al. 2024 reported gains.<!--ref:r-->",
     "The trial ended in 2022. <!--ref:r-->",
+    "We consulted Dr. \u00d6berg.<!--ref:r-->",
+    "We consulted Prof. \u0141ukasz.<!--ref:r-->",
+    "We consulted Dr.<!--ref:s--> Smith.<!--ref:r-->",
+    "We consulted Dr. <!--ref:s--> <!--ref:t--> \u00c7elik.<!--ref:r-->",
+    "We describe the method in Sec. \u2163.<!--ref:r-->",
+    "We cited E\u0301. Durand.<!--ref:r-->",
 ])
 def test_sentence_around_keeps_text_before_the_citation(prefix, sentence):
     draft = prefix + sentence
+    assert _audit_mod._sentence_around(draft, draft.index("<!--ref:r-->")) == sentence
+
+
+@pytest.mark.parametrize("previous", [
+    "The delay was 40 ms.<!--ref:s-->",
+    "The archive was cre\u0301e\u0301.",
+])
+def test_sentence_around_still_splits_after_title_or_initial_lookalikes(previous):
+    sentence = "Records follow.<!--ref:r-->"
+    draft = f"{previous} {sentence}"
     assert _audit_mod._sentence_around(draft, draft.index("<!--ref:r-->")) == sentence
 
 
