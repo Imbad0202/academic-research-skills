@@ -269,3 +269,19 @@ def test_doi_items_follow_a_rule_that_omits_the_doi(
         item + ", except where the target style or journal leaves the DOI out of "
         "the reference list"
     ]
+
+
+def test_skill_iron_rules_have_the_same_exceptions_as_the_checklists() -> None:
+    lines = (FORMATTER.parents[1] / "SKILL.md").read_text(encoding="utf-8").splitlines()
+    doi = [line for line in lines if "**DOI inclusion**" in line]
+    assert len(doi) == 1
+    assert (
+        "every source with a DOI must include it, except where the target style or "
+        "journal leaves the DOI out of the reference list;"
+    ) in doi[0]
+    inclusions = [line for line in lines if "Every paper MUST include:" in line]
+    assert len(inclusions) == 1
+    assert inclusions[0].endswith(
+        "Author Contributions are required for a multi-author paper or when the "
+        "journal requires them, and stay out of the blind-review version."
+    )
