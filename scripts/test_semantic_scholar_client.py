@@ -678,7 +678,7 @@ class OutageLatchTest(unittest.TestCase):
                 self.assertEqual(urlopen.call_count, calls)
 
     def test_key_unfit_for_a_header_is_not_reported_as_unavailable(self) -> None:
-        for key in ("made-up\n", "made-up\u4e2d"):
+        for key in ("made-up\n", "made-up\x7f", "made-up\u4e2d"):
             with self.subTest(key=key):
                 client = ssc.SemanticScholarClient(api_key=key, sleep=MagicMock())
                 with patch("socket.create_connection",

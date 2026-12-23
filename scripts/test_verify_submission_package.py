@@ -372,9 +372,8 @@ def test_keywords_line_before_structured_abstract_keeps_next_heading(
         tmp_path, keywords):
     paper = (f"# Title\nintro\n{keywords}\n## Abstract\n### Background\n"
              "one two\n## References\nref1 ref2\n")
-    b1, b2 = _markdown_counts(tmp_path, paper)
     # The reference section after the abstract is still recognised and dropped.
-    assert (b1, b2) == (3 if "alpha" in keywords else 4, 4)
+    assert _markdown_counts(tmp_path, paper) == (3, 4)
 
 
 @pytest.mark.parametrize("label", [
@@ -383,7 +382,7 @@ def test_keywords_line_before_structured_abstract_keeps_next_heading(
 def test_empty_keywords_line_does_not_take_the_next_heading(tmp_path, label):
     paper = (f"## Abstract\n### Background\none\n{label}\n### Results\ntwo\n"
              f"## Introduction\nalpha\n{label}\n## Methods\nbeta\n")
-    assert _markdown_counts(tmp_path, paper) == (7, 7)
+    assert _markdown_counts(tmp_path, paper) == (6, 6)
 
 
 @pytest.mark.parametrize("keywords", [
@@ -413,12 +412,23 @@ def test_heading_in_a_comment_does_not_bound_the_abstract(tmp_path, paper):
     assert _markdown_counts(tmp_path, paper) == (3, 2)
 
 
-def test_keywords_and_sections_in_a_comment_do_not_count(tmp_path):
+def test_heading_left_empty_by_a_comment_does_not_take_the_next_line(tmp_path):
+    paper = "## <!-- TODO -->\n## Abstract\none two\n## Introduction\nthree\n"
+    assert _markdown_counts(tmp_path, paper) == (4, 2)
+
+
+@pytest.mark.parametrize("before,after,keywords,sections", [
+    ("<!--", "-->", "not_checked", "fail"),
+    # The text names the marks; nothing is commented out.
+    ("Use `<!--` to open a comment.", "Use `-->` to close it.", "pass", "pass"),
+])
+def test_only_real_comments_hide_keywords_and_sections(
+        tmp_path, before, after, keywords, sections):
     package = tmp_path / "pkg"
     package.mkdir()
     (package / "paper.md").write_text(
-        "## Introduction\none\n<!--\nKeywords: a, b, c\n\n"
-        "## Data Availability\ntwo\n-->\n", encoding="utf-8")
+        f"## Introduction\none\n{before}\n\nKeywords: a, b, c\n\n"
+        f"## Data Availability\ntwo\n{after}\n", encoding="utf-8")
     profile = tmp_path / "profile.yaml"
     profile.write_text(
         "keyword_range: {min: 3, max: 5}\n"
@@ -426,8 +436,7 @@ def test_keywords_and_sections_in_a_comment_do_not_count(tmp_path):
         encoding="utf-8")
     _, report = run_dir(package, extra_args=["--venue-profile", str(profile)])
     by_id = checks_by_id(report)
-    assert by_id["B3"]["status"] == "not_checked"
-    assert by_id["B4"]["status"] == "fail"
+    assert (by_id["B3"]["status"], by_id["B4"]["status"]) == (keywords, sections)
 
 
 def test_higher_level_heading_closes_a_structured_abstract(tmp_path):

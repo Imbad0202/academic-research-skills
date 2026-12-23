@@ -989,6 +989,8 @@ def test_detection_says_why_a_gemini_alias_gets_no_verdict(tmp_path, fake_curl_b
     ("gemini-4-neon", "gemini-4-carbon", False),
     ("gemini-4-neon", "models/gemini-4-carbon", False),
     ("gemini-4-neon", "gemini-4-neon-1", False),
+    ("gemini-4-neon", "gemini-4-neon\n", False),
+    ("gemini-4-neon", "gemini-4-neon-customtools\n-001", False),
     ("gemini-3.1-pro-preview", "gemini-3.1-pro-preview-customtools", False),  # another model
     ("gemini-4-neon-001", "gemini-4-neon-002", False),
     ("gemini-4-neon", "-001", False),
@@ -1005,6 +1007,16 @@ def test_gemini_reply_counts_only_from_the_requested_model(tmp_path, fake_curl_b
     assert completed.stdout.splitlines() == (
         ["VERIFIED", "SOURCES: https://doi.org/10.1/a, https://example.org/b"] if counts
         else ["CROSS-MODEL-ERROR: gemini_model_not_confirmed"])
+
+
+def test_gemini_reply_with_a_second_json_value_is_refused(tmp_path, fake_curl_bin):
+    _require_jq()
+    block = _documented_block("generativelanguage.googleapis.com", "Gemini request block")
+    replies = [json.dumps({**GEMINI_GROUNDED, "modelVersion": model})
+               for model in ("gemini-4-carbon", "gemini-4-neon")]
+    for body in ("\n".join(replies), "\n".join(reversed(replies))):
+        completed, _ = _run_documented(block, tmp_path, fake_curl_bin, "gemini-4-neon", ARS_TEST_BODY=body)
+        assert completed.stdout.splitlines() == ["CROSS-MODEL-ERROR: gemini_model_not_confirmed"]
 
 
 @pytest.mark.parametrize("version,line", [

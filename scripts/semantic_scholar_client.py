@@ -199,7 +199,7 @@ class SemanticScholarClient:
         headers = {"User-Agent": "ARS-migration/1.0"}
         if self._api_key:
             # A setup error, not an outage. The message must not show the key.
-            if re.search(r"[\r\n]|[^\x00-\xff]", self._api_key):
+            if re.search(r"[^\t\x20-\x7e\x80-\xff]", self._api_key):
                 raise ValueError("the Semantic Scholar API key has a character that an HTTP header cannot carry")
             headers["x-api-key"] = self._api_key
         req = urllib.request.Request(url, headers=headers)

@@ -505,7 +505,7 @@ fi
 
 ### Google Gemini (Gemini 4 Neon / Gemini 4 Carbon / Gemini 3.1 Pro)
 
-The hosted grounding tool is `google_search` (REST uses snake_case; the JS SDK's `googleSearch` is the same tool). A grounded response carries `candidates[].groundingMetadata`. A 2xx response without it gives no evidence that a search ran, and the guard below treats it as `NOT_SEARCHED`.
+The hosted grounding tool is `google_search` (REST uses snake_case; the JS SDK's `googleSearch` is the same tool). A grounded response carries `candidates[].groundingMetadata`. A 2xx response from the requested model without it gives no evidence that a search ran, and the guard below treats it as `NOT_SEARCHED`. A reply that does not name the requested model is refused first, with `CROSS-MODEL-ERROR: gemini_model_not_confirmed`.
 
 ```bash
 # PROMPT holds the single-reference verification prompt (step 3). One reference per call.
@@ -694,7 +694,7 @@ if [ -n "$ARS_CROSS_MODEL" ]; then
         esac ;;
       unlisted)
         case "$ARS_CROSS_MODEL" in
-          gemini-*) echo "WARNING: $ARS_CROSS_MODEL matches a first-party prefix and routes grounded, but is NOT a known-good id — the API may reject it. Check the id: an alias such as gemini-flash-latest ends in gemini_model_not_confirmed, because the reply names the model behind it, so set that model's id. Verify one known citation through the Gemini block before trusting results (no Gemini smoke script ships)." ;;
+          gemini-*) echo "WARNING: $ARS_CROSS_MODEL matches a first-party prefix and routes grounded, but is NOT a known-good id — the API may reject it. Check the id: an alias such as gemini-flash-latest ends in gemini_model_not_confirmed when the reply names the model behind it, so set that model's id. Verify one known citation through the Gemini block before trusting results (no Gemini smoke script ships)." ;;
           *)       echo "WARNING: $ARS_CROSS_MODEL matches a first-party prefix and routes grounded, but is NOT a known-good id — the API may reject it. Check the id, or run scripts/cross_model_smoke_test.sh before trusting results." ;;
         esac ;;
     esac
@@ -803,7 +803,7 @@ These are rough estimates based on GPT-5.5 pricing ($5/1M input, $30/1M output) 
 
 ## Graceful Degradation
 
-If cross-model verification fails **at the transport level** (API error, rate limit, key expired):
+If cross-model verification fails **at the transport level** (API error, rate limit, key expired), or a Gemini reply does not name the requested model (`gemini_model_not_confirmed`):
 - Log the failure: `[CROSS-MODEL-ERROR: reason]`
 - Continue with single-model verification — never block the pipeline on cross-model failure
 - Include a note in the report: "Cross-model verification was configured but unavailable for this run. Results are single-model only."

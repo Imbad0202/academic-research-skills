@@ -159,7 +159,7 @@ class CrossrefClient:
             url += "?" + urllib.parse.urlencode(query)
         _require_api_url(url)
         # A setup error, not an outage.
-        if re.search(r"[\r\n]|[^\x00-\xff]", self._user_agent):
+        if re.search(r"[^\t\x20-\x7e\x80-\xff]", self._user_agent):
             raise ValueError("the Crossref contact e-mail has a character that an HTTP header cannot carry")
         req = urllib.request.Request(url, headers={"User-Agent": self._user_agent})
 
