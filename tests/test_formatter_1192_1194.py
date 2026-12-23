@@ -34,7 +34,12 @@ OTHERWISE_LINE = (
 )
 COMPILABILITY_ROW = (
     "| LaTeX compilability | The selected build command under PDF (via LaTeX) "
-    "completes without errors (warnings acceptable) | Fix compilation errors |"
+    "completes without errors, and `paper.log` and `paper.blg` report no "
+    "undefined citation, missing database entry, or empty bibliography (with "
+    "tectonic, build with `--keep-logs` to get both files; other warnings "
+    "acceptable) | Fix compilation errors, citation keys, or the bibliography "
+    "step; if the incoming list has no entry for a citation, keep that citation "
+    "as verbatim text and add no entry |"
 )
 
 PDF_DELIVERY_LINE = (

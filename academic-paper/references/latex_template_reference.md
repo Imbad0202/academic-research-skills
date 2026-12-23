@@ -147,6 +147,8 @@ When APA 7.0 format is requested, use the `apa7` document class instead of `arti
 \apptocmd{\maketitle}{\justifying}{}{}
 \let\oldraggedright\raggedright
 \renewcommand{\raggedright}{\justifying}
+\AtBeginEnvironment{longtable}{\let\raggedright\oldraggedright}
+\AtBeginEnvironment{tabular}{\let\raggedright\oldraggedright}
 
 % === Pandoc compatibility ===
 \newcounter{none}

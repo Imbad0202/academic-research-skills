@@ -1,5 +1,6 @@
 """Pin year placement, IEEE/Vancouver conversion, APA template notes, the
-element check, and blind-review section completeness (#1187)."""
+element check, and blind-review section completeness (#1187), and the CRediT and
+DOI checklist items (#1184 items 9 and 12)."""
 
 from __future__ import annotations
 
@@ -33,8 +34,9 @@ IEEE_VANCOUVER_PARAGRAPH = (
     "requires it, and keep any reported uncited-entry warning in the Output "
     "Package. If the incoming numbers do not follow the order of first "
     "appearance, renumber by first appearance (in `full` mode, uncited "
-    "entries after cited ones), and keep every citation linked to the same "
-    "entry."
+    "entries after cited ones), never give a number still shown by a citation "
+    "kept verbatim to a different work, and keep every citation linked to the "
+    "same entry."
 )
 
 SCOPED_NUMBERED_HEADINGS = (
@@ -205,3 +207,65 @@ def test_preoutput_checklist_allows_blind_review_section_removal() -> None:
     ]
     assert len(lines) == 1
     assert lines[0] == PREOUTPUT_SECTIONS
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "item"),
+    [
+        pytest.param(
+            "### Required Elements\n",
+            "\n## ",
+            "- [ ] CRediT author contribution statement included",
+            id="final-quality-checklist",
+        ),
+        pytest.param(
+            "=== Submission Package ===\n",
+            "\n```",
+            "□ CRediT Statement present",
+            id="pre-output-checklist",
+        ),
+    ],
+)
+def test_credit_items_agree_and_leave_the_blind_version_out(
+    start: str, end: str, item: str
+) -> None:
+    section = _section(FORMATTER.read_text(encoding="utf-8"), start, end)
+    lines = [line for line in section.splitlines() if "CRediT" in line]
+    assert lines == [
+        item + " (if multi-author or the journal requires it); left out of the "
+        "blind-review version"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "item"),
+    [
+        pytest.param(
+            "### Verification Checklist\n",
+            "\n---\n",
+            "- [ ] All DOIs preserved",
+            id="conversion-checklist",
+        ),
+        pytest.param(
+            "### Required Elements\n",
+            "\n## ",
+            "- [ ] Incoming DOI values preserved and all available DOIs included",
+            id="final-quality-checklist",
+        ),
+        pytest.param(
+            "=== Required Elements ===\n",
+            "\n=== ",
+            "□ Incoming DOI values preserved and Reference List DOIs complete",
+            id="pre-output-checklist",
+        ),
+    ],
+)
+def test_doi_items_follow_a_rule_that_omits_the_doi(
+    start: str, end: str, item: str
+) -> None:
+    section = _section(FORMATTER.read_text(encoding="utf-8"), start, end)
+    lines = [line for line in section.splitlines() if "DOI" in line]
+    assert lines == [
+        item + ", except where the target style or journal leaves the DOI out of "
+        "the reference list"
+    ]

@@ -175,8 +175,8 @@ fix the profile** rather than rendering under an ambiguous contract:
 
 | Case | Behavior |
 |---|---|
-| PCR row absent / no path | NOT-DECLARED — use current defaults (the guard above). |
-| Path present, file missing / unreadable | STOP; report the missing path. Do NOT silently fall back to defaults (a declared-then-vanished profile is a scholar error worth surfacing). |
+| PCR row absent | NOT-DECLARED — use current defaults (the guard above). |
+| Row present with no path; or path present, file missing / unreadable | STOP; report the missing path. Do NOT silently fall back to defaults (a declared-then-vanished profile is a scholar error worth surfacing). |
 | File present, invalid YAML | STOP; report the parse error + path. |
 | YAML valid, schema-INVALID | STOP; report the schema violation (same contract CI enforces). |
 | Path escaping the run workspace | STOP; reject — a format-profile path must resolve inside the run workspace. |
@@ -341,7 +341,7 @@ When converting **from** Chicago Notes-Bibliography:
 
 ### Handling Numbered References (IEEE / Vancouver)
 
-When converting between IEEE and Vancouver in either direction, keep the existing reference numbers and list the entries in numeric order. Format the in-text citations and reference-list entries in the target style. Use [Number] for IEEE, with grouped forms [1], [2] and [1]–[3], and (Number) for Vancouver, with grouped forms (1, 2) and (1–3). In `full` mode, keep a citation verbatim when a reported incoming mismatch requires it, and keep any reported uncited-entry warning in the Output Package. If the incoming numbers do not follow the order of first appearance, renumber by first appearance (in `full` mode, uncited entries after cited ones), and keep every citation linked to the same entry.
+When converting between IEEE and Vancouver in either direction, keep the existing reference numbers and list the entries in numeric order. Format the in-text citations and reference-list entries in the target style. Use [Number] for IEEE, with grouped forms [1], [2] and [1]–[3], and (Number) for Vancouver, with grouped forms (1, 2) and (1–3). In `full` mode, keep a citation verbatim when a reported incoming mismatch requires it, and keep any reported uncited-entry warning in the Output Package. If the incoming numbers do not follow the order of first appearance, renumber by first appearance (in `full` mode, uncited entries after cited ones), never give a number still shown by a citation kept verbatim to a different work, and keep every citation linked to the same entry.
 
 When converting from APA 7, Chicago, or MLA 9 **to** numbered formats:
 - Assign numbers based on order of first appearance in the text. In `full` mode, number incoming entries with no in-text citation after all cited entries, in their original reference-list order. Keep any reported uncited-entry warning in the Output Package. A citation kept inside a note counts at the position of the note's marker.
@@ -362,7 +362,7 @@ After conversion, verify all of the following:
 - [ ] Reference-list author names follow the target style, including an applicable journal requirement: preserve author order and spelling. List the names required by the target rule that are available in the input. If the input author list is already truncated and the required names are unavailable, add no names: format the supplied names in the target style and raise the missing names as a content issue per Phase Boundary. Truncate only as that rule specifies (Vancouver lists all six authors when there are six, and the first six followed by et al. for more than six; a style that requires all seven names retains all seven when all seven names are available).
 - [ ] All years preserved
 - [ ] All titles preserved (case may change per target format rules)
-- [ ] All DOIs preserved
+- [ ] All DOIs preserved, except where the target style or journal leaves the DOI out of the reference list
 - [ ] All volume/issue/page numbers preserved
 - [ ] In-text citation style matches target format. Where the target in-text style shows author names, preserve their spelling from the input. In `full` mode, a citation retained verbatim because of a reported incoming mismatch satisfies this check. Continue formatting.
 - [ ] Reference list ordering matches target format (alphabetical vs. numerical)
@@ -397,8 +397,8 @@ Before delivering the output, verify:
 - [ ] Keywords present
 - [ ] AI disclosure statement present
 - [ ] Limitations section present
-- [ ] Incoming DOI values preserved and all available DOIs included
-- [ ] CRediT author contribution statement included (if multi-author)
+- [ ] Incoming DOI values preserved and all available DOIs included, except where the target style or journal leaves the DOI out of the reference list
+- [ ] CRediT author contribution statement included (if multi-author or the journal requires it); left out of the blind-review version
 - [ ] Funding statement included (with or without funding)
 
 ## Cite-Time Provenance Hard Gate (v3.7.1 + v3.7.3)
@@ -751,9 +751,11 @@ When the output format is APA 7.0 LaTeX, the formatter **MUST** use the `apa7` d
 \apptocmd{\maketitle}{\justifying}{}{}
 \let\oldraggedright\raggedright
 \renewcommand{\raggedright}{\justifying}
+\AtBeginEnvironment{longtable}{\let\raggedright\oldraggedright}
+\AtBeginEnvironment{tabular}{\let\raggedright\oldraggedright}
 ```
 - `apa7` `man` mode calls `\raggedright` in `\AtBeginDocument` and `\maketitle`
-- The `\renewcommand` ensures no code path can re-enable ragged-right
+- The `\renewcommand` keeps any other `\raggedright` call from undoing this in the text; the `\AtBeginEnvironment` lines restore `\raggedright` for table columns
 
 **Table column width formula** (CRITICAL — without this, tables overflow page):
 ```latex
@@ -840,7 +842,7 @@ xelatex paper.tex && bibtex paper && xelatex paper.tex && xelatex paper.tex
 **Common Chinese LaTeX issues**:
 - Chinese-English mixed text: English font auto-fallback -> need to set `\setmainfont{Times New Roman}`
 - Chinese punctuation at line start/end -> `xeCJK` handles this by default
-- Section numbering in Chinese -> `\renewcommand{\thesection}{Chapter \chinese{section}}` (optional)
+- Section numbering in Chinese -> `\usepackage{zhnumber}` and `\renewcommand{\thesection}{\zhnum{section}}` (optional)
 
 ### Journal Submission Format Adjustment Checklist
 
@@ -932,13 +934,13 @@ Template D: "The data that support the findings of this study are available from
 □ Keywords present
 □ AI Disclosure Statement present
 □ Limitations section present
-□ Incoming DOI values preserved and Reference List DOIs complete
+□ Incoming DOI values preserved and Reference List DOIs complete, except where the target style or journal leaves the DOI out of the reference list
 
 === Submission Package ===
 □ Main file format correct
 □ Bibliography file correct (.bib, if applicable)
 □ Cover Letter present (if journal submission)
-□ CRediT Statement present (if journal requires)
+□ CRediT Statement present (if multi-author or the journal requires it); left out of the blind-review version
 □ Data Availability Statement present (if journal requires)
 □ Conversion commands provided (if non-native format)
 
@@ -980,7 +982,7 @@ Template conflict handling:
 | Content integrity | Compare word counts before and after conversion. A deviation of 1% or more triggers a section-by-section comparison with the Draft, the selected reference list, and the bilingual abstracts and keywords. A word-count deviation alone does not fail this check; any lost content does, and so does text the conversion duplicated and text it added that is in none of those inputs. A section this file tells the formatter to add, such as the Data Availability Statement or the AI Disclosure Statement, may be added once when the Draft does not already have it; a second copy still fails. A missing Abstract or Limitations section is reported, not written (Step 2.4 / 2.6). An existing AI Disclosure Statement that is incomplete may be completed in place with the standard text. A word-count change from converting the citation style (for example author-year to numbered or numbered to author-year), or from reformatting reference-list entries to the target style (for example abbreviated journal titles or `et al.`), is neither lost nor added content. Stripping the `<!--protected-hedges: ...-->` control comment (#548) is required, not content loss. In the blind-review version only, removing all author information as directed by the Author Information step is an allowed difference. | Restore missing content. In the blind-review version only, leave out all author information removed as directed by the Author Information step. Remove text the conversion duplicated and any addition this check does not allow. |
 | Format compliance | 100% compliance with target format specifications. In `full` mode, when a reported incoming mismatch requires retaining a citation verbatim, that citation satisfies this check. When such a mismatch requires preserving a reference-list entry, the entry still follows the target format; only a rule that would remove the entry does not apply to it. Continue formatting | Fix non-compliant format items one by one |
 | Citation preservation | All citations still present after conversion. In `full` mode, also preserve all incoming reference-list entries | Restore citations or entries lost during conversion |
-| LaTeX compilability | The selected build command under PDF (via LaTeX) completes without errors (warnings acceptable) | Fix compilation errors |
+| LaTeX compilability | The selected build command under PDF (via LaTeX) completes without errors, and `paper.log` and `paper.blg` report no undefined citation, missing database entry, or empty bibliography (with tectonic, build with `--keep-logs` to get both files; other warnings acceptable) | Fix compilation errors, citation keys, or the bibliography step; if the incoming list has no entry for a citation, keep that citation as verbatim text and add no entry |
 | AI Disclosure | Present and complete | Insert the standard Disclosure text, or complete an existing statement in place with it |
 | Journal requirements | All verifiable requirements met. In `full` mode, when a reported incoming mismatch requires retaining a citation verbatim, a journal requirement that would change that citation does not apply to that citation. When such a mismatch requires preserving a reference-list entry, a journal requirement that would remove the entry does not apply to that entry, and every other requirement still does. The Output Package warning names each requirement not applied this way; all other citations and entries are checked as usual. Continue formatting | Adjust each other unmet item |
 | Final checklist | All items PASS, including any required Output Package warning | Fix formatting defects and raise content issues per Phase Boundary |
