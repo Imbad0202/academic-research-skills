@@ -11,8 +11,8 @@ DIR gets items.json (the references), results.jsonl (one summary per reference)
 and report.json. The same command again continues where it stopped. A lookup
 that an index did not answer is not counted: it is tried again on the next run,
 and the run stops after 5 in a row, for example when OpenAlex's free daily
-budget is used up. Expect most of an hour for the default size, and
-possibly a second day for that budget.
+budget is used up. The default size takes about an hour of waiting and, without
+OPENALEX_API_KEY, about two days of that budget.
 
 Compare two versions of the gate on the same references:
 
@@ -21,10 +21,13 @@ Compare two versions of the gate on the same references:
 DIR must be outside the repository: the faulty references join real people to
 works they did not write.
 
-Limits. The genuine references come from the indexes that the gate asks, with
-the title as the index has it, so the result for them is a best case. Semantic
-Scholar is asked only when S2_API_KEY is set, because it refuses most requests
-without a key; otherwise it counts as unreachable.
+Limits. The genuine references come from services that the gate itself asks,
+with the title as the service has it, so the result for them is a best case.
+OpenAlex gives author names as one string, so the family name in the
+non-English references is a guess (the last word); the gate reads it only for
+DataCite and JaLC DOIs. Semantic Scholar is asked only when S2_API_KEY is set,
+because it refuses most requests without a key; otherwise it counts as
+unreachable. Keep the key set, or not set, for all runs on one DIR.
 """
 from __future__ import annotations
 
@@ -46,8 +49,10 @@ SCRIPTS = Path(__file__).resolve().parent
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-from contamination_signals import SemanticScholarUnavailable  # noqa: E402
-from verification_gate import verify_citation  # noqa: E402
+# The exception classes as the gate sees them, whichever way it imported them.
+from verification_gate import (  # noqa: E402
+    DoiAuthorityUnavailable, SemanticScholarUnavailable, verify_citation,
+)
 from verify_passport import _real_clients  # noqa: E402
 
 REPO_ROOT = SCRIPTS.parent
@@ -76,7 +81,8 @@ def get_json(url: str) -> dict[str, Any]:
 
 
 def _clean(title: Any) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html.unescape(title or ""))).strip()
+    # Tags only: "ages < 5 and > 65" is part of a title.
+    return re.sub(r"\s+", " ", re.sub(r"</?[A-Za-z][^<>]*>", "", html.unescape(title or ""))).strip()
 
 
 def _record(stratum: str, title: Any, doi: Any, year: Any, authors: list[dict]) -> dict | None:
@@ -94,7 +100,7 @@ def _crossref(stratum: str, work_type: str, fetch: Callable) -> list[dict | None
         "select": "DOI,title,author,issued"}))
     return [
         _record(stratum, (m.get("title") or [""])[0], m.get("DOI"),
-                ((m.get("issued") or {}).get("date-parts") or [[None]])[0][0],
+                (((m.get("issued") or {}).get("date-parts") or [[]])[0] or [None])[0],
                 [{"family": a["family"], "given": a.get("given", "")}
                  for a in m.get("author") or [] if a.get("family")])
         for m in data["message"]["items"]
@@ -126,17 +132,17 @@ def _datacite(stratum: str, resource_type: str, fetch: Callable) -> list[dict | 
     ]
 
 
-# (stratum, sampler, sampler argument, share of --per-kind). Each registration
-# group (Crossref, non-English, DataCite) adds up to one --per-kind.
-STRATA = (
-    ("crossref_article", _crossref, "journal-article", 0.6),
-    ("crossref_chapter", _crossref, "book-chapter", 0.2),
-    ("crossref_proceedings", _crossref, "proceedings-article", 0.2),
-    ("non_english_zh", _openalex, "zh", 0.34),
-    ("non_english_ja", _openalex, "ja", 0.33),
-    ("non_english_es", _openalex, "es", 0.33),
-    ("datacite_text", _datacite, "text", 1.0),
-)
+def strata(n: int) -> list[tuple[str, Callable, str, int]]:
+    """(stratum, sampler, sampler argument, size): n from Crossref, n non-English, n from DataCite."""
+    return [
+        ("crossref_article", _crossref, "journal-article", n - 2 * (n // 5)),
+        ("crossref_chapter", _crossref, "book-chapter", n // 5),
+        ("crossref_proceedings", _crossref, "proceedings-article", n // 5),
+        ("non_english_zh", _openalex, "zh", n - 2 * (n // 3)),
+        ("non_english_ja", _openalex, "ja", n // 3),
+        ("non_english_es", _openalex, "es", n // 3),
+        ("datacite_text", _datacite, "text", n),
+    ]
 
 
 def sample(stratum: str, sampler: Callable, arg: str, n: int, fetch: Callable) -> list[dict]:
@@ -158,31 +164,45 @@ def _unregistered_doi(like: str, rng: random.Random, fetch: Callable) -> str:
         try:
             fetch(f"https://doi.org/api/handles/{doi}")
         except urllib.error.HTTPError as e:
-            if e.code == 404:
-                return doi
-            raise
+            if e.code != 404 or json.load(e).get("responseCode") != 100:  # 100: handle not found
+                raise
+            return doi
     raise SystemExit("no unregistered DOI found in 5 tries")
 
 
 def _splice(a: str, b: str) -> str:
     """The first half of one title and the second half of another."""
-    x, y = a.split(), b.split()
-    return " ".join(x[: (len(x) + 1) // 2] + y[len(y) // 2:])
+    x, y, joint = a.split(), b.split(), " "
+    if min(len(x), len(y)) < 4:  # a title without spaces between the words
+        x, y, joint = list(a), list(b), ""
+    return joint.join(x[: (len(x) + 1) // 2] + y[len(y) // 2:])
+
+
+def _families(item: dict) -> set[str]:
+    return {author["family"].casefold() for author in item["authors"]}
 
 
 def make_faulty(genuine: list[dict], n: int, rng: random.Random, fetch: Callable) -> list[dict]:
     source = [g for g in genuine if g["stratum"].startswith("crossref")]
     rng.shuffle(source)
+    titles = {g["title"].casefold() for g in genuine}
     items = []
-    for i in range(n):
-        a = source[i % len(source)]
+    for a in source[:n]:
         others = [g for g in source if g["title"].casefold() != a["title"].casefold()
-                  and g["authors"][0]["family"].casefold() != a["authors"][0]["family"].casefold()]
-        b, c = rng.sample(others, 2)
+                  and _families(g).isdisjoint(_families(a))]
+        for _ in range(20):
+            if len(others) < 2:
+                raise SystemExit("too few different Crossref records; run the command again")
+            b, c = rng.sample(others, 2)
+            spliced = _splice(a["title"], b["title"]), _splice(b["title"], c["title"])
+            if titles.isdisjoint(title.casefold() for title in spliced):
+                break
+        else:
+            raise SystemExit("the joined titles are real titles; run the command again")
         items += [
             {**a, "kind": "fake_doi_fake_title", "doi": _unregistered_doi(a["doi"], rng, fetch),
-             "title": _splice(a["title"], b["title"])},
-            {**a, "kind": "real_doi_fake_title", "title": _splice(b["title"], c["title"])},
+             "title": spliced[0]},
+            {**a, "kind": "real_doi_fake_title", "title": spliced[1]},
             {**b, "kind": "doi_of_another_work", "doi": a["doi"]},
             {**a, "kind": "wrong_year", "year": a["year"] - 6},
             {**a, "kind": "wrong_authors", "authors": b["authors"]},
@@ -191,8 +211,8 @@ def make_faulty(genuine: list[dict], n: int, rng: random.Random, fetch: Callable
 
 
 def build_items(per_kind: int, rng: random.Random, fetch: Callable = get_json) -> list[dict]:
-    genuine = [record for stratum, sampler, arg, share in STRATA
-               for record in sample(stratum, sampler, arg, max(1, round(per_kind * share)), fetch)]
+    genuine = [record for stratum, sampler, arg, size in strata(per_kind)
+               for record in sample(stratum, sampler, arg, size, fetch)]
     items = genuine + make_faulty(genuine, per_kind, rng, fetch)
     return [{"id": f"{i:04d}", **item} for i, item in enumerate(items)]
 
@@ -204,17 +224,34 @@ class _NoSemanticScholar:
     lookup = lookup_with_match_source
 
 
-def unanswered(summary: dict, asked: tuple[str, ...]) -> list[str]:
-    """The services that were asked and gave no answer, so the verdict is not a measurement."""
-    out = [name for name in asked if summary["resolver_outcomes"][name]["status"] == "unreachable"]
-    # metadata_unavailable stays a result: it can be the lasting state of a DOI record.
-    if (summary.get("doi_authority") or {}).get("reason") == "registration_unavailable":
-        out.append("doi_authority")
-    return out
+class _WatchedAuthority:
+    """Remembers a failed call: the gate reports an outage and an empty record alike."""
+
+    def __init__(self, client: Any) -> None:
+        self._client = client
+        self.failed = False
+
+    def _call(self, method: str, *args: str) -> Any:
+        try:
+            return getattr(self._client, method)(*args)
+        except DoiAuthorityUnavailable:
+            self.failed = True
+            raise
+
+    def registration_agency(self, doi: str) -> Any:
+        return self._call("registration_agency", doi)
+
+    def metadata(self, doi: str, agency: str) -> Any:
+        return self._call("metadata", doi, agency)
 
 
 def run(items: list[dict], results: Path, clients: dict, asked: tuple[str, ...]) -> None:
-    done = {row["id"] for row in read_results(results)}
+    clients = {**clients, "doi_authority": _WatchedAuthority(clients["doi_authority"])}
+    rows = read_results(results)
+    if any(row["asked"] != list(asked) for row in rows):
+        raise SystemExit(f"{results} was measured with another S2_API_KEY setting; restore it or use a new --out")
+    results.write_text("".join(_line(row) for row in rows), encoding="utf-8")  # without a cut-off last line
+    done = {row["id"] for row in rows}
     streak = 0
     for item in items:
         if item["id"] in done:
@@ -222,8 +259,11 @@ def run(items: list[dict], results: Path, clients: dict, asked: tuple[str, ...])
         entry = {key: item[key] for key in ("title", "doi", "year", "authors")}
         entry.update(citation_key=item["id"], source_pointer=f"https://doi.org/{item['doi']}",
                      obtained_via="other")
+        clients["doi_authority"].failed = False
         summary = verify_citation(entry, clients, ref_slug=item["id"], cache=None)
-        missing = unanswered(summary, asked)
+        missing = [name for name in asked if summary["resolver_outcomes"][name]["status"] == "unreachable"]
+        if clients["doi_authority"].failed:
+            missing.append("doi_authority")
         if missing:
             print(f"{item['id']}: no answer from {', '.join(missing)}", file=sys.stderr)
             streak += 1
@@ -233,13 +273,18 @@ def run(items: list[dict], results: Path, clients: dict, asked: tuple[str, ...])
             continue
         streak = 0
         with results.open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"id": item["id"], "summary": summary}, ensure_ascii=False) + "\n")
+            f.write(_line({"id": item["id"], "asked": asked, "summary": summary}))
+
+
+def _line(row: dict) -> str:
+    return json.dumps(row) + "\n"
 
 
 def read_results(path: Path) -> list[dict]:
+    """The finished lines. A run that was stopped while writing leaves a last line without a newline."""
     if not path.exists():
         return []
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n") if line]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n")[:-1]]
 
 
 def report(items: list[dict], rows: list[dict], asked: tuple[str, ...]) -> dict:
@@ -271,16 +316,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.per_kind < 10:
         parser.error("--per-kind must be at least 10")
 
-    items_path = out / "items.json"
+    given = json.loads(args.items.expanduser().read_text(encoding="utf-8")) if args.items else None
+    items_path, results = out / "items.json", out / "results.jsonl"
     if items_path.exists():
-        if args.items:
-            parser.error(f"{items_path} exists; use a new --out with --items")
         items = json.loads(items_path.read_text(encoding="utf-8"))
+        if given is not None and given != items:
+            parser.error(f"{items_path} holds other references; use a new --out")
+    elif results.exists():
+        parser.error(f"{results} has no items.json next to it; use a new --out")
     else:
-        if args.items:
-            items = json.loads(args.items.expanduser().read_text(encoding="utf-8"))
-        else:
-            items = build_items(args.per_kind, random.Random())
+        items = given if given is not None else build_items(args.per_kind, random.Random())
         out.mkdir(parents=True, exist_ok=True)
         items_path.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
 
@@ -290,7 +335,6 @@ def main(argv: list[str] | None = None) -> int:
         asked += ("semantic_scholar",)
     else:
         clients["semantic_scholar"] = _NoSemanticScholar()
-    results = out / "results.jsonl"
     run(items, results, clients, asked)
 
     summary = report(items, read_results(results), asked)
