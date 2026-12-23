@@ -6,6 +6,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **The `academic-paper` description names two Traditional Chinese revision triggers (part of #1267).** `修改論文` and `改論文的一段` were only in the body of `academic-paper/SKILL.md`, which is read after the skill loads. The words "with IRON RULE markers" were removed from the description to make room, and no trigger was removed. The effect on skill loading is not measured.
+
+### Fixed
+
+- **The APA 7 LaTeX template keeps table columns left-aligned (#1184 items 10 and 14).** The code that justifies the body text in `apa7` `man` mode also justified the table cells, so narrow columns had wide gaps between words. `\raggedright` now works again inside `longtable` and `tabular`, and the body text stays justified. Some table rows become taller. `academic-paper/references/latex_template_reference.md` has the same change.
+- **The formatter's LaTeX check no longer passes a PDF whose references are missing (#1184 item 13).** tectonic exits 0 when a citation key is wrong or `references.bib` cannot be opened. The check now also reads `paper.log` and `paper.blg` for undefined citations, missing entries and an empty bibliography. tectonic keeps those files only with `--keep-logs`. A citation with no entry in the incoming list stays as text and is reported, and no entry is added for it. Tested with tectonic and BibTeX; the XeLaTeX and Biber routes were not built.
+- **The optional Chinese section numbering builds (#1184 item 15).** The formatter used `\chinese`, which `xeCJK` does not define, so the build stopped. It now uses `\zhnum` from the `zhnumber` package.
+- **Four formatter rules no longer contradict each other (#1184 items 8, 9, 11 and 12).** Both final checklists ask for a CRediT statement under the same condition and leave it out of the blind-review version. The DOI items accept a target style or journal that leaves the DOI out of the reference list. The two iron rules in `academic-paper/SKILL.md` have the same exceptions. When IEEE and Vancouver references are renumbered, a different work never gets a number that a citation kept verbatim still shows. A Format Profile row with no path stops the formatter, as the text above the table already said. These are prompt changes and have not been measured with a model.
+- **APA 7 citation corrections use only commas before "et al." (#1184 item 45).** The citation check changed `Smith & Brown, et al. (2024)` to `Smith and Brown, et al. (2024)`. It now chooses how many names to show first, and separates two or more with commas, as in `Smith, Brown, et al. (2024)`. Prompt change, not measured.
+- **The basic journal format in the Chinese APA 7 guide joins two authors with `&` (#1184 item 46).** It now matches the example below it.
+
 ## [3.24.7] - 2026-12-22 — PyYAML 6.0.5, corrected citation checks, and import repairs
 
 > **If you run the Python scripts, update PyYAML yourself.** Versions before 6.0.5 have CVE-2026-142207, which lets a crafted YAML file use excessive CPU time. Updating ARS does not update PyYAML, and the scripts do not check the installed version. Run `python3 -m pip install --upgrade "PyYAML>=6.0.5"`, which needs Python 3.10 or later (#1344).
