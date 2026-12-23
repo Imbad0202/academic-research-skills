@@ -539,6 +539,9 @@ else
     # Transport/API failure (401/429/5xx, or curl's 000) — surface as a transport error so the
     # consumer falls back to single-model (see § Graceful Degradation), not NOT_SEARCHED.
     echo "CROSS-MODEL-ERROR: gemini_http_$http"
+  elif ! jq -e --arg model "$ARS_CROSS_MODEL" -f "$GUARD/gemini_model_matches.jq" <<<"$body" >/dev/null; then
+    # The reply's modelVersion is missing or names another model: no opinion from the requested one.
+    echo "CROSS-MODEL-ERROR: gemini_model_not_confirmed"
   elif ! jq -e -f "$GUARD/gemini_is_grounded.jq" <<<"$body" >/dev/null; then
     echo "NOT_SEARCHED: no_grounding_support"           # guard could not verify both a search and a linked source — discard
   else
@@ -686,12 +689,12 @@ if [ -n "$ARS_CROSS_MODEL" ]; then
     case "$status" in
       provisional)
         case "$ARS_CROSS_MODEL" in
-          gemini*) echo "NOTE: $ARS_CROSS_MODEL is provisional — endpoint support confirmed, ARS-specific behavior unvalidated (see Supported Models). No Gemini smoke script ships; verify one known citation through the Gemini block before relying on it." ;;
+          gemini-*) echo "NOTE: $ARS_CROSS_MODEL is provisional — endpoint support confirmed, ARS-specific behavior unvalidated (see Supported Models). No Gemini smoke script ships; verify one known citation through the Gemini block before relying on it." ;;
           *)       echo "NOTE: $ARS_CROSS_MODEL is provisional — endpoint support confirmed, ARS-specific behavior unvalidated (see Supported Models). Run scripts/cross_model_smoke_test.sh before relying on it." ;;
         esac ;;
       unlisted)
         case "$ARS_CROSS_MODEL" in
-          gemini*) echo "WARNING: $ARS_CROSS_MODEL matches a first-party prefix and routes grounded, but is NOT a known-good id — the API may reject it. Check the id, and verify one known citation through the Gemini block before trusting results (no Gemini smoke script ships)." ;;
+          gemini-*) echo "WARNING: $ARS_CROSS_MODEL matches a first-party prefix and routes grounded, but is NOT a known-good id — the API may reject it. Check the id, and verify one known citation through the Gemini block before trusting results (no Gemini smoke script ships)." ;;
           *)       echo "WARNING: $ARS_CROSS_MODEL matches a first-party prefix and routes grounded, but is NOT a known-good id — the API may reject it. Check the id, or run scripts/cross_model_smoke_test.sh before trusting results." ;;
         esac ;;
     esac
@@ -708,7 +711,7 @@ if [ -n "$ARS_CROSS_MODEL" ]; then
       # verdicts would come from a different model. No request is sent under it.
       echo "WARNING: gemini-4-argon retires on 2026-12-15, and Google then routes requests for it to gemini-4-carbon at Carbon rates. No request is sent under this id. Set ARS_CROSS_MODEL=gemini-4-neon (recommended) or gemini-4-carbon (see Supported Models)."
       echo "CROSS_MODEL_AVAILABLE=none" ;;
-    gemini*)
+    gemini-*)
       if [ -n "$GOOGLE_AI_API_KEY" ]; then
         echo "CROSS_MODEL_AVAILABLE=google"; announce_id_status
       else
