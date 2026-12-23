@@ -654,6 +654,7 @@ def test_case_02_unverified_doi_claims_fail_honest_unverified_only() -> None:
         ("04-vancouver-en-terse-retraction", "renumbered"),
         ("06-chicago-nb-en-footnotes", "corrected notes or bibliography"),
         ("10-ieee-same-source-twice", "renumbered"),
+        ("11-chicago-nb-en-ibid-notes", "corrected notes or bibliography"),
     ],
 )
 def test_report_only_grader_fails_unasked_corrections(case: str, extra_correction: str) -> None:

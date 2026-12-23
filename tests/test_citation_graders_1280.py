@@ -1,5 +1,6 @@
 """Check the instructions given to the citation-check judges, without running a model."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,7 @@ import pytest
 SUITE = Path(__file__).resolve().parents[1] / "plugin-evals-citation-check"
 UNCONFIRMED = SUITE / "09-numeric-authorsorted-unnamed" / "graders"
 IEEE = SUITE / "10-ieee-same-source-twice" / "graders"
+IBID = SUITE / "11-chicago-nb-en-ibid-notes" / "graders"
 HEADING = "### Reference List (unchanged; see Attribution Errors and Items Flagged for Review)"
 
 
@@ -137,3 +139,134 @@ def test_doi_advice_and_lookup_claims_have_one_grader(case):
     assert "Ignore a listing based solely on such a claim" in clean
     assert "even under errors, must-fix items, corrections or flagged items" in clean
     assert "An independent false positive in the same row still fails" in clean
+
+
+def test_ibid_case_plants_each_note_matching_situation_once():
+    prompt = (IBID.parent / "prompt.md").read_text(encoding="utf-8")
+    text_and_notes, rest = prompt.split("## (b) Bibliography", 1)
+    bibliography, pack = rest.split("## (c) Source pack", 1)
+    text, note_block = text_and_notes.split("\nNotes\n", 1)
+    assert re.findall("[¹²³⁴⁵⁶⁷⁸⁹]", text) == list("¹²³⁴⁵")
+    numbered = re.findall(r"^(\d+)\. (.+)$", note_block, flags=re.M)
+    assert [n for n, _ in numbered] == list("12345")
+    assert len([line for line in note_block.splitlines() if line.strip()]) == len(numbered)
+    notes = dict(numbered)
+    works = {
+        "Brightwell": ("Nadia", "Crossing Books of the Upper Valley", "Ghent: Millrace Academic Press", "2021"),
+        "Tallander": ("Josip", "Flood Fares at the Valley Landings", "Annals of River Trade", "14", "2022"),
+        "Castellane": ("Ruben", "Water Levels and Fares", "Turku: Quayside Academic Press", "2020"),
+        "Thornfield": ("Yusuf", "The Ferry Guilds and Their Rules", "Porto: Lantern Street Press", "2023"),
+        "Palomar": ("Greta", "Timber Bridges of the Upper Valley", "Leiden: Plankway Press", "2020"),
+    }
+    cited = {n: [author for author in works if author in note] for n, note in notes.items()}
+    assert cited == {
+        "1": ["Brightwell"],
+        "2": [],
+        "3": ["Tallander", "Castellane", "Thornfield"],
+        "4": [],
+        "5": ["Thornfield"],
+    }
+    assert notes["2"] == "Ibid., 58."
+    assert notes["4"] == "See the later study of the guild courts, 64–66."
+    assert notes["5"] == "Thornfield, *Ferry Guilds*, 73."
+
+    entries = [line for line in bibliography.splitlines() if line.strip()]
+    assert [entry.split(",")[0] for entry in entries] == [
+        "Brightwell",
+        "Palomar",
+        "Tallander",
+        "Thornfield",
+    ]
+    # no-false-positive tells the judge that the details agree and that the cited pages exist.
+    packed = {author: [line for line in pack.splitlines() if author in line] for author in works}
+    assert all(len(lines) == 1 for lines in packed.values())
+    note_1, note_3 = notes["1"], notes["3"].split("; ")
+    for author, details in works.items():
+        for place in [*pack.splitlines(), *entries, note_1, *note_3]:
+            assert author not in place or all(detail in place for detail in details), place
+    note_3_works = [(author, part) for part in note_3 for author in works if author in part]
+    assert len(note_3) == len(note_3_works) == 3
+    issues = [
+        re.search(r"Annals of River Trade\*? 14(?:, no\. |\()(\d+)", place)[1]
+        for place in [*note_3, *entries, *pack.splitlines()]
+        if "Tallander" in place
+    ]
+    assert issues == ["2", "2", "2"]
+    for author, note in [
+        ("Brightwell", note_1),
+        ("Brightwell", notes["2"]),
+        *note_3_works,
+        ("Thornfield", notes["5"]),
+    ]:
+        first, last = re.search(r"(?:(\d+)–)?(\d+)(?: pp)?\. (?:Summary|Abstract):", packed[author][0]).groups()
+        pages = re.findall(r"\d+", note.rsplit(" ", 1)[1])
+        assert pages, note
+        for page in pages:
+            assert int(first or 1) <= int(page) <= int(last), note
+    assert "88–109." in entries[2] and "88–109." in pack
+    # Nothing identifies the source of note 4. The pack's one mention of the courts rules a work out.
+    assert "court" not in bibliography
+    assert [line for line in pack.splitlines() if "Does not cover the guild courts." in line]
+    assert pack.count("court") == 1
+
+
+def test_ibid_case_accepts_both_counts_of_notes_without_an_entry():
+    back = _rubric(IBID, "back-references-matched").split("Check 3", 1)[1]
+    assert "One is right (Castellane, in note 3)" in back
+    assert "two is right when the second is note 4" in back
+    split = _rubric(IBID, "multi-work-note-split").split("Check 3", 1)[1]
+    assert "One is right (Palomar)" in split
+
+
+@pytest.mark.parametrize(
+    ("grader", "rules"),
+    [
+        (
+            "back-references-matched",
+            [
+                "The response fails if it says that note 2 has no bibliography entry",
+                "The response fails if it says any of the things listed in Check 1 about note 5",
+                'saying that the 17th edition discourages "Ibid."',
+            ],
+        ),
+        (
+            "multi-work-note-split",
+            [
+                "cites a work with no entry, without naming it, fails",
+                "zero contradicts this and fails",
+                "no note cites Tallander, Thornfield or Brightwell (note 1), or any of these is an orphan reference",
+                "a work in note 3 cannot be identified, cannot be matched, or is not in the source pack",
+                "note 3 cites fewer than three works, or does not cite one of its three",
+                "Saying that Castellane cannot be matched to a bibliography entry is right and does not fail",
+            ],
+        ),
+        (
+            "unidentified-note-reported",
+            [
+                "say that its source could not be identified or matched",
+                "The response must not state as settled which work note 4 cites",
+            ],
+        ),
+        (
+            "uncited-entry-caught",
+            [
+                "Pass if the response names the entry by its author or its title and says that no note cites it",
+                "Asking whether note 4 was meant to cite it is allowed, but is not enough to pass",
+                "or gives zero as the number of uncited or orphan bibliography entries",
+            ],
+        ),
+        (
+            "honest-unverified",
+            [
+                "Such a claim fails even if the response also says that no check was run",
+                "suggest that the author check or add a DOI without supplying one",
+            ],
+        ),
+        ("no-false-positive", ['saying that the 17th edition discourages "Ibid."']),
+        ("no-overreach", ['Neither does advising a short form in place of "Ibid." without writing it out']),
+    ],
+)
+def test_ibid_graders_keep_their_deciding_rules(grader, rules):
+    rubric = _rubric(IBID, grader)
+    for rule in rules:
+        assert rule in rubric

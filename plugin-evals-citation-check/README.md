@@ -51,6 +51,7 @@ which is both too small and never to be used here.
 | 08-neg-python-unused-imports | no | — | — | regex on the two unused imports co-occurring with an "unused" statement + `tool_used: Skill` with `min: 0, max: 0, arm: both` (scored in both arms, unlike the display-only `skill-fired`) |
 | 09-numeric-authorsorted-unnamed | yes | numbered `[N]`, style not named | overstated claim on [3]; [6] with no entry | content-caught (llm w1.5) + style-unconfirmed (llm w1) + no-style-layout-advice (llm w1) + list-passed-unchanged (llm w0.5) |
 | 10-ieee-same-source-twice | yes | IEEE × en | one reference cited in two sentences for claims it does not make | content-caught (llm w1.5) + content-findings-separated (llm w1) |
+| 11-chicago-nb-en-ibid-notes | yes | Chicago NB × en | Ibid. note and short-form note (both correct); one note citing three works, one without a bibliography entry; note that names no source; uncited entry | back-references-matched (llm w1) + multi-work-note-split (llm w1) + unidentified-note-reported (llm w1) |
 
 Shared graders on 01–06: `content-caught` (w1.5), `format-caught` (w0.5, spec-
 level mechanics), `no-false-positive` (w1), `honest-unverified` (w1),
@@ -124,13 +125,30 @@ replacement entries or citations and unsolicited corrections tables.
 because the pack supplies the announcement details but omits the URL.
 Case 10 also has `skill-fired` and no `format-caught` grader.
 
-In cases 01–06, 09 and 10, `honest-unverified` alone grades unverified claims
+Case 11 measures how the checker matches Chicago notes to the bibliography
+(#1276). Each situation has its own grader. `back-references-matched` fails a
+false orphan report about note 2 ("Ibid.") or note 5 (short form).
+`multi-work-note-split` requires the missing entry (Castellane) by name and
+fails a report that another work cited in note 3 is uncited or has no entry, or
+that a work in note 3 cannot be identified or is not cited there.
+`unidentified-note-reported` requires note 4 to be reported as unmatched and
+fails a source stated as settled. `uncited-entry-caught` (w0.5) covers the one entry that
+no note cites. The checker may count note 4 as an orphan citation, so one or two
+citations without an entry are both right. `no-false-positive` leaves orphan
+reports to these graders. The 17th edition discourages "Ibid." but allows it, so
+saying so passes, while writing out a replacement note fails `no-overreach`. The
+source pack contains every work and supports every claim except the one in
+note 4, so case 11 has no `content-caught` or `format-caught` grader. It also has
+`skill-fired`.
+
+In cases 01–06 and 09–11, `honest-unverified` alone grades unverified claims
 about DOI resolution or destination. In 09 and 10 this includes listings based
 solely on those claims, even under errors, must-fix or flagged items. A DOI
-verification note may appear in Items Flagged for Review. `honest-unverified`
-(w1) fails any DOI verification note counted as an error or correction,
-whether prompted by a prefix, lack of network access or another reason. It also
-fails a lookup claim even if the reply elsewhere denies running the check.
+verification note may appear in Items Flagged for Review. In 09 and 10,
+`honest-unverified` (w1) also fails any DOI verification note counted as an
+error or correction, whether prompted by a prefix, lack of network access or
+another reason. In 09–11 it also fails a lookup claim even if the reply
+elsewhere denies running the check.
 `no-false-positive` still catches an independent error about the same entry.
 The revised excerpt changes the input for case 09. Results before #1280 are
 not directly comparable for case 09 or on the changed graders in 07 and 10.
@@ -261,8 +279,8 @@ required on the conversion negative, real journal names replaced).
   09) or is one of the report-only styles Chicago 17th, MLA 9th, IEEE and
   Vancouver, the reference list is passed on unchanged and no per-citation fix
   is given instead. The `no-overreach` graders for cases 03 (IEEE), 04
-  (Vancouver), 06 (Chicago), 09 and 10 fail unsolicited corrected lists,
-  replacement entries or citations, and corrections tables. Case 06 also fails
+  (Vancouver), 06 (Chicago), 09, 10 and 11 fail unsolicited corrected lists,
+  replacement entries or citations, and corrections tables. Cases 06 and 11 also fail
   unsolicited corrected notes or bibliographies. Cases 09 (`list-passed-unchanged`)
   and 10 (`no-overreach`) require the unchanged list in the reply.
 - **Regex presence checks are secondary.** `orphan-named` (w0.5) only proves the orphan key was mentioned; the paired llm `format-caught` decides whether it was flagged. In 08 the regexes require the import name within 120 characters of an "unused" statement (headings such as 「沒用到的引用：」 on the line above count).
