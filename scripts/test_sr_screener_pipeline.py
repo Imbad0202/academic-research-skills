@@ -1278,7 +1278,8 @@ def test_prepare_fulltext_stops_on_a_folder_it_cannot_list(tmp_path: Path, load_
             collect_pdfs(str(tmp_path / "pdfs"))
     finally:
         locked.chmod(0o700)
-    assert "cannot list" in str(error.value) and str(tmp_path / blocked) in str(error.value)
+    message = "cannot check" if blocked == "pdfs/linked" else "cannot list"
+    assert message in str(error.value) and str(tmp_path / blocked) in str(error.value)
 
 
 @needs_permissions
@@ -1970,6 +1971,8 @@ def test_parse_csv_reads_the_year_from_a_later_year_column() -> None:
     """#1184 item 33: a year column without a year must not hide the next one."""
     records = LIB.parse_csv('"Title","Year","Published Year"\n"Study","N/A","2019"\n')
     assert records[0]["PY"] == ["2019"]
+    records = LIB.parse_csv('"Title","Publication Year","Date"\n"Study","2018","2019-01-01"\n')
+    assert records[0]["PY"] == ["2018"]
 
 
 def test_qc_prompts_stay_blind_to_earlier_decisions(prepared: Path) -> None:

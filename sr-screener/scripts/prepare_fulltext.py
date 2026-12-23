@@ -69,7 +69,7 @@ def collect_pdfs(pdf_dir):
                 is_dir = entry.is_dir()
             except OSError as exc:
                 if isinstance(exc, PermissionError) and not pdf_name:  # may be a linked folder
-                    raise SystemExit(f"cannot list a folder in --pdf-dir: {exc}")
+                    raise SystemExit(f"cannot check an entry in --pdf-dir: {exc}")
                 is_dir = False
             # Drop only directories. A broken link or a file we cannot check stays a match,
             # so match_pdf reports it as ambiguous instead of silently picking the other file.
