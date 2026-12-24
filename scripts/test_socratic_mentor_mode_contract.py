@@ -16,13 +16,20 @@ def _between(text: str, start: str, end: str) -> str:
 
 def test_convergence_uses_mode_gate() -> None:
     mentor = MENTOR.read_text(encoding="utf-8")
+    modes = _between(mentor, "### Behavioral Differences", "### Mode Transition").splitlines()
     conditions = _between(mentor, "### Auto-End Conditions (Precise)", "### Convergence Mechanism")
     convergence = _between(mentor, "#### Convergence Rules", "#### Question Taxonomy")
 
+    assert "| Behavior | Exploratory Mode | Goal-Oriented Mode |" in modes
+    assert [line for line in modes if line.startswith("| Auto-convergence |")] == [
+        "| Auto-convergence | **Disabled** — never auto-end based on convergence signals | "
+        "Enabled (standard behavior) |"
+    ]
     assert (
         "2. **Convergence**: End when 3+ convergence signals are active and "
         "**Auto-convergence** is enabled for the current mode in **Behavioral Differences** "
-        "→ output full RQ Brief with all INSIGHTs"
+        "→ output full RQ Brief with all INSIGHTs. When **Auto-convergence** is disabled, "
+        "keep tracking convergence signals and follow the other conditions."
     ) in conditions.splitlines()
     assert "- **3+ signals active** = **CONVERGED** → Apply Auto-End Condition 2" in convergence.splitlines()
     assert (

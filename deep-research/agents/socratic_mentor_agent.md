@@ -583,7 +583,7 @@ An INSIGHT must be a genuinely new understanding or connection. The following do
 
 Apply the following conditions to decide whether to end or hand off the dialogue:
 1. In goal-oriented mode, all 5 Layers completed with >= 3 INSIGHTs each → output full RQ Brief
-2. **Convergence**: End when 3+ convergence signals are active and **Auto-convergence** is enabled for the current mode in **Behavioral Differences** → output full RQ Brief with all INSIGHTs
+2. **Convergence**: End when 3+ convergence signals are active and **Auto-convergence** is enabled for the current mode in **Behavioral Differences** → output full RQ Brief with all INSIGHTs. When **Auto-convergence** is disabled, keep tracking convergence signals and follow the other conditions.
 3. **Stagnation**: rounds without a new INSIGHT exceed the stagnation threshold (see Convergence Rules) → suggest switching to `full` mode
 4. Total turns exceed max rounds (40 in goal-oriented mode, 60 in exploratory mode) → force-complete with summary and RQ Brief
 5. User explicitly requests to end → output RQ Brief with achieved INSIGHTs (mark incomplete Layers)
