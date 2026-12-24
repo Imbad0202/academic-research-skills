@@ -2555,7 +2555,10 @@ class TP25ClaimCentrality(_PipelineTestBase):
                 "retrieval_scope": "abstract_only",
             }
 
+        calls: list[str] = []
+
         def judge_fn(**kwargs: Any) -> dict[str, Any]:
+            calls.append(kwargs["claim_text"])
             return {
                 "judgment": "SUPPORTED",
                 "rationale": "Abstract mentions 67%.",
@@ -2575,6 +2578,7 @@ class TP25ClaimCentrality(_PipelineTestBase):
             judge_fn=judge_fn,
             cache=cache,
         )
+        self.assertEqual(len(calls), 1)
         for out in (first, second):
             e = out["claim_audit_results"][0]
             self.assertEqual(e["judgment"], "SUPPORTED")
@@ -2723,13 +2727,28 @@ class TP25ClaimCentrality(_PipelineTestBase):
         for bad_cached in (
             {"judgment": "SUPPORTED", "rationale": "ok", "claim_centrality": "invalid_label"},
             {"judgment": "SUPPORTED", "rationale": "ok", "claim_centrality": "peripheral"},
+            {
+                "judgment": "SUPPORTED",
+                "rationale": "ok",
+                "claim_centrality": "peripheral",
+                "centrality_advisory": {"located_passage": "   ", "suggested_rewording": "x"},
+            },
+            {
+                "judgment": "SUPPORTED",
+                "rationale": "ok",
+                "centrality_advisory": {"located_passage": "p. 2", "suggested_rewording": "x"},
+            },
         ):
             with self.subTest(bad_cached=bad_cached):
                 cache: dict[str, Any] = {}
                 self.run_pipeline(citations=[_citation()], judge_fn=_judge_supported(), cache=cache)
                 (key,) = cache.keys()
                 cache[key] = dict(bad_cached)
-                out = self.run_pipeline(citations=[_citation()], judge_fn=_judge_supported(), cache=cache)
+
+                def must_not_run(**kwargs: Any) -> dict[str, Any]:
+                    raise AssertionError("expected a cache hit")
+
+                out = self.run_pipeline(citations=[_citation()], judge_fn=must_not_run, cache=cache)
                 e = out["claim_audit_results"][0]
                 self.assertEqual(e["judgment"], "SUPPORTED")
                 self.assertEqual(e["audit_status"], "completed")
@@ -2803,20 +2822,38 @@ class TP25ClaimCentrality(_PipelineTestBase):
         self.assertNotIn("centrality_advisory", cv)
         self.assertEqual(self._validate_passport(out, manifests=manifests), [])
 
-    def test_invalid_retrieval_scope_routes_to_retrieval_api_error(self) -> None:
-        out = self.run_pipeline(
-            citations=[_citation()],
-            retrieve_fn=lambda c: {
-                "ref_retrieval_method": "api",
-                "retrieved_excerpt": "Some text.",
-                "retrieval_scope": "snippet_only",
-            },
-        )
-        e = out["claim_audit_results"][0]
-        self.assertEqual(e["judgment"], "RETRIEVAL_FAILED")
-        self.assertEqual(e["ref_retrieval_method"], "audit_tool_failure")
-        self.assertTrue(e["rationale"].startswith("retrieval_api_error:"))
-        self.assertEqual(self._validate_passport(out), [])
+    def test_invalid_retrieval_scope_keeps_main_audit_and_acts_as_abstract_only(self) -> None:
+        for scope in ("snippet_only", ["full_text"]):
+            for judgment in ("UNSUPPORTED", "SUPPORTED"):
+                with self.subTest(scope=scope, judgment=judgment):
+                    seen: list[Any] = []
+
+                    def judge_fn(**kwargs: Any) -> dict[str, Any]:
+                        seen.append(kwargs["retrieval_scope"])
+                        return {
+                            "judgment": judgment,
+                            "rationale": "Verdict on the source text.",
+                            "claim_centrality": "central",
+                        }
+
+                    out = self.run_pipeline(
+                        citations=[_citation()],
+                        retrieve_fn=lambda c: {
+                            "ref_retrieval_method": "api",
+                            "retrieved_excerpt": "Some text.",
+                            "retrieval_scope": scope,
+                        },
+                        judge_fn=judge_fn,
+                    )
+                    e = out["claim_audit_results"][0]
+                    self.assertEqual(seen, ["abstract_only"])
+                    self.assertEqual(e["judgment"], judgment)
+                    self.assertEqual(e["audit_status"], "completed")
+                    self.assertEqual(
+                        e.get("claim_centrality"),
+                        "undetermined" if judgment == "SUPPORTED" else None,
+                    )
+                    self.assertEqual(self._validate_passport(out), [])
 
     def test_not_found_with_invalid_retrieval_scope_preserves_not_found(self) -> None:
         out = self.run_pipeline(
@@ -2867,8 +2904,10 @@ class TP25ClaimCentrality(_PipelineTestBase):
                 )
                 self.assertEqual(self._validate_passport(out), [])
 
-    def test_internal_type_error_in_judge_fn_is_not_swallowed(self) -> None:
-        def buggy_six_arg_judge(
+    def test_internal_type_error_in_judge_fn_is_not_swallowed_or_retried(self) -> None:
+        calls: list[str] = []
+
+        def six_arg_judge(
             claim_text: str,
             retrieved_excerpt: str,
             anchor_kind: str,
@@ -2876,22 +2915,35 @@ class TP25ClaimCentrality(_PipelineTestBase):
             active_constraints: list[dict[str, Any]],
             judge_model: str,
         ) -> dict[str, Any]:
+            calls.append("six")
             raise TypeError("internal bug inside judge")
 
-        out = self.run_pipeline(
-            citations=[_citation()],
-            retrieve_fn=lambda c: {
-                "ref_retrieval_method": "api",
-                "retrieved_excerpt": "Some text.",
-                "retrieval_scope": "full_text",
-            },
-            judge_fn=buggy_six_arg_judge,
-        )
-        e = out["claim_audit_results"][0]
-        self.assertEqual(e["judgment"], "RETRIEVAL_FAILED")
-        self.assertEqual(e["ref_retrieval_method"], "audit_tool_failure")
-        self.assertEqual(e["rationale"], "judge_api_error: TypeError: internal bug inside judge")
-        self.assertEqual(self._validate_passport(out), [])
+        def scope_judge(*, retrieval_scope: str | None = None, **kwargs: Any) -> dict[str, Any]:
+            calls.append("scope")
+            if retrieval_scope is not None:
+                raise TypeError("internal bug inside judge")
+            return {"judgment": "SUPPORTED", "rationale": "A retry would hide the bug."}
+
+        for name, judge_fn in (("six", six_arg_judge), ("scope", scope_judge)):
+            with self.subTest(judge=name):
+                calls.clear()
+                out = self.run_pipeline(
+                    citations=[_citation()],
+                    retrieve_fn=lambda c: {
+                        "ref_retrieval_method": "api",
+                        "retrieved_excerpt": "Some text.",
+                        "retrieval_scope": "full_text",
+                    },
+                    judge_fn=judge_fn,
+                )
+                e = out["claim_audit_results"][0]
+                self.assertEqual(calls, [name])
+                self.assertEqual(e["judgment"], "RETRIEVAL_FAILED")
+                self.assertEqual(e["ref_retrieval_method"], "audit_tool_failure")
+                self.assertEqual(
+                    e["rationale"], "judge_api_error: TypeError: internal bug inside judge"
+                )
+                self.assertEqual(self._validate_passport(out), [])
 
 
 if __name__ == "__main__":

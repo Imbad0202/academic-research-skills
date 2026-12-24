@@ -74,19 +74,36 @@ def is_well_formed_centrality_advisory(
     return True
 
 
-def extract_effective_centrality(result: Any) -> str | None:
-    """Return the pipeline-emittable `claim_centrality` label, or None (#1233).
+def is_usable_supported_result(result: Any) -> bool:
+    """True iff `result` is a SUPPORTED verdict that the pipeline can emit (#1233).
 
-    Only completed SUPPORTED judgments can carry `claim_centrality`, and
+    The pipeline rejects a judge result without `rationale` as judge_parse_error.
+    """
+    return (
+        isinstance(result, dict)
+        and result.get("judgment") == "SUPPORTED"
+        and "rationale" in result
+    )
+
+
+def extract_effective_centrality(
+    result: Any, *, retrieval_scope: str | None = None
+) -> str | None:
+    """Return the `claim_centrality` label that the pipeline emits, or None (#1233).
+
+    Only usable SUPPORTED results can carry `claim_centrality`. Under
+    `abstract_only`, every valid label becomes `undetermined`. Otherwise
     `peripheral` / `second_hand` require a well-formed `centrality_advisory`.
     Used by both the pipeline validator (to drop invalid centrality fields
     without failing a valid SUPPORTED verdict) and calibration scoring.
     """
-    if not isinstance(result, dict) or result.get("judgment") != "SUPPORTED":
+    if not is_usable_supported_result(result):
         return None
     centrality = result.get("claim_centrality")
     if not isinstance(centrality, str) or centrality not in CLAIM_CENTRALITY_LABELS:
         return None
+    if retrieval_scope == "abstract_only":
+        return "undetermined"
     if centrality in CLAIM_CENTRALITY_ADVISORY_LABELS and not is_well_formed_centrality_advisory(
         result.get("centrality_advisory"), max_len=None
     ):
@@ -98,12 +115,13 @@ def judge_accepts_kwarg(judge_fn: Any, kwarg_name: str) -> bool:
     """Return True if `judge_fn` accepts `kwarg_name` as a keyword argument (#1233).
 
     Inspects the callable signature before invocation so legacy 6-arg judges
-    omit `retrieval_scope` without catching genuine internal `TypeError`s.
+    omit `retrieval_scope` without catching genuine internal `TypeError`s. A
+    callable whose signature cannot be read is treated as a legacy judge.
     """
     try:
         sig = inspect.signature(judge_fn)
-    except (TypeError, ValueError):
-        return True
+    except Exception:  # noqa: BLE001 — a broken signature must not abort the audit
+        return False
     for param in sig.parameters.values():
         if param.kind == inspect.Parameter.VAR_KEYWORD:
             return True
@@ -214,7 +232,7 @@ JUDGE_PROMPT_VERSION = "step0-decomp-v3-claim-centrality"
 # prompt_version to this value, so because the lint pins the hash to the prompt
 # text, any prompt edit automatically changes the cache key and invalidates stale
 # entries — no reliance on a separate human-readable label bump.
-JUDGE_PROMPT_SHA256 = "385e414c14d39fb7852d1de779a59370cd57e37eda88074d871fe7fad73041ee"
+JUDGE_PROMPT_SHA256 = "29897bc3a074eb803bb1afafe51eabcacbcb26c5e35299cf3dbfee1dcb62ea85"
 
 # Constraint id parse rules (spec §3.2 + INV-17 canonical form).
 RE_NC_CONSTRAINT = re.compile(r"^NC-C([0-9]{3,})-([0-9]+)$")

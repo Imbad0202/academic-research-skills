@@ -709,7 +709,17 @@ class TS2ClaimAuditInvariants(_LintTestBase):
         e = supported_entry()
         e["judgment"] = "AMBIGUOUS"
         e["defect_stage"] = "source_description"
+        # "central" needs no advisory, so only the judgment rule can fire.
+        e["claim_centrality"] = "central"
+        self.assertLintFinds(build_passport(results=[e]), invariant="INV-20")
+
+    def test_inv_20_overlong_advisory_flagged(self) -> None:
+        e = supported_entry()
         e["claim_centrality"] = "peripheral"
+        e["centrality_advisory"] = {
+            "located_passage": "x" * 1001,
+            "suggested_rewording": "Smith (2024) notes in passing that...",
+        }
         self.assertLintFinds(build_passport(results=[e]), invariant="INV-20")
 
     def test_inv_20_advisory_on_central_row_flagged(self) -> None:

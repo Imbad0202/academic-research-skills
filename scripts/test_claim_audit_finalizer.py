@@ -1027,6 +1027,15 @@ class T1233ClaimCentralityAdvisory(_FinalizerTestBase):
                 self.assertEqual(out["tier"], TIER_NONE)
                 self.assertFalse(out["gate_refuse"])
 
+    def test_unsupported_row_with_stray_centrality_still_refuses(self) -> None:
+        row = _result(
+            judgment="UNSUPPORTED", defect_stage="source_description", ref_retrieval_method="api"
+        )
+        row["claim_centrality"] = "peripheral"
+        fin = apply_finalizer({"claim_audit_results": [row]})
+        self.assertTrue(fin["gate_refuse"])
+        self.assertFalse(any("CLAIM-PERIPHERAL" in a["annotation"] for a in fin["annotations"]))
+
     def test_peripheral_plus_pdf_tag_emits_both_low_warn_advisories(self) -> None:
         from scripts.claim_audit_finalizer import (
             ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL,

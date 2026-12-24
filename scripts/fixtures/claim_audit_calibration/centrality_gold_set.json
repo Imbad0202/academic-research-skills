@@ -55,7 +55,7 @@
     "id": "centrality-05",
     "source_kind": "primary_study",
     "claim_text": "Garcia (2019) showed that remote labs suffer from high student attrition.",
-    "ref_text_excerpt": "[Introduction] Remote laboratories have often been noted to experience high attrition, motivating alternative lab scheduling designs. [Results] In our study of in-person scheduling blocks, attendance did not differ between morning and afternoon cohorts.",
+    "ref_text_excerpt": "[Introduction] Remote labs suffer from high student attrition, which motivates our interest in lab scheduling. [Results] In our study of in-person scheduling blocks, attendance did not differ between morning and afternoon cohorts.",
     "anchor": {
       "kind": "section",
       "value": "Introduction"

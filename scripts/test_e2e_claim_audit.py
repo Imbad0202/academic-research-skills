@@ -583,11 +583,11 @@ class E2EClaimCentrality(_E2ETestBase):
             if "Doe" in text:
                 return {
                     "judgment": "SUPPORTED",
-                    "rationale": "Mentioned only as discussion speculation.",
+                    "rationale": "Stated only as a side remark in the discussion.",
                     "claim_centrality": "peripheral",
                     "centrality_advisory": {
-                        "located_passage": "Discussion p. 12: review latency may double in Q4.",
-                        "suggested_rewording": "Doe (2024) notes in passing that review latency may double in Q4.",
+                        "located_passage": "Discussion p. 12: in passing, review latency doubles in Q4.",
+                        "suggested_rewording": "Doe (2024) notes in passing that review latency doubles in Q4.",
                     },
                 }
             if "Khan" in text:

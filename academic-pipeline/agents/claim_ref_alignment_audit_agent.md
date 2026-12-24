@@ -141,6 +141,8 @@ Call the retrieval layer (passport `literature_corpus[]` entry → full-text fet
 | `not_found` | retrieval API reports the reference does not exist | emit RETRIEVAL_FAILED + completed + retrieval_existence; HIGH-WARN gate-refuse at finalizer (INV-12) |
 | `audit_tool_failure` | transient infrastructure outage (judge timeout, API 5xx, network error, retrieval timeout, retrieval API DNS failure, cache corruption, JSON parse failure) | emit RETRIEVAL_FAILED + inconclusive + not_applicable + rationale tagged with one of `{judge_timeout, judge_api_error, judge_parse_error, cache_corruption, retrieval_api_error, retrieval_timeout, retrieval_network_error}` followed by `: <detail>`; MED-WARN advisory at finalizer (INV-14) |
 
+On success (`api` or `manual_pdf`), retrieval can also report `retrieval_scope` (#1233): `full_text` or `abstract_only`. Omit it when it is not known. It affects only the claim centrality label. Handle any other value as `abstract_only`; do not stop the audit of that citation.
+
 The discriminator between `failed` and `audit_tool_failure` is **permanence** — a paywall is a stable property of the citation, a 5xx / timeout / network blip is a transient property of the infrastructure.
 
 ### Step 3 — Cache lookup
@@ -158,6 +160,7 @@ cache_key = SHA-256(JCS(
     "active_constraints_hash":  SHA-256(JCS(active_constraints_for_(manifest_id, claim_id))),
     "judge_model":              judge_model,
     "prompt_version":           prompt_version,
+    "retrieval_scope":          retrieval_scope,   # only when Step 2 reports it; otherwise leave the key out
   }
 ))
 ```
@@ -222,6 +225,11 @@ The judge is invoked ONCE per citation with both the alignment question and the 
 > has one. Judge each sub-claim independently against the excerpt BEFORE you choose the
 > citation-level verdict. A reference that supports one sub-claim but not another is a
 > PARTIAL, not a SUPPORTED — do not collapse a compound claim to a single binary check.
+> When CLAIM credits a point to the cited source ("Smith (2020) found X") and the excerpt
+> states X as firmly as CLAIM does, but only as a side remark or as another work's result,
+> do not lower the verdict for that reason alone: STEP 1 labels the source role. A claim
+> that is stronger than the excerpt, or that misstates the population or method, is still
+> not SUPPORTED.
 >
 > Output ONE of:
 > - SUPPORTED — the reference directly supports EVERY sub-claim AND no active constraint is violated
@@ -313,7 +321,7 @@ These coercions keep the §3.1 allowed-matrix invariant intact when the judge re
 
 **Malformed PARTIAL.** If the judge returns `PARTIAL` but the `SUB_CLAIM_BREAKDOWN` is absent, has fewer than 2 lines, or is not true-partial (no SUPPORTED line, or no non-SUPPORTED line), the pipeline does NOT coerce it to a bare `UNSUPPORTED` — that would recreate the invisible-trap failure #213 exists to close. A malformed PARTIAL is a **judge-output parse failure**: the runtime raises it as the existing `judge_parse_error` fault class, which routes to the standard `(RETRIEVAL_FAILED, inconclusive, not_applicable)` row with `ref_retrieval_method=audit_tool_failure` and a `judge_parse_error:` rationale prefix (MED-WARN advisory, surfaced for re-run; INV-14). It does NOT invent a new matrix triple — there is no `(PARTIAL, inconclusive, …)` or `(UNSUPPORTED, inconclusive, …)` triple in §3.1, so reusing `judge_parse_error` is the only contract-valid inconclusive route. A PARTIAL without an inspectable decomposition means "the judge could not complete the decomposition", not "the judge said unsupported." INV-19 therefore never sees a malformed breakdown on a `completed` row (it never reaches a completed row at all).
 
-**Claim centrality advisory (#1233).** When a completed `SUPPORTED` citation uses finding or argument framing ("found", "showed", "argues", "according to"), the judge emits `claim_centrality` in `{central, peripheral, second_hand, undetermined}` (pinned by INV-20 in `scripts/check_claim_audit_consistency.py`). `peripheral` and `second_hand` require a `centrality_advisory` object (`located_passage` and `suggested_rewording`, each capped at 1,000 chars; under non-`abstract_only` retrieval, a missing or malformed advisory routes to `judge_parse_error`) and surface at the finalizer as `LOW-WARN` advisories (`[LOW-WARN-CLAIM-PERIPHERAL]` / `[LOW-WARN-CLAIM-SECOND-HAND]`) for the human-check list; they never block on their own. `central`, `undetermined`, and unlabelled citations (background, definition, or method citations) emit no centrality advisory. When Step 2 reports `retrieval_scope=abstract_only`, the pipeline deterministically coerces any emitted `claim_centrality` to `undetermined` (and drops `centrality_advisory`) after cache resolution so abstract-only text cannot produce unreliable `central` vs `peripheral` calls. For review articles and books, the work's own synthesis conclusion or thesis counts as `central`, whereas an individual primary study's result attributed to another citation stays `second_hand`. On non-`SUPPORTED` verdicts (`UNSUPPORTED`, `AMBIGUOUS`, `PARTIAL`, `VIOLATED`, `NOT_VIOLATED`), any extraneous centrality fields are ignored and omitted on both cited and uncited paths so a `HIGH-WARN` refusal is never downgraded.
+**Claim centrality advisory (#1233).** When a completed `SUPPORTED` citation uses finding or argument framing ("found", "showed", "argues", "according to"), the judge emits `claim_centrality` in `{central, peripheral, second_hand, undetermined}` (pinned by INV-20 in `scripts/check_claim_audit_consistency.py`). `peripheral` and `second_hand` require a `centrality_advisory` object (`located_passage` and `suggested_rewording`, each capped at 1,000 chars; for fresh and cached results alike, an invalid label, or a missing or malformed advisory outside `abstract_only`, drops both centrality fields and keeps the `SUPPORTED` verdict and its rationale) and surface at the finalizer as `LOW-WARN` advisories (`[LOW-WARN-CLAIM-PERIPHERAL]` / `[LOW-WARN-CLAIM-SECOND-HAND]`) for the human-check list; they never block on their own. `central`, `undetermined`, and unlabelled citations (background, definition, or method citations) emit no centrality advisory. When Step 2 reports `retrieval_scope=abstract_only`, the pipeline deterministically coerces any emitted `claim_centrality` to `undetermined` (and drops `centrality_advisory`) after cache resolution so abstract-only text cannot produce unreliable `central` vs `peripheral` calls. For review articles and books, the work's own synthesis conclusion or thesis counts as `central`, whereas an individual primary study's result attributed to another citation stays `second_hand`. On non-`SUPPORTED` verdicts (`UNSUPPORTED`, `AMBIGUOUS`, `PARTIAL`, `VIOLATED`, `NOT_VIOLATED`), any extraneous centrality fields are ignored and omitted on both cited and uncited paths so a `HIGH-WARN` refusal is never downgraded.
 
 **Three out-of-band finding categories** use their own entry-type schemas (NOT `claim_audit_result` defect_stages):
 
@@ -442,4 +450,4 @@ The cited / uncited split for `audit_tool_failure` (rows 2 vs 3) is a schema-int
 - **Zhao et al. arXiv:2605.07723** — external motivation for L3 audit channel
 - **Li et al. RubricEM arXiv:2605.10899** — Borrows 1+2 (claim_intent_manifest + stage-attribution)
 - **Pipeline implementation**: `scripts/claim_audit_pipeline.py` (Python module pinned by `scripts/test_claim_audit_pipeline.py` T-P1..T-P11)
-- **Schema + invariant lint**: `scripts/check_claim_audit_consistency.py` (38 cross-field invariants)
+- **Schema + invariant lint**: `scripts/check_claim_audit_consistency.py` (40 cross-field invariants)

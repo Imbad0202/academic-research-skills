@@ -29,7 +29,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _claim_audit_constants import (  # noqa: E402
     CENTRALITY_ADVISORY_MAX_LEN,
     CLAIM_CENTRALITY_ADVISORY_LABELS,
-    CLAIM_CENTRALITY_LABELS,
     DRIFT_RULE_VERSION,
     INV6_RATIONALE_PREFIX,
     JUDGE_PROMPT_SHA256,
@@ -379,26 +378,15 @@ def _validate_judge_dict(
         # drops/clears the invalid centrality fields rather than failing a
         # valid SUPPORTED judgment and its rationale. Non-SUPPORTED verdicts
         # ignore any extraneous centrality fields.
-        if retrieval_scope == "abstract_only":
-            centrality = result.get("claim_centrality")
-            if not isinstance(centrality, str) or centrality not in CLAIM_CENTRALITY_LABELS:
-                if "claim_centrality" in result or "centrality_advisory" in result:
-                    result = dict(result)
-                    result.pop("claim_centrality", None)
-                    result.pop("centrality_advisory", None)
-            elif "centrality_advisory" in result:
-                result = dict(result)
-                result.pop("centrality_advisory", None)
+        effective = extract_effective_centrality(result, retrieval_scope=retrieval_scope)
+        if effective is None:
+            drop = ("claim_centrality", "centrality_advisory")
+        elif effective not in CLAIM_CENTRALITY_ADVISORY_LABELS:
+            drop = ("centrality_advisory",)
         else:
-            effective = extract_effective_centrality(result)
-            if effective is None:
-                if "claim_centrality" in result or "centrality_advisory" in result:
-                    result = dict(result)
-                    result.pop("claim_centrality", None)
-                    result.pop("centrality_advisory", None)
-            elif effective not in CLAIM_CENTRALITY_ADVISORY_LABELS and "centrality_advisory" in result:
-                result = dict(result)
-                result.pop("centrality_advisory", None)
+            drop = ()
+        if any(field in result for field in drop):
+            result = {k: v for k, v in result.items() if k not in drop}
     return result
 
 
@@ -527,14 +515,12 @@ def _invoke_retrieve(
                 "retrieval_api_error",
                 f"retrieve_fn returned ref_retrieval_method={method!r} with empty/missing retrieved_excerpt; successful retrievals must carry source text",
             )
-        if "retrieval_scope" in result and result["retrieval_scope"] is not None:
-            scope = result["retrieval_scope"]
-            if not isinstance(scope, str) or scope not in RETRIEVAL_SCOPES:
-                raise RetrievalInvocationError(
-                    "retrieval_api_error",
-                    f"retrieve_fn returned unknown retrieval_scope={scope!r}; "
-                    f"expected one of {sorted(RETRIEVAL_SCOPES)}",
-                )
+        # #1233: `retrieval_scope` is optional and only affects claim centrality,
+        # so an unknown value must not skip the main audit. The excerpt cannot be
+        # assumed to be full text, so handle it as abstract_only.
+        scope = result.get("retrieval_scope")
+        if scope is not None and (not isinstance(scope, str) or scope not in RETRIEVAL_SCOPES):
+            result = {**result, "retrieval_scope": "abstract_only"}
     return result
 
 

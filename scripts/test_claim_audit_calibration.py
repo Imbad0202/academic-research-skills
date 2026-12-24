@@ -975,21 +975,140 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
         self.assertLess(report["stability"]["unanimous_rate"], 1.0)
         self.assertLess(report["stability"]["pairwise_agreement_rate"], 1.0)
 
-    def test_abstract_only_mismatch_is_not_masked_by_calibration(self) -> None:
-        # Calibration measures the judge directly: a judge that guesses "central"
-        # on an abstract_only item must register a miss on undetermined rather
-        # than being silently coerced before scoring.
-        def naive_abstract_judge(**kwargs: Any) -> dict[str, Any]:
+    def test_abstract_only_labels_score_as_pipeline_output(self) -> None:
+        # The pipeline turns every valid label on abstract_only text into
+        # undetermined, with or without an advisory and for legacy judges too.
+        for raw in (
+            self._stub_response("central"),
+            {"judgment": "SUPPORTED", "rationale": "stub", "claim_centrality": "peripheral"},
+        ):
+            with self.subTest(raw=raw):
+                def judge(**kwargs: Any) -> dict[str, Any]:
+                    tup = self.by_claim[kwargs["claim_text"]]
+                    if tup.get("retrieval_scope") == "abstract_only":
+                        return raw
+                    return self._stub_response(tup["expected_centrality"])
+
+                report = run_centrality_calibration(self.centrality_gold, judge_fn=judge)
+                self.assertEqual(report["per_label"]["undetermined"]["agreement"], 1.0)
+                self.assertEqual(report["exact_agreement"], 1.0)
+
+    def test_abstract_only_without_label_still_misses(self) -> None:
+        def judge(**kwargs: Any) -> dict[str, Any]:
             tup = self.by_claim[kwargs["claim_text"]]
             if tup.get("retrieval_scope") == "abstract_only":
-                return self._stub_response("central")
+                return self._stub_response(None)
             return self._stub_response(tup["expected_centrality"])
 
-        report = run_centrality_calibration(
-            self.centrality_gold, judge_fn=naive_abstract_judge
-        )
+        report = run_centrality_calibration(self.centrality_gold, judge_fn=judge)
         self.assertEqual(report["per_label"]["undetermined"]["agreement"], 0.0)
-        self.assertLess(report["exact_agreement"], 1.0)
+
+    def test_missing_rationale_never_scores(self) -> None:
+        def judge(**kwargs: Any) -> dict[str, Any]:
+            resp = self._stub_response(self.by_claim[kwargs["claim_text"]]["expected_centrality"])
+            del resp["rationale"]
+            return resp
+
+        report = run_centrality_calibration(self.centrality_gold, judge_fn=judge)
+        self.assertEqual(report["exact_agreement"], 0.0)
+        self.assertEqual(report["untriggered_verdict_error_rate"], 1.0)
+
+    def test_repeated_failures_are_not_reported_as_stable(self) -> None:
+        for bad in (None, self._stub_response("central", judgment="UNSUPPORTED")):
+            with self.subTest(bad=bad):
+                report = run_centrality_calibration(
+                    self.centrality_gold, judge_fn=lambda _bad=bad, **kw: _bad, repeats=3
+                )
+                self.assertIsNone(report["stability"]["unanimous_rate"])
+                self.assertIsNone(report["stability"]["pairwise_agreement_rate"])
+                self.assertEqual(report["stability"]["n_items_compared"], 0)
+                self.assertEqual(
+                    report["stability"]["n_unusable_runs"], 3 * len(self.centrality_gold)
+                )
+
+    def test_untriggered_controls_report_wrong_verdicts_and_any_label(self) -> None:
+        cases = (
+            (self._stub_response(None, judgment="UNSUPPORTED"), 1.0, 0.0),
+            (self._stub_response("central"), 0.0, 1.0),
+            (self._stub_response("undetermined"), 0.0, 1.0),
+        )
+        for control, verdict_errors, labeled in cases:
+            with self.subTest(control=control):
+                def judge(**kwargs: Any) -> dict[str, Any]:
+                    exp = self.by_claim[kwargs["claim_text"]]["expected_centrality"]
+                    return control if exp is None else self._stub_response(exp)
+
+                report = run_centrality_calibration(self.centrality_gold, judge_fn=judge)
+                self.assertEqual(report["exact_agreement"], 1.0)
+                self.assertEqual(report["untriggered_verdict_error_rate"], verdict_errors)
+                self.assertEqual(report["untriggered_labeled_rate"], labeled)
+                self.assertEqual(report["untriggered_false_flag_rate"], 0.0)
+
+                combined = _load_gold_set() + [
+                    {"tuple_kind": "alignment", **t}
+                    for t in self.centrality_gold
+                    if t["expected_centrality"] is None
+                ]
+                base_judge = _perfect_judge()
+                block = run_calibration(
+                    combined,
+                    judge_fn=lambda _c=control, **kw: (
+                        _c if kw.get("claim_text") in self.by_claim else base_judge(**kw)
+                    ),
+                )["claim_centrality"]
+                self.assertEqual(block["untriggered_verdict_error_rate"], verdict_errors)
+                self.assertEqual(block["untriggered_labeled_rate"], labeled)
+
+    def test_judge_with_unreadable_signature_gets_legacy_arguments(self) -> None:
+        for error in (ValueError("no signature"), RuntimeError("broken signature")):
+            with self.subTest(error=error):
+                class OpaqueJudge:
+                    seen: list[dict[str, Any]] = []
+
+                    @property
+                    def __signature__(self) -> Any:
+                        raise error
+
+                    def __call__(self, **kwargs: Any) -> dict[str, Any]:
+                        self.seen.append(kwargs)
+                        if "retrieval_scope" in kwargs:
+                            raise TypeError("unexpected keyword argument")
+                        return gold_response(kwargs["claim_text"])
+
+                gold_response = lambda claim: self._stub_response(  # noqa: E731
+                    self.by_claim[claim]["expected_centrality"]
+                )
+                report = run_centrality_calibration(self.centrality_gold, judge_fn=OpaqueJudge())
+                self.assertEqual(report["exact_agreement"], 1.0)
+
+    def test_validators_reject_answers_the_pipeline_cannot_emit(self) -> None:
+        bad_changes = (
+            {"expected_centrality": "minor"},
+            {"expected_centrality": "peripheral", "expected_judgment": "UNSUPPORTED"},
+            {"expected_centrality": "central", "retrieval_scope": "abstract_only"},
+            {"retrieval_scope": "snippet_only"},
+        )
+        for change in bad_changes:
+            with self.subTest(change=change):
+                bad = [dict(t) for t in self.centrality_gold]
+                bad.append({**bad[0], **change})
+                with self.assertRaises(GoldSetValidationError):
+                    validate_centrality_gold_set(bad)
+                with self.assertRaises(GoldSetValidationError):
+                    validate_gold_set(
+                        _load_gold_set() + [{"tuple_kind": "alignment", **bad[-1]}]
+                    )
+        for missing in ("claim_text", "ref_text_excerpt", "expected_centrality"):
+            with self.subTest(missing=missing):
+                bad = [dict(t) for t in self.centrality_gold]
+                del bad[0][missing]
+                with self.assertRaises(GoldSetValidationError):
+                    validate_centrality_gold_set(bad)
+
+    def test_null_anchor_does_not_crash(self) -> None:
+        gold = [{**t, "anchor": None} for t in self.centrality_gold]
+        report = run_centrality_calibration(gold, judge_fn=self._perfect_centrality_judge())
+        self.assertEqual(report["exact_agreement"], 1.0)
 
     def test_cohens_kappa_analytical_cases(self) -> None:
         self.assertIsNone(compute_cohens_kappa([], []))
@@ -1045,13 +1164,16 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
             call_counts[claim] = n + 1
             if n == 0:
                 return self._stub_response(tup["expected_centrality"])
-            return self._stub_response("undetermined")
+            return self._stub_response("peripheral")
 
         report = run_centrality_calibration(
             self.centrality_gold, judge_fn=drift_after_first_run, repeats=3
         )
         self.assertLess(report["exact_agreement"], 1.0)
+        self.assertAlmostEqual(report["central_false_positive_rate"], 2 / 3)
+        self.assertAlmostEqual(report["untriggered_false_flag_rate"], 2 / 3)
         self.assertEqual(report["n_labeled"], 10 * 3)
+        self.assertEqual(report["n_total"], report["n_labeled"] + report["n_untriggered"])
 
     def test_single_repeat_reports_none_for_uncomputable_stability(self) -> None:
         report = run_centrality_calibration(
