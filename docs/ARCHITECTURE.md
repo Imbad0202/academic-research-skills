@@ -20,23 +20,25 @@ The pipeline has **two classes of user checkpoint**. Both require the user to co
 
 **Decision-heavy checkpoints** — the user chooses a branch or accepts a material decision:
 
-| # | Stage | What the user decides |
+| # | Stage | What the user confirms or decides |
 |---|---|---|
-| 🧑 1 | 1. RESEARCH | RQ Brief + Methodology Blueprint |
-| 🧑 2 | 1. RESEARCH (stage end) | Whether the paper reports experiments or data analyses the user ran. Writing does not start until this is answered |
-| 🧑 3 | 2. WRITE (before writing) | Paper Configuration Record (paper type, citation style, and other settings) |
-| 🧑 4 | 2. WRITE | Outline approval before drafting |
-| 🧑 5 | 3. REVIEW (before review) | The Reviewer Configuration Cards. No reviewer starts until the user accepts them or has asked to skip this step |
-| 🧑 6 | 3. REVIEW | Editorial decision (Accept / Minor / Major / Reject) |
-| 🧑 7 | 3 → 4 Revision Coaching | Revision strategy (up to 8 Socratic rounds; user can skip) |
-| 🧑 8 | 4. REVISE | Revision changes confirmed |
-| 🧑 9 | 3'. RE-REVIEW | Verification-review decision |
-| 🧑 10 | 3' → 4' Residual Coaching | Residual-issue trade-offs (up to 5 Socratic rounds; user can skip) |
-| 🧑 11 | 4'. RE-REVISE | Content frozen — no further review loop |
-| 🧑 12 | 5. FINALIZE (before it starts) | Go-ahead for finalization + citation style |
-| 🧑 13 | 5. FINALIZE (before the PDF) | Which files to produce, and that the content is right before the final PDF |
-| 🧑 14 | 5. FINALIZE (stage end) | Acceptance of the final paper, and whether to run Stage 6 |
-| 🧑 15 | 6. PROCESS SUMMARY | Language confirmation + collaboration quality review |
+| 🧑 1 | Before Stage 1 | Where to start, which modes to use, and the estimated cost |
+| 🧑 2 | 1. RESEARCH | RQ Brief + Methodology Blueprint |
+| 🧑 3 | 1. RESEARCH (stage end) | The research results, and whether the paper reports experiments or data analyses the user ran. Writing does not start until this is answered |
+| 🧑 4 | 2. WRITE (before writing) | Paper Configuration Record (paper type, citation style, and other settings) |
+| 🧑 5 | 2. WRITE | Outline approval before drafting |
+| 🧑 6 | 2. WRITE (stage end) | The finished draft, before the integrity check |
+| 🧑 7 | 3. REVIEW (before review) | The Reviewer Configuration Cards. No reviewer starts until the user accepts them or has asked to skip this step |
+| 🧑 8 | 3. REVIEW | Editorial decision (Accept / Minor / Major / Reject) |
+| 🧑 9 | 3 → 4 Revision Coaching | Revision strategy (up to 8 Socratic rounds; user can skip) |
+| 🧑 10 | 4. REVISE | Revision changes confirmed |
+| 🧑 11 | 3'. RE-REVIEW | Verification-review decision |
+| 🧑 12 | 3' → 4' Residual Coaching | Residual-issue trade-offs (up to 5 Socratic rounds; user can skip) |
+| 🧑 13 | 4'. RE-REVISE | Content frozen — no further review loop |
+| 🧑 14 | 5. FINALIZE (before it starts) | Go-ahead for finalization + citation style |
+| 🧑 15 | 5. FINALIZE (before the PDF) | Which files to produce, and that the content is right before the final PDF |
+| 🧑 16 | 5. FINALIZE (stage end) | Acceptance of the final paper, and whether to run Stage 6 |
+| 🧑 17 | 6. PROCESS SUMMARY | Language, review of the process record, and confirmation that the run is finished |
 
 Some checkpoints appear only in certain cases, for example when an integrity check fails or an optional audit is on.
 
