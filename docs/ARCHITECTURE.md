@@ -23,15 +23,22 @@ The pipeline has **two classes of user checkpoint**. Both require the user to co
 | # | Stage | What the user decides |
 |---|---|---|
 | 🧑 1 | 1. RESEARCH | RQ Brief + Methodology Blueprint |
-| 🧑 2 | 2. WRITE | Outline approval before drafting |
-| 🧑 3 | 3. REVIEW | Editorial decision (Accept / Minor / Major / Reject) |
-| 🧑 4 | 3 → 4 Revision Coaching | Revision strategy (up to 8 Socratic rounds; user can skip) |
-| 🧑 5 | 4. REVISE | Revision changes confirmed |
-| 🧑 6 | 3'. RE-REVIEW | Verification-review decision |
-| 🧑 7 | 3' → 4' Residual Coaching | Residual-issue trade-offs (up to 5 Socratic rounds; user can skip) |
-| 🧑 8 | 4'. RE-REVISE | Content frozen — no further review loop |
-| 🧑 9 | 5. FINALIZE | Go-ahead for finalization + citation style |
-| 🧑 10 | 6. PROCESS SUMMARY | Language confirmation + collaboration quality review (the user can decline this stage) |
+| 🧑 2 | 1. RESEARCH (stage end) | Whether the paper reports experiments or data analyses the user ran. Writing does not start until this is answered |
+| 🧑 3 | 2. WRITE (before writing) | Paper Configuration Record (paper type, citation style, and other settings) |
+| 🧑 4 | 2. WRITE | Outline approval before drafting |
+| 🧑 5 | 3. REVIEW (before review) | The Reviewer Configuration Cards. No reviewer starts until the user accepts them or has asked to skip this step |
+| 🧑 6 | 3. REVIEW | Editorial decision (Accept / Minor / Major / Reject) |
+| 🧑 7 | 3 → 4 Revision Coaching | Revision strategy (up to 8 Socratic rounds; user can skip) |
+| 🧑 8 | 4. REVISE | Revision changes confirmed |
+| 🧑 9 | 3'. RE-REVIEW | Verification-review decision |
+| 🧑 10 | 3' → 4' Residual Coaching | Residual-issue trade-offs (up to 5 Socratic rounds; user can skip) |
+| 🧑 11 | 4'. RE-REVISE | Content frozen — no further review loop |
+| 🧑 12 | 5. FINALIZE (before it starts) | Go-ahead for finalization + citation style |
+| 🧑 13 | 5. FINALIZE (before the PDF) | Which files to produce, and that the content is right before the final PDF |
+| 🧑 14 | 5. FINALIZE (stage end) | Acceptance of the final paper, and whether to run Stage 6 |
+| 🧑 15 | 6. PROCESS SUMMARY | Language confirmation + collaboration quality review |
+
+Some checkpoints appear only in certain cases, for example when an integrity check fails or an optional audit is on.
 
 **Post-stage confirmation checkpoints** — machine verification runs first; the user then acknowledges the integrity report before proceeding. These are also user-gated (per `pipeline_state_machine.md` — every stage ends in `[checkpoint]`), but the decision is "acknowledge the automated report" rather than "choose a branch":
 
@@ -258,7 +265,7 @@ graph TD
 
 ## 7. Quality Gates
 
-Two classes of gate: **🧑 decision-heavy** (user chooses a branch or approves material) and **✓ integrity** (machine verification + user ack). Pure machine-enforced 🤖 lint checks run in CI.
+Two classes of gate: **🧑 decision-heavy** (user chooses a branch or approves material) and **✓ integrity** (machine verification + user ack). Pure machine-enforced 🤖 lint checks run in CI. §1 lists the user checkpoints.
 
 | Gate | Class | Stage | What blocks advancement | Failure handling |
 |---|---|---|---|---|
@@ -336,6 +343,8 @@ honestly describes its workflow's behavior — stay owned by code review, mirror
 degradation-registry posture.
 
 ## 8. ARS Evolution Timeline
+
+The timeline stops at v3.11.0. For later releases, see the [changelog](../CHANGELOG.md).
 
 ```mermaid
 timeline
