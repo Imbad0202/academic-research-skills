@@ -14,7 +14,7 @@ That is enough for Markdown output + DOCX conversion instructions. Everything el
 
 ## Python (optional)
 
-The core skills (research / write / review) start and run without Python, because they are prompt-driven, but some of their checks are scripts and do not run without it. A **real Python interpreter** is needed only for: the `PreToolUse` write-scope guard (optional subagent hardening — if no real Python is found it cleanly no-ops and the guard is simply inactive; core skills are unaffected), plus the features and checks that call a Python script: `sr-screener` beyond its `quick` mode, checks that accompany a review or a draft (suggested references, reviewer claims, acronyms, and the opt-in retraction check), and a few opt-in features (revision-patch mode, the submission-package verifier, and the `/ars-cache-invalidate` / `/ars-mark-read` / `/ars-unmark-read` commands). On Windows, note that `python3` is often a non-functional Microsoft Store placeholder rather than real Python; install Python from python.org (or via `winget`) so the launcher can find a real interpreter. The guard launcher is a POSIX shell script and `hooks.json` invokes it through `bash`, so on Windows it needs **Git Bash** (bundled with Git for Windows). With Git Bash present, a missing real Python degrades cleanly (the guard no-ops, silently). Without Git Bash, Claude Code falls back to PowerShell, which cannot run the `.sh` launcher at all: the guard is inactive and the `PreToolUse` hook will log an error per call rather than no-op quietly (accepted degradation — the guard is optional and never blocks your writes, but the hook noise is the trade-off until Git Bash is installed).
+The core skills (research / write / review) start and run without Python, because they are prompt-driven, but some of their checks are scripts and do not run without it. A **real Python interpreter** is needed only for: the `PreToolUse` write-scope guard (optional subagent hardening — if no real Python is found it cleanly no-ops and the guard is simply inactive; core skills are unaffected), plus the features and checks that call a Python script: `sr-screener` beyond its `quick` mode, revision mode, which applies edits as patches, checks that accompany a review or a draft (suggested references, reviewer claims, acronyms, and the opt-in retraction check), and a few opt-in features (the submission-package verifier and the `/ars-cache-invalidate` / `/ars-mark-read` / `/ars-unmark-read` commands). On Windows, note that `python3` is often a non-functional Microsoft Store placeholder rather than real Python; install Python from python.org (or via `winget`) so the launcher can find a real interpreter. The guard launcher is a POSIX shell script and `hooks.json` invokes it through `bash`, so on Windows it needs **Git Bash** (bundled with Git for Windows). With Git Bash present, a missing real Python degrades cleanly (the guard no-ops, silently). Without Git Bash, Claude Code falls back to PowerShell, which cannot run the `.sh` launcher at all: the guard is inactive and the `PreToolUse` hook will log an error per call rather than no-op quietly (accepted degradation — the guard is optional and never blocks your writes, but the hook noise is the trade-off until Git Bash is installed).
 
 ---
 
@@ -79,7 +79,7 @@ sudo zypper install pandoc-cli
 
 ## LaTeX / PDF output (optional)
 
-PDF output requires [tectonic](https://tectonic-typesetting.github.io/) and specific fonts. **This is optional** — Markdown output and DOCX conversion instructions work without any of this.
+PDF output requires a LaTeX engine and specific fonts. ARS uses [tectonic](https://tectonic-typesetting.github.io/) when it is installed, and XeLaTeX otherwise. **This is optional** — Markdown output and DOCX conversion instructions work without any of this.
 
 For a biblatex file using the Biber backend, also install `biber` so tectonic can call it.
 
@@ -104,7 +104,7 @@ Only papers containing CJK text need an additional font. Use the main font for y
 - **Windows** — **DFKai-SB** ships with Windows. If needed, install the Traditional Chinese supplemental fonts in Optional features.
 - **Linux** — **Noto Serif CJK TC** is available in the Debian/Ubuntu package `fonts-noto-cjk` or from [Noto CJK](https://github.com/notofonts/noto-cjk).
 
-> If you only need Markdown output or DOCX conversion instructions, skip this entirely. Direct `.docx` generation requires Pandoc, and PDF generation requires `tectonic`.
+> If you only need Markdown output or DOCX conversion instructions, skip this entirely. Direct `.docx` generation requires Pandoc, and PDF generation requires `tectonic` or XeLaTeX.
 
 ---
 
@@ -224,7 +224,7 @@ export ARS_CROSS_MODEL="gpt-6.3-astra"          # Current OpenAI flagship — pr
 # GPT-6 Astra, GPT-6.2 Astra, and GPT-6.3 Astra API: low|medium|high|xhigh|max (the Codex citation transport rejects ultra)
 # export ARS_CROSS_MODEL_REASONING_EFFORT="medium"
 
-# Step 3: Run Claude Code as normal — cross-verification activates automatically
+# Step 3: Run Claude Code as normal, then approve cross-model checks when ARS asks
 claude
 ```
 
@@ -543,7 +543,7 @@ If you still want to upload the skills, build and upload the zips as in [Method 
 - Method 4b is for content reading, not active Skill execution. For agentic skill execution, prefer Method 0 (Claude Code, or the account marketplace on claude.ai and Claude Desktop) or Methods 1-2.
 - claude.ai does not support local shell commands; results may be less comprehensive than Claude Code workflows that rely on local scripts.
 - Cross-model verification (`ARS_CROSS_MODEL`) requires Claude Code with API keys.
-- Direct `.docx` generation requires Pandoc, and LaTeX/PDF output requires Claude Code with `tectonic`; claude.ai can still produce Markdown and DOCX conversion instructions.
+- Direct `.docx` generation requires Pandoc, and PDF output requires Claude Code with `tectonic` or XeLaTeX; claude.ai can still produce Markdown and DOCX conversion instructions.
 ### Method 5: Claude Science import (v3.14.0+)
 
 > **The standalone Claude Science app is closing.** Anthropic ends access to it on December 16, 2026 (January 8, 2027 for Enterprise). Claude Science continues inside Claude, at [claude.ai/science](https://claude.ai/science). Do not start a new ARS install in the standalone app. This section is for people who already imported ARS there.
