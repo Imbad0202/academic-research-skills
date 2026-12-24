@@ -110,6 +110,8 @@ def test_title_match_warns_after_doi_attempt(resolver, doi):
 
     assert cold["lookup_verified"] == warm["lookup_verified"] == "true"
     assert "cache_age_days" in warm
+    lookup = index.lookup_with_match_source if resolver == "semantic_scholar" else index.title_search
+    lookup.assert_called_once()  # the second result came from the cache
     result = cold["resolver_outcomes"][resolver]
     assert result == warm["resolver_outcomes"][resolver]
     assert result["status"] == "matched"
