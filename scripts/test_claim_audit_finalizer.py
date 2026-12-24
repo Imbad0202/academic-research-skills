@@ -975,5 +975,84 @@ class T512PdfReadIntegrityAdvisory(unittest.TestCase):
         self.assertEqual(fin_tag, pipe_tag)
 
 
+# T-1233: Claim centrality advisories (peripheral / second_hand on SUPPORTED rows).
+
+
+class T1233ClaimCentralityAdvisory(_FinalizerTestBase):
+    def test_peripheral_supported_row_emits_low_warn_and_passes_gate(self) -> None:
+        from scripts.claim_audit_finalizer import ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL
+
+        row = _result(judgment="SUPPORTED", defect_stage=None, ref_retrieval_method="api")
+        row["claim_centrality"] = "peripheral"
+        row["centrality_advisory"] = {
+            "located_passage": "Introduction p. 2: passing remark.",
+            "suggested_rewording": "Smith (2024) notes in passing that...",
+        }
+        out = classify_claim_audit_result(row)
+        self.assertEqual(out["annotation"], ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL)
+        self.assertEqual(out["tier"], TIER_LOW_WARN)
+        self.assertFalse(out["gate_refuse"])
+        self.assertTrue(ars_mark_read_clears(annotation=out["annotation"], tier=out["tier"]))
+
+        fin = apply_finalizer({"claim_audit_results": [row]})
+        self.assertFalse(fin["gate_refuse"])
+        self.assertEqual(len(fin["annotations"]), 1)
+        self.assertEqual(
+            fin["annotations"][0]["entry"]["centrality_advisory"]["located_passage"],
+            "Introduction p. 2: passing remark.",
+        )
+
+    def test_second_hand_supported_row_emits_low_warn_and_passes_gate(self) -> None:
+        from scripts.claim_audit_finalizer import ANNOTATION_LOW_WARN_CLAIM_SECOND_HAND
+
+        row = _result(judgment="SUPPORTED", defect_stage=None, ref_retrieval_method="api")
+        row["claim_centrality"] = "second_hand"
+        row["centrality_advisory"] = {
+            "located_passage": "Literature review p. 4 cites Jones (2018).",
+            "suggested_rewording": "Cite Jones (2018) directly.",
+        }
+        out = classify_claim_audit_result(row)
+        self.assertEqual(out["annotation"], ANNOTATION_LOW_WARN_CLAIM_SECOND_HAND)
+        self.assertEqual(out["tier"], TIER_LOW_WARN)
+        self.assertFalse(out["gate_refuse"])
+        self.assertTrue(ars_mark_read_clears(annotation=out["annotation"], tier=out["tier"]))
+
+    def test_central_and_undetermined_supported_rows_emit_no_annotation(self) -> None:
+        for label in ("central", "undetermined"):
+            with self.subTest(claim_centrality=label):
+                row = _result(judgment="SUPPORTED", defect_stage=None, ref_retrieval_method="api")
+                row["claim_centrality"] = label
+                out = classify_claim_audit_result(row)
+                self.assertIsNone(out["annotation"])
+                self.assertEqual(out["tier"], TIER_NONE)
+                self.assertFalse(out["gate_refuse"])
+
+    def test_peripheral_plus_pdf_tag_emits_both_low_warn_advisories(self) -> None:
+        from scripts.claim_audit_finalizer import (
+            ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL,
+            ANNOTATION_LOW_WARN_PDF_READ_INTEGRITY,
+            PDF_READ_INTEGRITY_TAG,
+        )
+
+        row = _result(
+            judgment="SUPPORTED",
+            defect_stage=None,
+            ref_retrieval_method="manual_pdf",
+            rationale=f"Supported via intro passage {PDF_READ_INTEGRITY_TAG}",
+        )
+        row["claim_centrality"] = "peripheral"
+        row["centrality_advisory"] = {
+            "located_passage": "Introduction p. 2: passing remark.",
+            "suggested_rewording": "Smith (2024) notes in passing that...",
+        }
+        fin = apply_finalizer({"claim_audit_results": [row]})
+        self.assertFalse(fin["gate_refuse"])
+        annotations = [a["annotation"] for a in fin["annotations"]]
+        self.assertEqual(
+            annotations,
+            [ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL, ANNOTATION_LOW_WARN_PDF_READ_INTEGRITY],
+        )
+
+
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()

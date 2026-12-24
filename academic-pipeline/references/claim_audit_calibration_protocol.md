@@ -120,6 +120,12 @@ The shape is the canonical contract `scripts/test_claim_audit_calibration.py` (T
 
 **Partial-support subset (`partial_support`, #213).** Gold tuples tagged `expected_prompt_verdict=PARTIAL` carry `expected_judgment=UNSUPPORTED` (the B1 normalization), so a judge that **stops decomposing and emits a bare `UNSUPPORTED`** matches the aggregate gate and hides the exact regression #213 closes. The subset metric counts a partial fixture as passed ONLY when the judge emits `UNSUPPORTED` AND a well-formed true-partial `sub_claim_breakdown` (≥2 items, ≥1 SUPPORTED AND ≥1 non-SUPPORTED — the INV-19 definition). `miss_rate = misses / n_partial`; a bare-`UNSUPPORTED` judge registers `miss_rate=1.0` here while the aggregate FNR stays green. The block is additive — a gold set with no partial fixtures yields `{"miss_rate": 0.0, "n_partial": 0}`.
 
+**Claim centrality subset (`claim_centrality`, #1233).** Because "central" vs "peripheral" vs "second_hand" is a judgment on `SUPPORTED` citations, `scripts/claim_audit_calibration.py` exposes dedicated measurement primitives alongside the additive `claim_centrality` block in `run_calibration`:
+
+- `scripts/fixtures/claim_audit_calibration/centrality_gold_set.json`: synthetic seeded pairs covering genuine `central` findings (primary study and review synthesis), seeded `peripheral` side points, seeded `second_hand` attributions, abstract-only `undetermined` retrieval, and untriggered background/definition citations (`expected_centrality: null`). Synthetic fixtures are not human annotations; double human annotation should precede operational reliance.
+- `compute_cohens_kappa(labels_a, labels_b)`: computes inter-annotator Cohen's kappa between two human annotators (the reliability ceiling) and between judge predictions and gold labels.
+- `run_centrality_calibration(gold_set, judge_fn=..., repeats=1)`: reports per-label agreement/FNR/FPR across `{central, peripheral, second_hand, undetermined}`, keeps `central_false_positive_rate` (genuine `central` citations falsely flagged as `peripheral` or `second_hand`) and `untriggered_false_flag_rate` separate from overall accuracy, and measures repeat-run stability (`unanimous_rate` and `pairwise_agreement_rate`) when `repeats > 1`.
+
 ---
 
 ## Failure cases this mode does NOT fix

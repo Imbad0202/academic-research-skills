@@ -598,10 +598,11 @@ The cost is multiplicative: a 10-stage pipeline with cross-model enabled produce
 
 - Per-stage `defect_stage` histogram appendix (renders when ≥5 completed entries via `scripts/claim_audit_finalizer.py:render_stage6_histogram`) — added to the existing Stage 6 AI Self-Reflection Report after gate pass.
 
-**Finalizer matrix (8-row + one #512 conditional).** The matrix discriminates the previously-conflated paywall vs anchorless cases by reading `ref_retrieval_method` alongside `(judgment, defect_stage)`. Rows are evaluated top-to-bottom, first match wins. Spec source-of-truth: §5 (+ the #512 spec for the tagged-SUPPORTED row). Implementation: `scripts/claim_audit_finalizer.py:classify_claim_audit_result`.
+**Finalizer matrix (8-row + #512/#1233 conditionals).** The matrix discriminates the previously-conflated paywall vs anchorless cases by reading `ref_retrieval_method` alongside `(judgment, defect_stage)`. Rows are evaluated top-to-bottom, first match wins (when a `SUPPORTED` row triggers both `#1233` centrality advisory and `#512` `[pdf_read_integrity_unverified]`, `apply_finalizer` emits both `LOW-WARN` advisories). Spec source-of-truth: §5 (+ the #512 spec and #1233 centrality advisory rows). Implementation: `scripts/claim_audit_finalizer.py:classify_claim_audit_result`.
 
 | `judgment` | `defect_stage` | `ref_retrieval_method` | Annotation | Severity Tier | Gate behavior |
 |---|---|---|---|---|---|
+| SUPPORTED, `claim_centrality` in {`peripheral`, `second_hand`} (#1233) | `null` | (any) | `[LOW-WARN-CLAIM-PERIPHERAL]` / `[LOW-WARN-CLAIM-SECOND-HAND]` | LOW-WARN | pass (human-check list with located passage + suggested rewording) |
 | SUPPORTED, rationale contains `[pdf_read_integrity_unverified]` (#512) | `null` | (any) | `[LOW-WARN-PDF-READ-INTEGRITY-UNVERIFIED]` | LOW-WARN | pass |
 | SUPPORTED | `null` | (any) | (no annotation) | — | pass |
 | AMBIGUOUS | source_description / citation_anchor / synthesis_overclaim / null | (any) | `[CLAIM-AUDIT-AMBIGUOUS]` | LOW-WARN | pass |

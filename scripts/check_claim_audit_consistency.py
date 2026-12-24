@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """check_claim_audit_consistency.py — ARS v3.8 claim-faithfulness audit lint.
 
-Enforces the 39 cross-field invariants spanning the six aggregates that
+Enforces the 40 cross-field invariants spanning the six aggregates that
 claim_ref_alignment_audit_agent populates:
 
-    claim_audit_results[]           — INV-1..INV-19      (§3.1)
+    claim_audit_results[]           - INV-1..INV-20      (§3.1)
     claim_intent_manifests[]        — M-INV-1..M-INV-4   (§3.2)
     uncited_assertions[]            — U-INV-1..U-INV-4   (§3.3)
     claim_drifts[]                  — D-INV-1..D-INV-4   (§3.4)
@@ -50,6 +50,9 @@ from jsonschema import Draft202012Validator
 # unittest path puts repo root on sys.path — the insert below covers the gap.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _claim_audit_constants import (  # noqa: E402
+    CENTRALITY_ADVISORY_MAX_LEN,
+    CLAIM_CENTRALITY_ADVISORY_LABELS,
+    CLAIM_CENTRALITY_LABELS,
     INV6_RATIONALE_PREFIX,
     INV14_FAULT_CLASS_TAGS,
     RE_CLAIM_ID,
@@ -58,6 +61,7 @@ from _claim_audit_constants import (  # noqa: E402
     RE_NC_INNER_HYPHEN,
     SENTINEL_MANIFEST_ID,
     SUBCLAIM_NON_SUPPORTED,
+    is_well_formed_centrality_advisory,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -156,7 +160,7 @@ def _validator(name: str) -> Draft202012Validator:
 
 
 # ---------------------------------------------------------------------------
-# claim_audit_result invariants (INV-1..INV-19).
+# claim_audit_result invariants (INV-1..INV-20).
 # Each helper returns a list of Findings; the caller aggregates across rows.
 # ---------------------------------------------------------------------------
 
@@ -549,6 +553,75 @@ def _check_inv_19(e: dict[str, Any]) -> list[Finding]:
         findings.append(
             Finding("INV-19", "sub_claim_breakdown is not true-partial: needs >=1 non-SUPPORTED sub_verdict")
         )
+    return findings
+
+
+def _check_inv_20(e: dict[str, Any]) -> list[Finding]:
+    """claim_centrality / centrality_advisory shape pinned (#1233).
+
+    `claim_centrality` is an additive optional field on completed SUPPORTED rows
+    whose draft sentence presents a claim as the cited source's own finding or
+    argument. `centrality_advisory` (located_passage + suggested_rewording) is
+    required when `claim_centrality` is `peripheral` or `second_hand` and
+    forbidden otherwise.
+    """
+    has_centrality = "claim_centrality" in e
+    has_advisory = "centrality_advisory" in e
+    if not has_centrality and not has_advisory:
+        return []
+    findings: list[Finding] = []
+    if e.get("judgment") != "SUPPORTED":
+        findings.append(
+            Finding(
+                "INV-20",
+                f"claim_centrality/centrality_advisory present but judgment={e.get('judgment')!r}; "
+                "must be SUPPORTED",
+            )
+        )
+    if e.get("audit_status") != "completed":
+        findings.append(
+            Finding(
+                "INV-20",
+                f"claim_centrality/centrality_advisory present but audit_status={e.get('audit_status')!r}; "
+                "must be completed",
+            )
+        )
+    centrality = e.get("claim_centrality")
+    if has_centrality:
+        if not isinstance(centrality, str) or centrality not in CLAIM_CENTRALITY_LABELS:
+            findings.append(
+                Finding(
+                    "INV-20",
+                    f"claim_centrality={centrality!r} not in {sorted(CLAIM_CENTRALITY_LABELS)}",
+                )
+            )
+        elif centrality in CLAIM_CENTRALITY_ADVISORY_LABELS and not has_advisory:
+            findings.append(
+                Finding(
+                    "INV-20",
+                    f"claim_centrality={centrality!r} requires centrality_advisory "
+                    "with located_passage and suggested_rewording",
+                )
+            )
+    if has_advisory:
+        if not isinstance(centrality, str) or centrality not in CLAIM_CENTRALITY_ADVISORY_LABELS:
+            findings.append(
+                Finding(
+                    "INV-20",
+                    f"centrality_advisory present but claim_centrality={centrality!r}; "
+                    f"must be one of {sorted(CLAIM_CENTRALITY_ADVISORY_LABELS)}",
+                )
+            )
+        if not is_well_formed_centrality_advisory(
+            e["centrality_advisory"], max_len=CENTRALITY_ADVISORY_MAX_LEN
+        ):
+            findings.append(
+                Finding(
+                    "INV-20",
+                    "centrality_advisory must carry non-empty located_passage and "
+                    f"suggested_rewording strings (<= {CENTRALITY_ADVISORY_MAX_LEN} chars)",
+                )
+            )
     return findings
 
 
@@ -1530,7 +1603,7 @@ def _validate_against_schema(
 
 
 def validate_passport(body: Any) -> list[Finding]:
-    """Run all 39 invariants + schema-shape against a passport body. Returns findings."""
+    """Run all 40 invariants + schema-shape against a passport body. Returns findings."""
     # Step 13 R7 codex P3: a syntactically valid JSON top level can still
     # be `[]`, `null`, or a scalar. `.get()` on those raises AttributeError;
     # surface a clean schema finding instead so the CLI can return findings
@@ -1622,6 +1695,7 @@ def validate_passport(body: Any) -> list[Finding]:
         findings.extend(_check_inv_16(e))
         findings.extend(_check_inv_18(e))
         findings.extend(_check_inv_19(e))
+        findings.extend(_check_inv_20(e))
         findings.extend(_check_matrix(e))
 
     findings.extend(_check_uncited_invariants(uncited, manifest_index))

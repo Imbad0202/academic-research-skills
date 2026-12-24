@@ -42,6 +42,35 @@ SAMPLING_STRATEGY = "stratified_buckets_v1"
 SUBCLAIM_VERDICTS: frozenset[str] = frozenset({"SUPPORTED", "UNSUPPORTED", "AMBIGUOUS"})
 SUBCLAIM_NON_SUPPORTED: frozenset[str] = frozenset({"UNSUPPORTED", "AMBIGUOUS"})
 
+# Claim centrality labels and retrieval scope enum (claim_audit_result.schema.json #1233).
+CLAIM_CENTRALITY_LABELS: frozenset[str] = frozenset(
+    {"central", "peripheral", "second_hand", "undetermined"}
+)
+CLAIM_CENTRALITY_ADVISORY_LABELS: frozenset[str] = frozenset({"peripheral", "second_hand"})
+RETRIEVAL_SCOPES: frozenset[str] = frozenset({"full_text", "abstract_only"})
+CENTRALITY_ADVISORY_MAX_LEN = 1000
+
+
+def is_well_formed_centrality_advisory(
+    advisory: object, *, max_len: int | None = CENTRALITY_ADVISORY_MAX_LEN
+) -> bool:
+    """True iff `advisory` carries non-empty located_passage and suggested_rewording (#1233).
+
+    When `max_len` is None, checks type and non-empty stripped strings only
+    (used by the pipeline before success-path length clamping). When `max_len`
+    is set (default 1000, matching claim_audit_result.schema.json), also
+    enforces the upper length bound (used by the consistency lint).
+    """
+    if not isinstance(advisory, dict):
+        return False
+    for field in ("located_passage", "suggested_rewording"):
+        value = advisory.get(field)
+        if not isinstance(value, str) or not value.strip():
+            return False
+        if max_len is not None and len(value) > max_len:
+            return False
+    return True
+
 
 def is_true_partial_breakdown(breakdown: object) -> bool:
     """True iff `breakdown` is a well-formed true-partial decomposition (#213).
@@ -131,7 +160,7 @@ UAF_RULE_VERSION = "D4-c-v1-uaf-v1"
 # the cache key tracks JUDGE_PROMPT_SHA256 below (the prompt fingerprint), which
 # the lint keeps in lockstep with the prompt text. Decoupling the two means a
 # forgotten label bump can never leave stale cache entries valid.
-JUDGE_PROMPT_VERSION = "step0-decomp-v2-data-boundary"
+JUDGE_PROMPT_VERSION = "step0-decomp-v3-claim-centrality"
 
 # #361 backstop: SHA-256 of the canonical judge-prompt section (the text between
 # the JUDGE-PROMPT-CANONICAL-START/END markers in
@@ -143,7 +172,7 @@ JUDGE_PROMPT_VERSION = "step0-decomp-v2-data-boundary"
 # prompt_version to this value, so because the lint pins the hash to the prompt
 # text, any prompt edit automatically changes the cache key and invalidates stale
 # entries — no reliance on a separate human-readable label bump.
-JUDGE_PROMPT_SHA256 = "bb67174bb664bc7a668de790012562cdc4f1410fbc35847531732699792d0ed2"
+JUDGE_PROMPT_SHA256 = "14f67c3cc330d93b4ca32a2c88414bd3ff1b2214e9b3c55c1f50c7cae7e42d0d"
 
 # Constraint id parse rules (spec §3.2 + INV-17 canonical form).
 RE_NC_CONSTRAINT = re.compile(r"^NC-C([0-9]{3,})-([0-9]+)$")

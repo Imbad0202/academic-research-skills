@@ -40,12 +40,18 @@ from typing import Any, Callable
 
 from scripts.claim_audit_calibration import (
     GoldSetValidationError,
+    compute_cohens_kappa,
     run_calibration,
+    run_centrality_calibration,
+    validate_centrality_gold_set,
     validate_gold_set,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GOLD_SET_PATH = REPO_ROOT / "scripts" / "fixtures" / "claim_audit_calibration" / "gold_set.json"
+CENTRALITY_GOLD_SET_PATH = (
+    REPO_ROOT / "scripts" / "fixtures" / "claim_audit_calibration" / "centrality_gold_set.json"
+)
 
 
 def _load_gold_set() -> list[dict[str, Any]]:
@@ -876,6 +882,200 @@ class PartialSupportSubsetMetric(unittest.TestCase):
             f"dummy-breakdown judge must miss every partial fixture on content-match; "
             f"got {report['partial_support']!r}",
         )
+
+
+# ---------------------------------------------------------------------------
+# Claim centrality calibration, central FPR, Cohen's kappa, and repeat stability (#1233).
+# ---------------------------------------------------------------------------
+
+
+class ClaimCentralityCalibrationTests(unittest.TestCase):
+    """#1233: measure per-label agreement, separate central FPR, kappa, and repeat stability."""
+
+    def setUp(self) -> None:
+        with CENTRALITY_GOLD_SET_PATH.open(encoding="utf-8") as fh:
+            self.centrality_gold = json.load(fh)
+        self.by_claim = {t["claim_text"]: t for t in self.centrality_gold}
+
+    def _perfect_centrality_judge(self) -> Callable[..., dict[str, Any]]:
+        def fn(**kwargs: Any) -> dict[str, Any]:
+            tup = self.by_claim[kwargs["claim_text"]]
+            resp: dict[str, Any] = {"judgment": "SUPPORTED", "rationale": "stub"}
+            if tup["expected_centrality"] is not None:
+                resp["claim_centrality"] = tup["expected_centrality"]
+            return resp
+
+        return fn
+
+    def test_shipped_centrality_gold_set_validates_and_covers_all_cases(self) -> None:
+        self.assertIsNone(validate_centrality_gold_set(self.centrality_gold))
+        labels = {t["expected_centrality"] for t in self.centrality_gold}
+        self.assertEqual(
+            labels,
+            {"central", "peripheral", "second_hand", "undetermined", None},
+        )
+
+    def test_perfect_centrality_judge_scores_zero_central_fpr_and_unit_kappa(self) -> None:
+        report = run_centrality_calibration(
+            self.centrality_gold, judge_fn=self._perfect_centrality_judge(), repeats=3
+        )
+        self.assertEqual(report["exact_agreement"], 1.0)
+        self.assertEqual(report["central_false_positive_rate"], 0.0)
+        self.assertEqual(report["untriggered_false_flag_rate"], 0.0)
+        self.assertEqual(report["cohen_kappa"], 1.0)
+        self.assertEqual(report["stability"]["unanimous_rate"], 1.0)
+        self.assertEqual(report["stability"]["pairwise_agreement_rate"], 1.0)
+        for label in ("central", "peripheral", "second_hand", "undetermined"):
+            self.assertEqual(report["per_label"][label]["agreement"], 1.0)
+            self.assertGreater(report["per_label"][label]["n_positive"], 0)
+
+    def test_overflagging_judge_surfaces_central_false_positive_rate_separately(self) -> None:
+        # A judge that flags every genuine central citation as peripheral still hits
+        # 100% recall on seeded peripheral cases; the separate central_false_positive_rate
+        # must expose the damage immediately.
+        def overflag_judge(**kwargs: Any) -> dict[str, Any]:
+            tup = self.by_claim[kwargs["claim_text"]]
+            exp = tup["expected_centrality"]
+            if exp == "central":
+                return {"judgment": "SUPPORTED", "claim_centrality": "peripheral"}
+            if exp is None:
+                return {"judgment": "SUPPORTED", "claim_centrality": "peripheral"}
+            return {"judgment": "SUPPORTED", "claim_centrality": exp}
+
+        report = run_centrality_calibration(self.centrality_gold, judge_fn=overflag_judge)
+        self.assertEqual(report["per_label"]["peripheral"]["agreement"], 1.0)
+        self.assertEqual(report["central_false_positive_rate"], 1.0)
+        self.assertEqual(report["n_central_false_flagged"], report["n_central"])
+        self.assertEqual(report["untriggered_false_flag_rate"], 1.0)
+        self.assertLess(report["cohen_kappa"], 1.0)
+
+    def test_repeat_run_stability_detects_label_drift(self) -> None:
+        call_counts: dict[str, int] = {}
+
+        def unstable_judge(**kwargs: Any) -> dict[str, Any]:
+            claim = kwargs["claim_text"]
+            tup = self.by_claim[claim]
+            n = call_counts.get(claim, 0)
+            call_counts[claim] = n + 1
+            if tup["expected_centrality"] == "peripheral" and n % 2 == 1:
+                return {"judgment": "SUPPORTED", "claim_centrality": "central"}
+            resp: dict[str, Any] = {"judgment": "SUPPORTED"}
+            if tup["expected_centrality"] is not None:
+                resp["claim_centrality"] = tup["expected_centrality"]
+            return resp
+
+        report = run_centrality_calibration(
+            self.centrality_gold, judge_fn=unstable_judge, repeats=3
+        )
+        self.assertLess(report["stability"]["unanimous_rate"], 1.0)
+        self.assertLess(report["stability"]["pairwise_agreement_rate"], 1.0)
+
+    def test_abstract_only_mismatch_is_not_masked_by_calibration(self) -> None:
+        # Calibration measures the judge directly: a judge that guesses "central"
+        # on an abstract_only item must register a miss on undetermined rather
+        # than being silently coerced before scoring.
+        def naive_abstract_judge(**kwargs: Any) -> dict[str, Any]:
+            tup = self.by_claim[kwargs["claim_text"]]
+            if tup.get("retrieval_scope") == "abstract_only":
+                return {"judgment": "SUPPORTED", "claim_centrality": "central"}
+            resp: dict[str, Any] = {"judgment": "SUPPORTED"}
+            if tup["expected_centrality"] is not None:
+                resp["claim_centrality"] = tup["expected_centrality"]
+            return resp
+
+        report = run_centrality_calibration(
+            self.centrality_gold, judge_fn=naive_abstract_judge
+        )
+        self.assertEqual(report["per_label"]["undetermined"]["agreement"], 0.0)
+        self.assertLess(report["exact_agreement"], 1.0)
+
+    def test_cohens_kappa_analytical_cases(self) -> None:
+        self.assertIsNone(compute_cohens_kappa([], []))
+        self.assertAlmostEqual(
+            compute_cohens_kappa(["central", "peripheral", "second_hand"], ["central", "peripheral", "second_hand"]),
+            1.0,
+        )
+        # 2x2 table with p_o = 0.5, marginals 0.5/0.5 -> p_e = 0.5, kappa = 0.0.
+        self.assertAlmostEqual(
+            compute_cohens_kappa(
+                ["central", "central", "peripheral", "peripheral"],
+                ["central", "peripheral", "central", "peripheral"],
+            ),
+            0.0,
+        )
+        # Known partial agreement: 8/10 agree, A=(6,4), B=(6,4) -> p_e=0.52, kappa=(0.8-0.52)/0.48.
+        a = ["central"] * 6 + ["peripheral"] * 4
+        b = ["central"] * 5 + ["peripheral"] * 1 + ["central"] * 1 + ["peripheral"] * 3
+        self.assertAlmostEqual(compute_cohens_kappa(a, b), (0.8 - 0.52) / 0.48, places=6)
+        # Degenerate constant agreement: both raters always pick "central".
+        self.assertEqual(compute_cohens_kappa(["central", "central"], ["central", "central"]), 1.0)
+        with self.assertRaises(ValueError):
+            compute_cohens_kappa(["central"], ["central", "peripheral"])
+
+    def test_validate_gold_set_rule_f_checks_expected_centrality(self) -> None:
+        bad_label = [
+            {
+                "tuple_kind": "alignment",
+                "claim_text": "Smith (2020) found X.",
+                "ref_text_excerpt": "X.",
+                "anchor": {"kind": "page", "value": "1"},
+                "expected_judgment": "SUPPORTED",
+                "expected_centrality": "minor",
+            }
+        ]
+        with self.assertRaises(GoldSetValidationError) as ctx:
+            validate_gold_set(bad_label)
+        self.assertIn("rule (f)", str(ctx.exception))
+
+        bad_judgment = [
+            {
+                "tuple_kind": "alignment",
+                "claim_text": "Smith (2020) found X.",
+                "ref_text_excerpt": "Not X.",
+                "anchor": {"kind": "page", "value": "1"},
+                "expected_judgment": "UNSUPPORTED",
+                "expected_centrality": "peripheral",
+            }
+        ]
+        with self.assertRaises(GoldSetValidationError) as ctx:
+            validate_gold_set(bad_judgment)
+        self.assertIn("rule (f)", str(ctx.exception))
+
+    def test_run_calibration_exposes_additive_claim_centrality_block(self) -> None:
+        # Canonical gold set without centrality labels yields an empty additive block.
+        base_gold = _load_gold_set()
+        base_judge = _perfect_judge()
+        base_report = run_calibration(base_gold, judge_fn=base_judge)
+        self.assertEqual(base_report["claim_centrality"]["n_labeled"], 0)
+        self.assertIsNone(base_report["claim_centrality"]["cohen_kappa"])
+
+        # Extending alignment tuples with expected_centrality + retrieval_scope populates it.
+        combined = [dict(t) for t in base_gold]
+        added_by_claim: dict[str, dict[str, Any]] = {}
+        for item in self.centrality_gold[:4]:
+            tup = {"tuple_kind": "alignment", **item}
+            combined.append(tup)
+            added_by_claim[tup["claim_text"]] = tup
+        seen_scopes: list[str] = []
+
+        def combined_judge(**kwargs: Any) -> dict[str, Any]:
+            if "retrieval_scope" in kwargs:
+                seen_scopes.append(kwargs["retrieval_scope"])
+            claim = kwargs["claim_text"]
+            if claim in added_by_claim:
+                tup = added_by_claim[claim]
+                resp: dict[str, Any] = {"judgment": tup["expected_judgment"], "rationale": "stub"}
+                if tup.get("expected_centrality") is not None:
+                    resp["claim_centrality"] = tup["expected_centrality"]
+                return resp
+            return base_judge(**kwargs)
+
+        report = run_calibration(combined, judge_fn=combined_judge)
+        self.assertEqual(report["claim_centrality"]["n_labeled"], 4)
+        self.assertEqual(report["claim_centrality"]["exact_agreement"], 1.0)
+        self.assertEqual(report["claim_centrality"]["central_false_positive_rate"], 0.0)
+        self.assertEqual(report["claim_centrality"]["cohen_kappa"], 1.0)
+        self.assertEqual(len(seen_scopes), 4)
 
 
 if __name__ == "__main__":  # pragma: no cover

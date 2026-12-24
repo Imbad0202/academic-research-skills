@@ -168,7 +168,7 @@ Selection is scoped by `(scoped_manifest_id, claim_id)`, NOT bare `claim_id` —
 
 `active_constraints_for_(manifest_id, claim_id)`: the **manifest's** `manifest_negative_constraints[]` UNION that manifest's `claims[].negative_constraints[]` entry whose `claim_id` matches; sorted by `constraint_id`. Each constraint is projected to `{constraint_id, rule}` before hashing — the in-runtime `scope` tag (MNC vs NC) is excluded so cache hits survive cosmetic re-tagging of an unchanged rule body.
 
-**Cache stores only judge-verdict + source-bound fields**; never run-local identifiers. Cached fields: `judgment`, `audit_status`, `defect_stage`, `rationale`, `judge_model`, `judge_run_at`, `ref_retrieval_method`, `violated_constraint_id`, `sub_claim_breakdown`. Excluded (rebuilt from current-run context on replay): `claim_id`, `audit_run_id`, `upstream_owner_agent`, `upstream_dispute`, `anchor_value`. **`sub_claim_breakdown` MUST be cached (#213):** it is the machine-readable partial-support signal and is source-bound (a function of claim + excerpt, not the run); omitting it would replay a normalized-PARTIAL row as a bare `UNSUPPORTED` on a cache hit, silently re-opening the partial-evidence trap.
+**Cache stores only judge-verdict + source-bound fields**; never run-local identifiers. Cached fields: `judgment`, `audit_status`, `defect_stage`, `rationale`, `judge_model`, `judge_run_at`, `ref_retrieval_method`, `violated_constraint_id`, `sub_claim_breakdown`, `claim_centrality`, `centrality_advisory`. Excluded (rebuilt from current-run context on replay): `claim_id`, `audit_run_id`, `upstream_owner_agent`, `upstream_dispute`, `anchor_value`. **`sub_claim_breakdown` MUST be cached (#213):** it is the machine-readable partial-support signal and is source-bound (a function of claim + excerpt, not the run); omitting it would replay a normalized-PARTIAL row as a bare `UNSUPPORTED` on a cache hit, silently re-opening the partial-evidence trap. **`claim_centrality` and `centrality_advisory` MUST also be cached (#1233):** both are source-bound properties of the claim, excerpt, and `retrieval_scope`; when `retrieval_scope` (`full_text` or `abstract_only`) is supplied by retrieval, it partitions the cache key so abstract-only and full-text verdicts never collide.
 
 This "never run-local identifiers" rule governs the cached **value**. It is NOT contradicted by the #361 cache-**key** exception: when the prompt version is declared unknown, `audit_run_id` is deliberately folded into the `prompt_version` key component (`__unknown__:<audit_run_id>`) to fail closed — disabling cross-run hits for an unknown prompt. That is an intentional run-local term in the KEY, not the value; do not "tidy" it away.
 
@@ -204,6 +204,7 @@ The judge is invoked ONCE per citation with both the alignment question and the 
 >
 > CLAIM: {claim_text}
 > CITED REFERENCE EXCERPT: {retrieved_excerpt}
+> RETRIEVAL SCOPE: {retrieval_scope_or_unspecified}
 > ANCHOR KIND: {anchor_kind}
 > ANCHOR VALUE: {anchor_value}
 > ACTIVE CONSTRAINTS: {active_constraints[]}  # each entry: {constraint_id, rule}
@@ -236,6 +237,28 @@ The judge is invoked ONCE per citation with both the alignment question and the 
 > A PARTIAL breakdown with fewer than 2 sub-claims, or without ≥1 SUPPORTED AND ≥1
 > non-SUPPORTED line, is malformed and handled per Step 6.
 >
+> STEP 1 (CLAIM CENTRALITY, #1233): Applies ONLY when JUDGMENT = SUPPORTED AND CLAIM
+> frames the point as the cited source's own finding, evidence, or argument (for example
+> "Smith (2020) found/showed/demonstrated/argues/concludes X" or "According to Smith
+> (2020), X"). Omit CLAIM_CENTRALITY when CLAIM cites the source only for background
+> context, a definition, or a method/instrument, and omit it for every non-SUPPORTED verdict.
+> When triggered, locate where the claim sits in the retrieved text and output ONE label:
+> - central: the claim appears in the abstract, results, or main conclusions as the
+>   source's own result or claim (for a review article or book, its own synthesis
+>   conclusion, meta-analytic estimate, or overarching thesis counts as central)
+> - peripheral: the claim appears only in the introduction, literature review,
+>   limitations, or as speculation in the discussion
+> - second_hand: the claim is attributed in the source to another work (the source cites
+>   someone else for it, including an individual primary study's result summarized in a
+>   review article or book)
+> - undetermined: retrieval does not include enough of the source to tell (always return
+>   undetermined when RETRIEVAL SCOPE is abstract_only)
+>
+> When CLAIM_CENTRALITY is peripheral or second_hand, also output LOCATED_PASSAGE (where
+> the claim sits in the source, with a short quote or section reference) and
+> SUGGESTED_REWORDING (for example "Smith (2020) notes in passing that..." or citing the
+> original work). Omit both for central, undetermined, or unlabelled claims.
+>
 > Then output ONE SENTENCE rationale.
 >
 > Format:
@@ -246,6 +269,9 @@ The judge is invoked ONCE per citation with both the alignment question and the 
 > SUB_CLAIM_BREAKDOWN:        # required iff JUDGMENT = PARTIAL; omit otherwise
 > - <sub_claim_text> :: <SUPPORTED|UNSUPPORTED|AMBIGUOUS> :: <evidence_pointer or ->
 > - <sub_claim_text> :: <SUPPORTED|UNSUPPORTED|AMBIGUOUS> :: <evidence_pointer or ->
+> CLAIM_CENTRALITY: <central|peripheral|second_hand|undetermined-or-omitted>
+> LOCATED_PASSAGE: <passage-or-omitted>        # iff CLAIM_CENTRALITY in {peripheral, second_hand}
+> SUGGESTED_REWORDING: <rewording-or-omitted>  # iff CLAIM_CENTRALITY in {peripheral, second_hand}
 > RATIONALE: <one sentence>
 > ```
 
@@ -284,6 +310,8 @@ These coercions keep the §3.1 allowed-matrix invariant intact when the judge re
 **PARTIAL normalization (#213).** A prompt-verdict `PARTIAL` is normalized to a `claim_audit_result` row with `judgment=UNSUPPORTED, defect_stage=source_description`, carrying a parsed `sub_claim_breakdown[]` (one item per `SUB_CLAIM_BREAKDOWN` line: `sub_claim_text`, `sub_verdict`, optional `evidence_pointer`). Normalizing to UNSUPPORTED is deliberate: it routes the unsupported sub-claim through the same gate-refuse path a fully-unsupported claim takes, so partial support is never silently accepted as full resolution. The **presence of `sub_claim_breakdown[]` — not the `defect_stage` value — is the machine-readable partial-support signal** for downstream consumers; `source_description` is a neutral matrix-compatible stage, not a semantic claim that the partial-ness lives in the defect_stage. This triple `(UNSUPPORTED, completed, source_description)` is already in the §3.1 allowed-matrix, so PARTIAL adds no matrix/INV row; INV-19 pins the breakdown shape.
 
 **Malformed PARTIAL.** If the judge returns `PARTIAL` but the `SUB_CLAIM_BREAKDOWN` is absent, has fewer than 2 lines, or is not true-partial (no SUPPORTED line, or no non-SUPPORTED line), the pipeline does NOT coerce it to a bare `UNSUPPORTED` — that would recreate the invisible-trap failure #213 exists to close. A malformed PARTIAL is a **judge-output parse failure**: the runtime raises it as the existing `judge_parse_error` fault class, which routes to the standard `(RETRIEVAL_FAILED, inconclusive, not_applicable)` row with `ref_retrieval_method=audit_tool_failure` and a `judge_parse_error:` rationale prefix (MED-WARN advisory, surfaced for re-run; INV-14). It does NOT invent a new matrix triple — there is no `(PARTIAL, inconclusive, …)` or `(UNSUPPORTED, inconclusive, …)` triple in §3.1, so reusing `judge_parse_error` is the only contract-valid inconclusive route. A PARTIAL without an inspectable decomposition means "the judge could not complete the decomposition", not "the judge said unsupported." INV-19 therefore never sees a malformed breakdown on a `completed` row (it never reaches a completed row at all).
+
+**Claim centrality advisory (#1233).** When a completed `SUPPORTED` citation uses finding or argument framing ("found", "showed", "argues", "according to"), the judge emits `claim_centrality` in `{central, peripheral, second_hand, undetermined}` (pinned by INV-20 in `scripts/check_claim_audit_consistency.py`). `peripheral` and `second_hand` require a `centrality_advisory` object (`located_passage` and `suggested_rewording`, each capped at 1,000 chars; under non-`abstract_only` retrieval, a missing or malformed advisory routes to `judge_parse_error`) and surface at the finalizer as `LOW-WARN` advisories (`[LOW-WARN-CLAIM-PERIPHERAL]` / `[LOW-WARN-CLAIM-SECOND-HAND]`) for the human-check list; they never block on their own. `central`, `undetermined`, and unlabelled citations (background, definition, or method citations) emit no centrality advisory. When Step 2 reports `retrieval_scope=abstract_only`, the pipeline deterministically coerces any emitted `claim_centrality` to `undetermined` (and drops `centrality_advisory`) after cache resolution so abstract-only text cannot produce unreliable `central` vs `peripheral` calls. For review articles and books, the work's own synthesis conclusion or thesis counts as `central`, whereas an individual primary study's result attributed to another citation stays `second_hand`. On non-`SUPPORTED` verdicts (`UNSUPPORTED`, `AMBIGUOUS`, `PARTIAL`, `VIOLATED`, `NOT_VIOLATED`), any extraneous centrality fields are ignored and omitted on both cited and uncited paths so a `HIGH-WARN` refusal is never downgraded.
 
 **Three out-of-band finding categories** use their own entry-type schemas (NOT `claim_audit_result` defect_stages):
 
