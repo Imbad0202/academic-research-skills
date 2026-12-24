@@ -809,6 +809,14 @@ id = "1078-author-letter"
 path = "scripts/test_check_author_letter.py"
 
 [[pytest]]
+id = "991-socratic-exploratory-mode-scoping"
+path = "scripts/test_socratic_exploratory_mode_scoping.py"
+
+[[pytest]]
+id = "993-draft-writer-missing-key-findings"
+path = "scripts/test_draft_writer_missing_key_findings.py"
+
+[[pytest]]
 id = "1149-tier2-sampling-prompt-sync"
 path = "scripts/test_tier2_sampling_prompt_sync.py"
 
