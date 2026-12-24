@@ -76,6 +76,8 @@ You: "status"
 resume_from_passport=<hash>                           → resume a run that had ARS_PASSPORT_RESET=1 set
 ```
 
+> [Resuming a run](../academic-pipeline/references/passport_as_reset_boundary.md) explains how to continue in a new session.
+>
 > After Stage 5, you can have ARS write the **Stage 6** process record, which includes a Collaboration Quality Evaluation on six dimensions (1–100 each), or decline it.
 
 #### SR-Screener (8 modes)

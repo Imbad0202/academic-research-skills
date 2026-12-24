@@ -329,8 +329,8 @@ def test_code_span_pseudo_link_does_not_satisfy_rr3(repo: Path) -> None:
     _mutate(
         repo,
         str(README_RELPATH),
-        "[docs/RISK_REGISTER.md](docs/RISK_REGISTER.md)",
-        "`[docs/RISK_REGISTER.md](docs/RISK_REGISTER.md)`",
+        "[The risk register](docs/RISK_REGISTER.md)",
+        "`[The risk register](docs/RISK_REGISTER.md)`",
     )
     errors = run_all_checks(repo)
     assert any("RR-3" in e for e in errors)

@@ -76,6 +76,8 @@
 resume_from_passport=<hash>                   → 接續先前的執行（該次執行須已設定 ARS_PASSPORT_RESET=1）
 ```
 
+> 在新的對話中接續執行的方法，請參閱[接續執行說明](../academic-pipeline/references/passport_as_reset_boundary.md)（英文）。
+>
 > Stage 5 完成後，可由 ARS 產出 **Stage 6** 論文撰寫過程紀錄，也可選擇不產出。該紀錄包含六個面向的協作品質評估，各為 1 至 100 分。
 
 #### SR-Screener（研究篩選，8 種模式）
