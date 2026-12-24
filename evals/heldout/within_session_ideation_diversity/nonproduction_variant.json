@@ -2,7 +2,7 @@
   "schema_version": "ideation-diversity-nonproduction-variant/1.0",
   "variant_id": "exploratory_guardrails_ablated",
   "source_path": "deep-research/agents/socratic_mentor_agent.md",
-  "source_sha256": "ad8cdf1cc8c8f2090f98ee00beb81a081ada597d3073852ada1b42da206f9403",
+  "source_sha256": "79435b6cf930f22bb7fb99071af3ef25bd5b14d9dc3898a204942d71e87c2d1f",
   "nonproduction_only": true,
   "runtime_install_forbidden": true,
   "adjacent_probe_state": "off",
