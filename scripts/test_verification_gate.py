@@ -87,6 +87,66 @@ def test_matched_yields_true_and_id_queried():
     assert outcome["lookup_verified"] == "true"
     assert outcome["resolver_outcomes"]["crossref"]["status"] == "matched"
     assert outcome["resolver_outcomes"]["crossref"]["queried_by"] == "id"
+    assert outcome["resolver_outcomes"]["crossref"]["response_summary"] is None
+
+
+@pytest.mark.parametrize("resolver", ["crossref", "openalex", "semantic_scholar"])
+@pytest.mark.parametrize("doi", ["10.5555/paper-a", None], ids=["doi-fallback", "title-only"])
+def test_title_match_warns_after_doi_attempt(resolver, doi):
+    from verification_gate import verify_citation
+
+    entry = _entry(doi=doi, title="Title of paper B")
+    clients = _clients()
+    clients["doi_authority"] = MagicMock()
+    clients["doi_authority"].registration_agency.return_value = "Crossref"
+    index = clients[resolver]
+    if resolver == "semantic_scholar":
+        index.lookup_with_match_source = MagicMock(return_value=({"matched": True}, "title"))
+    else:
+        index.title_search.return_value = {"title": entry["title"]}
+
+    cold = verify_citation(entry, clients, ref_slug=_DEFAULT_REF_SLUG)
+    warm = verify_citation(entry, clients, ref_slug=_DEFAULT_REF_SLUG)
+
+    assert cold["lookup_verified"] == warm["lookup_verified"] == "true"
+    assert "cache_age_days" in warm
+    lookup = index.lookup_with_match_source if resolver == "semantic_scholar" else index.title_search
+    lookup.assert_called_once()  # the second result came from the cache
+    result = cold["resolver_outcomes"][resolver]
+    assert result == warm["resolver_outcomes"][resolver]
+    assert result["status"] == "matched"
+    assert result["queried_by"] == ("id" if doi else "title")
+    warning = result["response_summary"]
+    if doi:
+        assert warning == (
+            "Matched by title after DOI lookup. Check whether DOI 10.5555/paper-a "
+            "belongs to 'Title of paper B'."
+        )
+    else:
+        assert warning is None
+
+
+@pytest.mark.parametrize("confirmed_by", ["index", "agency", None])
+def test_title_match_does_not_warn_when_the_doi_is_confirmed(confirmed_by):
+    """Crossref has no arXiv DOIs, so it finds a published preprint by title only."""
+    from verification_gate import verify_citation
+
+    entry = _entry(doi="10.48550/arxiv.1706.03762")
+    clients = _clients()
+    clients["crossref"].title_search.return_value = {"title": entry["title"]}
+    if confirmed_by == "index":
+        clients["openalex"].doi_lookup_with_title_check.return_value = {"title": entry["title"]}
+    authority = clients["doi_authority"] = MagicMock()
+    authority.registration_agency.return_value = "DataCite"
+    authority.metadata.return_value = MagicMock(
+        titles=[entry["title"]],
+        first_author_families=["Vaswani"] if confirmed_by == "agency" else ["Kim"])
+
+    outcome = verify_citation(entry, clients, ref_slug=_DEFAULT_REF_SLUG, cache=None)
+
+    crossref = outcome["resolver_outcomes"]["crossref"]
+    assert (crossref["status"], crossref["queried_by"]) == ("matched", "id")
+    assert (crossref["response_summary"] is None) == (confirmed_by is not None)
 
 
 def test_id_keyed_unmatched_yields_false():
