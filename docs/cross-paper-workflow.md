@@ -23,7 +23,7 @@ The highest-value cross-paper carry is usually not the bibliography — it is th
 
 If you run ARS inside Claude Code, the assistant's own memory can serve as a *personal* reminder layer — "last paper's reviewer 2 flagged the sampling frame," "I promised a follow-up on X." Two caveats, both load-bearing:
 
-- **ARS gates never read or trust assistant memory.** Only the passport and the run ledger beside it are the record. A memory note is a prompt to *you* to supply the material explicitly (moves 1-2 above); it is never itself evidence, provenance, or input to a gate.
+- **ARS gates never read or trust assistant memory.** The paper's workflow state is in its passport and the run ledger beside it. A memory note is a prompt to *you* to supply the material explicitly (moves 1-2 above); it is never itself evidence, provenance, or input to a gate.
 - Memory is a convenience of your environment, not part of the workflow contract. The workflow above must work identically on a machine with no memory at all — if it doesn't, state has leaked outside the passport.
 
 ---

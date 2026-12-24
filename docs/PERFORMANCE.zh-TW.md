@@ -28,7 +28,7 @@
 
 > **2026-12 牌價換算。** 以 2026-12 的牌價換算，上表完整 pipeline 的 token 數（約 200K 輸入 + 100K 輸出）每次約為：Claude Opus 5.6 **~$2.80**（每百萬輸入／輸出 token 各 US$4／US$20；Opus 5.5 價格相同）；Claude Fable 5.2 **~$5.60**（各 US$8／US$40）；Claude Fable 5.1 **~$7**（各 US$10／US$50）。以上都尚未計入 cache 折扣（[模型價格](https://platform.claude.com/docs/en/about-claude/models/overview)）。這是用 token 欄位算出來的數字，不是重新實測：沒有任何 pipeline 在這些模型上重跑計時。這些模型都一律會推理（thinking 無法關閉），所以對話密集的模式可能比 Opus 4.x 列多用一些輸出 token；調高推理強度也可能再增加用量。
 
-> **v3.11 引用查驗（#182）。** 確定性引用存在性 gate 呼叫的是外部書目 API（Semantic Scholar / OpenAlex / Crossref / arXiv；DOI 另查 doi.org 與 DataCite 或 JaLC），不是 LLM，因此**不增加上表的 Claude token 成本**——只在首次查詢時有網路延遲。持久化 SQLite cache（`~/.cache/ars/verification.db`，90 天 TTL）讓查驗過的論文可以跨草稿重用。設定 `ARS_CACHE_REVALIDATE=1` 時，較舊的紀錄會重新連線查驗。見 [SETUP](SETUP.zh-TW.md#引用查驗-cachev311182)。
+> **v3.11 引用查驗（#182）。** 確定性引用存在性 gate 呼叫的是外部書目 API（Semantic Scholar / OpenAlex / Crossref / arXiv；DOI 另查 doi.org，由 DataCite 或 JaLC 登錄者再查該機構），不是 LLM，因此**不增加上表的 Claude token 成本**，只在連線查詢時有網路延遲。持久化 SQLite cache（`~/.cache/ars/verification.db`，90 天 TTL）讓查驗過的論文可以跨草稿重用。設定 `ARS_CACHE_REVALIDATE=1` 時，較舊的紀錄會重新連線查驗。見 [SETUP](SETUP.zh-TW.md#引用查驗-cachev311182)。
 
 ## 建議 Claude Code 設定
 
@@ -145,7 +145,7 @@ Material Passport 的 `literature_corpus[]` 欄位由你執行的 adapter 產出
 
 v3.6.5 起，兩個文獻 agent 透過 **corpus-first、search-fills-gap** 流程讀取 `literature_corpus[]`：`deep-research/agents/bibliography_agent.md`（Phase 2）與 `academic-paper/agents/literature_strategist_agent.md`（Phase 1）。兩者走相同的五步流程與四條 Iron Rule（Same criteria / No silent skip / No corpus mutation / Graceful fallback on parse failure）。Search Strategy 報告新增 PRE-SCREENED 可重現區塊，列出已納入／排除／略過的 corpus entry，並含 F3 zero-hit 與 F4 provenance 報告。消費端啟動採 presence-based — passport 帶非空 `literature_corpus[]` 且解析成功時自動進入；解析失敗時 fallback 到 external-DB-only flow，並 surface `[CORPUS PARSE FAILURE]`。
 
-完整 consumer 協定見 [`academic-pipeline/references/literature_corpus_consumers.md`](../academic-pipeline/references/literature_corpus_consumers.md)。`citation_compliance_agent` 的 corpus 整合留到 v3.6.6+。
+完整 consumer 協定見 [`academic-pipeline/references/literature_corpus_consumers.md`](../academic-pipeline/references/literature_corpus_consumers.md)。`citation_compliance_agent` 的 corpus 整合已延後，目標版本未定（v3.8 之後）。
 
 ### v3.6.5 corpus consumer 成本（presence 觸發）
 

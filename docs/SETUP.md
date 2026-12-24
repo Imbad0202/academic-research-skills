@@ -134,7 +134,7 @@ v3.6.5 wires `bibliography_agent` (deep-research, Phase 2) and `literature_strat
 
 ## Optional environment flags (v3.5.1+)
 
-ARS exposes a few opt-in flags. The table gives each default. A flag stays on for as long as the environment variable is set: one shell if you export it there, every session if you add it to your shell profile. These flags are behavior toggles; for standing *content* preferences (citation style, search inclusion), see [§"Standing preferences via CLAUDE.md"](#standing-preferences-via-claudemd) below.
+ARS exposes a few opt-in flags. The table says what each one does. A setting stays in effect for as long as the environment variable is set: one shell if you export it there, every session if you add it to your shell profile. These flags are behavior toggles; for standing *content* preferences (citation style, search inclusion), see [§"Standing preferences via CLAUDE.md"](#standing-preferences-via-claudemd) below.
 
 | Flag | Since | What it does | Reference |
 |---|---|---|---|
@@ -315,7 +315,7 @@ The five skills (`deep-research`, `academic-paper`, `academic-paper-reviewer`, `
 
 **Strongly recommended: open auto-update.** Open the `/plugin` UI, find `academic-research-skills`, and toggle auto-update on. ARS releases roughly every 1–2 weeks; auto-update keeps you in sync without manual refreshes. To refresh manually: `/plugin update academic-research-skills`. (`/plugin marketplace update academic-research-skills` only refreshes the marketplace source list, not the installed plugin itself.)
 
-**Built-in update reminder.** The plugin also nudges you on its own: at session start it compares your installed version against `main` (at most one successful check every 24 hours, 3-second ceiling, silent on any failure) and, when you are behind, prepends one line to the session-start announce pointing at `/plugin update academic-research-skills`. Set `ARS_UPDATE_CHECK=0` to disable the check entirely. Privacy: the check performs a single HTTPS GET of this repository's public `.claude-plugin/plugin.json` and transmits no user data.
+**Built-in update reminder.** The plugin also nudges you on its own: at session start it compares your installed version against `main` (a successful check is reused for 24 hours unless your installed version changes, 3-second ceiling, silent on any failure) and, when you are behind, prepends one line to the session-start announce pointing at `/plugin update academic-research-skills`. Set `ARS_UPDATE_CHECK=0` to disable the check entirely. Privacy: the check performs a single HTTPS GET of this repository's public `.claude-plugin/plugin.json` and transmits no user data.
 
 #### Install from claude.ai or Claude Desktop (account marketplace)
 

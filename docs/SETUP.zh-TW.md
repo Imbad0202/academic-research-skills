@@ -136,7 +136,7 @@ v3.6.5 接上 `bibliography_agent`（deep-research, Phase 2）與 `literature_st
 
 ## 選用環境變數（v3.5.1+）
 
-ARS 提供若干選用的 flag，預設值見下表。環境變數設定多久，flag 就生效多久：在某個 shell 匯出，只影響那個 shell；寫進 shell 設定檔，之後每個 session 都會生效。這些 flag 是行為開關；「常設的內容偏好」（引用格式、檢索納入排除）見下方 [§「以 CLAUDE.md 設定常設偏好」](#以-claudemd-設定常設偏好)。
+ARS 提供若干選用的 flag，作用見下表。環境變數設定多久，flag 就生效多久：在某個 shell 匯出，只影響那個 shell；寫進 shell 設定檔，之後每個 session 都會生效。這些 flag 是行為開關；「常設的內容偏好」（引用格式、檢索納入排除）見下方 [§「以 CLAUDE.md 設定常設偏好」](#以-claudemd-設定常設偏好)。
 
 | Flag | 起始版本 | 作用 | 參考 |
 |---|---|---|---|
@@ -311,7 +311,7 @@ Claude 會在 `<install-root>/<skill-name>/SKILL.md` 尋找 skills。這個 repo
 
 **強烈建議開啟 auto-update。** 進 `/plugin` UI 找到 `academic-research-skills`，把 auto-update 開起來。ARS 大約 1–2 週發新版，開了之後會自動同步。手動更新已安裝的 plugin：`/plugin update academic-research-skills`。（`/plugin marketplace update academic-research-skills` 只重新拉 marketplace 來源，不會更新已裝 plugin。）
 
-**內建更新提醒。** Plugin 也會自己提醒你：session 啟動時比對已安裝版本與 `main` 上的最新版本（每 24 小時最多成功查一次、3 秒上限、任何失敗都靜默），落後時在開場訊息前加一行提醒，指向 `/plugin update academic-research-skills`。設 `ARS_UPDATE_CHECK=0` 可完全關閉。隱私：檢查只對本 repo 公開的 `.claude-plugin/plugin.json` 發一次 HTTPS GET，不傳送任何使用者資料。
+**內建更新提醒。** Plugin 也會自己提醒你：session 啟動時比對已安裝版本與 `main` 上的最新版本（查詢成功後 24 小時內沿用結果，安裝版本改變時才重查；3 秒上限、任何失敗都靜默），落後時在開場訊息前加一行提醒，指向 `/plugin update academic-research-skills`。設 `ARS_UPDATE_CHECK=0` 可完全關閉。隱私：檢查只對本 repo 公開的 `.claude-plugin/plugin.json` 發一次 HTTPS GET，不傳送任何使用者資料。
 
 #### 從 claude.ai 或 Claude Desktop 安裝（帳號市集）
 

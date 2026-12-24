@@ -27,7 +27,7 @@ Try `/ars-plan` — describe your paper, get Socratic structure guidance.
 - **Paper Writing** — 12-agent pipeline, style calibration, citation verification
 - **Peer Review** — 7-agent multi-perspective review, quality rubrics
 - **Pipeline** — 10-stage orchestration, claim verification, material passports
-- **Study Screening** (`sr-screener`) — 4-agent team, two blinded AI reviewers plus an adjudicator
+- **Study Screening** (`sr-screener`) — 4-agent team, including two blinded AI reviewers and an adjudicator
 
 → **[ARCHITECTURE.md](../docs/ARCHITECTURE.md)** for full flow diagrams and dependency graph
 
