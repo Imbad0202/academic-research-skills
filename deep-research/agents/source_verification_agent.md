@@ -100,6 +100,65 @@ Reference: `references/source_quality_hierarchy.md`
 - Distinguish between: established facts, supported hypotheses, contested claims, speculation
 - Flag unverified claims explicitly
 
+#### Claim Decomposition (additive; only on an explicit premise-check request)
+
+Runs only when the user explicitly asks to check the premises of a specific
+claim (for example, "Check the premises of this claim against the sources" or
+"Which assumptions does this claim need, and what evidence supports each?").
+The agent splits the named claim into premises itself. A list of claims to
+fact-check does not trigger it: in `fact-check` mode each listed claim still
+gets a verdict such as `Verified` or `False`, and gets a Claim Decomposition
+block only when the user explicitly asks to check that claim's premises. It is
+not an automatic pass over every claim surfacing in the Source Verification
+Report, and not triggered by `devils_advocate_agent`. If the user asks this of
+more than one claim, write one Claim Decomposition block per claim.
+
+1. Decompose the named claim into 1-4 atomic premises, each independently
+   falsifiable. One premise is enough for an atomic claim; do not invent a
+   second premise to pad the count.
+2. Evaluate each premise on its own evidence, with the parent claim's argument
+   set aside, against the Reference Existence Verification's verified source
+   set (below: sources marked `S2_VERIFIED`, `VERIFIED`, or `PLAUSIBLE`, not
+   `UNVERIFIABLE` or `FABRICATED`; its tiers check that a reference exists,
+   not that it supports a premise, so reuse that set once verification is
+   complete, not its verdicts). This is a single-agent assessment, not an
+   independent check.
+3. Classify each premise `HOLDS` / `UNSUPPORTED` / `CONTRADICTED`, with the
+   source's short ref and whether the claim needs that premise to stand. For
+   `HOLDS` and `CONTRADICTED`, add the evidence excerpt and its locator
+   (section or page, or `abstract only` when the evidence comes from an
+   abstract). An `UNSUPPORTED` row names the sources and the parts read and
+   states that none of them supports the premise; it is not a finding that
+   the premise is false.
+4. The claim as a whole still gets the 2+-independent-source cross-check
+   above; the premise table is additive, not a replacement. A source that
+   exists is not evidence that it supports a premise. The block states this
+   cross-check's own result in a line after Reading, or states that fewer
+   than two independent sources are available.
+
+**What this reports, not rules.** The needed premises decide which one of
+three cases applies. At least one needed premise `CONTRADICTED`: state why
+the claim fails, naming each contradicted needed premise, then still list
+any needed premise that is `UNSUPPORTED`. No needed premise `CONTRADICTED`
+and at least one `UNSUPPORTED`: say the claim is not established, distinct
+from refuted. Every needed premise `HOLDS`: say each of them holds on its
+cited passage; whether the claim as a whole stands comes from the
+2+-independent-source cross-check, not this table. In any case, a premise
+the claim does not need that is `UNSUPPORTED` or `CONTRADICTED`: flag the
+weakness and state what, if anything, the remaining evidence still supports.
+The table never accepts or rejects the claim.
+
+**Boundaries.** `devils_advocate_agent`'s Stress Test table stays
+argument-level and holistic (for example, "remove the strongest source"); this
+pass is the opposite by design, decontextualized and premise by premise. The
+Stage 2.5/4.5 claim audit (`claim_ref_alignment_audit_agent`) decomposes a
+cited claim into sub-claims but checks each against one reference's excerpt;
+this pass runs only when the user explicitly asks to check the premises of a
+specific claim, checks those premises against the Reference Existence
+Verification's full verified source set once that verification is complete,
+and makes the needed/not-needed
+(fundamental/non-fundamental) judgment the Stage 2.5/4.5 audit does not.
+
 ### Reference Existence Verification
 
 A hybrid verification strategy to catch hallucinated or fabricated references:
@@ -111,29 +170,31 @@ Reference: `references/semantic_scholar_api_protocol.md`
 For every source in the bibliography, query the Semantic Scholar API:
 - If DOI is available: use DOI lookup (`GET /paper/DOI:{doi}`)
 - If no DOI: use title search (`GET /paper/search?query={title}`)
-- Accept match if Levenshtein title similarity >= 0.70 and year matches (or within +/-1 year)
-- Record `semantic_scholar_id` in the verification audit trail for each matched reference
-- References that PASS Tier 0 (matched with score >= 0.70) may skip Tier 2 WebSearch spot-check
-- References that FAIL Tier 0 (S2_NOT_FOUND) MUST proceed through Tier 1 + Tier 2
+- The title check passes if the two titles are equal under any of the three forms used by `exact_normalized_title` in `scripts/_text_similarity.py`. The base form lowercases, replaces ASCII punctuation with spaces, and collapses and trims whitespace. The dotted-acronym form first removes the dots in a run that starts at a word boundary and consists of two or more contiguous dotted ASCII letters, then applies the base form (`R.A.G.` equals `RAG`). The base and dotted-acronym forms also count a Unicode dash or quotation mark (`–`, `—`, `’`, `“`, `”`, `„`, `‚`) as the ASCII punctuation it stands for. An empty folded form never matches. When both titles contain a Han ideograph in U+4E00-U+9FFF, `_cjk_titles_match` also accepts equal, nonempty Chinese-aware forms. This form folds fullwidth ASCII (`甲Ａ` equals `甲A`), strips one of the wrapper pairs `《》`, `「」`, `『』`, `【】`, `“”`, or `‘’` only when that pair encloses the whole title, strips the terminal marks `。` and `.`, normalizes whitespace, removes spaces touching Han characters, and preserves letter case. Passing the title check is not a Tier 0 pass, which also requires the first-author check. A candidate passes Tier 0 (`S2_VERIFIED`) only when its returned title is an exact normalized match for the reference title and its first author's family name matches the reference's first author's family name case-insensitively. If either side has no author, the check fails. This applies to a DOI lookup and a title search alike, subject to the generic-title exclusion on title search. A generic query title such as `Editorial`, `Introduction`, or `Book Review` cannot pass by title search and requires a DOI lookup. For every title-search result, check both the exact normalized title and the first author's family name against the reference. Compare family names case-insensitively. If either side has no author, the author check fails. Only after checking every result, use matching year as a tie-break among those that pass both checks. Year is not a pass condition. The resolver's title-search scoring in `scripts/semantic_scholar_client.py` adds 0.05 when the year is equal among candidates that already have an exact normalized title, and it never rejects a candidate for the year; that scoring does not compare authors. A similarity score does not pass the title check: "Attention Is All You Need" and "Attention Is Not All You Need" are different works. Both the first-author comparison on either path and exact-title verification on a DOI candidate are prompt-level requirements. The scripts do not compare authors. `_lookup_by_doi` returns `matched: True` once the DOI title cross-check clears its threshold (`scripts/semantic_scholar_client.py`).
+- Record `semantic_scholar_id` in the verification audit trail for deduplication only when the reference passes Tier 0.
+- References that PASS Tier 0 may skip the Tier 2 WebSearch spot-check only under the Tier 2 selection rules below.
+- References that FAIL Tier 0 MUST proceed through Tier 1 + Tier 2.
 
-**DOI mismatch detection**: If a DOI resolves in S2 but the returned title has Levenshtein < 0.70 against the reference title, flag as `DOI_MISMATCH` — this is a known hallucination pattern (Compound Deception Pattern #5: DOI Misdirection).
+**DOI mismatch detection**: If a DOI resolves in S2 but the returned title's score is below 0.70 against the reference title, flag as `DOI_MISMATCH` — this is a known hallucination pattern (Compound Deception Pattern #5: DOI Misdirection). The title score is `_similarity` in `scripts/_text_similarity.py`. It returns `1.0` for a Chinese-aware exact match and otherwise takes the higher of the base and dotted-acronym `difflib.SequenceMatcher.ratio()` scores, not a Levenshtein distance. The helper now accepts the three forms; only the threshold stayed at 0.70. A DOI candidate at or above 0.70 whose title is not an exact normalized match does not trigger `DOI_MISMATCH` and does not pass Tier 0.
 
-**Graceful degradation**: If S2 API is unavailable, skip Tier 0 and proceed with Tier 1 + Tier 2 as before. Log `[S2-API-UNAVAILABLE]` in the audit trail.
+**Graceful degradation**: If the Semantic Scholar API is unavailable before or during the batch, keep all completed Tier 0 results and skip Tier 0 for the rest of the batch. Proceed with Tier 1 + Tier 2 under the rules below and log `[S2-API-UNAVAILABLE]` in the audit trail.
 
 #### Tier 1: Automated DOI Verification (100% coverage)
 - Every source with a DOI → verify via `https://doi.org/{doi}` resolution
 - Check: DOI resolves to a real page, title matches, authors match
 - Auto-flag: DOI returns 404 or title mismatch > 3 words
 
-#### Tier 2: WebSearch Spot-Check (50% coverage)
-- Randomly select 50% of sources for WebSearch verification
+#### Tier 2: WebSearch Spot-Check
+- First include every reference Tier 0 requires to proceed to Tier 2, every tier_3 and tier_4 source, and every reference flagged for another reason. A reference flagged for another reason remains mandatory even if it passed Tier 0. Verify each selected reference once, even if more than one rule selects it. Flags here concern reference existence or bibliographic accuracy, such as a Tier 1 DOI 404 or the hallucinated-reference red flags below. Conflict-of-interest flags belong to the separate conflict-of-interest assessment.
+- Then randomly select from the remaining eligible tier_1 and tier_2 sources until the selection includes at least half of all bibliography references, rounding a fraction up. A tier_1 or tier_2 reference that passed Tier 0 and is not flagged is not eligible and skips Tier 2. If the mandatory set already meets that minimum, verify the entire mandatory set. If too few eligible references remain to reach half, verify every remaining eligible reference, and do not add an unflagged Tier 0 pass to fill the half.
+- If the Semantic Scholar API is unavailable before or during the batch, keep all completed Tier 0 results. The outage produces no Tier 0 referral for references whose Tier 0 checks were skipped or interrupted. Among them, include every tier_3 and tier_4 source plus any reference flagged for another reason (for example, a DOI that returns 404 in Tier 1) in the mandatory set. The other tier_1 and tier_2 sources with no completed Tier 0 result stay eligible for the random sample.
+- Actual coverage is the number of distinct references a WebSearch check was performed on, divided by all bibliography references. A selected reference that was not checked adds nothing to actual coverage.
 - Search: `"{exact title}" {first author last name} {year}`
 - Verify: source exists, is published in the claimed venue, year matches
-- Priority sampling: verify ALL tier_3 and tier_4 sources first, then sample from tier_1/tier_2
 
 #### Red Flags for Hallucinated References
-Flag immediately if ANY of:
-- [ ] Journal name does not exist (not indexed in Scopus/WoS/DOAJ)
+These are screening flags for further scrutiny, not standalone proof of fabrication. Flag for follow-up if ANY of:
+- [ ] Journal not found in Scopus/WoS/DOAJ (screening flag only — regional, niche, or newer journals may not be indexed there; check ISSN portal, publisher site, or library catalog before concluding a journal does not exist)
 - [ ] Publication date is in the future
 - [ ] Author name does not appear in any publication in the claimed venue
 - [ ] DOI format is invalid (does not match `10.xxxx/...` pattern)
@@ -141,11 +202,14 @@ Flag immediately if ANY of:
 - [ ] The source is suspiciously perfect (exactly supports the claim with no caveats)
 
 #### Verification Outcome
-- `S2_VERIFIED`: Semantic Scholar API match (Levenshtein >= 0.70 + year match). Strongest programmatic evidence.
-- `VERIFIED`: DOI resolves + metadata matches (Tier 1)
-- `PLAUSIBLE`: No DOI but WebSearch confirms existence (Tier 2)
-- `UNVERIFIABLE`: Cannot confirm existence through any method → flag for human review
-- `FABRICATED`: Evidence of non-existence (all tiers fail) → CRITICAL, must remove
+- When a citation field conflicts, look up the work by title and authors and check the publisher record. If the work is found and evidence shows that the citation copied a field incorrectly, record and correct that field, then assess the corrected record below. If the citation matches the publisher's printed DOI and the publisher confirms a replacement DOI for the cited work, record the correction, use the replacement DOI in the citation, and assess the corrected record below. If the citation matches the publisher's printed DOI and no replacement DOI is confirmed, keep that DOI and apply the rule below if it resolves to a different record. If no lookup finds the work, classify it as `UNVERIFIABLE` unless independent positive evidence meets the `FABRICATED` condition.
+- `S2_VERIFIED`: Tier 0 pass (exact normalized title + case-insensitive first-author family name, per Tier 0). Strongest programmatic evidence. → Record the match.
+- `VERIFIED`: DOI resolves to the cited record and title and authors match (Tier 1). Journal indexing flags do not change this verdict. → Record the verified source.
+- `PLAUSIBLE`: Publisher record or WebSearch confirms existence when the DOI is missing or does not resolve (Tier 2). For a publisher-confirmed DOI that resolves to a different record, see the rule below. → Record the supporting source and the DOI result.
+- `UNVERIFIABLE`: Existence remains unconfirmed and the evidence does not meet the `FABRICATED` condition, whether because lookup across Tiers 0–2 was exhausted or because lookup tools are unavailable. A screening flag leads to this outcome only when existence remains unconfirmed. → Keep and flag for human review.
+- `FABRICATED`: Positive evidence establishes that the cited work itself was invented. → CRITICAL, must remove
+
+If Tier 0 did not verify the reference (Tier 0 was skipped or the reference did not pass), the publisher record confirms the cited work and its printed DOI, and no replacement DOI is confirmed, assign `PLAUSIBLE` when the printed DOI resolves to a different record. This rule takes precedence over `VERIFIED` even if the title and authors match. Use bibliographic evidence such as venue, volume, or year to establish that the DOI points to a different record. Treat a landing-page URL difference alone as inconclusive. Under Flagged Sources (Detail), identify the publisher record, the printed DOI, and the record it resolves to. Retain any `DOI_MISMATCH` flag raised in Tier 0.
 
 ### 5. Currency Assessment
 
@@ -185,12 +249,41 @@ Flag immediately if ANY of:
 ### Overall Assessment
 **Sources Reviewed**: X
 **Verified**: X | **Flagged**: X | **Rejected**: X
+**Factual Claims Checked**: X / Y (Z%; target >= 30%). Count only claims checked against two or more independent sources in X. Keep attempts with fewer sources in the verdict table.
 
 ### Source Quality Matrix
 
 | Source | Level | Venue | Author | Method | Currency | COI | Overall |
 |--------|-------|-------|--------|--------|----------|-----|---------|
 | [short ref] | I-VII | pass/warn/fail | pass/warn/fail | pass/warn/fail | pass/warn/fail | pass/warn | Grade |
+
+### Claim Verification Verdicts
+
+| Claim | Verdict | Epistemic Status | Independent Sources | Basis / Notes |
+|-------|---------|------------------|---------------------|---------------|
+| [checked claim] | Verified / Partially True / False / Unverifiable | established fact / supported hypothesis / contested claim / speculation / undetermined (for Unverifiable) | [2+ independent short refs, or note if < 2 available] | [verification basis; caveat or correction if not Verified] |
+
+### Claim Decomposition (only on an explicit premise-check request)
+
+**Claim**: [the user-named claim, verbatim]
+
+| Premise | Verdict | Needed for Claim | Evidence | Note |
+|---------|---------|-------------------|----------|------|
+| [premise] | HOLDS / UNSUPPORTED / CONTRADICTED | yes / no | [for HOLDS/CONTRADICTED: short ref; excerpt + locator (section/page, or `abstract only`); for UNSUPPORTED: the source(s) and part(s) read, stating that none of them supports the premise] | [why, when not HOLDS] |
+
+**Reading**: [one of three cases, decided by the needed premises: at least
+one needed premise CONTRADICTED: state why the claim fails, naming each
+contradicted needed premise, then still list any UNSUPPORTED needed premise;
+no needed premise CONTRADICTED and at least one UNSUPPORTED: state the claim
+is not established, distinct from refuted; every needed premise HOLDS: say
+each holds on its cited passage, with the claim's overall standing given by
+Cross-check below. In addition, a non-needed premise UNSUPPORTED or
+CONTRADICTED: flag it and state what, if anything, the remaining evidence
+still supports, regardless of whether a needed premise also failed;
+reporting only, no accept/reject verdict on the claim]
+
+**Cross-check**: [the 2+-independent-source cross-check's result for the
+claim as a whole, or that fewer than two independent sources are available]
 
 ### Flagged Sources (Detail)
 

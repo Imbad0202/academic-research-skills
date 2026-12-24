@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the monthly harness-retirement tracking issue (#617).
+"""Render the harness-retirement tracking issue (#617).
 
 The Bucket A inventory comes only from ``ars_phase_scope_manifest.json``.
 Keeping scope assembly out of the workflow prevents the generated issue from
@@ -129,7 +129,7 @@ def render_issue(month: str, manifest: dict[str, Any]) -> str:
         "- [ ] P2+ added to backlog",
         "",
         "---",
-        "_Auto-opened by harness-retirement-monthly.yml. Close once audit complete._",
+        "_Opened by harness-retirement-monthly.yml. Close once audit complete._",
         "",
     ])
     return "\n".join(lines)

@@ -77,7 +77,7 @@ def check_relative_markdown_links(rel_path: str) -> None:
 def check_mode_registry() -> None:
     rel_path = "MODE_REGISTRY.md"
     text = read(rel_path)
-    expect_contains(rel_path, "Last updated: v3.23.1 (2026-10-16)")
+    expect_contains(rel_path, "Last updated: v3.24.7 (2026-12-22)")
     for heading in (
         "## deep-research (8 modes)",
         "## academic-paper (11 modes)",
@@ -91,7 +91,7 @@ def check_claude_md() -> None:
     rel_path = ".claude/CLAUDE.md"
     expect_contains(rel_path, "integrity check (Stage 2.5)")
     expect_contains(rel_path, "final integrity check (Stage 4.5)")
-    expect_contains(rel_path, "**Suite version**: 3.23.1")
+    expect_contains(rel_path, "**Suite version**: 3.24.7")
     for forbidden in (
         "6th independent reviewer",
         "Peer review gains 6th independent reviewer",
@@ -219,6 +219,24 @@ def check_pipeline_docs() -> None:
         "academic-pipeline/agents/pipeline_orchestrator_agent.md",
         "Stage 4.5 can NEVER be skipped",
     )
+    # #995: a prior integrity report is context for Stage 2.5, never a skip.
+    expect_contains("shared/handoff_schemas.md", "**Passport does not grant Stage 2.5 skip**")
+    expect_contains("shared/handoff_schemas.md", "runs before the paper reaches Stage 3 (REVIEW), regardless of passport status")
+    expect_contains("shared/handoff_schemas.md", "The report informs the rerun; it does not replace it")
+    expect_contains("shared/handoff_schemas.md", "a user request to skip it does not change this")
+    expect_absent("shared/handoff_schemas.md", "allows skipping Stage 2.5")
+    expect_contains(
+        "academic-pipeline/references/mode_advisor.md",
+        "| Stage 3 (REVIEW) | Paper draft (a prior integrity report is optional context) | Stages 1-2 | "
+        "Stage 2.5 runs first on the provided paper; a prior report informs it but does not replace it |",
+    )
+    expect_absent("academic-pipeline/references/mode_advisor.md", "Verified paper + integrity report")
+    expect_absent("academic-pipeline/references/mode_advisor.md", "User must provide integrity evidence")
+    expect_absent("academic-pipeline/SKILL.md", "Only exception: User can provide a previous integrity")
+    expect_absent(
+        "academic-pipeline/agents/pipeline_orchestrator_agent.md",
+        "unless user can provide a previous integrity verification report",
+    )
 
 
 # A version token is a dot-separated run of ≥3 numeric components. The repo's own grammar
@@ -300,9 +318,9 @@ def check_architecture_component_version() -> None:
 # drop the oldest) — the lint fails on any extra `### v` heading so the section
 # cannot silently regrow (2026-09-15 README slimming).
 README_CHANGELOG_KEEP = (
-    ("3.23.1", "2026-10-16"),
-    ("3.23.0", "2026-10-03"),
-    ("3.22.2", "2026-09-25"),
+    ("3.24.7", "2026-12-22"),
+    ("3.24.6", "2026-12-13"),
+    ("3.24.5", "2026-11-26"),
 )
 README_CHANGELOG_LINK = "CHANGELOG.md"
 _README_RELEASE_HEADING_RE = re.compile(r"^### v[^\n]*$", re.M)
@@ -359,8 +377,8 @@ def check_readme_sections() -> None:
     rel_path = "README.md"
     text = read(rel_path)
 
-    expect_contains(rel_path, "version-v3.23.1-blue")
-    expect_contains(rel_path, "releases/tag/v3.23.1")
+    expect_contains(rel_path, "version-v3.24.7-blue")
+    expect_contains(rel_path, "releases/tag/v3.24.7")
     check_readme_changelog_section(rel_path, text, "## Changelog", "ascii")
     for heading in (
         "#### Deep Research (8 modes)",
@@ -369,7 +387,7 @@ def check_readme_sections() -> None:
         "### Deep Research (v2.12.1)",
         "### Academic Paper (v3.3.1)",
         "### Academic Paper Reviewer (v1.11.1)",
-        "### Academic Pipeline (v3.23.1)",
+        "### Academic Pipeline (v3.24.7)",
     ):
         if heading not in text:
             fail(f"{rel_path}: missing heading {heading!r}")
@@ -418,8 +436,8 @@ def check_readme_ja_sections() -> None:
     rel_path = "README.ja-JP.md"
     text = read(rel_path)
 
-    expect_contains(rel_path, "version-v3.23.1-blue")
-    expect_contains(rel_path, "releases/tag/v3.23.1")
+    expect_contains(rel_path, "version-v3.24.7-blue")
+    expect_contains(rel_path, "releases/tag/v3.24.7")
     check_readme_changelog_section(rel_path, text, "## Changelog", "ascii", archive="docs/changelog-archive/ja-JP.md")
     for heading in (
         "#### Deep Research（8 モード）",
@@ -429,7 +447,7 @@ def check_readme_ja_sections() -> None:
         "### Deep Research（v2.12.1）",
         "### Academic Paper（v3.3.1）",
         "### Academic Paper Reviewer（v1.11.1）",
-        "### Academic Pipeline（v3.23.1）",
+        "### Academic Pipeline（v3.24.7）",
     ):
         if heading not in text:
             fail(f"{rel_path}: missing heading {heading!r}")
@@ -463,8 +481,8 @@ def check_readme_ko_sections() -> None:
     rel_path = "README.ko-KR.md"
     text = read(rel_path)
 
-    expect_contains(rel_path, "version-v3.23.1-blue")
-    expect_contains(rel_path, "releases/tag/v3.23.1")
+    expect_contains(rel_path, "version-v3.24.7-blue")
+    expect_contains(rel_path, "releases/tag/v3.24.7")
     check_readme_changelog_section(rel_path, text, "## 변경 이력", "ascii", archive="docs/changelog-archive/ko-KR.md")
     for heading in (
         "#### Deep Research (8개 모드)",
@@ -474,7 +492,7 @@ def check_readme_ko_sections() -> None:
         "### Deep Research (v2.12.1)",
         "### Academic Paper (v3.3.1)",
         "### Academic Paper Reviewer (v1.11.1)",
-        "### Academic Pipeline (v3.23.1)",
+        "### Academic Pipeline (v3.24.7)",
     ):
         if heading not in text:
             fail(f"{rel_path}: missing heading {heading!r}")
@@ -499,7 +517,7 @@ ZH_README_CONFIGS = (
             "### Deep Research (v2.12.1)",
             "### Academic Paper (v3.3.1)",
             "### Academic Paper Reviewer (v1.11.1)",
-            "### Academic Pipeline (v3.23.1)",
+            "### Academic Pipeline (v3.24.7)",
         ),
         "paper_start": "#### Academic Paper（學術論文撰寫，11 種模式）",
         "reviewer_start": "#### Academic Paper Reviewer（論文審查，6 種模式）",
@@ -518,7 +536,7 @@ ZH_README_CONFIGS = (
             "### Deep Research (v2.12.1)",
             "### Academic Paper (v3.3.1)",
             "### Academic Paper Reviewer (v1.11.1)",
-            "### Academic Pipeline (v3.23.1)",
+            "### Academic Pipeline (v3.24.7)",
         ),
         "paper_start": "#### Academic Paper（学术论文撰写，11 种模式）",
         "reviewer_start": "#### Academic Paper Reviewer（论文审查，6 种模式）",
@@ -536,8 +554,8 @@ def check_readme_zh_sections() -> None:
         rel_path = config["rel_path"]
         text = read(rel_path)
 
-        expect_contains(rel_path, "version-v3.23.1-blue")
-        expect_contains(rel_path, "releases/tag/v3.23.1")
+        expect_contains(rel_path, "version-v3.24.7-blue")
+        expect_contains(rel_path, "releases/tag/v3.24.7")
         check_readme_changelog_section(
             rel_path, text, config["changelog_h2"], "fullwidth", archive=config["archive"]
         )
@@ -595,8 +613,8 @@ def check_readme_es_sections() -> None:
     rel_path = "README.es-ES.md"
     text = read(rel_path)
 
-    expect_contains(rel_path, "version-v3.23.1-blue")
-    expect_contains(rel_path, "releases/tag/v3.23.1")
+    expect_contains(rel_path, "version-v3.24.7-blue")
+    expect_contains(rel_path, "releases/tag/v3.24.7")
     check_readme_changelog_section(rel_path, text, "## Registro de cambios", "ascii", archive="docs/changelog-archive/es-ES.md")
     for heading in (
         "#### Deep Research (8 modos)",
@@ -606,7 +624,7 @@ def check_readme_es_sections() -> None:
         "### Deep Research (v2.12.1)",
         "### Academic Paper (v3.3.1)",
         "### Academic Paper Reviewer (v1.11.1)",
-        "### Academic Pipeline (v3.23.1)",
+        "### Academic Pipeline (v3.24.7)",
     ):
         if heading not in text:
             fail(f"{rel_path}: missing heading {heading!r}")
@@ -618,6 +636,75 @@ def check_readme_es_sections() -> None:
         expect_absent(rel_path, forbidden)
 
     expect_contains(rel_path, "DOCX (mediante Pandoc cuando está disponible)")
+    check_relative_markdown_links(rel_path)
+
+
+def check_readme_pt_sections() -> None:
+    """Symmetric coverage of README.pt-BR.md added with pt-BR localization.
+
+    pt-BR uses ASCII parentheses (like es-ES / ko-KR / ja-JP), with "modos"
+    instead of "modes" and "(orquestrador)" for the pipeline heading. The
+    DOCX contract line is the Portuguese-language variant. pt-BR was added
+    after the 2026-09-15 README slimming, so it has no frozen
+    docs/changelog-archive/ copy and the changelog section links only to
+    CHANGELOG.md.
+    """
+    rel_path = "README.pt-BR.md"
+    text = read(rel_path)
+
+    expect_contains(rel_path, "version-v3.24.7-blue")
+    expect_contains(rel_path, "releases/tag/v3.24.7")
+    check_readme_changelog_section(rel_path, text, "## Registro de alterações", "ascii")
+    for heading in (
+        "#### Deep Research (8 modos)",
+        "#### Academic Paper (11 modos)",
+        "#### Academic Paper Reviewer (6 modos)",
+        "#### Academic Pipeline (orquestrador)",
+        "### Deep Research (v2.12.1)",
+        "### Academic Paper (v3.3.1)",
+        "### Academic Paper Reviewer (v1.11.1)",
+        "### Academic Pipeline (v3.24.7)",
+    ):
+        if heading not in text:
+            fail(f"{rel_path}: missing heading {heading!r}")
+
+    for forbidden in (
+        "6th independent reviewer",
+        "Peer review gains 6th independent reviewer",
+    ):
+        expect_absent(rel_path, forbidden)
+
+    expect_contains(rel_path, "DOCX (via Pandoc quando disponível)")
+    check_relative_markdown_links(rel_path)
+
+
+def check_readme_id_sections() -> None:
+    rel_path = "README.id-ID.md"
+    text = read(rel_path)
+
+    expect_contains(rel_path, "version-v3.24.7-blue")
+    expect_contains(rel_path, "releases/tag/v3.24.7")
+    check_readme_changelog_section(rel_path, text, "## Catatan Perubahan", "ascii")
+    for heading in (
+        "#### Deep Research (8 mode)",
+        "#### Academic Paper (11 mode)",
+        "#### Academic Paper Reviewer (6 mode)",
+        "#### Academic Pipeline (orkestrator)",
+        "### Deep Research (v2.12.1)",
+        "### Academic Paper (v3.3.1)",
+        "### Academic Paper Reviewer (v1.11.1)",
+        "### Academic Pipeline (v3.24.7)",
+    ):
+        if heading not in text:
+            fail(f"{rel_path}: missing heading {heading!r}")
+
+    for forbidden in (
+        "6th independent reviewer",
+        "Peer review gains 6th independent reviewer",
+    ):
+        expect_absent(rel_path, forbidden)
+
+    expect_contains(rel_path, "DOCX (melalui Pandoc bila tersedia)")
     check_relative_markdown_links(rel_path)
 
 
@@ -1923,6 +2010,8 @@ def main() -> int:
     check_readme_ja_sections()
     check_readme_ko_sections()
     check_readme_es_sections()
+    check_readme_pt_sections()
+    check_readme_id_sections()
     check_setup_docs()
     check_docx_contract()
     check_reference_docs()

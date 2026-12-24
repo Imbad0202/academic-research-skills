@@ -1,4 +1,4 @@
-pyyaml
+pyyaml>=6.0.5  # CVE-2026-142207; needs Python 3.10+
 ruamel.yaml>=0.17
 jsonschema[format]>=4.17
 pypdf

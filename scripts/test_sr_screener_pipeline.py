@@ -30,11 +30,14 @@ import json
 import csv
 import importlib.util
 import io
+import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import yaml
@@ -122,7 +125,7 @@ CONFIG = {
     "core_criteria": ["children after cardiac surgery", "urinary NGAL"],
     "seeds": [{"label": "Smith 2021", "doi": "10.1000/test.0001"}],
     "languages_allowed": ["English"],
-    "agent_type": "academic-research-skills:screening_reviewer_agent",
+    "agent_type": "academic-research-skills:screening_reviewer_agent",  # pre-#1037 name, kept on purpose
 }
 
 
@@ -196,7 +199,58 @@ def test_prompts_embed_protocol_verbatim_and_data_rule(prepared: Path) -> None:
     assert all(e["model"] == "sonnet" for e in index)
     scripts = list((work / "runs").glob("ta_pilot_*.workflow.js"))
     assert len(scripts) == 2  # initial identity-bearing pilot plus this prompt-emitting run
-    assert "academic-research-skills:screening_reviewer_agent" in scripts[0].read_text(encoding="utf-8")
+    script = scripts[0].read_text(encoding="utf-8")
+    # #1037: a saved config with the old underscore name dispatches to the current name.
+    assert "academic-research-skills:screening-reviewer-agent" in script
+    assert "screening_reviewer_agent" not in script
+
+
+@pytest.mark.parametrize("value, expected", [
+    # The plugin lists only the new name, so its old scoped name is rewritten.
+    ("academic-research-skills:screening_reviewer_agent", "academic-research-skills:screening-reviewer-agent"),
+    # A bare old name is the user's own copy, which keeps its old name: dispatch as written.
+    ("screening_reviewer_agent", "screening_reviewer_agent"),
+    ("academic-research-skills:screening-reviewer-agent", "academic-research-skills:screening-reviewer-agent"),
+    ("screening-reviewer-agent", "screening-reviewer-agent"),
+    # Another plugin's agent is not ARS's to rename.
+    ("other-plugin:screening_reviewer_agent", "other-plugin:screening_reviewer_agent"),
+    ("", ""),
+    (None, ""),
+])
+def test_reviewer_agent_type_maps_the_pre_1037_name(value, expected) -> None:
+    assert LIB.reviewer_agent_type(value) == expected
+
+
+@pytest.mark.parametrize("old, new, same", [
+    # Both plugin names reach the same plugin agent.
+    ("academic-research-skills:screening_reviewer_agent", "academic-research-skills:screening-reviewer-agent", True),
+    # Two bare names can be two different local files.
+    ("screening_reviewer_agent", "screening-reviewer-agent", False),
+])
+def test_renaming_the_reviewer_keeps_the_stage_identity(tmp_path, old, new, same) -> None:
+    def cfg(agent_type):
+        path = tmp_path / f"{agent_type.replace(':', '_')}.json"
+        path.write_text(json.dumps(dict(CONFIG, agent_type=agent_type)), encoding="utf-8")
+        return LIB.load_config(str(path))
+    for stage in ("ta", "ft"):
+        equal = LIB.digest(LIB.screening_config(cfg(old), stage)) == LIB.digest(LIB.screening_config(cfg(new), stage))
+        assert equal is same
+    # A real change of reviewer still changes the identity.
+    assert LIB.screening_config(cfg("general-purpose"), "ta") != LIB.screening_config(cfg(new), "ta")
+
+
+@pytest.mark.parametrize("value, lean", [
+    ("academic-research-skills:screening-reviewer-agent", True),
+    ("screening-reviewer-agent", True),
+    ("academic-research-skills:screening_reviewer_agent", True),
+    ("screening_reviewer_agent", True),
+    ("other-plugin:screening-reviewer-agent", False),
+    ("", False),
+    ("general-purpose", False),
+])
+def test_methods_access_sentence_names_either_reviewer_name(value, lean) -> None:
+    # build_outputs.py writes the read-only-tools access sentence on this test.
+    assert LIB.is_lean_reviewer(value) is lean
 
 
 def test_qc_sample_below_minimum_is_refused(prepared: Path) -> None:
@@ -313,6 +367,12 @@ def test_no_silent_defaults_then_complete_run(prepared: Path) -> None:
     assert counts["records_screened"] == 5
     assert counts["records_excluded"] == 2
     assert counts["duplicates_removed"] == 1
+    # #1037: the config still names the reviewer the pre-#1037 way; the access sentence stays.
+    methods = (prepared / "out" / "TA_methods_selection.md").read_text(encoding="utf-8")
+    assert ("The reviewer agents had read-only file tools and no web access; "
+            "each was instructed to read only the file it was given.") in methods
+    # #1039: the tool list does not confine Read and Grep to one file.
+    assert "could only read" not in methods
 
     schema = json.loads(CORPUS_SCHEMA.read_text(encoding="utf-8"))
     validator = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
@@ -884,6 +944,371 @@ def test_dedup_still_merges_identical_full_titles_without_conflicting_ids(tmp_pa
     assert LIB.load_json(tmp_path / "work" / "identification.json")["unique_total"] == 1
 
 
+def test_prepare_records_discovers_bracketed_folder_and_uppercase_tsv(tmp_path: Path) -> None:
+    exports = tmp_path / "exports [2026]"
+    exports.mkdir()
+    (exports / "pubmed.nbib").write_text(NBIB, encoding="utf-8")
+    (exports / "EXPORT.TSV").write_text(
+        "Title\tAbstract\tYear\tDOI\tAuthors\n"
+        "Urinary biomarker validation in neonatal cardiac care\t"
+        "Cohort of 42 infants undergoing cardiac surgery.\t2024\t10.1000/tsv.0001\tLee, Min\n",
+        encoding="utf-8",
+    )
+    (exports / "Extra.Ris").write_text(
+        "TY  - JOUR\n"
+        "TI  - Mixed case extension study on renal injury\n"
+        "AU  - Patel, Aria\n"
+        "PY  - 2023\n"
+        "DO  - 10.1000/ris.0001\n"
+        "AB  - Observational study of postoperative kidney injury.\n"
+        "ER  -\n",
+        encoding="utf-8",
+    )
+    (exports / "notes.md").write_text("# ignored notes\n", encoding="utf-8")
+    (exports / ".hidden.csv").write_text(
+        "Title,Abstract,Year,DOI\nHidden record,Should be ignored.,2024,10.1000/hidden.0001\n",
+        encoding="utf-8",
+    )
+    (exports / "subdir.csv").mkdir()
+
+    # Sibling folder that an unescaped glob pattern for "exports [2026]" would match.
+    decoy = tmp_path / "exports 2"
+    decoy.mkdir()
+    (decoy / "decoy.ris").write_text(
+        "TY  - JOUR\n"
+        "TI  - Decoy record from sibling folder\n"
+        "AU  - Wrong, Folder\n"
+        "PY  - 2024\n"
+        "DO  - 10.1000/decoy.0001\n"
+        "AB  - Must never be read when targeting exports [2026].\n"
+        "ER  -\n",
+        encoding="utf-8",
+    )
+
+    work = tmp_path / "work [2026]"
+    ok(run("prepare_records.py", "--inputs", exports, "--work", work, cwd=tmp_path))
+
+    ident = json.loads((work / "identification.json").read_text(encoding="utf-8"))
+    assert [entry["file"] for entry in ident["files"]] == ["EXPORT.TSV", "Extra.Ris", "pubmed.nbib"]
+    assert ident["raw_total"] == 4
+    assert ident["unique_total"] == 4
+    unique = json.loads((work / "records.json").read_text(encoding="utf-8"))["unique"]
+    dois = {u["doi"] for u in unique}
+    assert "10.1000/tsv.0001" in dois
+    assert "10.1000/ris.0001" in dois
+    assert "10.1000/test.0001" in dois
+    assert "10.1000/decoy.0001" not in dois
+    assert "10.1000/hidden.0001" not in dois
+
+    # Re-running with --force in a bracketed --work folder clears old batch files and deduplicates inputs.
+    stale_batch = work / "batches" / "b999.txt"
+    stale_batch.write_text("stale batch\n", encoding="utf-8")
+    keep_note = work / "batches" / "keep.txt"
+    keep_note.write_text("keep\n", encoding="utf-8")
+    ok(run("prepare_records.py", "--inputs", exports, exports / "EXPORT.TSV", "--work", work,
+           "--force", cwd=tmp_path))
+    assert not stale_batch.exists()
+    assert keep_note.exists()
+    assert json.loads((work / "identification.json").read_text(encoding="utf-8"))["raw_total"] == 4
+
+    # Compatibility control: a missing path still exits with "input not found".
+    missing = run("prepare_records.py", "--inputs", tmp_path / "exports [missing]",
+                  "--work", tmp_path / "work_missing", cwd=tmp_path)
+    assert missing.returncode != 0 and "input not found" in missing.stdout + missing.stderr
+
+
+def test_prepare_records_keeps_input_order_for_equal_basenames(tmp_path: Path) -> None:
+    first, second = tmp_path / "z", tmp_path / "a"
+    first.mkdir()
+    second.mkdir()
+    (first / "export.csv").write_text("Title,Year\nZinc study,2023\n", encoding="utf-8")
+    (second / "export.csv").write_text("Title,Year\nAlbumin study,2024\n", encoding="utf-8")
+
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", first, second, "--work", work, cwd=tmp_path))
+
+    unique = LIB.load_json(work / "records.json")["unique"]
+    assert [(row["id"], row["title"]) for row in unique] == [
+        ("R00001", "Zinc study"), ("R00002", "Albumin study"),
+    ]
+
+
+@pytest.fixture
+def load_script(monkeypatch):
+    # Isolate the script's sys.path change while controlling filesystem calls in-process.
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    monkeypatch.setitem(sys.modules, "srlib", LIB)
+    return lambda name: runpy.run_path(str(SCRIPTS / name))
+
+
+@pytest.fixture
+def collect_inputs(load_script):
+    return load_script("prepare_records.py")["collect_inputs"]
+
+
+def test_prepare_records_orders_case_variants_independently_of_scandir(tmp_path: Path, collect_inputs) -> None:
+    lower, upper = tmp_path / "study.csv", tmp_path / "study.CSV"
+    lower.touch()
+    if upper.exists():
+        pytest.skip("requires a case-sensitive filesystem")
+    upper.touch()
+    with os.scandir(tmp_path) as scan:
+        entries = list(scan)
+
+    for order in (entries, entries[::-1]):
+        with patch("os.scandir") as scan:
+            scan.return_value.__enter__.return_value = order
+            assert collect_inputs([str(tmp_path)]) == [str(lower), str(upper)]
+
+
+def test_prepare_records_reports_uncheckable_export(tmp_path: Path, collect_inputs) -> None:
+    (tmp_path / "readable.csv").touch()
+    blocked = tmp_path / "restricted.csv"
+    blocked.touch()
+    real_stat = os.stat
+
+    def restricted_stat(path, *args, **kwargs):
+        if path == str(blocked):
+            raise PermissionError("permission denied")
+        return real_stat(path, *args, **kwargs)
+
+    with patch("os.stat", restricted_stat), pytest.raises(SystemExit) as error:
+        collect_inputs([str(tmp_path)])
+    assert str(blocked) in str(error.value)
+    assert "permission denied" in str(error.value)
+
+
+def test_prepare_records_force_unlinks_dangling_batch_before_writing(tmp_path: Path) -> None:
+    export = tmp_path / "study.csv"
+    export.write_text("Title,Year\nZinc study,2023\nAlbumin study,2024\n", encoding="utf-8")
+    config = tmp_path / "cfg.json"
+    config.write_text(json.dumps({"batching": {"max_records": 1}}), encoding="utf-8")
+    work = tmp_path / "work [2026]"
+    batches = work / "batches"
+    batches.mkdir(parents=True)
+    first, second = batches / "b001.txt", batches / "b002.txt"
+    second.symlink_to(first.name)
+    assert second.is_symlink() and not second.exists()
+
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, "--config", config,
+           "--force", cwd=tmp_path))
+
+    assert not second.is_symlink()
+    assert "### R00001 |" in first.read_text(encoding="utf-8")
+    assert "### R00002 |" in second.read_text(encoding="utf-8")
+
+
+def test_prepare_records_batch_cleanup_matches_case_like_the_platform(tmp_path: Path, load_script) -> None:
+    remove_old_batches = load_script("prepare_records.py")["remove_old_batches"]
+    target = tmp_path / "important.txt"
+    target.write_text("keep\n", encoding="utf-8")
+    batches = tmp_path / "batches"
+    batches.mkdir()
+    stale = batches / "B001.TXT"
+    stale.symlink_to(target)
+
+    with patch("os.path.normcase", lambda name: name):  # POSIX
+        remove_old_batches(str(batches))
+    assert stale.is_symlink()
+
+    with patch("os.path.normcase", str.lower):  # Windows
+        remove_old_batches(str(batches))
+    assert not stale.is_symlink()
+    assert target.read_text(encoding="utf-8") == "keep\n"
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires named pipes")
+def test_prepare_records_batch_cleanup_removes_named_pipe_but_not_directory(tmp_path: Path, load_script) -> None:
+    pipe, folder = tmp_path / "b001.txt", tmp_path / "b-notes.txt"
+    os.mkfifo(pipe)
+    folder.mkdir()
+
+    load_script("prepare_records.py")["remove_old_batches"](str(tmp_path))
+
+    assert not pipe.exists()
+    assert folder.is_dir()
+
+
+def test_prepare_fulltext_requires_existing_literal_pdf_directory(prepared: Path) -> None:
+    _all_include(prepared)
+    work = prepared / "work"
+    pdfs = prepared / "pdfs"
+    part = pdfs / "part-1"
+    part.mkdir(parents=True)
+    pdf = part / "R00001.pdf"
+    pdf.write_bytes(b"synthetic PDF")
+
+    for invalid in (pdfs / "part-*", pdfs / "missing", pdf):
+        proc = run("prepare_fulltext.py", "--work", work, "--pdf-dir", invalid, cwd=prepared)
+        assert proc.returncode != 0
+        assert "--pdf-dir" in proc.stderr and str(invalid) in proc.stderr
+        for name in ("ft_manifest.json", "ft_not_retrieved.json", "ft_not_retrieved.csv", "ft_preparation.json"):
+            assert not (work / name).exists()
+
+    empty = pdfs / "empty"
+    empty.mkdir()
+    ok(run("prepare_fulltext.py", "--work", work, "--pdf-dir", empty, cwd=prepared))
+    assert LIB.load_json(work / "ft_manifest.json") == []
+    assert len(LIB.load_json(work / "ft_not_retrieved.json")) == 5
+
+
+def test_prepare_fulltext_follows_relative_directory_symlink(prepared: Path) -> None:
+    _all_include(prepared)
+    pdfs = prepared / "pdfs [2026]"
+    pdfs.mkdir()
+    library = prepared / "library"
+    library.mkdir()
+    (library / "R00001.PdF").write_bytes(b"synthetic linked PDF")
+    linked = pdfs / "linked"
+    linked.symlink_to("../library", target_is_directory=True)
+
+    work = prepared / "work"
+    ok(run("prepare_fulltext.py", "--work", work, "--pdf-dir", pdfs, cwd=prepared))
+
+    manifest = LIB.load_json(work / "ft_manifest.json")
+    assert [(row["id"], row["pdf"]) for row in manifest] == [
+        ("R00001", (linked / "R00001.PdF").as_posix()),
+    ]
+    missing = LIB.load_json(work / "ft_not_retrieved.json")
+    assert [row["id"] for row in missing] == ["R00002", "R00003", "R00004", "R00005"]
+
+
+def test_prepare_fulltext_matches_pdfs_in_bracketed_folders_and_ignores_pdf_dirs(prepared: Path) -> None:
+    p = prepared
+    _all_include(p)
+
+    pdfs = p / "pdfs [ta-advanced]"
+    pdfs.mkdir()
+    (pdfs / "R00001.pdf").write_bytes(b"synthetic PDF fixture")
+    nested = pdfs / "nested [2026]"
+    nested.mkdir()
+    (nested / "R00002.PDF").write_bytes(b"synthetic nested uppercase PDF fixture")
+    # Directories named *.pdf must never be matched or trigger ambiguity.
+    (pdfs / "sub" / "R00001.pdf").mkdir(parents=True)
+    (pdfs / "R00003.pdf").mkdir()
+    # Hidden files and hidden directories are skipped.
+    (pdfs / "._R00004.pdf").write_bytes(b"synthetic resource fork")
+    hidden_dir = pdfs / ".trash"
+    hidden_dir.mkdir()
+    (hidden_dir / "R00004.pdf").write_bytes(b"synthetic trashed PDF")
+
+    # Sibling folder that an unescaped glob pattern for "pdfs [ta-advanced]" would match.
+    decoy = p / "pdfs t"
+    decoy.mkdir()
+    (decoy / "R00005.pdf").write_bytes(b"synthetic sibling PDF")
+
+    ok(run("prepare_fulltext.py", "--work", p / "work", "--pdf-dir", pdfs, cwd=p))
+
+    man = LIB.load_json(p / "work" / "ft_manifest.json")
+    assert [row["id"] for row in man] == ["R00001", "R00002"]
+    assert man[0]["pdf"].endswith("pdfs [ta-advanced]/R00001.pdf")
+    assert man[1]["pdf"].endswith("pdfs [ta-advanced]/nested [2026]/R00002.PDF")
+
+    not_retrieved = LIB.load_json(p / "work" / "ft_not_retrieved.json")
+    assert [row["id"] for row in not_retrieved] == ["R00003", "R00004", "R00005"]
+    with (p / "work" / "ft_not_retrieved.csv").open(encoding="utf-8-sig", newline="") as f:
+        csv_ids = [row["id"] for row in csv.DictReader(f)]
+    assert csv_ids == ["R00003", "R00004", "R00005"]
+
+    counts = _counts(p, "ft")
+    assert counts["reports_sought_for_retrieval"] == 5
+    assert counts["reports_not_retrieved"] == 3
+    assert counts["reports_to_assess"] == 2
+
+    # Compatibility control: two real matching PDFs in a bracketed folder still fail as ambiguous.
+    (nested / "R00001 duplicate.pdf").write_bytes(b"synthetic duplicate PDF")
+    ambiguous = run("prepare_fulltext.py", "--work", p / "work", "--pdf-dir", pdfs, cwd=p)
+    assert ambiguous.returncode != 0 and "--map" in ambiguous.stdout + ambiguous.stderr
+
+
+@pytest.mark.parametrize("target", ["missing-target.pdf", "archive/full.pdf"])
+def test_prepare_fulltext_never_hides_a_match_it_cannot_open(prepared: Path, target: str) -> None:
+    _all_include(prepared)
+    pdfs = prepared / "pdfs"
+    pdfs.mkdir()
+    (pdfs / "archive").touch()  # #1184 item 48: the second link goes through a regular file.
+    (pdfs / "R00001.pdf").symlink_to(target)
+
+    # On its own, a broken link means that the PDF was not retrieved.
+    ok(run("prepare_fulltext.py", "--work", prepared / "work", "--pdf-dir", pdfs, cwd=prepared))
+    assert LIB.load_json(prepared / "work" / "ft_manifest.json") == []
+
+    # Next to a second match, the user must choose. The script must not pick the draft.
+    (pdfs / "R00001 draft.pdf").write_bytes(b"synthetic draft PDF")
+    proc = run("prepare_fulltext.py", "--work", prepared / "work", "--pdf-dir", pdfs, cwd=prepared)
+    assert proc.returncode != 0 and "ambiguous PDF match for R00001" in proc.stderr
+
+
+def test_prepare_fulltext_stops_on_a_pdf_it_cannot_check(tmp_path: Path, load_script) -> None:
+    script = load_script("prepare_fulltext.py")
+    blocked, draft = tmp_path / "R00001.pdf", tmp_path / "R00001 draft.pdf"
+    blocked.touch()
+    draft.touch()
+    real_stat = os.stat
+
+    def restricted_stat(path, *args, **kwargs):
+        if path == str(blocked):
+            raise PermissionError("permission denied")
+        return real_stat(path, *args, **kwargs)
+
+    with patch("os.stat", restricted_stat):
+        assert sorted(script["collect_pdfs"](str(tmp_path))) == sorted([str(blocked), str(draft)])
+        assert script["is_pdf_file"]("R00001", str(draft))
+        with pytest.raises(SystemExit) as error:
+            script["is_pdf_file"]("R00001", str(blocked))
+    assert "R00001" in str(error.value) and "permission denied" in str(error.value)
+
+
+needs_permissions = pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0,
+                                       reason="needs file permissions that apply to this user")
+
+
+@needs_permissions
+@pytest.mark.parametrize("blocked", ["pdfs", "pdfs/sub", "pdfs/linked"])
+def test_prepare_fulltext_stops_on_a_folder_it_cannot_list(tmp_path: Path, load_script, blocked: str) -> None:
+    """#1184 item 44: an unlisted folder must not read as a folder without PDFs."""
+    collect_pdfs = load_script("prepare_fulltext.py")["collect_pdfs"]
+    (tmp_path / "pdfs" / "sub").mkdir(parents=True)
+    (tmp_path / "vault" / "papers").mkdir(parents=True)
+    (tmp_path / "pdfs" / "linked").symlink_to(tmp_path / "vault" / "papers")
+    locked = tmp_path / ("vault" if blocked == "pdfs/linked" else blocked)
+    locked.chmod(0)
+    try:
+        with pytest.raises(SystemExit) as error:
+            collect_pdfs(str(tmp_path / "pdfs"))
+    finally:
+        locked.chmod(0o700)
+    message = "cannot check" if blocked == "pdfs/linked" else "cannot list"
+    assert message in str(error.value) and str(tmp_path / blocked) in str(error.value)
+
+
+@needs_permissions
+def test_prepare_fulltext_reads_a_bracketed_folder_under_an_unlisted_parent(tmp_path: Path, load_script) -> None:
+    """#1184 item 47: finding PDFs must not need to list the parent of --pdf-dir."""
+    collect_pdfs = load_script("prepare_fulltext.py")["collect_pdfs"]
+    parent = tmp_path / "parent"
+    pdfs = parent / "pdfs [ta-advanced]"
+    pdfs.mkdir(parents=True)
+    (pdfs / "R00001.pdf").touch()
+    parent.chmod(0o100)
+    try:
+        assert collect_pdfs(str(pdfs)) == [str(pdfs / "R00001.pdf")]
+    finally:
+        parent.chmod(0o700)
+
+
+def test_prepare_fulltext_follows_linked_folders_once(tmp_path: Path, load_script) -> None:
+    collect_pdfs = load_script("prepare_fulltext.py")["collect_pdfs"]
+    pdfs, shelf = tmp_path / "pdfs", tmp_path / "shelf"
+    (pdfs / "sub").mkdir(parents=True)
+    shelf.mkdir()
+    (pdfs / "R00001.pdf").touch()
+    (shelf / "R00002.pdf").touch()
+    (pdfs / "linked").symlink_to(shelf)
+    (pdfs / "sub" / "up").symlink_to("..")  # a link cycle
+    assert sorted(collect_pdfs(str(pdfs))) == [str(pdfs / "R00001.pdf"), str(pdfs / "linked" / "R00002.pdf")]
+
+
 @pytest.mark.parametrize("case", ["doi_prefix", "pmid_prefix", "record_id_prefix", "ambiguous", "exact_id_preferred"])
 def test_pdf_matching_uses_whole_ids_and_rejects_ambiguity(prepared, case):
     p = prepared
@@ -1104,6 +1529,232 @@ def test_title_abstract_screening_edits_expire_decisions(prepared, change):
     assert len(history[0]["state"]["decisions.json"]) == 5
 
 
+_BUILD_OUTPUTS = None
+
+
+def _load_build_outputs():
+    global _BUILD_OUTPUTS
+    if _BUILD_OUTPUTS is None:
+        bo_spec = importlib.util.spec_from_file_location("sr_build_outputs", SCRIPTS / "build_outputs.py")
+        mod = importlib.util.module_from_spec(bo_spec)
+        bo_spec.loader.exec_module(mod)
+        _BUILD_OUTPUTS = mod
+    return _BUILD_OUTPUTS
+
+
+def test_yq_escapes_yaml_unsafe_controls_and_separators() -> None:
+    """yq() escapes DEL, C1 controls, Unicode separators, BOM, and BMP noncharacters for PyYAML."""
+    bo = _load_build_outputs()
+
+    for cp in range(0x7F, 0xA0):
+        ch = chr(cp)
+        val = f"Pediatric{ch}AKI"
+        rendered = bo.yq(val)
+        assert f"\\u{cp:04x}" in rendered
+        assert ch not in rendered
+        assert yaml.safe_load(rendered) == val
+
+    for ch in ("\u2028", "\u2029", "\ufeff", "\ufffe", "\uffff"):
+        esc = f"\\u{ord(ch):04x}"
+        for val in (f"Pediatric{ch}AKI", f"Pediatric {ch} AKI", f"Pediatric{ch}{ch}AKI"):
+            rendered = bo.yq(val)
+            assert esc in rendered
+            assert ch not in rendered
+            assert yaml.safe_load(rendered) == val
+
+    for val in ("a\\\x7fb", r"literal \u007f and \u2028", "a\x00b\tc\nd\re\x1ff"):
+        assert yaml.safe_load(bo.yq(val)) == val
+
+    # Compatibility controls: readable UTF-8 (including NBSP and non-BMP math) and non-string scalars stay intact.
+    unicode_text = "Müller 2\u00a0h \U0001d6fc-NGAL 研究"
+    rendered_unicode = bo.yq(unicode_text)
+    assert rendered_unicode == json.dumps(unicode_text, ensure_ascii=False)
+    assert yaml.safe_load(rendered_unicode) == unicode_text
+
+    assert bo.yq(2021) == "2021"
+    loaded_year = yaml.safe_load(bo.yq(2021))
+    assert loaded_year == 2021 and type(loaded_year) is int
+    assert bo.yq(True) == "true" and yaml.safe_load(bo.yq(True)) is True
+    assert bo.yq(None) == "null" and yaml.safe_load(bo.yq(None)) is None
+
+
+def test_write_corpus_round_trips_control_chars_and_separators_with_schema(tmp_path: Path) -> None:
+    """write_corpus() exports valid YAML that round-trips control/separator characters and validates."""
+    bo = _load_build_outputs()
+    special_title = "Pediatric\x7fAKI \u2028 Biomarkers\u2029Cohort\x85Study\ufeff\ufffe\uffff"
+    special_family = "O\x92Connor"
+    special_given = "Anna\u2028Marie"
+    special_literal = "Pediatric\x7fAKI Consortium"
+    special_journal = "Pediatric\x92Nephrology\u2028Review"
+    special_why = "Infants\x7fwith\x92AKI\u2028confirmed\u2029by\x85KDIGO"
+
+    plain_title = "Müller urinary NGAL in infants (\U0001d6fc-cohort)"
+    plain_journal = "Acta Pædiatrica"
+
+    rows = [
+        {
+            "u": {
+                "id": "R00001",
+                "title": special_title,
+                "authors": [f"{special_family}, {special_given}", special_literal],
+                "year": "2021",
+                "journal": special_journal,
+                "doi": "10.1000/test.0001",
+                "pmid": "",
+            },
+            "f": {"d": "include", "code": "INC", "why": special_why, "by": "A+B"},
+        },
+        {
+            "u": {
+                "id": "R00002",
+                "title": plain_title,
+                "authors": ["Müller, Clara"],
+                "year": "2022",
+                "journal": plain_journal,
+                "doi": "10.1000/test.0002",
+                "pmid": "",
+            },
+            "f": {"d": "unclear", "code": "UNC", "why": "Markers unnamed in abstract", "by": "ADJ"},
+        },
+    ]
+
+    corpus_path = tmp_path / "TA_literature_corpus.yaml"
+    n_ok, rejected = bo.write_corpus(str(corpus_path), rows, "ta", "2026-12-20T00:00:00Z")
+    assert (n_ok, rejected) == (2, [])
+
+    raw = corpus_path.read_text(encoding="utf-8")
+    for unsafe in ("\x7f", "\x85", "\x92", "\u2028", "\u2029", "\ufeff", "\ufffe", "\uffff"):
+        assert unsafe not in raw
+    assert "Müller" in raw and "Acta Pædiatrica" in raw and "\U0001d6fc" in raw
+
+    corpus = yaml.safe_load(raw)
+    assert len(corpus) == 2
+    first, second = corpus
+    assert first["citation_key"] == "oconnor2021_R00001"
+    assert first["title"] == special_title
+    assert first["authors"] == [
+        {"family": special_family, "given": special_given},
+        {"literal": special_literal},
+    ]
+    assert first["year"] == 2021
+    assert first["venue"] == special_journal
+    assert first["doi"] == "10.1000/test.0001"
+    assert first["user_notes"] == f"TA screening: include (INC) - {special_why} [decided by A+B]"
+
+    assert second["citation_key"] == "muller2022_R00002"
+    assert second["title"] == plain_title
+    assert second["authors"] == [{"family": "Müller", "given": "Clara"}]
+    assert second["venue"] == plain_journal
+    assert second["year"] == 2022
+
+    schema = json.loads(CORPUS_SCHEMA.read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+    for entry in corpus:
+        errors = [e.message for e in validator.iter_errors(entry)]
+        assert errors == [], (entry.get("citation_key"), errors)
+
+    empty_path = tmp_path / "empty_corpus.yaml"
+    assert bo.write_corpus(str(empty_path), [], "ta", "2026-12-20T00:00:00Z") == (0, [])
+    assert yaml.safe_load(empty_path.read_text(encoding="utf-8")) == []
+
+
+def test_build_outputs_corpus_yaml_validates_in_public_consumers(tmp_path: Path, capsys) -> None:
+    """End-to-end build_outputs.py corpus YAML parses cleanly in check_literature_corpus_schema and verify_passport."""
+    from unittest.mock import MagicMock
+    from scripts.verify_passport import run as run_verify_passport
+
+    special_title = "Pediatric\x7fAKI \u2028 Biomarkers\u2029Cohort\x85Study"
+    special_family = "O\x92Connor"
+    special_journal = "Pediatric\x92Nephrology\u2028Review"
+    special_why = "Eligible\x7fcohort\x92with\u2028urinary\u2029NGAL\x85assay"
+    plain_title = "Müller urinary NGAL in infants (\U0001d6fc-cohort)"
+    plain_journal = "Acta Pædiatrica"
+
+    ris_text = (
+        "TY  - JOUR\n"
+        f"TI  - {special_title}\n"
+        f"AU  - {special_family}, Anna\n"
+        "PY  - 2021\n"
+        f"JO  - {special_journal}\n"
+        "DO  - 10.1000/test.0001\n"
+        "AB  - Prospective cohort of 84 infants undergoing cardiac surgery.\n"
+        "ER  -\n\n"
+        "TY  - JOUR\n"
+        f"TI  - {plain_title}\n"
+        "AU  - Müller, Clara\n"
+        "PY  - 2022\n"
+        f"JO  - {plain_journal}\n"
+        "DO  - 10.1000/test.0002\n"
+        "AB  - Prospective cohort of 64 children after congenital heart surgery.\n"
+        "ER  -\n"
+    )
+
+    export_path = tmp_path / "export.ris"
+    export_path.write_text(ris_text, encoding="utf-8")
+    cfg_path = tmp_path / "cfg.json"
+    cfg_path.write_text(json.dumps(CONFIG), encoding="utf-8")
+    work = tmp_path / "work"
+    out = tmp_path / "out"
+
+    ok(run("prepare_records.py", "--inputs", export_path, "--work", work, "--config", cfg_path, cwd=tmp_path))
+    ok(run("build_workflow.py", "ta", "--work", work, "--protocol", PROTOCOL,
+           "--config", cfg_path, "--jobs", "pilot", cwd=tmp_path))
+    decisions = [
+        _dec("R00001", "include", "INC", special_why),
+        _dec("R00002", "include", "INC", "Eligible infant cohort"),
+    ]
+    for role in ("A", "B"):
+        _write_result(tmp_path / "dec", f"{role}.json", f"{role}:b001", decisions)
+    ok(run("merge_decisions.py", "--work", work, "--from", tmp_path / "dec", "--config", cfg_path, cwd=tmp_path))
+    ok(run("build_outputs.py", "--work", work, "--out", out, "--config", cfg_path, cwd=tmp_path))
+
+    corpus_text = (out / "TA_literature_corpus.yaml").read_text(encoding="utf-8")
+    corpus = yaml.safe_load(corpus_text)
+    assert len(corpus) == 2
+    assert corpus[0]["citation_key"] == "oconnor2021_R00001"
+    assert corpus[0]["title"] == special_title
+    assert corpus[0]["authors"] == [{"family": special_family, "given": "Anna"}]
+    assert corpus[0]["venue"] == special_journal
+    assert corpus[0]["user_notes"] == f"TA screening: include (INC) - {special_why} [decided by A+B]"
+    assert corpus[1]["citation_key"] == "muller2022_R00002"
+    assert corpus[1]["title"] == plain_title
+    assert corpus[1]["venue"] == plain_journal
+
+    passport_path = tmp_path / "passport.yaml"
+    passport_path.write_text(
+        "literature_corpus:\n"
+        + "\n".join(("  " + line) if line else "" for line in corpus_text.splitlines())
+        + "\n",
+        encoding="utf-8",
+    )
+
+    schema_proc = subprocess.run(
+        [sys.executable, str(REPO / "scripts" / "check_literature_corpus_schema.py"),
+         "--passport", str(passport_path)],
+        cwd=tmp_path, capture_output=True, text=True, encoding="utf-8",
+    )
+    assert schema_proc.returncode == 0, schema_proc.stdout + schema_proc.stderr
+
+    def _offline_clients():
+        def stub():
+            m = MagicMock()
+            m.doi_lookup_with_title_check.return_value = None
+            m.title_search.return_value = None
+            m.arxiv_id_lookup.return_value = None
+            m.lookup.return_value = {"matched": False}
+            return m
+        return {name: stub() for name in ("crossref", "openalex", "semantic_scholar", "arxiv")}
+
+    capsys.readouterr()
+    rc = run_verify_passport(
+        [str(passport_path), "--synthetic-ref-slug", "citation_key", "--no-cache"],
+        clients_factory=_offline_clients,
+    )
+    assert rc == 0
+    summaries = json.loads(capsys.readouterr().out)
+    assert [row["citation_key"] for row in summaries] == ["oconnor2021_R00001", "muller2022_R00002"]
+
+
 @pytest.mark.parametrize("change", ["model_labels", "ft_exclusion_codes"])
 def test_reporting_and_fulltext_edits_keep_passing_title_abstract_pilot(pilot_partial, change):
     p = pilot_partial
@@ -1308,3 +1959,182 @@ def test_parse_csv_reads_a_quoted_header_field_with_a_line_break() -> None:
     assert len(records) == 1
     assert records[0]["AB"] == ["Plain abstract"]
     assert records[0]["PY"] == ["2022"]
+
+
+def test_parse_csv_reads_the_covidence_year_column() -> None:
+    """Covidence CSV exports name the year column "Published Year"."""
+    records = LIB.parse_csv('"Title","Abstract","Published Year"\n"Study","Plain abstract","2019"\n')
+    assert records[0]["PY"] == ["2019"]
+
+
+def test_parse_csv_reads_the_year_from_a_later_year_column() -> None:
+    """#1184 item 33: a year column without a year must not hide the next one."""
+    records = LIB.parse_csv('"Title","Year","Published Year"\n"Study","N/A","2019"\n')
+    assert records[0]["PY"] == ["2019"]
+    records = LIB.parse_csv('"Title","Publication Year","Date"\n"Study","2018","2019-01-01"\n')
+    assert records[0]["PY"] == ["2018"]
+
+
+def test_qc_prompts_stay_blind_to_earlier_decisions(prepared: Path) -> None:
+    """#1296: emitted QC prompts for recheck and recheck-all must not leak earlier exclusion or selection."""
+    work = prepared / "work"
+    manifest = json.loads((work / "manifest.json").read_text(encoding="utf-8"))
+    first_batch = manifest[0]
+    (work / "qc_candidates.json").write_text(
+        json.dumps([{"b": first_batch["batch"], "ids": [first_batch["ids"][0]], "full": False}]),
+        encoding="utf-8",
+    )
+
+    for mode in ("recheck", "recheck-all"):
+        prompts_dir = work / f"prompts_{mode.replace('-', '_')}"
+        ok(run("build_workflow.py", "ta", "--work", work, "--protocol", PROTOCOL,
+               "--config", prepared / "cfg.json", "--jobs", mode, "--emit-prompts", prompts_dir,
+               cwd=prepared))
+        index = json.loads((prompts_dir / "index.json").read_text(encoding="utf-8"))
+        assert index and all(e["label"].startswith("QC:") for e in index)
+        for entry in index:
+            text = Path(entry["prompt_file"]).read_text(encoding="utf-8")
+            lowered = text.lower()
+            for leaked in (
+                "were excluded",
+                "earlier exclusion",
+                "title/abstract screening",
+                "selected for a second look",
+                "keyword signal",
+                "random audit",
+            ):
+                assert leaked not in lowered, f"{mode} prompt leaked {leaked!r}"
+            intro = text.split("\n\n", 1)[0].lower()
+            assert "excluded" not in intro
+            assert "selected" not in intro
+            assert "you are not told whether or how any record was decided before." in intro
+
+
+def test_parse_ris_attaches_continuation_to_repeated_space_joined_tag() -> None:
+    """Continuation lines after a repeated tag must attach to that tag, not the last-inserted key."""
+    text = (
+        "TY  - JOUR\n"
+        "N1  - First note\n"
+        "AB  - Real abstract\n"
+        "N1  - Second note\n"
+        "continued second note\n"
+        "ER  - \n"
+    )
+    recs = LIB.parse_ris(text)
+    assert len(recs) == 1
+    assert recs[0]["N1"] == ["First note", "Second note continued second note"]
+    assert recs[0]["AB"] == ["Real abstract"]
+    assert list(recs[0].keys()) == ["TY", "N1", "AB"]
+
+
+def test_parse_ris_attaches_continuation_to_repeated_semicolon_joined_tag() -> None:
+    """Repeated tags outside JOIN_SPACE still join their own continuation lines with '; '."""
+    text = (
+        "TY  - JOUR\n"
+        "KW  - First keyword\n"
+        "AB  - Real abstract\n"
+        "KW  - Second keyword\n"
+        "continued keyword\n"
+        "third fragment\n"
+        "ER  - \n"
+    )
+    recs = LIB.parse_ris(text)
+    assert len(recs) == 1
+    assert recs[0]["KW"] == ["First keyword", "Second keyword; continued keyword; third fragment"]
+    assert recs[0]["AB"] == ["Real abstract"]
+    assert list(recs[0].keys()) == ["TY", "KW", "AB"]
+
+
+def test_parse_ris_preserves_non_repeated_continuations_and_record_boundaries() -> None:
+    """Compatibility controls: non-repeated continuations, blank lines, empty repeated values, and boundaries."""
+    text = (
+        "stray leading text\n"
+        "N1  - orphan before first record\n"
+        "TY  - JOUR\n"
+        "N1  - Initial note\n"
+        "AB  - First paragraph.\n"
+        "\n"
+        "Second paragraph.\n"
+        "KW  - base term\n"
+        "extra term\n"
+        "N1  - \n"
+        "continued after empty note\n"
+        "ER  - \n"
+        "stray text between records\n"
+        "TY  - JOUR\n"
+        "TI  - Record missing ER\n"
+        "TY  - JOUR\n"
+        "TI  - Trailing record\n"
+        "continued title\n"
+    )
+    recs = LIB.parse_ris(text)
+    assert len(recs) == 3
+    assert recs[0]["AB"] == ["First paragraph. Second paragraph."]
+    assert recs[0]["KW"] == ["base term; extra term"]
+    assert recs[0]["N1"] == ["Initial note", "continued after empty note"]
+    assert recs[1]["TI"] == ["Record missing ER"]
+    assert recs[2]["TI"] == ["Trailing record continued title"]
+
+
+def test_prepare_records_preserves_fields_across_repeated_ris_continuations(tmp_path: Path) -> None:
+    """Public consumer check: repeated RIS tag continuations stay out of abstracts and DOIs."""
+    ris_text = (
+        "TY  - JOUR\n"
+        "TI  - Urinary NGAL after pediatric cardiac surgery\n"
+        "PY  - 2021\n"
+        "N1  - Export Date: 10 March 2026\n"
+        "AB  - Prospective cohort of 84 infants undergoing congenital heart surgery.\n"
+        "N1  - Indexed note:\n"
+        "PMID: 90000123\n"
+        "ER  - \n"
+        "\n"
+        "TY  - JOUR\n"
+        "TI  - Plasma NGAL in infants after cardiac bypass\n"
+        "PY  - 2022\n"
+        "N1  - Export Date: 10 March 2026\n"
+        "AB  - Retrospective cohort of 60 infants after cardiac surgery.\n"
+        "DO  - 10.1000/test.0102\n"
+        "N1  - Funding note:\n"
+        "continued funding note\n"
+        "ER  - \n"
+        "\n"
+        "TY  - JOUR\n"
+        "TI  - Biomarker screening for neonatal kidney injury\n"
+        "PY  - 2023\n"
+        "KW  - acute kidney injury\n"
+        "AB  - Multicenter study of neonatal kidney biomarkers.\n"
+        "KW  - urinary NGAL\n"
+        "pediatric cohort\n"
+        "ER  - \n"
+    )
+    export = tmp_path / "repeated_tags.ris"
+    export.write_text(ris_text, encoding="utf-8")
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, cwd=tmp_path))
+
+    unique = LIB.load_json(work / "records.json")["unique"]
+    raw = LIB.load_json(work / "raw_records.json")
+    batch_text = (work / "batches" / "b001.txt").read_text(encoding="utf-8")
+
+    assert len(unique) == 3
+    assert unique[0]["abstract"] == "Prospective cohort of 84 infants undergoing congenital heart surgery."
+    assert unique[0]["pmid"] == "90000123"
+    assert raw[0]["N1"] == ["Export Date: 10 March 2026", "Indexed note: PMID: 90000123"]
+    assert raw[0]["AB"] == ["Prospective cohort of 84 infants undergoing congenital heart surgery."]
+
+    assert unique[1]["doi"] == "10.1000/test.0102"
+    assert unique[1]["abstract"] == "Retrospective cohort of 60 infants after cardiac surgery."
+    assert raw[1]["DO"] == ["10.1000/test.0102"]
+    assert raw[1]["N1"] == ["Export Date: 10 March 2026", "Funding note: continued funding note"]
+
+    assert unique[2]["abstract"] == "Multicenter study of neonatal kidney biomarkers."
+    assert unique[2]["kw"] == ["acute kidney injury", "urinary NGAL; pediatric cohort"]
+    assert raw[2]["KW"] == ["acute kidney injury", "urinary NGAL; pediatric cohort"]
+    assert raw[2]["AB"] == ["Multicenter study of neonatal kidney biomarkers."]
+
+    assert "PMID: 90000123" not in batch_text
+    assert "continued funding note" not in batch_text
+    assert (
+        "AB: Multicenter study of neonatal kidney biomarkers.\n"
+        "KW: acute kidney injury; urinary NGAL; pediatric cohort\n"
+    ) in batch_text

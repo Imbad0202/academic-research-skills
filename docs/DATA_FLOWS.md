@@ -26,7 +26,11 @@ boundaries around that scope:
   also sends the operator's own `ANTHROPIC_API_KEY` to the Anthropic API's
   `GET /v1/models` as a zero-cost credential preflight before the first billed
   call — `scripts/run_review_criteria_constructive_value.py` through
-  the Codex CLI, `scripts/check_ranking_lift.py` through `gh api`). They send
+  the Codex CLI, `scripts/check_ranking_lift.py` through `gh api`,
+  `scripts/dispatch_panel_claim_audit.py` (#1002) through the Codex CLI, the
+  agy CLI, the Gemini API with the operator's own `GEMINI_API_KEY`, which
+  goes only into the request header, and the Claude CLI with the operator's
+  own subscription token, which goes only into that call's environment). They send
   content through locally authenticated CLIs when a maintainer invokes them, are
   never triggered by any user-facing feature, and are deliberately excluded from
   the touchpoint tables below.
@@ -50,12 +54,19 @@ without any account or key; keeping the gate key-free is a deliberate reproducib
 choice. Off switch: don't run script-backed verification; prompt-only modes make no
 calls.
 
+After a review, `scripts/verify_panel_recommendations.py` (#1001) sends the same
+payload class for the works that Reviewer 2 and Reviewer 3 suggest: titles and any DOI or
+arXiv ID they give, through the same four clients. It runs live and does not read or write
+the verification cache. Off switch: don't run it; the letter's attachment then says the
+check did not run.
+
 | Resolver | Endpoint | Credentials (optional) | Per-index note |
 |---|---|---|---|
 | `scripts/semantic_scholar_client.py` | `api.semanticscholar.org` | `S2_API_KEY` (raises rate limit) | |
 | `scripts/openalex_client.py` | `api.openalex.org` | `OPENALEX_API_KEY` | Polite-pool email sent if you configure one |
 | `scripts/crossref_client.py` | `api.crossref.org` | none (polite email optional) | Polite-pool email rides the `User-Agent` header |
 | `scripts/arxiv_client.py` | `export.arxiv.org` | none | ToU-aligned ≥3 s pacing |
+| `scripts/doi_authority_client.py` (#1232) | `doi.org` (doiRA), `api.datacite.org`, `api.japanlinkcenter.org` | none | Not an index: the full DOI of each nonmanual entry goes to doiRA; DataCite or JaLC metadata is fetched only for DOIs those agencies register |
 
 ### Everything else
 
@@ -68,6 +79,7 @@ calls.
 | Codex audit wrapper (`scripts/run_codex_audit.sh`) | Only when a human, CI step, or SubagentStop hook invokes it (same-session in-LLM invocation is forbidden by its header contract); `--dry-run` writes and sends nothing | Audit prompts containing the **deliverable and supporting files' contents** | OpenAI, through the local Codex CLI login | Codex CLI auth | Don't invoke it |
 | ChatGPT-subscription citation transport (`scripts/cross_model_codex_transport.py`, #630) | Only when `ARS_CROSS_MODEL_TRANSPORT=codex`; citation-integrity calls **only** (never DA / reviewer / judgment calls) | One reference's citation text plus its exact `citation_context` — the sentence where it is cited, which can contain unpublished manuscript text — sent through the local Codex CLI in a read-only sandbox with an auth-only ephemeral home | OpenAI, through your Codex CLI ChatGPT login | Codex CLI subscription login | Unset the transport selector; any other value fails visibly, no fallback |
 | SessionStart update check (`scripts/ars_update_check.sh`, #544; plugin installs only) | At most one *successful* check per 24 h (a failed attempt writes no state and may retry at the next session start); 3-second total ceiling, redirects followed, silent on failure | **No user data** — fetches a public `plugin.json` and compares versions | `raw.githubusercontent.com` by default; `ARS_UPDATE_CHECK_REMOTE_URL` overrides the endpoint | none | `ARS_UPDATE_CHECK=0` |
+| Citation-gate measurement (`scripts/measure_citation_existence.py`, #1234) | Only when you run it by hand; CI and the skills never do | Requests for random public records, then DOIs and titles of the references in the folder's `items.json`: those records and faulty references made from them, or references that you supply | The recipients of the citation-verification gate above, except arXiv; Semantic Scholar only when `S2_API_KEY` is set | The gate's optional keys and polite-pool email | Don't run it |
 | Manual smoke tests (`scripts/cross_model_smoke_test.sh`, `scripts/cross_model_smoke_test_codex.sh`) | Only when you run them by hand; CI never does | Public sample citation metadata | The provider under test | The provider's key / login | Don't run them |
 
 Notes:
@@ -95,6 +107,7 @@ Notes:
 | Run ledger (`scripts/run_ledger.py`, #887) | `<passport-stem>_run_ledger.yaml` beside the passport you name, with an empty peer lock file named after it | Your initial instructions and checkpoint answers **in your exact words**, checkpoint questions, partly collected answers, receipts for tool steps, progress counters, and hashes of transient input files. The whole file is never put into a dispatch; a dispatch that relays one decision quotes that decision's words, and the session model reads the file over your Claude platform connection | No TTL — user-owned project file | Delete the file and its lock file; during a run, deleting it means earlier decisions are asked again. Do not name it as a supporting file for the Codex audit wrapper, which sends the contents of the files it is given |
 | Evidence source folder (#933) | The folder the pipeline names for each integrity gate: `<passport-stem>_evidence_sources/stage-2.5/` or `stage-4.5/` beside the passport you name, or run-local storage outside the repository when the run has no passport file | One `.txt` file per cited source the integrity check matched a claim against: the source text it retrieved during verification, which can be a whole article. The checkpoint reads only the files its evidence rows name, to check the displayed excerpts against them; the files are not put into other dispatches | No TTL — user-owned project files; a correction round at the same gate rewrites the files for the sources it re-checks and rebuilds every row that names them | Delete the folder; the evidence rows of that gate's report then cannot be rendered again, and the gate's verdict is unchanged. Do not name the files as supporting files for the Codex audit wrapper, which sends the contents of the files it is given |
 | sr-screener work and output folders (`sr-screener/scripts/`) | The `--work` and `--out` folders **you** name per review | Parsed and de-duplicated records (titles, abstracts, keywords), batch files, generated run scripts, reviewer decisions with reasons, merged decisions, QC candidates, your overrides; outputs: screening log, RIS groups, PRISMA counts, methods draft, `literature_corpus[]` file (no abstracts). The scripts make no network calls; reviewer subagents read the batch files over your Claude platform connection | No TTL — user-owned project files | Delete the folders |
+| Citation-gate measurement folder (`scripts/measure_citation_existence.py`, #1234) | The `--out` folder **you** name; a folder inside the repository is refused | Public records and faulty references made from them (some join real people to works they did not write), or a full copy of the file you give with `--items`; the gate result of each reference that was measured; the counts | No TTL — user-owned files | Delete the folder. Give the measurement a folder of its own, because the script accepts one that holds other files |
 | Codex transport working dir | A per-call `ars-codex-citation-*` temporary directory | Auth-only ephemeral home, empty working root | Removed automatically when the call returns | Automatic |
 
 The tunable numbers above (TTLs, thresholds) are documented where they are set —

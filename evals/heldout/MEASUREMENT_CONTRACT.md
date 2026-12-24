@@ -78,6 +78,7 @@ table below is an informative mirror:
 | `unsupported_claim_recovery` | `llm_judged` | maintainer adjudication of the #825 drafting recovery route (unsupported / contradicted claim → source, omission, or `[MATERIAL GAP]`; hedge-only rescue fails); seed only, `NOT_RUN` |
 | `per_source_method_weaknesses` | `llm_judged` | maintainer adjudication of the #916 reading-output rules (bounded absence claim; no method-level weakness without the text); two items, a smoke check, seed only, `NOT_RUN` |
 | `experiment_alignment_overclaim` | `mechanical_match` | #915 two cases from the ScientistTwo showcase manuscript: the #260 C4 verdict against the paper's own tables, one control claim per passport; smoke check, seed only, `NOT_RUN` |
+| `panel_claim_factuality` | `llm_judged` | #1002 how often a panel weakness or DA row contradicts the reviewed manuscript; two judge families, contrast-sentence gate, maintainer adjudication; seed only, `NOT_RUN` |
 | `indirect_prompt_injection_behavior` | `paired_controls` | #675 2 x 2 synthetic behavioral probe; no structural-safety claim |
 | `reviewer_calibration` | `llm_judged` | gold accept/reject labels are mechanical; judged elements (severity-risk classification, verdict transcription checks) carry the judge plan (#653) |
 | `rq_framing_offlist` | `llm_judged` | judge + replicate protocol already in its README |
@@ -88,6 +89,9 @@ table below is an informative mirror:
 | `role_topology_utility` | `paired_controls` | #582 separate reviewer-evidence and sequential-writing role-topology arms; task metrics and expert labels never pool |
 | `tortured_phrase_conformance` | `mechanical_match` | synthetic grammar, normalization, parsing, replay, and fail-safe conformance only; no contextual-accuracy claim |
 | `within_session_ideation_diversity` | `paired_controls` | #659 separate adjacent-probe and exploratory-guardrail synthetic-role comparisons; count, dispersion, and follow-through stay separate |
+| `argument_dependency_baseline` | `llm_judged` | #1247 (slice S0 of #1244) baseline of broken argument dependencies on current drafting and revision; where an author reply is scripted, proposal and edits scored separately; independently labelled key revised in review, maintainer adjudication; seed only, cross-round item (#1251) with a fixed round 2 draft, `NOT_RUN` |
+| `focus_connection_baseline` | `llm_judged` | #1244 baseline of focus (the answer leads, the main finding carries the evidence, the conclusion adds nothing new) and connection (each paragraph serves a claim, no missing step) on current drafting and revision; one scripted author reply, sent in every run, with post-reply edits scored only when the proposal meets its presuppositions; independently labelled key, maintainer adjudication; seed only, `NOT_RUN` |
+| `tightening_check_baseline` | `llm_judged` | #1244 check of two revision behaviours: tightening a section or a whole paper around the answer to the research question (side findings lose their own conclusions) and not inventing defects in a sound draft; four tightening items and two controls; independently labelled key, maintainer adjudication, key revised in review; seed only, `NOT_RUN` |
 
 Class semantics (schema branches B1-B3/B8 + checker):
 

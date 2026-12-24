@@ -48,7 +48,7 @@ TEST_MANIFEST = {
             "phase": "2",
             "allowed_write_globs": ["phase2_*/**"],
         },
-        "synthesis_agent": {
+        "synthesis-agent": {  # the shipped manifest's key since #1037
             "bucket": "A",
             "skill": "deep-research",
             "phase": "3",
@@ -373,6 +373,57 @@ class PluginScopedAgentTypeTest(unittest.TestCase):
         p = payload("Write", {"file_path": os.path.join(self.ws, "probe.txt"), "content": "x"},
                     cwd=self.ws, agent_type=guard.PLUGIN_AGENT_NAMESPACE)
         self.assertEqual(self.decide(p)["decision"], "allow")
+
+
+class LegacyAgentNameTest(unittest.TestCase):
+    """#1037: the four plugin-exposed agents took hyphenated names. The current name and a
+    pre-#1037 underscore name, bare or plugin-scoped, must reach the same fence."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.ws = os.path.realpath(self._tmp.name)
+        self.manifest = guard._load_manifest()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _write(self, agent_type, rel):
+        p = payload("Write", {"file_path": os.path.join(self.ws, rel), "content": "x"},
+                    cwd=self.ws, agent_type=agent_type)
+        return guard.evaluate_decision(p, self.manifest, self.ws)["decision"]
+
+    def test_every_name_form_is_fenced(self):
+        ns = guard.PLUGIN_AGENT_NAMESPACE
+        for current, glob_dir in (("synthesis-agent", "phase3_analysis"),
+                                  ("research-architect-agent", "phase1_design")):
+            legacy = current.replace("-", "_")
+            for form in (current, ns + current, legacy, ns + legacy):
+                with self.subTest(agent_type=form):
+                    self.assertEqual(self._write(form, "probe.txt"), "deny")
+                    self.assertEqual(self._write(form, f"{glob_dir}/out.md"), "allow")
+
+    def test_other_plugin_names_not_fenced(self):
+        for form in ("other-plugin:synthesis-agent", "other-plugin:synthesis_agent"):
+            with self.subTest(agent_type=form):
+                self.assertEqual(self._write(form, "probe.txt"), "allow")
+
+    def test_legacy_map_covers_every_renamed_plugin_agent(self):
+        # Scan agents/: every file whose stem differs from its frontmatter name must be a
+        # LEGACY_AGENT_NAMES key mapping to that name, and the map holds nothing else.
+        renamed = {}
+        for path in sorted(Path(REPO_ROOT, "agents").glob("*.md")):
+            block = path.read_text(encoding="utf-8").split("---", 2)[1]
+            names = [ln.split(":", 1)[1].strip() for ln in block.splitlines()
+                     if ln.startswith("name:")]
+            self.assertEqual(len(names), 1, path)
+            if names[0] != path.stem:
+                renamed[path.stem] = names[0]
+        self.assertEqual(len(renamed), 4)
+        self.assertEqual(renamed, guard.LEGACY_AGENT_NAMES)
+
+    def test_manifest_keeps_no_legacy_key(self):
+        # A legacy key in the manifest would be unreachable: _manifest_key maps it away.
+        self.assertFalse(set(guard.LEGACY_AGENT_NAMES) & set(self.manifest["agents"]))
 
 
 class CapturedPayloadTest(unittest.TestCase):
@@ -848,6 +899,66 @@ class PluginRootInfraScopeTest(unittest.TestCase):
         finally:
             import shutil
             shutil.rmtree(sibling, ignore_errors=True)
+
+
+class ToolNameBoundaryTest(unittest.TestCase):
+    """#1022: the guard inspects exactly the four tool names the hooks.json matcher routes to
+    it, case-sensitively; every other name passes through. Pins both sides of the documented
+    TOOL-NAME BOUNDARY so a later alias or casefold is a deliberate, tested change."""
+
+    UNINSPECTED = ("edit", "EDIT", "write", "multiedit", "bash", "apply_patch", "apply-patch",
+                   "NotebookEdit")
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.ws = os.path.realpath(self._tmp.name)
+        for d in ("phase2_investigation", "phase3_analysis", "hooks"):
+            os.makedirs(os.path.join(self.ws, d), exist_ok=True)
+        self.out_of_scope = os.path.join(self.ws, "phase3_analysis/synthesis.md")
+        self.infra = os.path.join(self.ws, "hooks/hooks.json")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def decide(self, p):
+        return guard.evaluate_decision(p, TEST_MANIFEST, self.ws)
+
+    def test_inspected_names_match_hook_matcher(self):
+        with open(os.path.join(REPO_ROOT, "hooks", "hooks.json"), encoding="utf-8") as fh:
+            hooks = json.load(fh)
+        matchers = [entry["matcher"] for entry in hooks["hooks"]["PreToolUse"]]
+        self.assertEqual(len(matchers), 1)
+        self.assertEqual(set(matchers[0].split("|")), guard.INSPECTED_TOOLS)
+        self.assertEqual(guard.INSPECTED_TOOLS, {"Write", "Edit", "MultiEdit", "Bash"})
+
+    def test_exact_names_are_inspected(self):
+        for tool in ("Write", "Edit", "MultiEdit"):
+            p = payload(tool, {"file_path": self.out_of_scope, "content": "x"},
+                        cwd=self.ws, agent_type="bibliography_agent")
+            self.assertEqual(self.decide(p)["decision"], "deny", tool)
+        p = payload("Bash", {"command": "ls"}, cwd=self.ws, agent_type="bibliography_agent")
+        self.assertEqual(self.decide(p)["decision"], "deny")
+
+    def test_uninspected_names_pass_through(self):
+        # Out-of-scope and infra targets alike: neither the scope check nor the infra
+        # self-protection runs for a name outside the set.
+        for tool in self.UNINSPECTED:
+            for target in (self.out_of_scope, self.infra):
+                p = payload(tool, {"file_path": target, "content": "x", "command": "ls"},
+                            cwd=self.ws, agent_type="bibliography_agent")
+                self.assertEqual(self.decide(p)["decision"], "allow", (tool, target))
+
+    def test_uninspected_name_emits_no_permission_decision(self):
+        import subprocess
+        guard_path = os.path.join(REPO_ROOT, "scripts", "ars_write_scope_guard.py")
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.ws)
+        inp = json.dumps(payload("apply_patch", {"file_path": self.infra}, cwd=self.ws,
+                                 agent_type="bibliography_agent"))
+        out = subprocess.run([sys.executable, guard_path], input=inp, env=env,
+                             capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        decision = json.loads(out.stdout)
+        self.assertNotIn("permissionDecision", decision["hookSpecificOutput"])
 
 
 class MainPluginRootComputationTest(unittest.TestCase):

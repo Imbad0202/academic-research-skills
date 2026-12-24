@@ -32,7 +32,7 @@ try:
     from jsonschema.exceptions import ValidationError  # noqa: F401
 except ImportError as e:
     print(
-        f"Missing dependency: {e}. Install with: pip install pyyaml jsonschema",
+        f"Missing dependency: {e}. Install with: pip install \"pyyaml>=6.0.5\" jsonschema",
         file=sys.stderr,
     )
     sys.exit(2)

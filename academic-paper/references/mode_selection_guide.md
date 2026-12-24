@@ -24,9 +24,9 @@ User Input →
 │       ├── Yes ─────────────────────────→ plan mode ★ NEW
 │       └── No ──────────────────────────→ full mode (Phase 0 will conduct an interview)
 │
-├── Have an existing paper to revise? ──────────────────────→ revision mode
-├── Have comments explicitly identified as coming from a real committee or institutional review office?
-│   └── Need tracking / response preparation ───────────────→ revision-coach committee-correspondence variant
+├── Have an existing paper to revise, in full or one part (unless the task has its own mode in this chart)? → revision mode
+├── Have comments that may come from a research ethics review (the protocol's Activation gate decides)?
+│   └── Need tracking, response preparation, or resubmission organization ─→ revision-coach committee-correspondence variant
 ├── Have reviewer comments to handle?
 │   ├── Comments only, no response written yet ──────────→ revision-coach mode
 │   └── Comments + an existing rebuttal/response draft ──→ rebuttal-audit mode
@@ -103,14 +103,17 @@ User Input →
 - Already have a completed paper draft
 - Received reviewer comments requiring revision
 - Feel certain sections need improvement
+- Want to edit one part of an existing paper draft (a section, paragraph, sentence, number, or table)
 
 **Not Applicable When**:
 - No existing paper draft (→ full mode)
 - Only need to check citation format (→ citation-check mode)
+- Need a new abstract (→ abstract-only mode), a format or citation-style conversion (→ format-convert mode), or an AI-use disclosure (→ disclosure mode)
+- Need to triage reviewer comments or audit a response draft (→ revision-coach or rebuttal-audit mode)
 
-**Expected Output**: Revised paper + revision notes (tracked changes)
+**Expected Output**: Patch document + deterministically applied revised draft + apply report + revision log (#390) + Citation Audit Report with proposed citation fixes (#1068)
 **Expected Duration**: Medium
-**Agents Used**: peer_reviewer → draft_writer → citation_compliance
+**Agents Used**: peer_reviewer → draft_writer → citation_compliance (proposes citation fixes; does not edit the applied draft, #1068)
 
 **Prerequisite**: User must provide existing paper content
 
@@ -177,7 +180,7 @@ User Input →
 - No existing citation list (→ full mode)
 - Need to modify paper content (→ revision mode)
 
-**Expected Output**: Citation error report + automatic correction suggestions
+**Expected Output**: Citation error report. Follow the [agent's Output Format note](../agents/citation_compliance_agent.md#output-format) and the [Citation-Check Mode rules](../SKILL.md#citation-check-mode) for what to include.
 **Expected Duration**: Short
 **Agents Used**: citation_compliance used standalone
 
@@ -200,9 +203,8 @@ User Input →
 **Expected Duration**: Short-Medium
 **Agents Used**: revision_coach_agent used standalone (no prior pipeline execution required)
 
-**Committee-correspondence variant**: when the user explicitly identifies comments
-from a real committee or institutional review office, this same entrypoint loads
-`committee_correspondence_protocol.md` and emits the separate #668 byte-accounted
+**Committee-correspondence variant**: when the user says, or the pasted text shows, that the comments may come from a research ethics or human-subjects protection review (for example, from a research ethics committee or an institutional review board (IRB)), this same entrypoint loads
+`committee_correspondence_protocol.md`. The Activation gate in `committee_correspondence_protocol.md` decides which comments this variant covers and what to quote from the user before taking it; comments that the gate excludes take normal `revision-coach` (#907). When the variant applies, it emits the separate #668 byte-accounted
 concern tracker plus placeholder response skeleton. It does not emit the reviewer
 Roadmap, Schema 11, priority/severity, a determination, or a resolution claim. Formal
 tone alone never activates the variant.
@@ -314,6 +316,7 @@ academic-paper completed
 | deep-research results | Complete paper | full mode (auto-handoff) |
 | deep-research results | Guided planning | plan mode |
 | Completed paper | Revision | revision mode |
+| Existing paper draft | One part changed | revision mode |
 | Completed paper | Abstract | abstract-only mode |
 | Completed paper | Format conversion | format-convert mode |
 | Completed paper | Citation check | citation-check mode |
@@ -358,6 +361,7 @@ Before conversion, ALL of the following must be true:
 "Write a paper on SDGs in HEI"           -> full
 "Give me a paper outline for..."         -> outline-only
 "Revise this paper based on feedback"    -> revision
+"Change 24 to 22 in the Methods"         -> revision
 "Write an abstract for this paper"       -> abstract-only
 "Do a literature review on..."           -> lit-review
 "Convert this paper to LaTeX"            -> format-convert

@@ -30,7 +30,14 @@ from pathlib import Path
 # Drift guard regex: catches direct pytest invocations on `scripts/test_*.py`
 # files outside the manifest runner. Built to tolerate the bypass paths
 # observed in dual-track review (gemini P1 + codex empirical probe):
-#   - intermediate flags: `pytest -v scripts/test_x.py`, `pytest --tb=short ...`
+#   - dash-prefixed tokens between `pytest` and the path (`-v`, `--tb=short`);
+#     these may follow a newline for folded YAML blocks
+#   - one separate value after the common pytest options that take one
+#     (`-k`, `-m`, `-o`, `--deselect`, ...), as in
+#     `pytest -k 'a or b' scripts/test_x.py`. Values are skipped only after the
+#     listed options, must sit on the same line as the option, and must not
+#     start with `-` (so the two branches never match the same token). Values
+#     of options outside the list (e.g. a plugin's `-n 4`) are not skipped.
 #   - quoted paths: `pytest "scripts/test_x.py"`, `pytest 'scripts/...'`
 #   - explicit relative prefix: `pytest ./scripts/test_x.py`
 #   - alt invocation: `python -m pytest scripts/...`, `python3 -m pytest scripts/...`,
@@ -38,13 +45,32 @@ from pathlib import Path
 # Line continuations (`pytest \<newline>scripts/...`) are handled by collapsing
 # backslash-newline sequences before scanning (see `_validate_workflow`).
 DIRECT_PYTEST_RE = re.compile(
-    r"\b(?:py\.test|pytest)\b"      # invocation token (pytest or py.test)
-    r"(?:\s+(?:-[^\s]+|--[^\s]+))*"  # zero or more flag args (short -x or long --x=y)
-    r"\s+"                           # whitespace before path
-    r"['\"]?"                        # optional quote
-    r"(?:\./)?"                      # optional ./ prefix
-    r"scripts/test_[A-Za-z0-9_]+\.py"
-    r"['\"]?"                        # optional closing quote
+    r"""
+    \b(?:py\.test|pytest)\b
+    (?:
+        \s+(?:-[kmopcWr]|--deselect|--ignore|--ignore-glob|--rootdir|--confcutdir|--junitxml|--junit-xml|--maxfail|--tb|--durations|--basetemp|--override-ini|--import-mode|--pyargs)
+        [ \t]+(?:                          # one same-line value, not starting with -
+            '[^'\r\n]*'                     # single-quoted text
+            | "(?:[^"\\\r\n]|\\.)*"           # double-quoted text, escapes allowed
+            | (?:[^\s;&|<>'"\\-]|\\[^\r\n])(?:[^\s;&|<>'"\\]|\\[^\r\n])*  # bare word
+        )
+        | \s+-\S+                          # dash-prefixed token
+    )*
+    \s+['"]?(?:\./)?scripts/test_[A-Za-z0-9_]+\.py['"]?
+    """,
+    re.VERBOSE,
+)
+
+# Appended to every direct-invocation failure. The regex also reports a test
+# file that is only the separate value of an exclusion option, as in
+# `pytest --ignore scripts/test_x.py`; the `=` form is one dash token and is
+# not reported for a plain path or test ID (#1184 item 22).
+DIRECT_PYTEST_HINT = (
+    "If this command runs no scripts/test_*.py file directly and the reported "
+    "path is only the value, or part of the value, of --ignore, --ignore-glob "
+    "or --deselect, and that value is a plain path or test ID with no shell "
+    "wildcard, try joining it to the option with '=', for example "
+    "--ignore=scripts/test_x.py or --deselect=scripts/test_x.py::test_one."
 )
 
 
@@ -154,7 +180,8 @@ def _validate_workflow(workflow_path: Path, errors: list[str]) -> None:
     if matches:
         for m in matches:
             _fail(
-                f"direct pytest invocation in {workflow_path.name} (outside runner): {m!r}",
+                f"direct pytest invocation in {workflow_path.name} (outside runner): {m!r}. "
+                f"{DIRECT_PYTEST_HINT}",
                 errors,
             )
 

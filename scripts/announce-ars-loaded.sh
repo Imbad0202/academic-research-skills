@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# version: 1.5.0
+# version: 1.6.0
 #
 # SessionStart hook script for the ARS Claude Code plugin (v3.7.0+).
 #
@@ -34,7 +34,7 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 INPUT=""
 if [[ ! -t 0 ]]; then
-  INPUT=$(cat)
+  INPUT=$(cat 2>/dev/null) || INPUT=""
 fi
 
 SOURCE="startup"
@@ -55,7 +55,7 @@ fi
 SYSTEM_MSG=""
 case "${SOURCE}" in
   compact|resume)
-    ANNOUNCE="ARS plugin still loaded after ${SOURCE}. Slash commands: /ars-full /ars-plan /ars-outline /ars-revision /ars-revision-coach /ars-rebuttal-audit /ars-abstract /ars-lit-review /ars-3w /ars-reviewer /ars-format-convert /ars-citation-check /ars-disclosure /ars-mark-read /ars-unmark-read /ars-cache-invalidate. Plugin agents: synthesis_agent, research_architect_agent, report_compiler_agent, screening_reviewer_agent. If an ARS pipeline run is in progress, run its handoff check before continuing (academic-pipeline orchestrator, section Run ledger and handoff check, #887): compare what the session now shows with the run ledger beside the Material Passport, and ask again for any decision it cannot show in the user's words."
+    ANNOUNCE="ARS plugin still loaded after ${SOURCE}. Slash commands: /ars-full /ars-plan /ars-outline /ars-revision /ars-revision-coach /ars-rebuttal-audit /ars-abstract /ars-lit-review /ars-3w /ars-reviewer /ars-format-convert /ars-citation-check /ars-disclosure /ars-mark-read /ars-unmark-read /ars-cache-invalidate. Plugin agents: synthesis-agent, research-architect-agent, report-compiler-agent, screening-reviewer-agent. If an ARS pipeline run is in progress, run its handoff check before continuing (academic-pipeline orchestrator, section Run ledger and handoff check, #887): compare what the session now shows with the run ledger beside the Material Passport, and ask again for any decision it cannot show in the user's words."
     ;;
   startup|clear|*)
     # -----------------------------------------------------------------
@@ -76,22 +76,25 @@ case "${SOURCE}" in
       fi
     fi
     # The user never sees additionalContext (Claude Code hooks reference), so
-    # what the user should read goes in systemMessage below (#999). The model
-    # gets the command and agent names only; the lint in
+    # the update reminder goes in systemMessage below (#999). With no update
+    # there is nothing for the user to act on, so no systemMessage (#1027).
+    # The model gets the command and agent names only; the lint in
     # .command-invariants.toml still checks every /ars-* token and the count.
-    SYSTEM_MSG="${UPDATE_LINE}ARS (academic-research-skills) loaded. Its slash commands start with /ars-."
+    if [[ -n "${UPDATE_LINE}" ]]; then
+      SYSTEM_MSG="${UPDATE_LINE}ARS (academic-research-skills) loaded. Its slash commands start with /ars-."
+    fi
     ANNOUNCE="${UPDATE_LINE}ARS (academic-research-skills) plugin loaded.
 
 Slash commands (16): /ars-full /ars-plan /ars-outline /ars-revision /ars-revision-coach /ars-rebuttal-audit /ars-abstract /ars-lit-review /ars-3w /ars-reviewer /ars-format-convert /ars-citation-check /ars-disclosure /ars-mark-read /ars-unmark-read /ars-cache-invalidate.
 
-Plugin agents (model: inherit): synthesis_agent, research_architect_agent, report_compiler_agent, screening_reviewer_agent."
+Plugin agents (model: inherit): synthesis-agent, research-architect-agent, report-compiler-agent, screening-reviewer-agent."
     ;;
 esac
 
 # Mode commands are manual entry points; announce the actual Skill-tool
 # targets too, including after compaction, so the list above does not send
 # automatic routing into a disable-model-invocation command (#857).
-ROUTING="ARS routing: the mode slash commands above are for the user to type. For a matching natural-language request, invoke the core Skill before answering: academic-research-skills:academic-paper for paper planning, writing, revision, reviewer-response coaching, rebuttal audit, abstracts, literature reviews, format conversion, citation checks, and AI disclosure; academic-research-skills:academic-paper-reviewer for simulated peer review; academic-research-skills:deep-research for research and three-way scans; academic-research-skills:academic-pipeline for the full research-to-finalize pipeline; academic-research-skills:sr-screener for screening records (titles/abstracts, full texts) against a review's eligibility criteria, screening protocols, pilots, conflict adjudication, exclusion audits, and PRISMA selection counts. Pass the requested mode and user request as arguments, then read the selected mode's supporting prompt files from the loaded skill directory. Requests outside academic research and writing do not invoke ARS."
+ROUTING="ARS routing: the mode slash commands above are for the user to type. For a matching natural-language request, invoke the core Skill before answering: academic-research-skills:academic-paper for paper planning, writing, revision (including the user's own request to edit one part of their manuscript), reviewer-response coaching, rebuttal audit, abstracts, literature reviews, format conversion, citation checks, and AI disclosure; academic-research-skills:academic-paper-reviewer for simulated peer review; academic-research-skills:deep-research for research and three-way scans; academic-research-skills:academic-pipeline for the full research-to-finalize pipeline; academic-research-skills:sr-screener for screening records (titles/abstracts, full texts) against a review's eligibility criteria, screening protocols, pilots, conflict adjudication, exclusion audits, and PRISMA selection counts. Pass the requested mode and user request as arguments, then read the selected mode's supporting prompt files from the loaded skill directory. Requests outside academic research and writing do not invoke ARS."
 ANNOUNCE+=$'\n\n'"${ROUTING}"
 
 # ---------------------------------------------------------------------------
@@ -122,6 +125,16 @@ read_routing_core() {
   return 1
 }
 ROUTING_CORE=$(LC_ALL=C; read_routing_core "${_CORE_FILE}" 2>/dev/null) || ROUTING_CORE=""
+# #1348: a session started at the root of an ARS checkout already loads the core
+# from the project's .claude/CLAUDE.md. Point to that copy instead of sending
+# the plugin's own, which can be a different version. Only a regular file is
+# read: a pipe or a link to a device could block the session start.
+if [[ -n "${CLAUDE_PROJECT_DIR:-}" && -f "${CLAUDE_PROJECT_DIR}/.claude/CLAUDE.md" ]]; then
+  _PROJECT_CORE=$(LC_ALL=C; read_routing_core "${CLAUDE_PROJECT_DIR}/.claude/CLAUDE.md" 2>/dev/null) || _PROJECT_CORE=""
+  if [[ -n "${_PROJECT_CORE}" ]]; then
+    ROUTING_CORE="The routing core is in this project's \`.claude/CLAUDE.md\`: use that copy. If it is not in your context, read it there before you route a request."
+  fi
+fi
 if [[ -n "${ROUTING_CORE}" ]]; then
   case "${SOURCE}" in
     compact|resume|fork)

@@ -320,12 +320,18 @@ def _arxiv_parse(body: bytes) -> tuple[int | None, list[dict[str, Any]]]:
         feed = ElementTree.fromstring(body.decode("utf-8"))
     except ElementTree.ParseError as exc:
         raise MalformedResponse(str(exc)) from exc
+    if feed.tag != f"{_ATOM}feed":
+        raise MalformedResponse(
+            f"arXiv returned a non-Atom body (root tag {feed.tag!r}, "
+            "expected an Atom feed)"
+        )
     total_node = feed.find(f"{_OPENSEARCH}totalResults")
-    total = (
-        int(total_node.text)
-        if total_node is not None and total_node.text and total_node.text.isdigit()
-        else None
+    total_text = (
+        total_node.text.strip()
+        if total_node is not None and total_node.text is not None
+        else ""
     )
+    total = int(total_text) if total_text.isdigit() else None
     hits = []
     for entry in feed.findall(f"{_ATOM}entry"):
         def _text(tag: str) -> str | None:

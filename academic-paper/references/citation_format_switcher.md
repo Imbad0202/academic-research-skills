@@ -10,7 +10,7 @@ Quick-reference for switching between 5 citation formats. Used by `citation_comp
 |----------|---------|-----------------|----------------------|---------|------|-----------|
 | Single author | (Smith, 2024) | ¹ (footnote) | (Smith 2024) | (Smith 45) | [1] | ¹ (superscript) |
 | Two authors | (Smith & Jones, 2024) | ¹ | (Smith and Jones 2024) | (Smith and Jones 45) | [1] | ¹ |
-| 3+ authors | (Smith et al., 2024) | ¹ | (Smith et al. 2024) | (Smith et al. 45) | [1] | ¹ |
+| 3+ authors | (Smith et al., 2024) | ¹ | 3 authors: (Smith, Jones, and Lee 2024); 4+: (Smith et al. 2024) | (Smith et al. 45) | [1] | ¹ |
 | Direct quote | (Smith, 2024, p. 45) | ¹ | (Smith 2024, 45) | (Smith 45) | [1, p. 45] | ¹⁽ᵖ⁴⁵⁾ |
 | Multiple works | (Chen, 2023; Smith, 2024) | ¹ ² | (Chen 2023; Smith 2024) | (Chen 12; Smith 45) | [1], [2] | ¹˒² |
 | Order | Alphabetical | Order of appearance | Alphabetical | Alphabetical | Order of appearance | Order of appearance |
@@ -94,17 +94,17 @@ Smith, John A. 2024. "Article Title in Title Case." Journal Title
 **Works Cited**:
 ```
 Smith, John A., and Betty C. Jones. "Article Title in Title Case."
-    Journal Title, vol. 45, no. 2, 2024, pp. 123-45.
+    Journal Title, vol. 45, no. 2, 2024, pp. 123-45, https://doi.org/10.xxxx.
 ```
 
-**Key rules**: No year in-text, page numbers always, containers model, no DOI in basic format (include if online), title case for all titles.
+**Key rules**: No year in-text, page numbers always, containers model, keep each DOI that the entry has and carry over a DOI that the supplied source data gives (ARS does not require looking up a missing DOI), title case for all titles.
 
 ---
 
 ### IEEE
 **Discipline**: Engineering, Computer Science, Technology
 
-**In-text**: [1] — numbered brackets in order of appearance
+**In-text**: [1] — numbered brackets in order of appearance. When no citation format is specified, a manuscript that uses [N] but whose reference list is not in that order is not IEEE; `citation_compliance_agent` reports the style as numbered, venue style unconfirmed.
 
 **Reference**:
 ```
@@ -143,7 +143,7 @@ Smith, John A., and Betty C. Jones. "Article Title in Title Case."
 1. Remove years from in-text, add page numbers
 2. Expand first names, change "&" → "and"
 3. Change format: vol., no., year order
-4. Remove DOIs (unless online-only source)
+4. Keep each DOI that the entry has, and carry over a DOI that the supplied source data gives; ARS does not require looking up a missing DOI
 5. Rename "References" → "Works Cited"
 
 ### APA → IEEE
@@ -184,9 +184,9 @@ Ministry of Education (2024). Publication title. https://url
 ### Mixed Chinese-English Reference Handling
 
 **In-text citations**:
-- Chinese uses full-width parentheses: (Author, Year)
+- Chinese uses full-width parentheses: （許雅雯，2024）
 - English uses half-width parentheses: (Author, Year)
-- Chinese multiple authors use enumeration comma; English uses &
+- Use the enumeration comma `、` for two-author Chinese-script parenthetical citations and `與` for two-author Chinese-script narrative citations. For two-author Latin-script citations, including romanized names, use `&` in parenthetical citations and `and` in narrative citations.
 
 **Reference list ordering**:
 
@@ -202,7 +202,9 @@ Ministry of Education (2024). Publication title. https://url
 **Chinese APA → Chicago**:
 1. Publication format differs (APA 7 does not require publication location, Chicago does)
 2. Change titles to "title case" format
-3. Add footnote citation system
+3. Follow the target Chicago variant:
+   - Notes-Bibliography uses footnotes and a bibliography.
+   - Author-Date keeps in-text citations such as `(Smith 2024, 45)` and a reference list.
 
 **Chinese APA → IEEE**:
 1. Add numbered labels [N]

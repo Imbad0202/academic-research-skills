@@ -8,7 +8,7 @@ import wrapper from "./wrapper.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const compatibilityMarker = "## Academic Research Skills compatibility for Pi";
-const arsSkillNames = ["deep-research", "academic-paper", "academic-paper-reviewer", "academic-pipeline"];
+const arsSkillNames = ["deep-research", "academic-paper", "academic-paper-reviewer", "academic-pipeline", "sr-screener"];
 const arsSkillLocations = arsSkillNames.map((name) => resolve(repoRoot, name, "SKILL.md"));
 const externalSkillLocation = "/example/external/deep-research/SKILL.md";
 const escapeXml = (text) => text
@@ -144,6 +144,32 @@ test("direct ARS /skill:* activates compatibility", () => {
   assert.equal(systemPrompt.includes(compatibilityMarker), true);
 });
 
+test("/skill:sr-screener carries the path exception and the blinding rule", () => {
+  const harness = createHarness();
+  harness.handlers.get("input")({ text: "/skill:sr-screener protocol" });
+  const systemPrompt = runBeforeAgentStart(harness);
+
+  assert.equal(systemPrompt.includes(compatibilityMarker), true);
+  // Each sr-screener rule is matched as its whole bullet, so a changed path base,
+  // context, mode, or a negated clause cannot keep the assertion true.
+  // Its scripts, references, agents, examples and templates live inside the skill
+  // directory, not under the repository root, so the compatibility note must say so.
+  assert.equal(
+    systemPrompt.includes(
+      `- \`sr-screener\` is the exception: its \`scripts/\`, \`references/\`, \`agents/\`, \`examples/\` and \`templates/\` live inside \`${repoRoot}/sr-screener/\`, so resolve those relative to the skill directory, not \`${repoRoot}\`.\n`,
+    ),
+    true,
+  );
+  // Two reviewers must not share one context: the general sequential-role fallback
+  // would let Reviewer B see Reviewer A's decisions.
+  assert.equal(
+    systemPrompt.includes(
+      '- For `sr-screener`, never run Reviewer A and Reviewer B one after the other in the same context: the second reviewer would see the first reviewer\'s decisions and the screening would stop being blinded. Without isolated subagents, use `quick` mode as `sr-screener/references/orchestration.md` §2 "Single session" describes, label the result single-reviewer triage, and have a person act as the second reviewer. This overrides the sequential-role fallback below for this skill.\n',
+    ),
+    true,
+  );
+});
+
 test("command arguments are not rewritten as script paths", () => {
   const harness = createHarness();
   const result = harness.handlers.get("input")({
@@ -257,7 +283,7 @@ test("structured inactive prompts filter package skills and preserve extension s
   runStructuredBeforeAgentStart(createHarness(), options);
 
   assert.deepEqual(options.skills, [{ name: "deep-research", filePath: externalSkillLocation }]);
-  assert.equal(originalSkills.length, 5);
+  assert.equal(originalSkills.length, 6);
   assert.equal(options.sections, sections);
   assert.equal(options.sections.mcp_servers, "Keep the MCP server instructions.");
   assert.equal(options.sections.ars_compatibility, undefined);

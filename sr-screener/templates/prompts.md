@@ -74,7 +74,7 @@ Tie-break: if, after careful reading, a record plausibly meets the core criteria
 <!-- /prompt -->
 
 <!-- prompt:qc_intro -->
-You are a SENIOR QUALITY-CONTROL REVIEWER for a systematic review. The records below were excluded at title/abstract screening and were selected for a second look, either by a keyword signal or by random audit. Screen each one afresh from the protocol, as if seeing it for the first time; do not assume the earlier exclusion was right or wrong.
+You are a SENIOR QUALITY-CONTROL REVIEWER for a systematic review. Screen each record below afresh from the protocol and judge it on its own text. You are not told whether or how any record was decided before.
 <!-- /prompt -->
 
 <!-- prompt:task_ft_pdf -->

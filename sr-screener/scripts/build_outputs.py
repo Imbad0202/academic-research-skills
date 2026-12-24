@@ -52,8 +52,17 @@ def ascii_key(s):
     return re.sub(r"[^a-z0-9]", "", s.encode("ascii", "ignore").decode().lower())
 
 
+# PyYAML (YAML 1.1) rejects raw DEL/C1 controls (except NEL) and U+FFFE/U+FFFF,
+# folds raw NEL and Unicode line/paragraph separators inside double-quoted
+# scalars, and treats U+FEFF specially; escape them as JSON/YAML \uXXXX.
+_YAML_ESCAPE_RE = re.compile("[\x7f-\x9f\u2028\u2029\ufeff\ufffe\uffff]")
+
+
 def yq(v):
-    return json.dumps(v, ensure_ascii=False)
+    return _YAML_ESCAPE_RE.sub(
+        lambda m: f"\\u{ord(m.group(0)):04x}",
+        json.dumps(v, ensure_ascii=False),
+    )
 
 
 def write_corpus(path, rows, stage, when):
@@ -450,8 +459,9 @@ def main():
             qc_adv = sum(1 for r in rows if r["pre_qc"])
             tool = (f"the sr-screener skill (version {srlib.VERSION}) of the open-source Academic Research Skills suite "
                     f"({REPO_URL}), running in Claude Code")
-            access = ("The reviewer agents could only read the record file they were given (no web access). "
-                      if (cfg.get("agent_type") or "").split(":")[-1] == "screening_reviewer_agent" else "")
+            access = ("The reviewer agents had read-only file tools and no web access; "
+                      "each was instructed to read only the file it was given. "
+                      if srlib.is_lean_reviewer(cfg.get("agent_type")) else "")
             if a.stage == "ta":
                 conflict = (f"Disagreements between advancing (include or unclear) and excluding a record "
                             f"({n_conf} records) were resolved by a third AI reviewer ({mlab('ADJ')}) that re-read the record. "

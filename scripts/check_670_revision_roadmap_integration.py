@@ -58,7 +58,9 @@ RE_REVIEW_RUNTIME = Path("scripts/check_re_review_synthesis.py")
 LEGACY_APPLY_RUNTIME = Path("scripts/legacy/ars_apply_revision_patch_v1_0.py")
 
 RUNTIME_HASHES = {
-    ROADMAP_RUNTIME: "5341358d489a550b56f0e7efde850c551b6d9df41106b0462e2f804ab4de9998",
+    # Re-pinned for #1100: CURRENT_ROADMAP_VERSION is now revision-roadmap/1.1.
+    # Re-pinned for #1092: ArtifactStore opens files through scripts/_anchored_open.py.
+    ROADMAP_RUNTIME: "381a7ee69fdd024fbd98f725d6424fd34e00c908096e6bf4fb3aa89f90c40bda",
     APPLY_RUNTIME: "9aa84eb23c1b10f5c23008ff51d2feb6e64440834b48b090c833fe44669014b3",
     RE_REVIEW_RUNTIME: "b5ce94487857d2dc2c692f46efc671536a96664337fa1bcd76ffc3694f3f5346",
 }
@@ -71,17 +73,37 @@ RUNTIME_HASHES = {
 # live-model comparison. Re-pinned for #973 (Phase Boundary enforcement sentence
 # reworded to the actual coverage condition; devils_advocate's #523 transport note
 # states the same condition; no detection-surface change).
+# Re-pinned for #1001 (domain and perspective reviewers repeat the works they
+# recommend in a `yaml suggested-references` block for a post-decision lookup;
+# no finding, score, or detection rule changes).
+# Re-pinned for #1098 (a detection-rule change in devils_advocate: a premise,
+# stated or unstated, that a core claim depends on and that the paper does not
+# support must be a CRITICAL or MAJOR issue row; Phase 2 item 3 states the rule
+# for reviewer_full, and Dimension 7 and Frame-Lock carry the same sentence; no
+# score or output-grammar change).
+# Re-pinned for #1101 (devils_advocate states its dimension count as 8
+# challenges and 1 severity calibration; no detection-rule change).
+# Re-pinned for #1107 (domain_reviewer judges literature coverage as of the
+# manuscript's stated date; no severity, score, or output-grammar change).
+# Re-pinned for #1195 (ARS-Codex #52): each seat copies its own
+# Phase 1 criteria disclosure into the start of its Phase 2 Review Body, and the
+# methodology Phase 2E anchor line names the six anchor types; no detection,
+# severity, or score change.
+# Re-pinned for #1209 (devils_advocate's criterion table specifies plain
+# manuscript locations and absence notes without typed prefixes).
+# Re-pinned for #1215 (devils_advocate's Output Format says the template is
+# for standard mode; sprint reviews follow the Phase 2 grammar).
 DETECTION_HASHES = {
     Path("academic-paper-reviewer/agents/eic_agent.md"):
-        "9690e570d081bfcdef6da23fb93064af4028c9d6b766fcbcf0cf0981463d492f",
+        "649f5766403aad8b659584bc1999aff8f9e1f2e85cc56e6c221d6d48aea22280",
     Path("academic-paper-reviewer/agents/methodology_reviewer_agent.md"):
-        "7369527eb99f1ca2a7351a338a4e7ef0df482d3fb516056d271a944eb7d6d8b9",
+        "571761bc68b4f75e7d6ff7a1a1baae6e0e5daaed9fc39785815ab369c01fa7e4",
     Path("academic-paper-reviewer/agents/domain_reviewer_agent.md"):
-        "3da456496aab799929e08a21d4746cf51265980c9d6743a694a6047bf5a012b4",
+        "0dba1aed343bf134a9261e92037e99aab1af34aa81115193dc8a95aa587e23a0",
     Path("academic-paper-reviewer/agents/perspective_reviewer_agent.md"):
-        "27764ff193db4cfbd95145bf56cbb1675df4c259ce1a1f48e409dadb68fe6781",
+        "64302e367fd60868bc2be2e9f527f286bda88806003fcceb1fadd3b61d73e8ac",
     Path("academic-paper-reviewer/agents/devils_advocate_reviewer_agent.md"):
-        "a3ddde4c1e26e9e8603f71e47b3afb0c83131e0428b84048c0c3e634f19e5b5c",
+        "60546fe7c05a5dbd76562db0121c9f0022f15d667a814d1b85cc0d14c9fd6582",
     Path("academic-paper-reviewer/templates/peer_review_report_template.md"):
         "5da1f9d24d6e321cec5f38c13fa03fe23b9363b1842cb0d8111c5e39a810c7d1",
 }
@@ -112,21 +134,28 @@ REQUIRED_POINTERS = {
         "re_review/legacy/v1_0/",
     ),
     Path("shared/handoff_schemas.md"): (
-        "revision-roadmap/1.0",
+        "revision-roadmap/1.1",
         "author_adjudication.schema.json",
         "revision_evidence_bundle.schema.json",
         "obligation_class",
     ),
     Path("academic-paper-reviewer/agents/editorial_synthesizer_agent.md"): (
-        "revision-roadmap/1.0",
+        "revision-roadmap/1.1",
         "proposed_targets[]",
         "transport reference, not a rank",
+        "`CORROBORATED` (corroborated finding, agree =",
+        "`SINGLE-REVIEWER` (single-reviewer finding, agree = 1)",
+        "into `corroborating_sources[]` with `reviewer: DA`",
+        "never from the length\nof `corroborating_sources[]`",
+        "#### Below the Consensus Bar (#1100)",
     ),
     Path("academic-paper-reviewer/templates/editorial_decision_template.md"): (
         "Obligation class",
         "Cost scope",
         "Bounded consequence",
         "never a work rank",
+        "### Below the Consensus Bar (#1100)",
+        "The DA is not an independent seat and does not change the count.",
     ),
     Path("academic-paper/agents/revision_coach_agent.md"): (
         "build-adjudication",
@@ -247,7 +276,10 @@ def _schema_checks(root: Path) -> list[str]:
     roadmap_props = roadmap.get("properties", {})
     item = roadmap.get("$defs", {}).get("roadmap_item", {})
     item_props = item.get("properties", {})
-    if roadmap_props.get("schema_version", {}).get("const") != "revision-roadmap/1.0":
+    if roadmap_props.get("schema_version", {}).get("enum") != [
+        "revision-roadmap/1.1",
+        "revision-roadmap/1.0",
+    ]:
         errors.append("roadmap current schema_version drifted")
     if not {"base_draft_sha256", "block_manifest_sha256"}.issubset(roadmap.get("required", [])):
         errors.append("roadmap lost exact draft/manifest bindings")
