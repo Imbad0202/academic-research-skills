@@ -61,7 +61,7 @@ Academic Paper 支持以繁体中文、英文或中英双语起草论文；除�
 
 以一篇 15,000 个英文单词的论文为例，按 2026 年 12 月的官方标价估算，跑完一次完整流程的费用约为 US$2.80 至 US$7（视所选模型而定，未计入缓存折扣）。实际费用可能会更高。详情与推荐配置见 [性能与费用](docs/PERFORMANCE.md)。
 
-ARS 从不执行实验。如果您的论文需要实验，请在研究阶段结束后暂停，使用配套的 [Experiment Agent](https://github.com/Imbad0202/experiment-agent) 或自行完成实验，再将结果与记录带回后再开始撰写（[操作方法](docs/USAGE.md#companion-experiment-agent)）。ARS 仅依据您报告的结果来核对您的主张，而不会检验实验本身。
+ARS 从不执行实验。如果您的论文需要实验，请在研究阶段结束后暂停，使用配套的 [Experiment Agent](https://github.com/Imbad0202/experiment-agent) 或自行完成实验，并在开始撰写前带回结果与记录（[操作方法](docs/USAGE.md#companion-experiment-agent)）。ARS 仅依据您报告的结果来核对您的主张，而不会检验实验本身。
 
 ## ARS 无法告诉您的事
 

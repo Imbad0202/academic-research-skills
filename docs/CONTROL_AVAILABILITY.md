@@ -67,7 +67,7 @@ runtime graceful-degradation mechanisms is
    launcher; missing either produces a *defined degraded state*, never a block — see
    the [environment degradations](#environment-degradations-within-a-channel) table.
    The guard is optional subagent hardening; core skills are unaffected when it is
-   inactive (README Requirements). It fences a Bucket A role only when that role runs as
+   inactive ([SETUP](SETUP.md)). It fences a Bucket A role only when that role runs as
    a subagent dispatched under its own agent type, which today means the plugin agents
    `synthesis-agent` and `research-architect-agent`; roles that run inline in the main
    session, the default for most, are not fenced (#973).
@@ -204,8 +204,8 @@ and a missing or unusable `timeout` binary is a bounding-mechanism swap under wh
 operating normally — its real decisions (including deny) still apply, with only an
 overrun resolving to pass-through. The guard is an optional
 hardening layer, and a broken guard must not lock a user out of their own files
-(maintainer decision recorded in `hooks/run_guard.sh`; user-facing summary in the
-README Requirements bullet). This table is a convenience summary, not a second
+(maintainer decision recorded in `hooks/run_guard.sh`; user-facing summary in
+[SETUP](SETUP.md)). This table is a convenience summary, not a second
 authority: the indexed rows are the `write_scope_guard_*` mechanisms in
 [`shared/contracts/degradation_registry.json`](../shared/contracts/degradation_registry.json)
 (#769), whose anchors into `hooks/run_guard.sh` are lint-pinned, and which also cover

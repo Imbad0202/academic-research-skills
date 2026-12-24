@@ -331,9 +331,9 @@ def check_readme_changelog_section(
 ) -> None:
     """The README changelog section carries exactly README_CHANGELOG_KEEP.
 
-    `paren` is "ascii" (`### vX.Y.Z (YYYY-MM-DD)`, en / ja / ko / es) or
+    `paren` is "ascii" (`### vX.Y.Z (YYYY-MM-DD)`, en / ja / ko / es / pt / id) or
     "fullwidth" (`### vX.Y.Z（YYYY-MM-DD）`, zh-TW / zh-CN). The section must
-    link to CHANGELOG.md and, for translated READMEs, to the frozen archive.
+    link to CHANGELOG.md and, when `archive` is set, to that frozen archive.
     Fenced code and HTML comments are stripped first, so a commented-out or
     fenced copy of the section neither satisfies nor trips the checks.
     """
@@ -455,14 +455,16 @@ def check_readme_skill_table(rel_path: str, text: str, modes: str) -> None:
     """The skill table has one row per skill with its version and mode count."""
     rendered = strip_non_rendering(text)
     for name, version in README_SKILL_VERSIONS.items():
-        label = f"| **{name}** v{version} |"
-        rows = [line for line in rendered.splitlines() if line.startswith(label)]
+        rows = [line for line in rendered.splitlines() if line.startswith(f"| **{name}** ")]
         if len(rows) != 1:
-            fail(f"{rel_path}: expected one skill table row {label!r}, found {len(rows)}")
+            fail(f"{rel_path}: expected one skill table row for {name}, found {len(rows)}")
             continue
+        cells = [cell.strip() for cell in rows[0].strip().strip("|").split("|")]
+        if cells[0] != f"**{name}** v{version}":
+            fail(f"{rel_path}: skill table row for {name} must say v{version}")
         if name in README_MODE_COUNTS:
             phrase = modes.format(n=README_MODE_COUNTS[name])
-            if not re.search(r"(?<!\d)" + re.escape(phrase) + r"(?![A-Za-z])", rows[0]):
+            if not re.search(r"(?<!\d)" + re.escape(phrase) + r"(?![A-Za-z])", cells[1]):
                 fail(f"{rel_path}: skill table row for {name} missing {phrase!r}")
 
 
@@ -540,7 +542,7 @@ def check_usage_docs() -> None:
         for skill, (start, end) in bounds.items():
             section = extract_section(text, start, end)
             for mode in USAGE_MODES[skill]:
-                if f"→ {mode} mode" not in section:
+                if not re.search(rf"(?m)^\S.*→ {re.escape(mode)} mode(?![\w-])", section):
                     fail(f"{rel_path}: {start!r} has no example for {mode!r}")
         check_relative_markdown_links(rel_path)
     for rel_path in ("docs/DESIGN_RATIONALE.md", "docs/DESIGN_RATIONALE.zh-TW.md"):

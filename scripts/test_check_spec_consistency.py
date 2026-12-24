@@ -669,8 +669,19 @@ class TestReadmeSkillTable(unittest.TestCase):
     def test_duplicate_row_fails(self) -> None:
         table = _skill_table("{n} modes")
         row = next(line for line in table.splitlines() if "**Deep Research**" in line)
-        errors = self._errors(table + row + "\n")
-        self.assertTrue(any("found 2" in e for e in errors), errors)
+        for extra in (row, row.replace(" v", " v0.")):
+            with self.subTest(extra=extra):
+                csc.ERRORS.clear()
+                errors = self._errors(table + extra + "\n")
+                self.assertTrue(any("found 2" in e for e in errors), errors)
+
+    def test_mode_count_in_the_example_column_does_not_count(self) -> None:
+        table = _skill_table("{n} modes")
+        row = next(line for line in table.splitlines() if "**Deep Research**" in line)
+        wrong = row.replace("8 modes", "18 modes").replace("| output |", '| "the 8 modes" |')
+        self.assertNotEqual(wrong, row)
+        errors = self._errors(table.replace(row, wrong))
+        self.assertTrue(any("Deep Research missing '8 modes'" in e for e in errors), errors)
 
     def test_larger_count_ending_in_the_same_digit_fails(self) -> None:
         errors = self._errors(_skill_table("{n} modes").replace("8 modes", "18 modes"))
@@ -710,7 +721,7 @@ class TestUsageDocs(unittest.TestCase):
         # Link targets are not copied into the temporary tree.
         return [e for e in csc.ERRORS if "broken relative markdown link" not in e]
 
-    def test_shipped_usage_docs_pass(self) -> None:
+    def test_shipped_usage_mode_examples_pass(self) -> None:
         self.assertEqual(self._errors(), [])
 
     def test_dropped_mode_example_fails(self) -> None:
@@ -721,6 +732,15 @@ class TestUsageDocs(unittest.TestCase):
                     errors = self._errors(rel_path, f"→ {mode} mode", "→ removed")
                     self.assertTrue(
                         any(rel_path in e and repr(mode) in e for e in errors), errors)
+
+    def test_mode_without_its_example_request_fails(self) -> None:
+        for rel_path in ("docs/USAGE.md", "docs/USAGE.zh-TW.md"):
+            with self.subTest(rel_path=rel_path):
+                text = (Path(__file__).resolve().parents[1] / rel_path).read_text(encoding="utf-8")
+                line = next(x for x in text.splitlines() if "→ calibration mode" in x)
+                csc.ERRORS.clear()
+                errors = self._errors(rel_path, line, line[line.index("→"):])
+                self.assertTrue(any("'calibration'" in e for e in errors), errors)
 
 
 # Minimal docs/ARCHITECTURE.md fixture carrying the THREE marker kinds the invariant-4 check (#345)

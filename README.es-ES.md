@@ -70,7 +70,7 @@ ARS revisa el manuscrito y el proceso que declaras: comprueba si las citas exist
 - **No demuestra que la investigación se haya llevado a cabo.** ARS **no** acredita que los procedimientos se realizaran realmente, que los datos brutos sean auténticos ni que los resultados sean reproducibles. Una invención narrada de forma coherente puede superar los controles. Consulta [el alcance completo de este límite](POSITIONING.md#integrity-checks-and-the-empirical-work-boundary).
 - **Sus revisiones pueden equivocarse.** Un revisor de IA puede interpretar mal tu manuscrito, ceder con facilidad o compartir los mismos puntos ciegos que quien redactó el texto. En una revisión completa, ARS busca si existen las fuentes que proponen dos de los revisores, y una comprobación con IA coteja las debilidades señaladas con tu manuscrito. No comprueba si una fuente sugerida encaja en el texto, y la precisión de ambas comprobaciones no está medida. Contrasta siempre cada comentario antes de aplicarlo. Las revisiones actuales en producción siguen marcadas como `NOT_CALIBRATED`. No las interpretes como una predicción del dictamen de una revista.
 - **Sus reglas son instrucciones, no garantías.** La mayoría son indicaciones (prompts) que la IA sigue, y el efecto de muchas de ellas no se ha medido.
-- **Las decisiones de cribado son solo una ayuda.** Tu equipo revisor debe verificarlas antes de publicar las cifras.
+- **Las decisiones de cribado son solo una ayuda.** Tu equipo revisor debe verificarlas antes de informar de las cifras.
 
 ARS funciona sobre Claude y consulta las citas en bases de datos académicas públicas. Las comprobaciones con el modelo de otra empresa son opcionales y solo se ejecutan cuando las configuras y las autorizas. En [Flujos de datos](docs/DATA_FLOWS.md) se detalla qué envían y almacenan los propios scripts de ARS y cómo desactivarlos. El [registro de riesgos](docs/RISK_REGISTER.md) enumera los riesgos conocidos, y [Disponibilidad de controles](docs/CONTROL_AVAILABILITY.md) muestra qué salvaguardas funcionan en tu instalación.
 
@@ -78,7 +78,7 @@ ARS funciona sobre Claude y consulta las citas en bases de datos académicas pú
 
 Puedes [ver los archivos de una ejecución real](examples/showcase/), incluidos el [artículo final](examples/showcase/full_paper_apa7.pdf), los informes de revisión y los informes de integridad.
 
-Esta ejecución es de marzo de 2026 y se realizó con una versión temprana, por lo que no refleja el rendimiento actual. También ilustra los límites del sistema. Tras tres rondas de verificaciones de integridad, [una auditoría independiente](examples/showcase/post_publication_audit_2026-03-09.pdf) siguió encontrando problemas en 21 de las 68 referencias finales. Las comprobaciones actuales no se han medido con este artículo.
+Esta ejecución es de marzo de 2026 y se realizó con una versión temprana, por lo que no refleja el rendimiento actual. También ilustra los límites del sistema. Tras tres rondas de verificaciones de integridad, [una auditoría aparte](examples/showcase/post_publication_audit_2026-03-09.pdf) siguió encontrando problemas en 21 de las 68 referencias finales. Las comprobaciones actuales no se han medido con este artículo.
 
 En el artículo figura Claude (Anthropic) como autor porque así lo pidió quien dirigía la investigación en ese experimento. No es una publicación de Anthropic, y ARS no reivindica autoría alguna.
 

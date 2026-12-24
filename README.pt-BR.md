@@ -41,7 +41,7 @@ Você precisa de uma versão recente do [Claude Code](https://docs.claude.com/en
 
 ## O que está incluído
 
-Você pode usar uma skill isoladamente ou executar o pipeline completo. Diga o que precisa em linguagem simples, e o ARS escolhe a skill e o modo, ou pergunta quando o pedido não estiver claro. Se o modo errado for acionado, use um comando direto, como `/ars-reviewer` ou `/ars-revision`.
+Você pode usar uma skill isoladamente ou executar o pipeline completo. Diga o que precisa em linguagem simples, e o ARS escolhe a skill e o modo, ou pergunta quando o pedido não estiver claro. Se a skill ou o modo errado for acionado, use um comando direto, como `/ars-reviewer` ou `/ars-revision`.
 
 | Skill | O que faz | Experimente dizer |
 |---|---|---|
@@ -72,13 +72,13 @@ O ARS verifica o manuscrito e o processo que você relata: se as citações exis
 - **Suas regras são instruções, não garantias.** A maioria delas são prompts que a IA segue, e o efeito de muitas ainda não foi medido.
 - **As decisões de triagem são apenas apoio.** Sua equipe de revisão deve verificá-las antes de relatar os números.
 
-O ARS roda no Claude e consulta citações em bases acadêmicas públicas. Verificações feitas por modelos de outra empresa são opcionais e só rodam depois que você as configura e concorda com o uso. [Fluxos de dados](docs/DATA_FLOWS.md) explica o que os scripts do próprio ARS enviam e armazenam, e como desativar cada envio. [O registro de riscos](docs/RISK_REGISTER.md) lista os riscos conhecidos, e [Disponibilidade de controles](docs/CONTROL_AVAILABILITY.md) mostra quais salvaguardas funcionam na sua instalação.
+O ARS roda no Claude e consulta citações em bases acadêmicas públicas. Verificações feitas por modelos de outra empresa são opcionais e só rodam depois que você as configura e concorda com o uso. [Fluxos de dados](docs/DATA_FLOWS.md) explica o que os scripts do próprio ARS enviam e armazenam, e como desativá-los. [O registro de riscos](docs/RISK_REGISTER.md) lista os riscos conhecidos, e [Disponibilidade de controles](docs/CONTROL_AVAILABILITY.md) mostra quais salvaguardas funcionam na sua instalação.
 
 ## Exemplo de resultado
 
 [Veja os arquivos de uma execução real](examples/showcase/), incluindo o [artigo final](examples/showcase/full_paper_apa7.pdf), os pareceres de avaliação e os relatórios de integridade.
 
-Essa execução é de março de 2026 e usou uma versão inicial, portanto não reflete o desempenho atual. Ela também evidencia os limites. Após três rodadas de verificações de integridade, [uma auditoria independente](examples/showcase/post_publication_audit_2026-03-09.pdf) ainda encontrou problemas em 21 das 68 referências finais. As verificações atuais não foram medidas neste artigo.
+Essa execução é de março de 2026 e usou uma versão inicial, portanto não reflete o desempenho atual. Ela também evidencia os limites. Após três rodadas de verificações de integridade, [uma auditoria separada](examples/showcase/post_publication_audit_2026-03-09.pdf) ainda encontrou problemas em 21 das 68 referências finais. As verificações atuais não foram medidas neste artigo.
 
 O artigo lista Claude (Anthropic) como autor porque quem conduzia a pesquisa pediu isso nesse experimento. Não se trata de uma publicação da Anthropic, e o ARS não reivindica autoria.
 

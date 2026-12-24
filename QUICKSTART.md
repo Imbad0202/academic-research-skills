@@ -26,7 +26,7 @@ Type these two commands inside Claude Code:
 /plugin install academic-research-skills
 ```
 
-[The setup guide](docs/SETUP.md) covers the other ways to install (copied or linked skill folders, claude.ai, Cowork) and the optional tools for Word and PDF output.
+[The setup guide](docs/SETUP.md) covers the other ways to install (copied skill folders, claude.ai, Cowork) and the optional tools for Word and PDF output.
 
 ## Step 3: Start researching
 

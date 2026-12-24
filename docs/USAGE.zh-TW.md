@@ -139,6 +139,6 @@ ARS Stage 2 撰寫      →  依帶回的實驗結果撰寫論文
 
 **搭配使用方式**：ARS 完成 Stage 1 後先暫停，再於另一個 experiment-agent 工作階段執行實驗。實驗完成後，請將結果連同 Material Passport 及 Stage 1 其他交接資料帶回 ARS Stage 2。上述交接資料包含預先登錄的收據檔。ARS 不需要任何修改。設定方式請參閱 [experiment-agent README](https://github.com/Imbad0202/experiment-agent)。
 
-**說明實驗情形（#260、#925）**：Stage 1 完成後，或從後面的階段進入時，ARS 會詢問論文是否報告您自行執行的實驗或資料分析，並記錄您的回答，不會從稿件推斷。若有，請為每項實驗或分析提供紀錄，包括原定計畫、實際執行內容、未達預期的結果與已知限制。若沒有，也請說明，純文獻研究亦同。您可在 Stage 1 後暫停並執行實驗，返回後於開始撰寫前登錄。欄位請參閱 [handoff_schemas.md](../shared/handoff_schemas.md)（英文）。
+**說明實驗情形（#260、#925）**：Stage 1 完成後，或從後面的階段進入時，ARS 會詢問論文是否報告您自行執行的實驗或資料分析，並記錄您的回答，不會從稿件推斷。若有，請為每項實驗或分析提供紀錄，包括原定計畫、實際執行內容、陰性結果與已知限制。若沒有，也請說明，純文獻研究亦同。您可在 Stage 1 後暫停並執行實驗，返回後於開始撰寫前登錄。欄位請參閱 [handoff_schemas.md](../shared/handoff_schemas.md)（英文）。
 
 **教學端搭配工具**：[Teaching Skills](https://github.com/YujxZJCN/teaching-skills) 將 ARS 架構應用於教學，涵蓋課程設計、教案、評量、授課與反思。其 `sotl` 模式可將課堂研究交由 ARS 的 deep-research 與 academic-paper 接續處理，協助撰寫論文與準備投稿。

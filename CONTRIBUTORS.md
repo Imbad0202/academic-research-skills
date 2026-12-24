@@ -53,7 +53,7 @@ Merged pull requests, by GitHub account. Earlier entries above describe some con
 
 **Documentation, translation, and maintenance**
 
-- [Student-060195229](https://github.com/Student-060195229): the Indonesian README (#1279)
+- [Student-060195229](https://github.com/Student-060195229): the Indonesian README ([`README.id-ID.md`](README.id-ID.md)) (#1279)
 - [YujxZJCN](https://github.com/YujxZJCN): the Teaching Skills companion link (#427)
 - [ls-open](https://github.com/ls-open) (#969, #1073) and [Marc-oss-hub](https://github.com/Marc-oss-hub) (#782): third-party directory entries
 - [adembilge](https://github.com/adembilge) (#1243), [Avinesh](https://github.com/Avinesh) (#1225), [e-Ricardo](https://github.com/e-Ricardo) (#245), [evanclan](https://github.com/evanclan) (#144), [Golden007-prog](https://github.com/Golden007-prog) (#1182), [kbkb628](https://github.com/kbkb628) (#1212), [lphuc2250gma](https://github.com/lphuc2250gma) (#251), [niulai123](https://github.com/niulai123) (#880), [puneetdixit200](https://github.com/puneetdixit200) (#335), [serapsp](https://github.com/serapsp) (#944), [sjh9714](https://github.com/sjh9714) (#158), and [yhsindev](https://github.com/yhsindev) (#1176): documentation and maintenance fixes
