@@ -453,18 +453,22 @@ README_CONFIGS = {
 
 def check_readme_skill_table(rel_path: str, text: str, modes: str) -> None:
     """The skill table has one row per skill with its version and mode count."""
-    rendered = strip_non_rendering(text)
+    table = [
+        [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip()[1:])]
+        for line in strip_non_rendering(text).splitlines()
+        if line.strip().startswith("|")
+    ]
     for name, version in README_SKILL_VERSIONS.items():
-        rows = [line for line in rendered.splitlines() if line.startswith(f"| **{name}** ")]
+        rows = [cells for cells in table if cells[0].startswith(f"**{name}** ")]
         if len(rows) != 1:
             fail(f"{rel_path}: expected one skill table row for {name}, found {len(rows)}")
             continue
-        cells = [cell.strip() for cell in rows[0].strip().strip("|").split("|")]
+        cells = rows[0]
         if cells[0] != f"**{name}** v{version}":
             fail(f"{rel_path}: skill table row for {name} must say v{version}")
         if name in README_MODE_COUNTS:
             phrase = modes.format(n=README_MODE_COUNTS[name])
-            if not re.search(r"(?<!\d)" + re.escape(phrase) + r"(?![A-Za-z])", cells[1]):
+            if not re.search(r"(?<!\d)" + re.escape(phrase) + r"(?![A-Za-z])", " ".join(cells[1:2])):
                 fail(f"{rel_path}: skill table row for {name} missing {phrase!r}")
 
 
@@ -542,7 +546,7 @@ def check_usage_docs() -> None:
         for skill, (start, end) in bounds.items():
             section = extract_section(text, start, end)
             for mode in USAGE_MODES[skill]:
-                if not re.search(rf"(?m)^\S.*→ {re.escape(mode)} mode(?![\w-])", section):
+                if not re.search(rf'(?m)^[ \t]*"[^"\n]*[^"\s][^"\n]*".*→ {re.escape(mode)} mode(?![\w-])', section):
                     fail(f"{rel_path}: {start!r} has no example for {mode!r}")
         check_relative_markdown_links(rel_path)
     for rel_path in ("docs/DESIGN_RATIONALE.md", "docs/DESIGN_RATIONALE.zh-TW.md"):

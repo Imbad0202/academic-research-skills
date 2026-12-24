@@ -669,7 +669,7 @@ class TestReadmeSkillTable(unittest.TestCase):
     def test_duplicate_row_fails(self) -> None:
         table = _skill_table("{n} modes")
         row = next(line for line in table.splitlines() if "**Deep Research**" in line)
-        for extra in (row, row.replace(" v", " v0.")):
+        for extra in (row, row.replace(" v", " v0."), row.replace("| **", "|  **").replace(" v", " v0.")):
             with self.subTest(extra=extra):
                 csc.ERRORS.clear()
                 errors = self._errors(table + extra + "\n")
@@ -679,12 +679,24 @@ class TestReadmeSkillTable(unittest.TestCase):
         table = _skill_table("{n} modes")
         row = next(line for line in table.splitlines() if "**Deep Research**" in line)
         wrong = row.replace("8 modes", "18 modes").replace("| output |", '| "the 8 modes" |')
-        self.assertNotEqual(wrong, row)
+        self.assertIn("18 modes", wrong)
+        self.assertIn('"the 8 modes"', wrong)
         errors = self._errors(table.replace(row, wrong))
         self.assertTrue(any("Deep Research missing '8 modes'" in e for e in errors), errors)
 
     def test_larger_count_ending_in_the_same_digit_fails(self) -> None:
         errors = self._errors(_skill_table("{n} modes").replace("8 modes", "18 modes"))
+        self.assertTrue(any("Deep Research missing '8 modes'" in e for e in errors), errors)
+
+    def test_escaped_pipe_in_a_cell_is_not_a_column(self) -> None:
+        table = _skill_table("{n} modes").replace("Does things.", "Finds A \\| B.")
+        self.assertIn("\\|", table)
+        self.assertEqual(self._errors(table), [])
+
+    def test_row_without_a_second_column_fails(self) -> None:
+        table = _skill_table("{n} modes")
+        row = next(line for line in table.splitlines() if "**Deep Research**" in line)
+        errors = self._errors(table.replace(row, row.split(" | ")[0] + " |"))
         self.assertTrue(any("Deep Research missing '8 modes'" in e for e in errors), errors)
 
     def test_fenced_table_does_not_count(self) -> None:
@@ -738,9 +750,13 @@ class TestUsageDocs(unittest.TestCase):
             with self.subTest(rel_path=rel_path):
                 text = (Path(__file__).resolve().parents[1] / rel_path).read_text(encoding="utf-8")
                 line = next(x for x in text.splitlines() if "→ calibration mode" in x)
+                arrow = line[line.index("→"):]
+                for broken in (arrow, f'"" {arrow}', f'"  " {arrow}'):
+                    csc.ERRORS.clear()
+                    errors = self._errors(rel_path, line, broken)
+                    self.assertTrue(any("'calibration'" in e for e in errors), (broken, errors))
                 csc.ERRORS.clear()
-                errors = self._errors(rel_path, line, line[line.index("→"):])
-                self.assertTrue(any("'calibration'" in e for e in errors), errors)
+                self.assertEqual(self._errors(rel_path, line, "  " + line), [])
 
 
 # Minimal docs/ARCHITECTURE.md fixture carrying the THREE marker kinds the invariant-4 check (#345)
