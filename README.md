@@ -12,7 +12,7 @@ ARS is a set of five Claude Code skills that help you research, write, review, a
 > **AI is your copilot, not the pilot.** It does the legwork: hunting down references, formatting citations, and checking that the numbers and the argument agree. You define the question, choose the method, and decide what comes after "I argue that."
 
 - **You decide.** The pipeline is built to stop at every stage and wait for your confirmation. You choose the question and the method, you interpret the results, and you answer for every claim you submit.
-- **It checks its own work.** A full run includes two integrity checks, one before review and one before the final version. The rules require a recorded reason to skip either one.
+- **It checks its own work.** A full run includes two integrity checks, one before review and one before the final version. The rules do not let a run skip either one. If you go ahead despite a problem they flag, the rules require your reason on record.
 - **It pushes back.** A Devil's Advocate attacks your argument and is told not to give in without evidence. After you revise, the re-review goes through each reviewer concern and checks whether the change you describe is in the manuscript.
 - **It says what it cannot check.** See [What ARS cannot tell you](#what-ars-cannot-tell-you) before you rely on a result.
 
@@ -29,7 +29,7 @@ Open Claude Code (CLI, VS Code, or JetBrains) and type these two commands there:
 
 Then run `/ars-plan` and describe the paper you are working on. ARS starts a guided dialogue and helps you map out the chapters.
 
-You need a recent version of [Claude Code](https://docs.claude.com/en/docs/claude-code/setup), set up and signed in. That is enough for Markdown output. The rest is optional: Pandoc for Word files, tectonic for PDFs (plus a font for Chinese, Japanese, or Korean text), and Python for full screening runs, a few extra commands, and the safeguard that limits which files some agents can write. [The setup guide](docs/SETUP.md) covers all of this and the other ways to install.
+You need a recent version of [Claude Code](https://docs.claude.com/en/docs/claude-code/setup), set up and signed in. That is enough for Markdown output. The rest is optional: Pandoc for Word files, tectonic for PDFs (plus a font for Chinese, Japanese, or Korean text), and Python for full screening runs, some automatic checks (such as looking up the references a reviewer recommends), a few extra commands, and the safeguard that limits which files some agents can write. [The setup guide](docs/SETUP.md) covers all of this and the other ways to install.
 
 | Where you work | What to do |
 |---|---|
@@ -48,14 +48,14 @@ You can use one skill alone or run the whole pipeline. Say what you want in plai
 | **Deep Research** v2.12.1 | Finds and checks sources, and helps you shape a question. 8 modes, including literature review, systematic review, and fact-check. | "Guide my research on X" |
 | **Academic Paper** v3.3.1 | Plans, drafts, and revises a paper, checks citations, and converts formats. 11 modes. | "Guide me through writing a paper" or "I have a draft, here are reviewer comments" |
 | **Academic Paper Reviewer** v1.11.1 | Simulates peer review (Journal-Fit Reviewer + 3 dynamic reviewers + Devil's Advocate). 6 modes. | "Review this paper" |
-| **SR-Screener** v1.0.0 | Screens your search results against your eligibility criteria. In a full screening, two AI reviewers judge each record separately, and a third settles conflicts. Quick mode uses one reviewer. 8 modes. | "Turn my proposal into a screening protocol" |
+| **SR-Screener** v1.0.0 | Screens your search results against your eligibility criteria. In a full screening, two AI reviewers judge each record separately, and by default a third settles conflicts. Quick mode uses one reviewer. 8 modes. | "Turn my proposal into a screening protocol" |
 | **Academic Pipeline** v3.24.7 | Runs the full path below and asks for your confirmation at each stage. | "I want to write a complete research paper" |
 
 ```text
 Research → Write → Integrity check → Review → Revise → Re-review → Re-revise → Final integrity check → Finalize → Process summary
 ```
 
-ARS writes in Traditional Chinese or English, with abstracts in both. Deep Research's Socratic mode and Academic Paper's plan mode accept other languages too. If a request in your language does not start a skill, use a command. It supports APA 7 (the default), Chicago, MLA, IEEE, and Vancouver, and outputs Markdown, DOCX (via Pandoc when available), LaTeX, and PDF. [Using ARS](docs/USAGE.md) shows what to say for every mode.
+Academic Paper drafts in Traditional Chinese, English, or both, and writes the abstract in both unless you choose one. Deep Research's Socratic mode and Academic Paper's plan mode accept other languages too. If a request in your language does not start a skill, use a command or name the skill. ARS supports APA 7 (the default), Chicago, MLA, IEEE, and Vancouver, and outputs Markdown, DOCX (via Pandoc when available), LaTeX, and PDF. [Using ARS](docs/USAGE.md) shows what to say for every mode.
 
 A full run on a 15,000-word paper costs an estimated US$2.80 to US$7 at December 2026 list prices, depending on the model and before cache discounts. [Performance and cost](docs/PERFORMANCE.md) has the details and the recommended settings.
 
@@ -63,12 +63,12 @@ ARS never runs experiments. If your paper needs one, pause after the research st
 
 ## What ARS cannot tell you
 
-ARS checks the manuscript and the process you report: whether citations exist, whether sources support the claims, and whether the reported methods, results, figures, and tables agree. Some checks use samples or an AI's judgement. A fuller audit, which reads the cited source behind each claim, is off by default, and its AI judge has not been calibrated. To turn it on, set `ARS_CLAIM_AUDIT=1` as [the setup guide](docs/SETUP.md#optional-environment-flags-v351) shows.
+ARS checks the manuscript and the process you report: whether citations exist, whether sources support the claims, and whether the reported methods, results, figures, and tables agree. Some checks use samples or an AI's judgement. A fuller audit, which judges claims against the sources they cite (a sample when there are more than 100 citations), is off by default, and its AI judge has not been calibrated. To turn it on, set `ARS_CLAIM_AUDIT=1` as [the setup guide](docs/SETUP.md#optional-environment-flags-v351) shows.
 
 - **It does not prove the research happened.** ARS does **not** establish that procedures were actually performed, that raw data are authentic, or that results reproduce. A consistently reported fabrication can pass. See [the boundary in full](POSITIONING.md#integrity-checks-and-the-empirical-work-boundary).
-- **Its reviews can be wrong.** An AI reviewer can misread your manuscript, and it can give in or share the writer's blind spots. ARS looks up whether recommended sources exist and checks the reported weaknesses against your manuscript. It does not check whether a source fits, and the accuracy of these checks is unmeasured. Confirm a comment before you act on it. Current live reviews remain `NOT_CALIBRATED`: nobody has measured how often they are right. Do not read them as a prediction of a journal's decision.
+- **Its reviews can be wrong.** An AI reviewer can misread your manuscript, and it can give in or share the writer's blind spots. In a full review, ARS looks up whether recommended sources exist and checks the reported weaknesses against your manuscript. It does not check whether a source fits, and the accuracy of these checks is unmeasured. Confirm a comment before you act on it. Current live reviews remain `NOT_CALIBRATED`. Do not read them as a prediction of a journal's decision.
 - **Its rules are instructions, not guarantees.** Most of them are prompts that the AI follows, and the effect of many has not been measured.
-- **Screening decisions are support.** Your review team verifies them before you publish the numbers.
+- **Screening decisions are support.** Your review team verifies them before you report the numbers.
 
 Some of your text and citation data can leave your machine. Checks by another company's model run only if you set them up and agree in each session. [Data flows](docs/DATA_FLOWS.md) lists what is sent, where, what is stored on your computer, and how to turn each path off. [The risk register](docs/RISK_REGISTER.md) lists the known risks, and [Control availability](docs/CONTROL_AVAILABILITY.md) shows which safeguards run in your install.
 
@@ -96,11 +96,11 @@ The three most recent releases. The full history is in [CHANGELOG.md](CHANGELOG.
 
 ### v3.24.6 (2026-12-13)
 
-Adds an optional retraction check for a list of DOIs that you provide. At release it had been tested on made-up data only, not on live lookups. The recommended Google model for cross-model checks is now Gemini 4 Neon, because Google retired Gemini 4 Argon. This choice is provisional and rests on cost and speed, not on measured accuracy. If your setup still names Argon, ARS checks with one model only.
+Adds an optional retraction check for a list of DOIs that you provide. The check sends those DOIs to OpenAlex and Crossref. During a review, you see the list first and decide whether to run it. At release it had been tested on made-up data only, not on live lookups. The recommended Google model for cross-model checks is now Gemini 4 Neon, because Google retired Gemini 4 Argon. This choice is provisional and rests on cost and speed, not on measured accuracy. If your setup still names Argon, ARS checks with one model only.
 
 ### v3.24.5 (2026-11-26)
 
-When Academic Paper writes a full paper, it checks citations again if a revision round changes a citation or the reference list. Changes you ask for in chat outside a revision round are not covered. A source lookup now needs a matching title, ignoring case and punctuation marks, and a matching first author. You can also ask ARS to check up to four premises behind a claim you name. It does not judge the claim itself, and it can miss premises of a complex claim. Read each result, because the summary can say every needed premise holds when none has support.
+When Academic Paper writes a full paper, it checks citations again if a revision round changes a citation or the reference list. Changes you ask for in chat outside a revision round are not covered. A source lookup now needs a matching title (case is ignored, and punctuation counts as a space) and a matching first author. You can also ask ARS to check up to four premises behind a claim you name. It does not judge the claim itself, and it can miss premises of a complex claim. Read each result, because the summary can say every needed premise holds when none has support.
 
 ## Contributors
 
