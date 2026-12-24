@@ -1172,7 +1172,8 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
         self.assertLess(report["exact_agreement"], 1.0)
         self.assertAlmostEqual(report["central_false_positive_rate"], 2 / 3)
         self.assertAlmostEqual(report["untriggered_false_flag_rate"], 2 / 3)
-        self.assertEqual(report["n_labeled"], 10 * 3)
+        n_labeled = sum(t["expected_centrality"] is not None for t in self.centrality_gold)
+        self.assertEqual(report["n_labeled"], n_labeled * 3)
         self.assertEqual(report["n_total"], report["n_labeled"] + report["n_untriggered"])
 
     def test_single_repeat_reports_none_for_uncomputable_stability(self) -> None:

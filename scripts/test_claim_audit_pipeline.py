@@ -2855,6 +2855,32 @@ class TP25ClaimCentrality(_PipelineTestBase):
                     )
                     self.assertEqual(self._validate_passport(out), [])
 
+    def test_null_retrieval_scope_is_the_same_as_omitting_it(self) -> None:
+        cache: dict[str, Any] = {}
+        seen: list[Any] = []
+
+        def judge_fn(**kwargs: Any) -> dict[str, Any]:
+            seen.append(kwargs.get("retrieval_scope"))
+            return {
+                "judgment": "SUPPORTED",
+                "rationale": "Verdict on the source text.",
+                "claim_centrality": "central",
+            }
+
+        for extra in ({}, {"retrieval_scope": None}):
+            out = self.run_pipeline(
+                citations=[_citation()],
+                retrieve_fn=lambda c, _e=extra: {
+                    "ref_retrieval_method": "api",
+                    "retrieved_excerpt": "Some text.",
+                    **_e,
+                },
+                judge_fn=judge_fn,
+                cache=cache,
+            )
+            self.assertEqual(out["claim_audit_results"][0]["claim_centrality"], "central")
+        self.assertEqual(seen, [None])  # the second run is a cache hit
+
     def test_not_found_with_invalid_retrieval_scope_preserves_not_found(self) -> None:
         out = self.run_pipeline(
             citations=[_citation()],

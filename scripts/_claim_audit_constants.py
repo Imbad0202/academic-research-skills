@@ -232,7 +232,7 @@ JUDGE_PROMPT_VERSION = "step0-decomp-v3-claim-centrality"
 # prompt_version to this value, so because the lint pins the hash to the prompt
 # text, any prompt edit automatically changes the cache key and invalidates stale
 # entries — no reliance on a separate human-readable label bump.
-JUDGE_PROMPT_SHA256 = "29897bc3a074eb803bb1afafe51eabcacbcb26c5e35299cf3dbfee1dcb62ea85"
+JUDGE_PROMPT_SHA256 = "82d44732ad2900a2a7703d7b25f5156ceae1ed5534b7e584e9ae992dd317efca"
 
 # Constraint id parse rules (spec §3.2 + INV-17 canonical form).
 RE_NC_CONSTRAINT = re.compile(r"^NC-C([0-9]{3,})-([0-9]+)$")
