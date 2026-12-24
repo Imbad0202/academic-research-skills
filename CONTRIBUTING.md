@@ -105,7 +105,7 @@ The repo is maintained by [Cheng-I Wu](https://github.com/Imbad0202) (HEEACT). T
 
 Most release mechanics are CI-enforced (`check_version_consistency.py` keeps CLAUDE.md / SKILL.md / CHANGELOG / plugin manifests / README badge in lockstep; the release-cooldown workflow paces tags; the `changelog-covers-merges` workflow gates release-prep PRs). Not every workflow enforces at the same strength — the per-workflow classification (blocking / advisory / administrative / post-push detection, with bypass tokens) lives in [docs/ARCHITECTURE.md §7.1](docs/ARCHITECTURE.md#71-ci-workflow-enforcement-classes-755). One step still has a manual form for tag flows that skip a release branch:
 
-The six READMEs (`README.md` and the five translations) summarize only the three most recent releases; `README_CHANGELOG_KEEP` in `scripts/check_spec_consistency.py` pins that list and fails on any extra `### v` heading. At release time, prepend the new release's paragraph to each README, drop the oldest, and put the English paragraph as the blockquote under the new `CHANGELOG.md` entry (the full history lives there; the translated summaries up to v3.21.2 are frozen under `docs/changelog-archive/`).
+The eight READMEs (`README.md` and the seven translations) summarize only the three most recent releases; `README_CHANGELOG_KEEP` in `scripts/check_spec_consistency.py` pins that list and fails on any extra `### v` heading. At release time, prepend the new release's paragraph to each README, drop the oldest, and put the English paragraph as the blockquote under the new `CHANGELOG.md` entry (the full history lives there; the translated summaries up to v3.21.2 are frozen under `docs/changelog-archive/`).
 
 ### Before tagging: CHANGELOG covers every merge
 
@@ -127,7 +127,7 @@ This repo is designed to be **assistive, not deceptive**. See [POSITIONING.md](P
 
 ## Credit
 
-Contributors are credited in commit messages, CHANGELOG entries, and the Contributors section of the README. For significant contributions (new features, major reference files), we also add a mention in the relevant release notes.
+Contributors are credited in commit messages, CHANGELOG entries, and [CONTRIBUTORS.md](CONTRIBUTORS.md). For significant contributions (new features, major reference files), we also add a mention in the relevant release notes.
 
 ## License
 

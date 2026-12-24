@@ -2,40 +2,35 @@
 
 Get from zero to your first AI-assisted research in 3 steps.
 
-## Step 1: Install
+## Step 1: Open Claude Code
+
+If you do not have [Claude Code](https://docs.claude.com/en/docs/claude-code/setup) yet, install it:
 
 ```bash
-# Install Claude Code
 curl -fsSL https://claude.ai/install.sh | bash
-
-# Clone this repo somewhere stable
-git clone https://github.com/Imbad0202/academic-research-skills.git ~/academic-research-skills
-
-# Install each of the five skills into your project's .claude/skills/
-cd /path/to/your/project
-mkdir -p .claude/skills
-ln -s ~/academic-research-skills/deep-research .claude/skills/deep-research
-ln -s ~/academic-research-skills/academic-paper .claude/skills/academic-paper
-ln -s ~/academic-research-skills/academic-paper-reviewer .claude/skills/academic-paper-reviewer
-ln -s ~/academic-research-skills/academic-pipeline .claude/skills/academic-pipeline
-ln -s ~/academic-research-skills/sr-screener .claude/skills/sr-screener
-
-# sr-screener's reviewer subagent (for dual-review screening runs)
-mkdir -p .claude/agents
-cp ~/academic-research-skills/sr-screener/agents/screening_reviewer_agent.md .claude/agents/
 ```
 
-Each skill must sit at `.claude/skills/<skill-name>/SKILL.md` for Claude Code to discover it. See [docs/SETUP.md](docs/SETUP.md) for the copy-based alternative, global `~/.claude/skills/` install, and the other installation methods (Claude Code plugin, Cowork via zip upload, claude.ai). Note that Cowork and claude.ai do not read `~/.claude/skills/` — they install skills through their own settings upload, not this path.
-
-## Step 2: Launch
+Go to your project folder and start it:
 
 ```bash
+cd /path/to/your/project
 claude
 ```
 
+## Step 2: Install ARS
+
+Type these two commands inside Claude Code:
+
+```text
+/plugin marketplace add Imbad0202/academic-research-skills
+/plugin install academic-research-skills
+```
+
+[The setup guide](docs/SETUP.md) covers the other ways to install (copied or linked skill folders, claude.ai, Cowork) and the optional tools for Word and PDF output.
+
 ## Step 3: Start researching
 
-Tell Claude what you want to do. It will automatically pick the right skill and mode.
+Tell Claude what you want to do. ARS picks the skill and mode, or asks you when the request is unclear.
 
 ### Example: Guided research (Socratic mode)
 
@@ -66,7 +61,7 @@ You: "I want to produce a complete research paper about how agentic AI
       is reshaping student learning outcome measurement"
 ```
 
-This triggers the full 10-stage pipeline, which stops at every stage for your confirmation. API cost is an estimated US$3–7 per run at 2026-09 list prices, before cache discounts ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)). Expect the collaborative work to span hours to days, depending on how closely you review each stage.
+This starts the full 10-stage pipeline, which asks for your confirmation at each stage. A run on a 15,000-word paper costs an estimated US$2.80 to US$7 at December 2026 list prices, depending on the model and before cache discounts ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)). Expect the collaborative work to span hours to days, depending on how closely you review each stage.
 
 ## Which mode should I use?
 
@@ -82,6 +77,7 @@ This triggers the full 10-stage pipeline, which stops at every stage for your co
 
 ## What's next?
 
-- [Full README](README.md) — all features, modes, installation options, and changelog
+- [README](README.md) — what ARS does, what it cannot tell you, and recent changes
+- [Using ARS](docs/USAGE.md) — an example for every mode
 - [中文版](README.zh-TW.md) — Traditional Chinese version
 - [Pipeline showcase](examples/showcase/) — real artifacts from a complete pipeline run

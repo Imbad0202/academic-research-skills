@@ -546,7 +546,7 @@ If you still want to upload the skills, build and upload the zips as in [Method 
 - Direct `.docx` generation requires Pandoc, and PDF output requires Claude Code with `tectonic` or XeLaTeX; claude.ai can still produce Markdown and DOCX conversion instructions.
 ### Method 5: Claude Science import (v3.14.0+)
 
-> **The standalone Claude Science app is closing.** Anthropic ends access to it on December 16, 2026 (January 8, 2027 for Enterprise). Claude Science continues inside Claude, at [claude.ai/science](https://claude.ai/science). Do not start a new ARS install in the standalone app. This section is for people who already imported ARS there.
+> **The standalone Claude Science app has closed.** Anthropic ended access to it on December 16, 2026 (January 8, 2027 for Enterprise). Claude Science continues inside Claude, at [claude.ai/science](https://claude.ai/science). Do not start a new ARS install in the standalone app. This section is for people who already imported ARS there.
 
 **If you imported ARS into the app (optional move)**
 

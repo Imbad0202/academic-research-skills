@@ -134,7 +134,6 @@ REQUIRED = {
     ),
     "README.md": (
         "Current live reviews remain `NOT_CALIBRATED`",
-        "the typed trajectory carrier is deferred",
     ),
 }
 

@@ -540,7 +540,7 @@ Anthropic 目前的 [Project file limits](https://support.claude.com/en/articles
 - 直接產出 `.docx` 需要 Pandoc，PDF 輸出需要 Claude Code 搭配 `tectonic` 或 XeLaTeX；claude.ai 仍可產出 Markdown 與 DOCX 轉換說明。
 ### 方法五：Claude Science 匯入（v3.14.0+）
 
-> **獨立版 Claude Science 應用程式即將停止。** Anthropic 於 2026 年 12 月 16 日（Enterprise 為 2027 年 1 月 8 日）結束它的存取。Claude Science 會在 Claude 裡繼續提供，網址是 [claude.ai/science](https://claude.ai/science)。不要再透過獨立版應用程式新裝 ARS。本節寫給已經在那裡匯入 ARS 的人。
+> **獨立版 Claude Science 應用程式已停止服務。** Anthropic 已於 2026 年 12 月 16 日結束它的存取（Enterprise 為 2027 年 1 月 8 日）。Claude Science 在 Claude 裡繼續提供，網址是 [claude.ai/science](https://claude.ai/science)。不要再透過獨立版應用程式新裝 ARS。本節寫給已經在那裡匯入 ARS 的人。
 
 **已在應用程式匯入 ARS（可選擇搬移）**
 
