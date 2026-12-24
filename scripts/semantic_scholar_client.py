@@ -14,7 +14,9 @@ tool can switch over without code changes.
 """
 from __future__ import annotations
 
+import http.client
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -145,17 +147,29 @@ class SemanticScholarClient:
         - HTTP 5xx
         - Network error (URLError)
         """
+        result, _ = self.lookup_with_match_source(entry)
+        return result
+
+    # Keep the original adapter identifiable when callers replace lookup.
+    _default_lookup = lookup
+
+    def lookup_with_match_source(
+        self, entry: Mapping[str, Any]
+    ) -> tuple[Mapping[str, Any], str | None]:
+        """Return the lookup result and the channel that produced a match."""
         doi = entry.get("doi")
         title = entry.get("title") or ""
         if doi:
             doi_result = self._lookup_by_doi(doi, title)
             if doi_result["matched"]:
-                return doi_result
+                return doi_result, "doi"
             # DOI miss or DOI_MISMATCH: fall through to title search
             # per protocol §Vector 2 "neither DOI nor title" rule.
-        if title:
-            return self._lookup_by_title(title, entry.get("year"))
-        return {"matched": False, "paperId": None}
+        # Whitespace-only text is blank and must not start a title search (#1163).
+        if _normalize_title(title):
+            result = self._lookup_by_title(title, entry.get("year"))
+            return result, "title" if result["matched"] else None
+        return {"matched": False, "paperId": None}, None
 
     def _request(self, path: str) -> dict[str, Any]:
         # Latch short-circuit (#115 R5-3): if a prior URLError marked
@@ -184,15 +198,39 @@ class SemanticScholarClient:
         _require_api_url(url)
         headers = {"User-Agent": "ARS-migration/1.0"}
         if self._api_key:
+            # A setup error, not an outage. The message must not show the key.
+            if re.search(r"[^\t\x20-\x7e\x80-\xff]", self._api_key):
+                raise ValueError("the Semantic Scholar API key has a character that an HTTP header cannot carry")
             headers["x-api-key"] = self._api_key
         req = urllib.request.Request(url, headers=headers)
 
         for attempt in range(_MAX_RETRIES + 1):
             try:
                 # URL is fixed-host HTTPS after _require_api_url().
-                with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310
+                try:
+                    response = urllib.request.urlopen(req, timeout=30)  # nosec B310
+                except ValueError as e:
+                    # Such as a redirect target urllib cannot parse.
+                    raise SemanticScholarUnavailable(
+                        "S2 API request failed: unusable redirect target or proxy setting"
+                    ) from e
+                with response as resp:
                     import json
-                    return json.loads(resp.read().decode("utf-8"))
+                    body = resp.read()
+                    # A garbled 200 body is S2 degradation, not a crash and not
+                    # a network outage, so it does not latch (#1184 items 2-3).
+                    try:
+                        data = json.loads(body.decode("utf-8"))
+                    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+                        raise SemanticScholarUnavailable(
+                            f"S2 API response parse failed: {e}"
+                        ) from e
+                    if not isinstance(data, dict) or not data:
+                        kind = "an empty JSON object" if data == {} else f"a JSON {type(data).__name__}"
+                        raise SemanticScholarUnavailable(
+                            f"S2 API response is {kind}, not a usable object"
+                        )
+                    return data
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     return {}
@@ -220,7 +258,7 @@ class SemanticScholarClient:
                 # batch on network error.
                 self._latched_unavailable = True
                 raise SemanticScholarUnavailable(f"S2 API network error: {e}") from e
-            except (OSError, TimeoutError) as e:
+            except (OSError, http.client.HTTPException) as e:
                 # Response-body read timeouts (socket.timeout subclasses
                 # OSError; TimeoutError is the 3.10+ alias) and other
                 # transient I/O failures during resp.read() must be
@@ -237,7 +275,7 @@ class SemanticScholarClient:
                 # entry × N entries.
                 self._latched_unavailable = True
                 raise SemanticScholarUnavailable(
-                    f"S2 API I/O failure during response read: {e}"
+                    f"S2 API I/O failure during request: {e}"
                 ) from e
         raise SemanticScholarUnavailable(f"S2 API exhausted {_MAX_RETRIES} retries")
 
@@ -245,11 +283,21 @@ class SemanticScholarClient:
         data = self._request(
             f"/paper/DOI:{urllib.parse.quote(doi, safe='')}?fields={_FIELDS}"
         )
-        if not data or not data.get("paperId"):
+        if not data:  # 404 -> empty dict from _request
+            return {"matched": False, "paperId": None}
+        # A 200 without a paperId field, such as {"error": "..."}, is not a
+        # paper record (#1184 item 19). A null or empty paperId is a miss.
+        if "paperId" not in data:
+            raise SemanticScholarUnavailable("S2 API DOI response has no paperId field")
+        if not data.get("paperId"):
             return {"matched": False, "paperId": None}
         # Per protocol: cross-check title; DOI_MISMATCH counts as no-match
         # for this binary signal.
         returned_title = data.get("title") or ""
+        # A blank title on either side was not cross-checked. Two empty
+        # strings score 1.0, so require text before scoring (#1163).
+        if not _normalize_title(expected_title) or not _normalize_title(returned_title):
+            return {"matched": False, "paperId": None}
         if _similarity(expected_title, returned_title) < _TITLE_SIMILARITY_THRESHOLD:
             return {"matched": False, "paperId": None}
         return {"matched": True, "paperId": data["paperId"]}
@@ -272,9 +320,23 @@ class SemanticScholarClient:
             f"&limit=5&fields={_FIELDS}"
         )
         data = self._request(path)
-        candidates = data.get("data") or []
+        # A response without data is still read as no hits. A data value that
+        # is not a list of objects is not a result list (#1184 item 20).
+        candidates = data.get("data")
+        if candidates is None:
+            candidates = []
+        elif not (
+            isinstance(candidates, list)
+            and all(isinstance(cand, dict) for cand in candidates)
+        ):
+            raise SemanticScholarUnavailable("S2 API search data is not a list of objects")
         best: tuple[float, dict[str, Any]] | None = None
         for cand in candidates:
+            # A hit with no paperId cannot match, and must not keep a tie
+            # ahead of a later hit that has one (#1171). Same eligibility
+            # check as _lookup_by_doi.
+            if not cand.get("paperId"):
+                continue
             cand_title = cand.get("title") or ""
             sim = _similarity(title, cand_title)
             if sim < _TITLE_SIMILARITY_THRESHOLD:

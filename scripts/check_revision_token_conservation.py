@@ -40,82 +40,24 @@ import argparse
 import json
 import re
 import sys
-import unicodedata
 from collections import Counter
 from pathlib import Path
 
 if __package__ in (None, ""):  # pragma: no cover - direct CLI invocation
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
-# Canonical ref-marker grammar (scripts/verify_submission_package.py,
-# pipeline_orchestrator_agent.md L3-1): the finalizer resolves a bare
-# <!--ref:slug--> into 0/1/2-status-token + optional policy_hash forms, and
-# revision reruns run on already-resolved drafts. Key the citation multiset on
-# the SLUG alone — status/suffix tokens are derived metadata, not writer
-# content — so bare↔resolved churn is not a spurious delta and a DROPPED
-# resolved marker still surfaces (matching only the bare shape would let it
-# vanish under COMMENT_RE, the exact miss this checker exists to prevent).
-REF_MARKER_RE = re.compile(r"<!--ref:([A-Za-z][A-Za-z0-9_:-]*)(?:\s[^>]*)?-->")
-ANCHOR_MARKER_RE = re.compile(r"<!--(anchor:[^>]+?)-->")
-# Sign attaches only when preceded by start/whitespace/([/=/:/,/; — never
-# between digits, so `0.58-0.92` stays two unsigned range endpoints while
-# `β = -0.45`, `CI [-0.45, ...]`, and a comma-led `-1.3` keep their sign.
-# Letter-adjacent embedded digits (H2, Model-A7, T0, v2.7.10a) are identifier
-# fragments — entity-layer tokens for `--protected-terms`, not prose numbers —
-# so the unsigned branch excludes them with an explicit [A-Za-z] guard (NOT
-# \w: CJK-adjacent numbers like 共612名 must still count). A scientific
-# exponent (`6.02e23`, `1.2E-5`) is part of the token, so `6.02e23`→`6.02e24`
-# is a delta, not a truncation to a conserved `6.02`.
-_MANTISSA = r"(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)"
-_EXPONENT = r"(?:[eE][-+]?\d+)?"
-NUMBER_RE = re.compile(
-    rf"(?:(?<=[\s(\[=:,;])|^)-?{_MANTISSA}{_EXPONENT}%?"
-    rf"|(?<![A-Za-z\d.]){_MANTISSA}{_EXPONENT}%?"
+from scripts._located_tokens import (  # noqa: E402  (one grammar, #1244)
+    ANCHOR_MARKER_RE,
+    AUTHOR_YEAR_RE,
+    COMMENT_RE,
+    NUMBER_RE,
+    REF_MARKER_RE,
+    SQUARE_CITATION_RE,
+    extract_citation_tokens,
+    extract_numbers,
+    extract_numbers_signed,
+    normalize_text,
 )
-SQUARE_CITATION_RE = re.compile(r"\[(?:\d+[-,;\s]*)+\]")
-# Parenthetical author-year: `(Li & Chen, 2023)`. Also capture an optional
-# NARRATIVE author phrase immediately preceding a bare `(year)` —
-# `Smith (2020)`, `Okonkwo and Vidal (2021)`, `Al-Masri et al. (2019)` — so a
-# `Smith`→`Jones` swap that keeps the same year and the same ref marker still
-# surfaces as a citation delta. The author phrase is capitalized-word runs
-# joined by `&` / `and` / `et al.`; the year alone is the parenthetical form.
-_NARRATIVE_AUTHOR = (
-    r"(?:[A-Z][\w'’-]+(?:\s+(?:&|and|et\s+al\.?)\s*)?)+"
-    r"(?:\s+et\s+al\.?)?\s+"
-)
-AUTHOR_YEAR_RE = re.compile(
-    rf"(?:{_NARRATIVE_AUTHOR})?\((?:[^()]*\b(?:19|20)\d{{2}}[a-z]?\b[^()]*|(?:19|20)\d{{2}}[a-z]?)\)"
-)
-
-_DASH_FOLD = str.maketrans({"–": "-", "—": "-", "−": "-"})
-
-
-def normalize_text(text: str) -> str:
-    """NFKC + dash/minus folding over the WHOLE text, before any split."""
-    return unicodedata.normalize("NFKC", text).translate(_DASH_FOLD)
-
-
-def _prose(normalized: str) -> str:
-    return COMMENT_RE.sub(" ", normalized)
-
-
-def extract_numbers(text: str) -> Counter:
-    return Counter(m.group(0) for m in NUMBER_RE.finditer(_prose(normalize_text(text))))
-
-
-def extract_citation_tokens(text: str) -> Counter:
-    normalized = normalize_text(text)
-    tokens: Counter = Counter()
-    for m in REF_MARKER_RE.finditer(normalized):
-        tokens[f"ref:{m.group(1)}"] += 1  # keyed on slug, status tokens ignored
-    for m in ANCHOR_MARKER_RE.finditer(normalized):
-        tokens[m.group(1)] += 1
-    prose = _prose(normalized)
-    for pattern in (SQUARE_CITATION_RE, AUTHOR_YEAR_RE):
-        for m in pattern.finditer(prose):
-            tokens[re.sub(r"\s+", " ", m.group(0))] += 1
-    return tokens
 
 
 def protected_term_counts(text: str, protected_terms) -> Counter:
@@ -136,9 +78,23 @@ def _counter_delta(source: Counter, revision: Counter) -> dict:
     return {"removed": dict(source - revision), "added": dict(revision - source)}
 
 
+def _numbers_delta(source: str, revision: str) -> dict:
+    """The number change, read two ways. The first reading is the audit's from
+    #570, so a change it sees is reported exactly as before. Only when it sees
+    none is the second reading used, which keeps a minus sign after `≤`, `≥`,
+    `≈` or `≠` (`z≤-0.45` to `z≤0.45` is a change). Neither reading alone sees
+    every change: `x≤-1, y=1` to `x≤1, y=-1` is the same multiset in the second
+    reading and a change in the first. Known limit: a swap both readings cancel,
+    such as `x≤-1, y≥1` to `x≤1, y≥-1`, is reported as conserved."""
+    first = _counter_delta(extract_numbers(source), extract_numbers(revision))
+    if first["removed"] or first["added"]:
+        return first
+    return _counter_delta(extract_numbers_signed(source), extract_numbers_signed(revision))
+
+
 def audit_pair(source: str, revision: str, protected_terms=()) -> dict:
     result = {
-        "numbers_delta": _counter_delta(extract_numbers(source), extract_numbers(revision)),
+        "numbers_delta": _numbers_delta(source, revision),
         "citations_delta": _counter_delta(
             extract_citation_tokens(source), extract_citation_tokens(revision)
         ),

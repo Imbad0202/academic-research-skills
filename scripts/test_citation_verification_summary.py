@@ -82,9 +82,76 @@ def test_minimal_valid_entry(validator):
     assert list(validator.iter_errors(_entry())) == []
 
 
+@pytest.mark.parametrize(("reason", "agency", "valid"), [
+    ("registration_unavailable", None, True),
+    ("registration_unavailable", "Crossref", False),
+    ("doi_not_registered", None, True),
+    ("doi_not_registered", "JaLC", False),
+    ("index_managed", "cRoSsReF", True),
+    ("index_managed", "DataCite", False),
+    ("unsupported_agency", "EIDR", True),
+    ("unsupported_agency", "jAlC", False),
+    ("unsupported_agency", "CROSSREF", False),
+    ("unsupported_agency", None, False),
+    ("unsupported_agency", " \t\n", False),
+    ("metadata_unavailable", "DATACITE", True),
+    ("metadata_unavailable", "Crossref", False),
+    ("matched", "JaLC", True),
+    ("matched", "EIDR", False),
+    ("author_unconfirmed", "DataCite", True),
+    ("author_unconfirmed", None, False),
+    ("title_inconclusive", "JaLC", True),
+    ("title_inconclusive", "EIDR", False),
+    ("doi_mismatch", "DataCite", True),
+    ("doi_mismatch", None, False),
+])
+def test_authority_reason_requires_consistent_agency(validator, reason, agency, valid):
+    from citation_verification_summary import reduce_lookup_verified
+
+    evidence = {"doi": "10.5555/a", "agency": agency, "reason": reason,
+                "index_doi_match": False}
+    entry = _entry(doi_authority=evidence)
+    entry["lookup_verified"] = reduce_lookup_verified(entry["resolver_outcomes"], evidence)
+    assert validator.is_valid(entry) is valid
+
+
+@pytest.mark.parametrize(("overrides", "valid"), [
+    ({}, False),
+    ({"arxiv": {"status": "matched", "queried_by": "id"}}, False),
+    ({"crossref": {"status": "matched", "queried_by": "title"}}, False),
+    ({"openalex": {"status": "matched", "queried_by": "id"}}, True),
+    ({"semantic_scholar": {"status": "matched", "queried_by": "id"}}, False),
+    ({"semantic_scholar": {"status": "matched", "queried_by": "id", "matched_by": "title"}}, False),
+    ({"semantic_scholar": {"status": "matched", "queried_by": "id", "matched_by": "doi"}}, True),
+])
+def test_authority_index_doi_match_requires_an_id_keyed_index_match(validator, overrides, valid):
+    evidence = {"doi": "10.5555/a", "agency": "JaLC", "reason": "title_inconclusive",
+                "index_doi_match": True}
+    entry = _entry(resolver_outcomes=_full_ro(**overrides), doi_authority=evidence)
+    assert validator.is_valid(entry) is valid
+
+
+def test_s2_doi_match_requires_authority_index_doi_match(validator):
+    s2 = {"status": "matched", "queried_by": "id", "matched_by": "doi"}
+    evidence = {"doi": "10.5555/a", "agency": "DataCite", "reason": "matched",
+                "index_doi_match": False}
+    entry = _entry(resolver_outcomes=_full_ro(semantic_scholar=s2), doi_authority=evidence)
+    assert not validator.is_valid(entry)
+    evidence["index_doi_match"] = True
+    validator.validate(entry)
+
+
+@pytest.mark.parametrize(("doi", "valid"), [
+    ("10.5281", False),
+    ("10.1234.56/a", True),
+])
+def test_authority_non_registration_requires_full_doi(validator, doi, valid):
+    evidence = {"doi": doi, "agency": None, "reason": "doi_not_registered",
+                "index_doi_match": False}
+    assert validator.is_valid(_entry(doi_authority=evidence, lookup_verified="false")) is valid
+
+
 def test_lookup_verified_enum_is_three_class(validator):
-    for v in ("true", "false", "unresolvable"):
-        assert list(validator.iter_errors(_entry(lookup_verified=v))) == [], v
     assert any(validator.iter_errors(_entry(lookup_verified="maybe")))
     # The string "true" not a boolean — guard against boolean coercion.
     assert any(validator.iter_errors(_entry(lookup_verified=True)))
@@ -105,9 +172,9 @@ def test_verification_timestamp_never_null(validator):
 def test_resolver_outcome_status_enum(validator):
     # status enum exercised with a coherent queried_by per status (ran→id,
     # skipped/unreachable→null), against the full four-resolver shape.
-    for s, q in (("matched", "id"), ("unmatched", "id"),
-                 ("unreachable", None), ("skipped", None)):
-        e = _entry(lookup_verified="true", resolver_outcomes=_full_ro(
+    for s, q, verdict in (("matched", "id", "true"), ("unmatched", "id", "false"),
+                          ("unreachable", None, "unresolvable"), ("skipped", None, "unresolvable")):
+        e = _entry(lookup_verified=verdict, resolver_outcomes=_full_ro(
             crossref={"status": s, "queried_by": q, "response_summary": None}))
         assert list(validator.iter_errors(e)) == [], s
     bad = _entry(resolver_outcomes=_full_ro(crossref={
@@ -119,8 +186,8 @@ def test_resolver_outcome_queried_by_enum(validator):
     """queried_by ∈ {id, title, null} — the C-V6(a) ID-keyed signal. (Status is
     'unmatched' so id/title are both coherent; null is rejected by the
     status-dependent rule, covered separately.)"""
-    for q in ("id", "title"):
-        e = _entry(lookup_verified="false", resolver_outcomes=_full_ro(
+    for q, verdict in (("id", "false"), ("title", "unresolvable")):
+        e = _entry(lookup_verified=verdict, resolver_outcomes=_full_ro(
             crossref={"status": "unmatched", "queried_by": q,
                       "response_summary": None}))
         assert list(validator.iter_errors(e)) == [], repr(q)
@@ -340,3 +407,49 @@ def test_reduce_none_valued_outcome_is_ignored():
     treated as evidence; with only a None outcome → unresolvable."""
     from citation_verification_summary import reduce_lookup_verified
     assert reduce_lookup_verified({"crossref": None}) == "unresolvable"
+
+
+@pytest.mark.parametrize(("reason", "agency", "openalex", "doi_match", "expected"), [
+    ("doi_not_registered", None, ("matched", "id"), True, "false"),
+    ("doi_not_registered", None, ("unreachable", None), False, "false"),
+    ("doi_mismatch", "DataCite", ("matched", "id"), True, "true"),
+    ("doi_mismatch", "DataCite", ("unmatched", "id"), False, "unresolvable"),
+    ("matched", "JaLC", ("unmatched", "id"), False, "true"),
+    ("metadata_unavailable", "DataCite", ("unmatched", "id"), False, "unresolvable"),
+    ("metadata_unavailable", "DataCite", ("matched", "id"), True, "true"),
+    ("registration_unavailable", None, ("matched", "id"), True, "true"),
+    ("registration_unavailable", None, ("unmatched", "id"), False, "false"),
+    ("registration_unavailable", None, ("unmatched", "title"), False, "unresolvable"),
+    ("index_managed", "Crossref", ("matched", "id"), True, "true"),
+    ("index_managed", "Crossref", ("unmatched", "id"), False, "false"),
+    ("author_unconfirmed", "JaLC", ("unmatched", "id"), False, "unresolvable"),
+    ("title_inconclusive", "DataCite", ("matched", "title"), False, "unresolvable"),
+    ("unsupported_agency", "EIDR", ("unmatched", "id"), False, "unresolvable"),
+    ("unsupported_agency", "EIDR", ("matched", "id"), True, "true"),
+])
+def test_authority_verdict_matches_reducer(validator, reason, agency, openalex, doi_match, expected):
+    from citation_verification_summary import reduce_lookup_verified
+
+    outcomes = _full_ro(**_ro(openalex=openalex))
+    evidence = {"doi": "10.5555/a", "agency": agency, "reason": reason,
+                "index_doi_match": doi_match}
+    assert reduce_lookup_verified(outcomes, evidence) == expected
+    for verdict in ("true", "false", "unresolvable"):
+        entry = _entry(resolver_outcomes=outcomes, doi_authority=evidence, lookup_verified=verdict)
+        assert validator.is_valid(entry) is (verdict == expected)
+
+
+@pytest.mark.parametrize(("resolvers", "expected"), [
+    ({"arxiv": ("matched", "id"), "crossref": ("unmatched", "id")}, "true"),
+    ({"semantic_scholar": ("unmatched", "id")}, "false"),
+    ({"openalex": ("unmatched", "title")}, "unresolvable"),
+    ({}, "unresolvable"),
+])
+def test_legacy_verdict_matches_reducer(validator, resolvers, expected):
+    from citation_verification_summary import reduce_lookup_verified
+
+    outcomes = _full_ro(**_ro(**resolvers))
+    assert reduce_lookup_verified(outcomes) == expected
+    for verdict in ("true", "false", "unresolvable"):
+        entry = _entry(resolver_outcomes=outcomes, lookup_verified=verdict)
+        assert validator.is_valid(entry) is (verdict == expected)

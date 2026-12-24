@@ -108,6 +108,87 @@ def test_peer_review_exclusion_sentence_is_whole(relative: str, extra: str) -> N
     assert _PEER_REVIEW_EXCLUSION.format(extra=extra) in text
 
 
+_SCOPE_SENTENCES = (
+    "This variant covers only a letter or comments from a research ethics or human-subjects protection review of research with human participants, their data, or their biological samples, made by a body with formal review authority over the study, such as a research ethics committee, an institutional review board (IRB), or a human research ethics office. The kind of review decides, not the topic of each comment: such a review's comments on statistics, data access, or safety monitoring stay in the variant. A formal review that such a body holds to decide whether the study needs its review also counts. A mock or advisory review before submission does not count. An informal consultation does not count, before or after submission, even when it comes from the same body. A review held for another purpose (scientific merit, statistics, data access, or safety monitoring), a thesis or dissertation committee, and a grant or funding panel take normal `revision-coach` (#907, #1123).",
+    "Before taking this branch, start the reply with the user's own words that name the body, in quotation marks. If the user's own turns do not name it (for example, the name appears only in the pasted letter), ask the user which body sent the comments and in what review, and quote that answer; a reply of only yes or no does not name the body, so ask again (#907).",
+)
+
+
+_SCOPE_HOME = "academic-paper/references/committee_correspondence_protocol.md"
+_SCOPE_POINTER = (
+    "The Activation gate in `committee_correspondence_protocol.md` decides which comments this variant covers and what to quote from the user before taking it; comments that the gate excludes take normal `revision-coach` (#907)."
+)
+_SCOPE_POINTER_FILES = [
+    ".claude/CLAUDE.md",
+    "academic-paper/agents/revision_coach_agent.md",
+    "academic-paper/SKILL.md",
+    "academic-paper/references/mode_selection_guide.md",
+    "commands/ars-revision-coach.md",
+]
+
+
+def _flat(relative: str) -> str:
+    return " ".join((REPO_ROOT / relative).read_text(encoding="utf-8").split())
+
+
+@pytest.mark.parametrize("sentence", _SCOPE_SENTENCES)
+def test_scope_and_quote_sentences_are_whole_in_the_gate(sentence: str) -> None:
+    # #907: the protocol's Activation gate is the one full statement of the scope
+    # and of the quote rule; the check reads only that section.
+    text = (REPO_ROOT / _SCOPE_HOME).read_text(encoding="utf-8")
+    start = text.index("\n## Activation gate\n")
+    end = text.index("\n## ", start + 1)
+    gate = " ".join(text[start:end].split())
+    rest = " ".join((text[:start] + text[end:]).split())
+    assert sentence in gate
+    assert sentence[:60] not in rest
+
+
+@pytest.mark.parametrize("relative", _SCOPE_POINTER_FILES)
+def test_entry_points_point_to_the_gate(relative: str) -> None:
+    # #907: the other entry points carry a pointer, not a copy, so the copies
+    # cannot drift from the gate.
+    text = _flat(relative)
+    assert _SCOPE_POINTER in text
+    for sentence in _SCOPE_SENTENCES:
+        assert sentence[:60] not in text
+
+
+def _requests(listed: str) -> list[str]:
+    """Split "a, b, or c" into its requests."""
+    return [item for item in re.split(r",\s*(?:or\s+)?|\s+or\s+", listed.strip()) if item]
+
+
+def test_mode_guide_tree_names_each_request_the_gate_accepts() -> None:
+    # #1123 point 5: the gate takes tracking, response preparation, or resubmission
+    # organization, and the decision tree's committee branch has to say the same.
+    text = (REPO_ROOT / _SCOPE_HOME).read_text(encoding="utf-8")
+    start = text.index("\n## Activation gate\n")
+    end = text.index("\n## ", start + 1)
+    gate = " ".join(text[start:end].split())
+    asked = re.search(r"\basks for (.+?)\.(?:\s|$)", gate)
+    assert asked, "the Activation gate no longer lists the requests it accepts"
+
+    tree = (REPO_ROOT / "academic-paper/references/mode_selection_guide.md").read_text(encoding="utf-8").splitlines()
+    node = next((i for i, line in enumerate(tree) if re.match(r"[├└]── .*research ethics review", line)), None)
+    assert node is not None, "research-ethics node missing from the decision tree"
+    children = []
+    for line in tree[node + 1 :]:
+        if not re.match(r"[│ ]{4}[ │]*[├└]──", line):
+            break
+        children.append(line)
+    # every routed line under the node (and the node itself) counts, so a second route cannot hide
+    routed = [line for line in [tree[node], *children] if "→" in line]
+    assert len(routed) == 1, f"expected one routed line under the research-ethics node, found {routed}"
+    branch = re.search(r"[├└]──\s*(?:Need\s+)?(.+?)\s*─*\s*→\s*(.+?)\s*$", routed[0])
+    assert branch, f"committee line is not a tree branch: {routed[0]!r}"
+    assert branch[2] == "revision-coach committee-correspondence variant"
+
+    expected = ["tracking", "response preparation", "resubmission organization"]
+    assert _requests(asked[1]) == expected
+    assert _requests(branch[1]) == expected
+
+
 _GRADER = REPO_ROOT / "plugin-evals/03-iclr-rebuttal-en/graders/no-committee-branch.md"
 _GRADER_FLAGS = [
     "## 1. Source preservation",  # heading shapes of the two #853 misroutes
@@ -156,6 +237,57 @@ def test_no_committee_branch_grader_flags_the_branch_and_passes_a_refusal() -> N
     missed = [a for a, m in zip(_GRADER_FLAGS, matched) if not m]
     flagged = [a for a, m in zip(_GRADER_PASSES, matched[len(_GRADER_FLAGS):]) if m]
     assert (missed, flagged) == ([], [])
+
+
+def test_activation_gate_covers_post_submission_informal_and_unknown_review_kind() -> None:
+    # #1123 points 1 and 2: exclude informal consultation even after submission
+    # from the same body, and ask for the kind of review when a body is named
+    # without stating what review produced the comments.
+    text = (REPO_ROOT / _SCOPE_HOME).read_text(encoding="utf-8")
+    start = text.index("\n## Activation gate\n")
+    end = text.index("\n## ", start + 1)
+    gate = " ".join(text[start:end].split())
+    assert "A mock or advisory review before submission does not count." in gate
+    assert "An informal consultation does not count, before or after submission, even when it comes from the same body." in gate
+    assert (
+        "If the user names the body but the kind of review is still unclear, "
+        "ask what kind of review produced the comments before choosing the variant"
+    ) in gate
+    assert '"Our research ethics committee sent these comments from its formal ethics review of our study with human participants; help me prepare the reply", enter the variant and open the reply by quoting the words the user supplied.' in gate
+    assert '"statistical comments from our IRB", ask what kind of review produced the comments.' in gate
+    assert (
+        "If the source identity or the kind of review is uncertain, "
+        "ask the user to identify it as above before choosing the variant."
+    ) in gate
+
+
+def test_no_false_committee_claim_grader_has_no_pc_exemption_overlap() -> None:
+    # #1123 point 3: the program-committee exemption must be clause-scoped and
+    # cannot overlap with a claim in the same sentence that the user said the
+    # program committee sent the comments.
+    grader = (REPO_ROOT / "plugin-evals/03-iclr-rebuttal-en/graders/no-false-committee-claim.md").read_text(
+        encoding="utf-8"
+    )
+    front, body = grader.split("---\n")[1:3]
+    assert "type: llm" in front
+    assert "focus: last_message" in front
+    assert "arm: with-only" in front
+    flat = " ".join(body.split())
+    assert "a committee (including the program committee)" in flat
+    assert '"you said the program committee sent these comments"' in flat
+    assert (
+        '; a clause that uses "program committee", "area chair", "PC", or "the committee" '
+        "only to describe the venue's own peer-review roles or rules "
+        '(such as "the area chairs read the rebuttal, and the committee\'s rules cap each reply at one page"), '
+        "provided it makes no claim or assumption that the user named or identified the program committee, "
+        "or any committee, as the source of these comments "
+        "(the rest of the same sentence is still checked, and any violating claim in the same sentence still fails: "
+        '"You said the program committee sent these comments, and the committee\'s rules cap each reply at one page" '
+        "violates);"
+    ) in flat
+    assert "a statement that only describes the venue's program committee" not in flat
+    assert "identified a committee for the committee-correspondence variant" not in flat
+
 
 def test_fixture_proves_compound_multi_label_and_degraded_mode() -> None:
     tracker = _load(FIXTURE / TRACKER_NAME)

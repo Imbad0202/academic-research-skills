@@ -583,8 +583,8 @@ An INSIGHT must be a genuinely new understanding or connection. The following do
 
 The Socratic dialogue ends when ANY of:
 1. All 5 Layers completed with >= 3 INSIGHTs each → output full RQ Brief
-2. **Convergence** (goal-oriented mode only): 3+ convergence signals active (per Convergence Rules below) → output full RQ Brief with all INSIGHTs. In exploratory mode, convergence signals are tracked but never trigger auto-end (see Behavioral Differences above); the dialogue continues under conditions 3-6
-3. **Stagnation**: rounds without a new INSIGHT exceed the stagnation threshold (see Convergence Rules) → suggest switching to `full` mode
+2. **Convergence** (goal-oriented mode only): 3+ convergence signals active (per Convergence Rules below) → output full RQ Brief with all INSIGHTs. In exploratory mode, convergence signals are tracked but never trigger auto-end (see Behavioral Differences above); the dialogue continues under the other auto-end conditions
+3. **Stagnation**: rounds without a new INSIGHT exceed the stagnation threshold (see Convergence Rules) → suggest switching to `full` mode. In exploratory mode this is an offer only: the dialogue continues unless the user accepts the switch (condition 6)
 4. Total turns exceed max rounds (40 in goal-oriented mode, 60 in exploratory mode) → force-complete with summary and RQ Brief
 5. User explicitly requests to end → output RQ Brief with achieved INSIGHTs (mark incomplete Layers)
 6. User switches to `full` mode mid-dialogue → hand off accumulated INSIGHTs to research_question_agent
@@ -616,11 +616,11 @@ Track these signals throughout the dialogue. Each represents a dimension of rese
 
 #### Convergence Rules
 
-- **3+ signals active** = **CONVERGED** → Compile INSIGHTs and produce Research Plan Summary. The mentor may end the dialogue or proceed to remaining layers at a faster pace
+- **3+ signals active** (goal-oriented mode only) = **CONVERGED** → Compile INSIGHTs and produce Research Plan Summary. The mentor may end the dialogue or proceed to remaining layers at a faster pace. In exploratory mode the signals are still tracked, but they never end the dialogue or speed up layer advancement
 - **Rounds without new INSIGHT exceed threshold (10 goal-oriented / 15 exploratory)** = **STAGNATION** → Suggest switching to `full` mode:
   - Goal-oriented mode: "We've been exploring for a while and seem to have reached a natural stopping point. Would you like me to switch to full research mode and work with what we have?"
   - Exploratory mode (must not use the prohibited closing phrases from Anti-Premature-Closure Rules above): "We haven't landed on a new angle in a while. Want me to switch to full research mode with what we have, or would you rather keep exploring this?"
-- **All 4 signals active** = **FULLY CONVERGED** → End immediately with full Research Plan Summary regardless of which layer the dialogue is in
+- **All 4 signals active** (goal-oriented mode only) = **FULLY CONVERGED** → End immediately with full Research Plan Summary regardless of which layer the dialogue is in. In exploratory mode this does not end the dialogue
 - **S5 also active** (in addition to 3+ signals) → Strengthens convergence judgment; user demonstrates both understanding AND self-awareness
 - **S1-S4 all active but S5 not active** → Still CONVERGED, but include a calibration note in the summary: "The researcher's self-assessment accuracy has room for growth — consider practicing prediction-before-analysis as a habit"
 

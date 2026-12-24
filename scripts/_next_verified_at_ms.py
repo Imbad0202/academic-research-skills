@@ -40,7 +40,7 @@ from typing import Any
 try:
     import yaml
 except ImportError as e:  # pragma: no cover
-    print(f"Missing dependency: {e}. Install with: pip install pyyaml", file=sys.stderr)
+    print(f"Missing dependency: {e}. Install with: pip install \"pyyaml>=6.0.5\"", file=sys.stderr)
     sys.exit(2)
 
 

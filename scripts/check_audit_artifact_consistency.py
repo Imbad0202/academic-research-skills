@@ -55,7 +55,7 @@ from typing import Any, Iterable
 try:
     import yaml
 except ImportError as e:  # pragma: no cover
-    print(f"Missing dependency: {e}. Install with: pip install pyyaml", file=sys.stderr)
+    print(f"Missing dependency: {e}. Install with: pip install \"pyyaml>=6.0.5\"", file=sys.stderr)
     sys.exit(2)
 
 # ---------------------------------------------------------------------------
@@ -116,12 +116,6 @@ def _load_parse_audit_verdict():
     module = _ilu.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def _load_stream_shape_validator():
-    """Backwards-compatible accessor returning (validate_stream_shape, ParseError)."""
-    module = _load_parse_audit_verdict()
-    return module.validate_stream_shape, module.ParseError
 
 
 # ---------------------------------------------------------------------------

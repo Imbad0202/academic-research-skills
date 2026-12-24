@@ -3,7 +3,12 @@
 > **Corpus status (2026-09-06, #828):** the frozen ICLR 2026 corpus leaks the
 > label through PDF layout and is a *harness rehearsal* corpus only. Runs on
 > it publish no measurement row and no profile. This plan otherwise stands
-> for the ICLR 2027 submission-time corpus.
+> for the ICLR 2027 corpus.
+>
+> **Corpus version (corrected 2026-12-23, before any scored dispatch):** the
+> ICLR 2027 PDFs are the last anonymous versions, after the public discussion,
+> not the original submissions as this plan said before. Every published
+> number must say so (README § ICLR 2027 capture).
 
 Registered before the first scored panel dispatches. Changes after the first
 dispatch are amendments logged in RUN_NOTES, never silent edits.

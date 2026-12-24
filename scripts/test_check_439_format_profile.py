@@ -162,6 +162,17 @@ def test_formatter_wiring_dropped_best_effort_fails(formatter_text):
     assert check_formatter_wiring(mutated), "dropping the best-effort rule must fire"
 
 
+def test_formatter_case_table_stops_on_a_row_without_a_path(formatter_text):
+    """The case table agrees with the guard: only row absence is NOT-DECLARED (#1184 item 8)."""
+    table = formatter_text.split("| Case | Behavior |\n|---|---|\n", 1)[1].split("\n\n", 1)[0]
+    rows = [[cell.strip() for cell in line.split("|")[1:3]] for line in table.splitlines()]
+    assert [case for case, behavior in rows if behavior.startswith("NOT-DECLARED")] == [
+        "PCR row absent"
+    ]
+    no_path = [behavior for case, behavior in rows if "no path" in case]
+    assert len(no_path) == 1 and no_path[0].startswith("STOP")
+
+
 # --- invariant 7: intake wiring ---------------------------------------------
 
 def test_intake_wiring_real_tree_passes(intake_text):

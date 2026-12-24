@@ -205,8 +205,20 @@ id = "v3.10-182-verification-gate"
 path = "scripts/test_verification_gate.py"
 
 [[pytest]]
+id = "1232-doi-authority-client"
+path = "scripts/test_doi_authority_client.py"
+
+[[pytest]]
 id = "v3.10-182-arxiv-client"
 path = "scripts/test_arxiv_client.py"
+
+[[pytest]]
+id = "1163-openalex-client"
+path = "scripts/test_openalex_client.py"
+
+[[pytest]]
+id = "1163-crossref-client"
+path = "scripts/test_crossref_client.py"
 
 [[pytest]]
 id = "511-transport-fixture-citation-gate"
@@ -329,6 +341,10 @@ id = "250-title-fuzzy-false-positive-pin"
 path = "scripts/test_title_fuzzy_false_positive.py"
 
 [[pytest]]
+id = "1146-tier0-prompt-title-gate"
+path = "scripts/test_tier0_title_gate_prompt_sync.py"
+
+[[pytest]]
 id = "396-rubric-weight-consistency"
 path = "scripts/test_check_rubric_weight_consistency.py"
 
@@ -429,6 +445,10 @@ id = "574-phase-conformance-checker"
 path = "scripts/test_check_phase_conformance.py"
 
 [[pytest]]
+id = "1077-unspaced-script-table"
+path = "scripts/test_unspaced_scripts.py"
+
+[[pytest]]
 id = "574-role-scoped-contract-lint"
 path = "scripts/test_check_role_scoped_contract.py"
 
@@ -457,6 +477,10 @@ id = "570-revision-token-conservation"
 path = "scripts/test_check_revision_token_conservation.py"
 
 [[pytest]]
+id = "1244-located-tokens"
+path = "scripts/test_located_tokens.py"
+
+[[pytest]]
 id = "574-seeded-defect-fixtures"
 path = "scripts/test_check_seeded_defect_fixtures.py"
 
@@ -481,6 +505,10 @@ id = "670-revision-roadmap-integration"
 path = "scripts/test_check_670_revision_roadmap_integration.py"
 
 [[pytest]]
+id = "1100-roadmap-consensus-levels"
+path = "scripts/test_revision_roadmap_consensus_levels.py"
+
+[[pytest]]
 id = "576-persuasion-invariance-fixtures"
 path = "scripts/test_check_persuasion_invariance_fixtures.py"
 
@@ -501,6 +529,10 @@ id = "611-reviewer-sprint-prompt-sync"
 path = "scripts/test_check_reviewer_sprint_prompt_sync.py"
 
 [[pytest]]
+id = "1099-premise-rule-sync"
+path = "scripts/test_check_1098_premise_rule_sync.py"
+
+[[pytest]]
 id = "610-receipt-enum-sync"
 path = "scripts/test_check_receipt_enum_sync.py"
 
@@ -515,6 +547,10 @@ path = "scripts/test_check_reviewer_role_label.py"
 [[pytest]]
 id = "611-calibration-tiers"
 path = "scripts/test_check_calibration_tiers.py"
+
+[[pytest]]
+id = "1030-reviewer-card-confirmation"
+path = "scripts/test_check_reviewer_card_confirmation.py"
 
 [[pytest]]
 id = "619-disclosure-closeout"
@@ -717,6 +753,14 @@ id = "845-shared-file-lock"
 path = "scripts/test_file_lock.py"
 
 [[pytest]]
+id = "1248-in-place-mutation-lock"
+path = "scripts/test_in_place_mutation_lock.py"
+
+[[pytest]]
+id = "1092-anchored-open"
+path = "scripts/test_anchored_open.py"
+
+[[pytest]]
 id = "862-output-language-pair-contract"
 path = "scripts/test_output_language_pair.py"
 
@@ -755,3 +799,89 @@ path = "scripts/test_extract_panel_claims.py"
 [[pytest]]
 id = "1002-dispatch-panel-claim-audit"
 path = "scripts/test_dispatch_panel_claim_audit.py"
+
+[[pytest]]
+id = "1159-source-verification-outcomes"
+path = "scripts/test_source_verification_outcomes.py"
+
+[[pytest]]
+id = "1078-author-letter"
+path = "scripts/test_check_author_letter.py"
+
+[[pytest]]
+id = "991-socratic-exploratory-mode-scoping"
+path = "scripts/test_socratic_exploratory_mode_scoping.py"
+
+[[pytest]]
+id = "1149-tier2-sampling-prompt-sync"
+path = "scripts/test_tier2_sampling_prompt_sync.py"
+
+[[pytest]]
+id = "1198-formatter"
+path = "tests/test_formatter_1198.py"
+
+[[pytest]]
+id = "1187-formatter"
+path = "tests/test_formatter_1187.py"
+
+[[pytest]]
+id = "1192-1194-formatter"
+path = "tests/test_formatter_1192_1194.py"
+
+[[pytest]]
+id = "1184-pipeline-pdf-cjk"
+path = "tests/test_pipeline_pdf_cjk_1184.py"
+
+[[pytest]]
+id = "1238-attribution-report-section"
+path = "scripts/test_1238_attribution_report_section.py"
+
+[[pytest]]
+id = "1239-numbered-style-unconfirmed"
+path = "tests/test_citation_numbered_style_1239.py"
+
+[[pytest]]
+id = "1250-step2-citation-keys"
+path = "tests/test_citation_step2_keys_1250.py"
+
+[[pytest]]
+id = "1274-report-only-revision-deliverables"
+path = "tests/test_citation_report_only_revision_1274.py"
+
+[[pytest]]
+id = "1295-citation-reference-alignment"
+path = "tests/test_citation_reference_alignment_1295.py"
+
+[[pytest]]
+id = "1315-chinese-apa7-reference-punctuation"
+path = "tests/test_apa7_chinese_citation_guide_1315.py"
+
+[[pytest]]
+id = "1303-citation-reference-alignment"
+path = "tests/test_citation_reference_alignment_1303.py"
+
+[[pytest]]
+id = "1137-source-verification-agent-spec"
+path = "scripts/test_source_verification_agent_spec.py"
+
+[[pytest]]
+id = "1108-manuscript-retraction-check"
+path = "scripts/test_check_manuscript_retractions.py"
+
+[[pytest]]
+id = "1319-obsidian-citekey-suffix"
+path = "scripts/adapters/tests/test_obsidian.py"
+args = ["-k", "test_duplicate_suffix"]
+
+[[pytest]]
+id = "1319-zotero-citekey-suffix"
+path = "scripts/adapters/tests/test_zotero.py"
+args = ["-k", "test_duplicate_suffix"]
+
+[[pytest]]
+id = "1323-obsidian-frontmatter-eof"
+path = "scripts/adapters/tests/test_obsidian.py"
+
+[[pytest]]
+id = "1234-citation-existence-measurement"
+path = "scripts/test_measure_citation_existence.py"

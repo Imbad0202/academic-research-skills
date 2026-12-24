@@ -1,11 +1,11 @@
 # Academic Research Skills for Claude Code
 
-[![Version](https://img.shields.io/badge/version-v3.23.2-blue)](https://github.com/Imbad0202/academic-research-skills/releases/tag/v3.23.2)
+[![Version](https://img.shields.io/badge/version-v3.24.7-blue)](https://github.com/Imbad0202/academic-research-skills/releases/tag/v3.24.7)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.20696614-blue)](https://doi.org/10.5281/zenodo.20696614)
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)](https://creativecommons.org/licenses/by-nc/4.0/)
 [![Sponsor](https://img.shields.io/badge/sponsor-Buy%20Me%20a%20Coffee-orange?logo=buy-me-a-coffee)](https://buymeacoffee.com/crucify020v)
 
-[English](README.md) | [繁體中文版](README.zh-TW.md) | [日本語版](README.ja-JP.md) | [한국어](README.ko-KR.md) | [Español](README.es-ES.md)
+[English](README.md) | [繁體中文版](README.zh-TW.md) | [日本語版](README.ja-JP.md) | [한국어](README.ko-KR.md) | [Español](README.es-ES.md) | [Português](README.pt-BR.md) | [Bahasa Indonesia](README.id-ID.md)
 
 一套完整的学术研究 Claude Code 技能包，涵盖从研究到论文出版的全流程。
 
@@ -59,13 +59,13 @@ v3.3 的灵感来自 [**PaperOrchestra**](https://arxiv.org/abs/2604.05018)（So
 
 **验证可用：** 运行 `/ars-plan` 并描述你正在写的论文，ARS 会用苏格拉底式对话帮你规划章节结构。如果想做单次测试，可以运行 `/ars-lit-review "你的主题"`。
 
-**👉 [docs/SETUP.md](docs/SETUP.md)** — 完整指南：安装 Claude Code、设置 API key、选用的 Pandoc/tectonic（DOCX/PDF）、跨模型验证（`ARS_CROSS_MODEL`），以及六种安装方式（Plugin、项目 skills、全局 skills、claude.ai Project、repo clone、Claude Science 导入）。
+**👉 [docs/SETUP.md](docs/SETUP.md)** — 完整指南：安装 Claude Code、设置 API key、选用的 Pandoc/tectonic（DOCX/PDF）、跨模型验证（`ARS_CROSS_MODEL`）、五种安装方式（编号与指南一致：Method 0 Plugin（Claude Code／claude.ai／Claude Desktop）、1 项目或全局 skills、2 克隆 repo 作为独立项目、3 Claude Cowork、4 claude.ai Project 或上传 skill），以及已有 Claude Science 应用导入与可选迁移的说明（Method 5）。
 
 > **你的安装渠道实际启用哪些控制机制？** 可用性因安装渠道而异，请查逐渠道对照表：[docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)（英文）。
 
 **👉 [docs/DATA_FLOWS.md](docs/DATA_FLOWS.md)** — 哪些数据会离开你的电脑（书目 resolver、可选且需明确同意的跨模型调用、更新检查）、本地缓存存什么与存多久、每条路径怎么关闭。（英文）
 
-**使用 Claude Science？** 五个 skill 可直接导入：**Skills → Import from GitHub**，粘贴 `https://github.com/Imbad0202/academic-research-skills`，点 **Preview**，再点 **Import**（需本 repo v3.14.0+——导入器读取 marketplace manifest 中显式声明的 skill 路径）。导入是一次性快照：ARS 更新后需重新导入。导入的 skill 承载 ARS 方法论（研究／写作／评审协议）；Claude Code 专属机制——slash commands、hooks、subagent 编排——不会转移。详见 [docs/SETUP.md](docs/SETUP.md) Method 5。
+**用过独立版 Claude Science 应用？** Anthropic 将于 2026 年 12 月 16 日（Enterprise 为 2027 年 1 月 8 日）结束该应用的访问。Claude Science 会在 Claude 里继续提供。如果你曾在应用里从 GitHub 导入 ARS 的 skill，可以选择在 [claude.ai/move-claude-science](https://claude.ai/move-claude-science) 把它们搬过去。在 Team 与 Enterprise，可能需要管理员允许，你的组织也可能还不能使用。Anthropic 的[迁移 FAQ](https://claude.com/docs/claude-science/migration-faq) 把 GitHub 导入列在会搬过去的自定义 skill 里。搬过去的 skill 保留原本的指示，可能处于关闭状态。ARS 没有测试过这次迁移，也没有测试过 ARS 能否在 Claude 里的 Claude Science 加载或运行。要在 claude.ai 或 Claude Desktop 新装，请用 [docs/SETUP.md](docs/SETUP.md) Method 0 的账号 marketplace。细节见 Method 5。
 
 **使用 Pi？** 运行 `pi install git:github.com/Imbad0202/academic-research-skills` 安装仓库内的社区维护 wrapper。它继续以原始 ARS 内容为准，并记录 Pi 在编排和 hooks 方面的限制。详见 [`pi/README.md`](pi/README.md)。
 
@@ -187,6 +187,7 @@ ARS Stage 2 写作      →  用验证过的实验结果撰写论文
 "转换成 LaTeX" / "引用格式转 IEEE"            → format-convert mode（格式转换）
 "检查引用格式"                                → citation-check mode（引用检查）
 "帮我生成 NeurIPS 的 AI 使用声明"             → disclosure mode（AI 使用声明）
+"请根据审稿意见，逐条检查我的回复草稿"        → rebuttal-audit mode
 ```
 
 #### Academic Paper Reviewer（论文审查，6 种模式）
@@ -268,7 +269,7 @@ ARS Stage 2 写作      →  用验证过的实验结果撰写论文
 
 7 个 Agent 的多视角审查，采用 **逐准则、证据锚定的叙事判断**。模式：full、re-review、quick、methodology-focus、guided、calibration。目前 live review 与 Schema 6 package 一律为 `NOT_CALIBRATED`；完整 calibration 可产生有界候选 profile，但尚未接入 live review。不得以固定总分映射接受、小修、大修或退稿。第一轮审查面板 vs. 契约治理再审调度的分界：见 ARCHITECTURE.md §3 Stage 3 / Stage 3'。
 
-### Academic Pipeline (v3.23.2)
+### Academic Pipeline (v3.24.7)
 
 10 阶段调度器，含学术诚信验证、两阶段审查、苏格拉底指导、协作质量评估。Pipeline 规则（由 agent 按流程遵守，不是运行时保证）：每个阶段都需用户确认 checkpoint；学术诚信验证（Stage 2.5 + 4.5）为 MANDATORY 且没有不留记录的绕过路径（所有覆写都须记录用户理由、供 Stage 6 使用）；R&R 追溯矩阵（Schema 11）把每一项审查意见对应到作者的修订主张，并记录复审是否验证通过。v3.4 添加 Compliance Agent（PRISMA-trAIce + RAISE）于 Stage 2.5 / 4.5。v3.5 添加 **协作深度观察员**（`collaboration_depth_agent`，仅咨询性质、永不阻挡流程）于每一次 FULL/SLIM checkpoint 与 pipeline 完成时。MANDATORY 学术诚信闸门（2.5 / 4.5）明确跳过观察员，避免稀释合规检查。理论基础：Wang & Zhang (2026), IJETHE 23:11。逐阶段矩阵（agent、产出物、闸门）：见 ARCHITECTURE.md §3。
 
@@ -340,14 +341,23 @@ https://github.com/Imbad0202/academic-research-skills
 
 这里只列最近三个版本。完整更新记录在英文版 [CHANGELOG.md](CHANGELOG.md)。到 v3.21.2 为止的简体中文版本摘要已冻结存放于 [docs/changelog-archive/zh-CN.md](docs/changelog-archive/zh-CN.md)，之后不再更新。
 
-### v3.23.2（2026-10-24）— 诚信检查只读引用的版本、Stage 2.5 一律执行，以及适配器、启动通知与 Windows 修复
+### v3.24.7（2026-12-22）— PyYAML 6.0.5、引用检查修正，以及导入修复
 
-> **修复；没有新 skill。一项提示层变更做了小规模行为检查，其余尚未测量：**v3.23.2 让 Stage 2.5 与 4.5 的声明核查只拿稿件引用的那个版本来比对（#1006）。读不到引用的版本时，核查会记录一条访问备注并请用户提供 PDF，不再改读工作论文或预印本。在一份合成测试稿上运行六次（Claude Opus 5.5 与 Claude Fable 5.1 各三次，关闭网络工具），六次都遵守这条规则。先前的诚信报告不再能让 pipeline 跳过 Stage 2.5，改为附上作为参考（#995）。缺少必要输入时，每一份规则文件都会阻止阶段转换（#990）；苏格拉底导师的示例不再为用户的想法排名（#992）。SessionStart 启动通知会把更新提醒显示给用户，给模型看的启动内容约减少 2.1 KB（#999）。Obsidian 适配器接受未加引号的 ISO 日期年份，并拒绝布尔值与上标数字年份（#988、#989）；六个 lint 在 Windows 上改用 POSIX 形式比较路径（#964、#978）；Pi 包装器改为与 Pi 的结构化提示区段组合（#985）；`CITATION.cff` 加上作者的 ORCID iD（#1007）。#978、#985、#988 由外部贡献者提供。
+> **如果你会运行 Python 脚本，请自行更新 PyYAML。** 6.0.5 之前的版本有 CVE-2026-142207 漏洞，特制的 YAML 文件会占用过多 CPU 时间。更新 ARS 不会同时更新 PyYAML，脚本也不会检查已安装的版本。请运行 `python3 -m pip install --upgrade "PyYAML>=6.0.5"`，需要 Python 3.10 或更高版本（#1344）。
+>
+> **其余大多是修复，没有新 skill 或模式。** 提示层的改动大多未经测量。#1250 做过一次小型检查：同一个 IEEE 测试案例运行三次，ARS 都没有把正确的引用误报为缺少参考文献。
+>
+> - **引用检查：** 编号式 `[N]` 列表不再一律视为 IEEE（#1239）。引用匹配改用各格式专属的对应键（#1250）。把来源没有说的内容归给该来源的句子，计为归属错误，不计为格式错误（#1238）。另修正多项 APA 7、Chicago 与 MLA 规则（#1273、#1295、#1303、#1315）。
+> - **来源核查：** 引用关卡会向 doi.org 查询 DOI 的注册机构（#1232）。在 `deep-research` 中，所有查询都找不到的文献，除非有捏造的证据，否则会保留给人工审查（#1270）。
+> - **导入与筛选：** Zotero 适配器可读取 Better BibTeX JSON 导出文件（#1297）。含非 ASCII 字母的引用键会转换，不再拒绝（#1306）。日期无效的 Obsidian 笔记不再中断导入（#1320）。`sr-screener` 可读取 Covidence CSV 导出文件的年份（#1284）。重新导入后，部分引用键可能改变，请检查引用它们的草稿。
+> - **日常使用：** 要求编辑自己稿件的某一部分时，通常会进入 `revision` 模式（#1260）。性能说明建议使用 Claude Opus 5.6 或 Claude Fable 5.2（#1350）。新增印尼文 README（#1279）。
+>
+> 其他改动详见 [CHANGELOG](CHANGELOG.md) 的 3.24.7 条目。
 
-### v3.23.1（2026-10-16）— write-scope guard 修复、sr-screener 按 RFC 4180 读取 CSV、模型现况对齐（Gemini 4 Argon）
+### v3.24.6（2026-12-13）— Argon 停用前改为推荐 Gemini 4 Neon、针对 DOI 列表的可选撤稿核查，以及写作代理的比例规则
 
-> **修复与模型现况对齐；没有新 skill，也不宣称任何准确度或性能提升：**v3.23.1 补上 write-scope guard 两条未经检查就放行写入的路径，一条出现在 plugin 派发的 agent，一条出现在 Windows 内置的 `timeout.exe`（#972），文档也改为说明防护实际在哪些情况下启用（#974）。`sr-screener` 改按 RFC 4180 的引号规则读取 CSV 导出文件，不再使用从样本推测的引号规则（#979）。Gemini 4 Argon 以 provisional 身份列入，并成为推荐的 Google 验证模型；`gemini-3.1-pro-preview` 保持 validated（#980）。路由核心写明：消息中段出现的 `[direct-mode]` 标记不是跳出机制（#892）；在 plugin 安装环境的冒烟测试中，Claude Fable 5.1 修改后仍有 6 次中 3 次遵从该标记（修改前 6 次中 6 次），未达到验收标准，#892 仍未关闭。另有数项由外部贡献者提供的 lint 与 Windows 修复（#956、#963、#965、#977），`THIRD_PARTY.md` 也列入 md-to-word（#969）。
+> **模型更新、引用解析器、formatter 与审稿修复，一项可选核查，以及给写作代理的一条比例规则与两项写作质量提醒；没有新 skill 或模式，提示层的改动未经测量：** Gemini 4 Neon 取代 Gemini 4 Argon，成为推荐的 Google 跨模型核查模型，因为 Google 在 2026-12-15 停用 `gemini-4-argon`，之后会把它的请求转给 `gemini-4-carbon`，并按 Carbon 的费率计费。Neon 仍是暂定，没有跑过 smoke 或 bakeoff；选它是看成本与延迟，不是看已证实的核查准确度。ARS 不会以 `gemini-4-argon` 发送任何请求：仍配置它的环境会退回单模型核查（#1235）。panel-claim 审计的 Google 评审也改用 Neon，Neon 的结果尚未评分（#1219）。GPT-6.3 Astra 取代 GPT-6.2 Astra，成为推荐的 OpenAI 模型 id。它在 ChatGPT 订阅的引用传输上有入门 smoke 通过记录，API 路径的 smoke 与 Promotion Bakeoff 都没有运行记录，所以在两种传输上仍是暂定，ARS 也尚未审阅它的 system card（#1263）。`scripts/check_manuscript_retractions.py check --list <file>` 在 OpenAlex 与 Crossref 查询时，只查用户自己写入列表文件的 DOI，并把撤稿、有争议与恢复的 DOI 列为 Editorial Decision Letter 的参考附件。审稿时，用户会先看到核查将发送的 DOI（`--dry-run`），再决定何时运行。它不读取稿件，用合成测试数据验证过、没有实际联网运行过，也不声称对审稿质量有任何效果（#1108、#1140）。报告与论文写作代理只在来源本身报告了比例，或来源的计数显示分母是句子所指的整个群体、分子恰好计入其中符合条件的所有成员时，才写出比例。正文需要一个来源无法支持的比例时，改为报告来源给出的数字，并加上 `[MATERIAL GAP: ...]`（#1244）。Writing Quality Check 的 §D 新增两项不阻断的提醒：相邻陈述之间没有说明的关系，以及对这篇论文不起作用的段落（#1246）。#1244 论证地图工作的两组 held-out 题集已建立：论证依赖题集（#1247、#1251）与重心和衔接题集（#1244），尚无任何受测者运行过。修稿 token 审计现在能发现紧接在 `≤`、`≥`、`≈` 或 `≠` 之后的数字正负号变化，但紧接在 ASCII 的 `<` 或 `>` 之后仍发现不了；像 `x≤-1, y≥1` 改为 `x≤1, y≥-1` 这种对调，用两种读法分别检查都发现不了变化，仍会报告为未改变（#1244）。Pi 封装把 `sr-screener` 纳为第五个 skill，用一批合成数据完整运行过一次，各审稿者在各自的 Pi 进程中运行；同一个 Pi session 内派发 subagent 尚未测试，没有隔离的 subagent 时只适用 `quick` 模式（#1223、#1224）。OpenAlex、Crossref 与 Semantic Scholar 收到能解析为 JSON、但不是对象的 HTTP 200 响应，或缺少记录字段的 DOI 响应时，报告为不可用，而不是查无结果；404 仍算查无结果（#1184 第 2–4 项与第 19–21 项）。完全标题比对把排版用的破折号或引号，当作它所代表的 ASCII 标点（#1201）。formatter 根据生成的 LaTeX 选择 PDF 的参考文献后端；在 `full` 模式中，LaTeX 与 PDF 输出会保留未引用的条目；修正 MLA 9、IEEE、Vancouver 与 Chicago Notes-Bibliography 中期刊论文与图书的年份位置；在 IEEE 与 Vancouver 之间转换时保留参考文献编号，除非编号没有按首次出现的顺序排列；APA 7 的 LaTeX 输出只在论文含有中日韩文字时才加载 `xeCJK`（#1187、#1192、#1193、#1194、#1198）。这些 formatter 规则属于提示层。E4 与 Devil's Advocate 审稿提示、作者信检查器、委员会来函门槛、来源核查、run ledger、Windows 上的审稿契约检查、write-scope guard 启动器、Pipeline Stage 5、审稿小组 provenance 载体、CI manifest lint 与顶级期刊参考资料的其他变更，以及删除七个无人使用的辅助函数，详见 [CHANGELOG](CHANGELOG.md) 的 3.24.6 条目（#1195、#1209、#1210、#1215、#1123、#1141、#1137、#1142、#1229、#1211、#1204、#1025、#1130、#1184、#1222、#1208、#1231）。
 
-### v3.23.0（2026-10-03）— 第五个 skill `sr-screener`、pipeline 纸上走查修复，以及证据与记录文件强化
+### v3.24.5（2026-11-26）— 修稿后重新核查引用、Tier 0 改用完全相符的标题规则，以及检查用户指定主张的前提
 
-> **新增一个 skill，并修正把一次完整 pipeline 运行从头读到尾时发现的行为问题；提示层变更的效果尚未测量，`sr-screener` 不宣称筛选准确度：**v3.23.0 新增第五个 skill `sr-screener`（#919，由 @erfanz97 贡献）。它把综述研究的计划书转成用户确认过的纳入与排除规则，再由两个彼此不知道对方判断的审查 subagent 加上一位裁决者，筛选标题摘要与全文；测试使用合成数据，电子表格导出会让公式文字失效（#951）。纸上走查一次默认 pipeline 运行（#925 至 #929）之后，默认运行的行为有这些改变：v3.6.7 Audit Artifact Gate 改为可选；只问学者一次论文是否报告自己做的实验；用户为整次运行设定的限制以原话保存，并引述给之后适用的每一次派工（审查阶段改在 checkpoint 套用）；诚信关卡遵循同一套规则，付费墙后的来源改列为附注；Stage 5 与 6 只产出用户要的文件；可选开关会在 Stage 4.5 就提出 Stage 5 会拒绝的项目。Stage 2.5 与 4.5 checkpoint 改从 orchestrator 指定的文件夹重放证据行（#933、#947、#948），关卡判定为捏造的来源不会再进入之后的修订（#936），记录文件读取程序报告解析错误时不再引用文件内容（#898、#945）。较小的变更：阅读产出会说明单一来源的方法在什么情况下会失准（#916）、在固定时点提醒文献综述的形式由作者决定（#921）、Schema 1 与产出端对齐（#938），以及 `/ars-citation-check` 改为沿用 session 模型（#912）。
+> **引用、来源核查与 formatter 修复，加上一个用户要求才会执行的新步骤；没有新 skill 或模式，提示层的改动未经测量：**在 `academic-paper` `full` 模式中，Phase 6 的修稿轮次或 Option A 修改只要新增、删除或改动了引用或参考文献条目，Phase 7 前就会重新核查引用，formatter 改用重新核查后的稿件与参考文献列表（#1071）。用户在修稿轮次以外、在对话中要求的引用修改不在此范围，记录在 #1145。formatter 会保留已报告的不一致所要求保留的引用或参考文献条目，但保留的条目仍须符合目标格式；确切的例外规则见 CHANGELOG 条目（#1152、#1155、#1161）。这些引用与 formatter 规则属于提示层。Tier 0 提示只在规范化后的标题完全相同时，才接受标题搜索或 DOI 找到的结果，并另外要求第一作者姓氏相符（#1146）。作者比对，以及 DOI 结果的完全标题比对，都属于提示层；脚本没有为这两项比对修改。OpenAlex、Crossref 与 arXiv 的协议文档现在说明同一条标题搜索的完全标题规则（#1148）。Semantic Scholar、OpenAlex 与 Crossref 的 DOI 查询，以及 arXiv ID 查询，任一方标题规范化后为空字符串，就不采用该结果（#1163、#1166）。针对受查 DOI 的 Crossref 撤稿与恢复通知，最新时间相同时，无论输入顺序都返回 `disputed`（#1150）。日期粗略到无法排出先后的 Crossref 撤稿与恢复通知返回 `disputed`；只有年份或年月的通知日期，也不再作为确切的通知日期报告（#1154、#1170）。OpenAlex、Crossref 与 arXiv 在收到状态行之前请求就失败，或状态行格式错误时，抛出原有的 unavailable 错误；Semantic Scholar 收到格式错误的状态行后，同一批次不再发送请求（#1181）。参考文献标题为 null 或规范化后为空时，OpenAlex、Crossref 与 arXiv 不做标题搜索（#1171、#1177、#1180）。formatter 的词数（word count）变化达到 1% 以上时会触发逐节比对，变化本身不再判定不通过（#1162）。formatter 的 Vancouver 文中引用编号使用圆括号，IEEE 使用方括号；只有在盲审版本中，完整性检查才允许按 Author Information 步骤删除全部作者信息；输入的作者名单已经截短、又无法取得必须列出的姓名时，formatter 不自行补上，而是提出内容问题（#1172）。这些 formatter 规则属于提示层。用户要求检查某个主张的前提时，`source_verification_agent` 会列出一到四个前提，逐一对照通过 Reference Existence Verification 的来源并标记结果；它不判定主张成立与否，属于提示层的单一 agent 评估（#1128、#1133）。条件超过四个的主张可能拆分不完整，而且不会标示拆分不完整；没有任何前提被标为必要时，`Reading` 可能写出所有必要前提都成立，即使没有任何前提获得支持；没有支持的前提仍会被标出，整个主张也仍要经过两个独立来源的交叉核查。较小的修复：Phase 6 的审查输入写明每一轮审的是哪份稿件（#1136）；Phase 6a 的 lint 指示允许 #684 的 pointer authority（#1143）；两处委员会来函的指引改为与 Activation gate 一致（#1123、#1132）；`timeline_extraction_agent` 不再引用不存在的检查（#1129）；resume 或 compaction 之后，SessionStart 公告改用 plugin agent 当前的名称（#1168）；arXiv 协议文档写明，没有 arXiv ID 的引用会跳过 arXiv resolver（#1178）。README 列出给 DeepSeek Harness（DSH）用的姊妹发行版，它没有移植 Claude Code hooks，ARS 维护者也没有审计或运行它的代码（#1126）；三份翻译版 README 补上 `rebuttal-audit` 示例（#1176）。

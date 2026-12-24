@@ -1,0 +1,15 @@
+{
+  "data": {
+    "id": "10.5281/zenodo.3509134",
+    "type": "dois",
+    "attributes": {
+      "doi": "10.5281/zenodo.3509134",
+      "titles": [
+        {"title": "A Study of Linked Records", "lang": "en"},
+        {"title": "A Replication Dataset", "lang": "en", "titleType": "Subtitle"},
+        {"title": "Etude des notices liées", "lang": "fr", "titleType": "TranslatedTitle"}
+      ],
+      "creators": [{"name": "Fixture, Ada", "nameType": "Personal", "familyName": "Fixture"}]
+    }
+  }
+}

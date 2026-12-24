@@ -7,19 +7,40 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "scripts/bootstrap_timeline_yaml.py"
+AUDIT_SCRIPT = REPO_ROOT / "scripts/temporal_integrity_audit.py"
 
 
-def _load_script_module():
-    spec = importlib.util.spec_from_file_location("bootstrap_timeline_yaml", SCRIPT)
+def _load_module(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
     assert spec is not None
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
     return module
+
+
+def _load_script_module():
+    return _load_module("bootstrap_timeline_yaml", SCRIPT)
+
+
+def _fake_requests_for_payload(payload):
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return payload
+
+    class FakeRequests:
+        @staticmethod
+        def get(url, timeout):
+            return FakeResponse()
+
+    return FakeRequests
 
 
 def test_bootstrap_dry_run_emits_skeleton(tmp_path):
@@ -146,3 +167,307 @@ def test_pdftotext_uses_resolved_executable(monkeypatch, tmp_path):
 
     assert result == "First line"
     assert calls[0][0][0] == "/usr/local/bin/pdftotext"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        pytest.param(None, id="null-root"),
+        pytest.param([], id="list-root"),
+        pytest.param("maintenance", id="str-root"),
+        pytest.param(123, id="int-root"),
+        pytest.param({}, id="missing-message"),
+        pytest.param({"message": None}, id="null-message"),
+        pytest.param({"message": "maintenance"}, id="str-message"),
+        pytest.param({"message": ["10.1000/a"]}, id="list-message"),
+        pytest.param({"message": 123}, id="int-message"),
+    ],
+)
+def test_crossref_lookup_returns_none_on_malformed_payload(monkeypatch, payload):
+    module = _load_script_module()
+    monkeypatch.setattr(module, "requests", _fake_requests_for_payload(payload))
+
+    assert module._crossref_lookup("10.1000/a", dry_run=False) is None
+
+
+def test_bootstrap_entry_falls_back_to_year_when_crossref_record_lacks_date(monkeypatch):
+    module = _load_script_module()
+    monkeypatch.setattr(
+        module,
+        "requests",
+        _fake_requests_for_payload({"message": {"DOI": "10.1000/a"}}),
+    )
+
+    out = module._bootstrap_entry(
+        {"citation_key": "a2024", "doi": "10.1000/a", "year": 2024},
+        dry_run=False,
+    )
+
+    assert out["published_date"] == {
+        "value": "2024",
+        "precision": "year",
+        "open_ended": False,
+        "provenance": {
+            "method": "adapter_metadata",
+            "raw": "2024",
+            "source_locator": "literature_corpus[].year",
+            "confidence": "medium",
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        pytest.param({"message": "maintenance"}, id="str-message"),
+        pytest.param({"message": ["10.1000/a"]}, id="list-message"),
+        pytest.param(["unexpected"], id="list-root"),
+        pytest.param("maintenance", id="str-root"),
+        pytest.param({"message": {"issued": None}}, id="issued-none"),
+        pytest.param({"message": {"issued": "2024"}}, id="issued-str"),
+        pytest.param({"message": {"issued": {"date-parts": None}}}, id="date-parts-none"),
+        pytest.param({"message": {"issued": {"date-parts": []}}}, id="date-parts-empty"),
+        pytest.param({"message": {"issued": {"date-parts": [[]]}}}, id="date-parts-empty-inner"),
+        pytest.param({"message": {"issued": {"date-parts": [[None]]}}}, id="date-parts-null-year"),
+        pytest.param({"message": {"issued": {"date-parts": [[2024, None]]}}}, id="date-parts-null-month"),
+        pytest.param({"message": {"issued": {"date-parts": [[2024, True]]}}}, id="date-parts-bool-month"),
+        pytest.param({"message": {"issued": {"date-parts": [[2024, "bad"]]}}}, id="date-parts-str-month"),
+        pytest.param({"message": {"issued": {"date-parts": [[2024, 13]]}}}, id="date-parts-invalid-month"),
+        pytest.param({"message": {"issued": {"date-parts": [[2024, 2, 30]]}}}, id="date-parts-invalid-day"),
+        pytest.param({"message": {"issued": {"date-parts": [[2024, 3, 15, 1]]}}}, id="date-parts-extra-part"),
+        pytest.param({"message": {"issued": {"date-parts": "2024"}}}, id="date-parts-str"),
+        pytest.param({"message": {"issued": {"date-parts": ["2024"]}}}, id="date-parts-list-of-str"),
+    ],
+)
+def test_bootstrap_entry_malformed_crossref_payload_degrades_to_year_fallback(
+    monkeypatch, payload
+):
+    module = _load_script_module()
+    monkeypatch.setattr(module, "requests", _fake_requests_for_payload(payload))
+
+    out = module._bootstrap_entry(
+        {"citation_key": "a2024", "doi": "10.1000/a", "year": 2024},
+        dry_run=False,
+    )
+
+    assert out["published_date"] == {
+        "value": "2024",
+        "precision": "year",
+        "open_ended": False,
+        "provenance": {
+            "method": "adapter_metadata",
+            "raw": "2024",
+            "source_locator": "literature_corpus[].year",
+            "confidence": "medium",
+        },
+    }
+
+
+def test_bootstrap_entry_non_dict_lookup_return_falls_back_to_year(monkeypatch):
+    module = _load_script_module()
+    monkeypatch.setattr(module, "_crossref_lookup", lambda doi, dry_run: "maintenance")
+
+    out = module._bootstrap_entry(
+        {"citation_key": "a2024", "doi": "10.1000/a", "year": 2024},
+        dry_run=False,
+    )
+
+    assert out["published_date"]["value"] == "2024"
+    assert out["published_date"]["provenance"]["method"] == "adapter_metadata"
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        pytest.param({"citation_key": "a2024", "doi": "10.1000/a"}, id="missing-year"),
+        pytest.param({"citation_key": "a2024", "doi": "10.1000/a", "year": None}, id="none-year"),
+    ],
+)
+def test_bootstrap_entry_omits_published_date_when_crossref_unusable_and_year_missing(
+    monkeypatch, entry
+):
+    module = _load_script_module()
+    monkeypatch.setattr(
+        module,
+        "requests",
+        _fake_requests_for_payload({"message": {"DOI": "10.1000/a"}}),
+    )
+
+    out = module._bootstrap_entry(entry, dry_run=False)
+
+    assert "published_date" not in out
+
+
+@pytest.mark.parametrize(
+    ("date_parts", "expected_value", "expected_precision"),
+    [
+        pytest.param([[2024]], "2024", "year", id="year"),
+        pytest.param([[2024, 3]], "2024-03", "month", id="month"),
+        pytest.param([[2024, 3, 15]], "2024-03-15", "day", id="day"),
+    ],
+)
+def test_bootstrap_entry_valid_crossref_date_parts_preserve_precedence_and_format(
+    monkeypatch, date_parts, expected_value, expected_precision
+):
+    module = _load_script_module()
+    monkeypatch.setattr(
+        module,
+        "requests",
+        _fake_requests_for_payload({"message": {"issued": {"date-parts": date_parts}}}),
+    )
+
+    out = module._bootstrap_entry(
+        {"citation_key": "a2024", "doi": "10.1000/a", "year": 2023},
+        dry_run=False,
+    )
+
+    assert out["published_date"] == {
+        "value": expected_value,
+        "precision": expected_precision,
+        "open_ended": False,
+        "provenance": {
+            "method": "crossref_lookup",
+            "raw": str(date_parts[0]),
+            "source_locator": "https://api.crossref.org/works/10.1000%2Fa",
+            "confidence": "high",
+        },
+    }
+
+
+def test_bootstrap_entry_without_doi_uses_year_without_crossref_call(monkeypatch):
+    module = _load_script_module()
+    requested_urls = []
+
+    class RecordingRequests:
+        @staticmethod
+        def get(*args, **kwargs):
+            requested_urls.append(args[0] if args else kwargs.get("url"))
+            return None
+
+    monkeypatch.setattr(module, "requests", RecordingRequests)
+
+    out = module._bootstrap_entry({"citation_key": "nodoi2024", "year": 2024}, dry_run=False)
+
+    assert requested_urls == []
+    assert out["published_date"]["value"] == "2024"
+    assert out["published_date"]["provenance"]["method"] == "adapter_metadata"
+
+
+def test_bootstrap_main_and_temporal_audit_retain_fallback_dates(monkeypatch, tmp_path):
+    """End-to-end offline check: retained fallback dates remain schema-valid and drive P4 causal audit."""
+    import jsonschema
+
+    module = _load_script_module()
+    audit_mod = _load_module("temporal_integrity_audit", AUDIT_SCRIPT)
+
+    payloads = {
+        "https://api.crossref.org/works/10.1000%2Fa": {"message": {"DOI": "10.1000/a"}},
+        "https://api.crossref.org/works/10.1000%2Fc": {
+            "message": {"issued": {"date-parts": [[2025, None]]}}
+        },
+        "https://api.crossref.org/works/10.1000%2Fb": {
+            "message": {"issued": {"date-parts": [[2020, 6, 1]]}}
+        },
+    }
+
+    requested_urls = []
+
+    class FakeRequests:
+        @staticmethod
+        def get(url, timeout=None, **kwargs):
+            requested_urls.append(url)
+
+            class FakeResponse:
+                status_code = 200 if url in payloads else 404
+
+                def json(self):
+                    return payloads[url]
+
+            return FakeResponse()
+
+    monkeypatch.setattr(module, "requests", FakeRequests)
+
+    corpus = tmp_path / "corpus.yaml"
+    corpus.write_text(
+        yaml.safe_dump(
+            {
+                "literature_corpus": [
+                    {
+                        "citation_key": "a2024",
+                        "title": "Undated Crossref Work",
+                        "authors": [{"family": "Alpha"}],
+                        "year": 2024,
+                        "source_pointer": "doi:10.1000/a",
+                        "doi": "10.1000/a",
+                    },
+                    {
+                        "citation_key": "c2025",
+                        "title": "Malformed Crossref Work",
+                        "authors": [{"family": "Gamma"}],
+                        "year": 2025,
+                        "source_pointer": "doi:10.1000/c",
+                        "doi": "10.1000/c",
+                    },
+                    {
+                        "citation_key": "b2020",
+                        "title": "Dated Crossref Work",
+                        "authors": [{"family": "Beta"}],
+                        "year": 2020,
+                        "source_pointer": "doi:10.1000/b",
+                        "doi": "10.1000/b",
+                    },
+                ]
+            }
+        )
+    )
+    out = tmp_path / "timeline.yaml"
+
+    assert module.main(["--corpus", str(corpus), "--output", str(out)]) == 0
+    assert sorted(requested_urls) == sorted(payloads)
+    timeline = yaml.safe_load(out.read_text())
+
+    schema = json.loads(
+        (REPO_ROOT / "shared/contracts/passport/timeline.schema.json").read_text()
+    )
+    jsonschema.validate(timeline, schema)
+
+    by_key = {src["citation_key"]: src for src in timeline["sources"]}
+    assert by_key["a2024"]["published_date"]["value"] == "2024"
+    assert by_key["a2024"]["published_date"]["provenance"]["method"] == "adapter_metadata"
+    assert by_key["c2025"]["published_date"]["value"] == "2025"
+    assert by_key["c2025"]["published_date"]["provenance"]["method"] == "adapter_metadata"
+    assert by_key["b2020"]["published_date"]["value"] == "2020-06-01"
+    assert by_key["b2020"]["published_date"]["provenance"]["method"] == "crossref_lookup"
+
+    draft = (
+        "The undated report <!--ref:a2024--> caused the baseline <!--ref:b2020-->. "
+        "The malformed report <!--ref:c2025--> caused the baseline <!--ref:b2020-->. "
+        "The baseline <!--ref:b2020--> preceded the undated report <!--ref:a2024-->.\n"
+    )
+    audit_result = audit_mod.audit(
+        draft=draft,
+        timeline=timeline,
+        citation_provenance={
+            "schema_version": "1.0",
+            "audit_run_id": "2026-05-18T12:34:56Z-a1b2",
+            "entries": [],
+        },
+        report_reference_date="2026-05-18",
+        audit_run_id="2026-05-18T12:34:56Z-a1b2",
+    )
+    inversions = [
+        finding
+        for finding in audit_result["findings"]
+        if finding["finding_kind"] == "TEMPORAL-CAUSAL-INVERSION"
+    ]
+    assert len(inversions) == 2
+    assert [f["bound_dates"]["left"]["ref_slug"] for f in inversions] == ["a2024", "c2025"]
+    assert [f["bound_dates"]["left"]["value"] for f in inversions] == [
+        "2024-01-01",
+        "2025-01-01",
+    ]
+    assert all(
+        f["bound_dates"]["right"]["ref_slug"] == "b2020"
+        and f["bound_dates"]["right"]["value"] == "2020-06-01"
+        for f in inversions
+    )

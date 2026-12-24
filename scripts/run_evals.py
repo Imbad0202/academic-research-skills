@@ -115,7 +115,8 @@ def measure_citation_extraction(task_dir: Path, manifest: dict[str, Any]) -> dic
     """Self-reduce every tuple's resolver_outcomes and score vs expected_outcomes.
 
     The predicted label is computed by ``reduce_lookup_verified`` directly from
-    each tuple's pre-recorded ``resolver_outcomes`` (no live network in CI).
+    each tuple's pre-recorded ``resolver_outcomes`` and optional ``doi_authority``
+    evidence (no live network in CI).
     ``verification_gate.verify_citation`` (#182 Delta 5) runs the resolvers live
     and feeds the SAME reducer, so the harness and the shipped API agree by
     construction — they share one reducer (the single source of truth).
@@ -149,7 +150,9 @@ def measure_citation_extraction(task_dir: Path, manifest: dict[str, Any]) -> dic
 
     for tid, outcome in expected.items():
         gold = outcome.get("lookup_verified")
-        predicted = reduce_lookup_verified(outcome.get("resolver_outcomes", {}))
+        predicted = reduce_lookup_verified(
+            outcome.get("resolver_outcomes", {}), outcome.get("doi_authority")
+        )
         agg_total += 1
         if gold in per_class_total:
             per_class_total[gold] += 1
@@ -413,7 +416,7 @@ def build_report(task_names: list[str], gold_root: Path = GOLD_ROOT) -> dict[str
         "Synthetic gold set; expert_concordance is advisory and never gates (E-V3).",
         "citation_extraction predicted labels are computed by the #182 Delta 4 "
         "reducer (the single source of truth) from each tuple's pre-recorded "
-        "resolver_outcomes; verification_gate.verify_citation feeds the same "
+        "resolver_outcomes and optional doi_authority evidence. The live gate feeds the same "
         "reducer live, so harness and API agree by construction.",
     ]
     pending = [t["task_name"] for t in per_task if t.get("status") != "measured"]

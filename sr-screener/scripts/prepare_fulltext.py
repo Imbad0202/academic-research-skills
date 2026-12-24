@@ -17,9 +17,9 @@ Tip: name PDFs by record ID (for example "R00012 Smith 2019.pdf") - it is the mo
 """
 import argparse
 import csv
-import glob
 import os
 import re
+import stat
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -46,6 +46,49 @@ def match_pdf(rid, record, names):
     if len(candidates) > 1:
         raise SystemExit(f"ambiguous PDF match for {rid}: {len(candidates)} files; supply an explicit --map entry")
     return candidates[0] if candidates else None
+
+
+def collect_pdfs(pdf_dir):
+    if not os.path.isdir(pdf_dir):
+        raise SystemExit(f"--pdf-dir must be an existing directory: {pdf_dir}")
+    found = []
+
+    # Not glob: it reads a folder it cannot list as empty, and lists the parent of a bracketed name.
+    def walk(folder, above):
+        real = os.path.realpath(folder)
+        if real in above:
+            return  # a linked folder that leads back to a folder above it
+        try:
+            with os.scandir(folder) as scan:
+                entries = [entry for entry in scan if not entry.name.startswith(".")]
+        except OSError as exc:
+            raise SystemExit(f"cannot list a folder in --pdf-dir: {exc}")
+        for entry in entries:
+            pdf_name = entry.name.lower().endswith(".pdf")
+            try:
+                is_dir = entry.is_dir()
+            except OSError as exc:
+                if isinstance(exc, PermissionError) and not pdf_name:  # may be a linked folder
+                    raise SystemExit(f"cannot check an entry in --pdf-dir: {exc}")
+                is_dir = False
+            # Drop only directories. A broken link or a file we cannot check stays a match,
+            # so match_pdf reports it as ambiguous instead of silently picking the other file.
+            if is_dir:
+                walk(entry.path, above | {real})
+            elif pdf_name:
+                found.append(entry.path)
+
+    walk(pdf_dir, frozenset())
+    return found
+
+
+def is_pdf_file(rid, path):
+    try:
+        return stat.S_ISREG(os.stat(path).st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError as exc:
+        raise SystemExit(f"cannot check the PDF for {rid}: {exc}")
 
 
 def main():
@@ -77,7 +120,7 @@ def main():
         raise SystemExit("--only-include would omit advanced unclear records; retrieve them or settle them first")
     ids = sorted(rid for rid, r in D.items() if r["final"]["d"] in wanted)
 
-    pdfs = [p for p in glob.glob(os.path.join(a.pdf_dir, "**", "*"), recursive=True) if p.lower().endswith(".pdf")]
+    pdfs = collect_pdfs(a.pdf_dir)
     names = [(p, os.path.basename(p).lower()) for p in pdfs]
     mapped = {}
     if a.map:
@@ -94,7 +137,7 @@ def main():
             pdf = match_pdf(rid, u, names)
         elif not os.path.isfile(pdf):
             raise SystemExit(f"mapped PDF not found for {rid}: {pdf}")
-        if pdf and os.path.exists(pdf):
+        if pdf and is_pdf_file(rid, pdf):
             man.append({"id": rid, "title": u["title"], "pdf": os.path.abspath(pdf).replace("\\", "/")})
         else:
             missing.append({"id": rid, "title": u["title"], "doi": u.get("doi", ""), "pmid": u.get("pmid", ""),

@@ -17,6 +17,7 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -29,6 +30,7 @@ try:
         _BACKOFF_SECONDS,
         _MAX_RETRIES,
         _TITLE_SIMILARITY_THRESHOLD,
+        _normalize_title,
         _similarity,
         exact_normalized_title,
         generic_title,
@@ -38,6 +40,7 @@ except ImportError:
         _BACKOFF_SECONDS,
         _MAX_RETRIES,
         _TITLE_SIMILARITY_THRESHOLD,
+        _normalize_title,
         _similarity,
         exact_normalized_title,
         generic_title,
@@ -67,21 +70,53 @@ def _require_api_url(url: str) -> None:
 
 
 def _extract_title(message_or_item: Mapping[str, Any]) -> str:
-    """Crossref returns `title` as a list of language variants. Take first or empty."""
-    titles = message_or_item.get("title") or []
-    return titles[0] if titles else ""
+    """Extract the work title from a Crossref `message` or search item.
+
+    Crossref normally returns `title` as a list of language variants; take the
+    first element or empty. A plain string `title` (as in synthetic or CSL-like
+    responses) is retained whole instead of slicing its first character.
+
+    A missing/null `title`, empty list, or null first variant is a missing
+    title. A later variant is not used in its place (#1171). Any other
+    malformed `title` shape raises `CrossrefUnavailable` per the #1184
+    degradation contract.
+    """
+    titles = message_or_item.get("title")
+    if titles is None:
+        return ""
+    if isinstance(titles, str):
+        return titles
+    if isinstance(titles, list):
+        if not titles or titles[0] is None:
+            return ""
+        if isinstance(titles[0], str):
+            return titles[0]
+        raise CrossrefUnavailable(
+            f"Crossref work title entry is a JSON {type(titles[0]).__name__}, not a string"
+        )
+    raise CrossrefUnavailable(
+        f"Crossref work title is a JSON {type(titles).__name__}, not a list or string"
+    )
 
 
 def _extract_year(item: Mapping[str, Any]) -> int | None:
     """Crossref year lives in `issued.date-parts[0][0]` (or `published-print` / `published-online`).
-    Prefer `issued` as canonical; fall through to alternatives."""
+    Prefer `issued` as canonical; fall through to alternatives when a field is
+    absent or its `date-parts` structure is malformed."""
     for key in ("issued", "published-print", "published-online"):
         val = item.get(key)
         if not isinstance(val, dict):
             continue
         date_parts = val.get("date-parts")
-        if date_parts and date_parts[0]:
-            return date_parts[0][0]
+        if not isinstance(date_parts, list) or not date_parts:
+            continue
+        first_part = date_parts[0]
+        if not isinstance(first_part, list) or not first_part:
+            continue
+        year = first_part[0]
+        # bool is a subclass of int; JSON true/false must not count as a year.
+        if isinstance(year, int) and not isinstance(year, bool):
+            return year
     return None
 
 
@@ -123,6 +158,9 @@ class CrossrefClient:
         if query:
             url += "?" + urllib.parse.urlencode(query)
         _require_api_url(url)
+        # A setup error, not an outage.
+        if re.search(r"[^\t\x20-\x7e\x80-\xff]", self._user_agent):
+            raise ValueError("the Crossref contact e-mail has a character that an HTTP header cannot carry")
         req = urllib.request.Request(url, headers={"User-Agent": self._user_agent})
 
         self._throttle()
@@ -131,7 +169,14 @@ class CrossrefClient:
         for attempt in range(_MAX_RETRIES + 1):
             try:
                 # URL is fixed-host HTTPS after _require_api_url().
-                with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310
+                try:
+                    response = urllib.request.urlopen(req, timeout=30)  # nosec B310
+                except ValueError as e:
+                    # Such as a redirect target urllib cannot parse.
+                    raise CrossrefUnavailable(
+                        "Crossref request failed: unusable redirect target or proxy setting"
+                    ) from e
+                with response as resp:
                     # Wrap response body read + decode + parse in a narrow
                     # except so transient socket drops mid-stream, garbled
                     # bodies, or HTML error pages slipped through with 200
@@ -141,7 +186,7 @@ class CrossrefClient:
                     # not abort the whole backfill). Mirrors openalex_client.
                     try:
                         body = resp.read()
-                        return json.loads(body.decode("utf-8"))
+                        data = json.loads(body.decode("utf-8"))
                     except (
                         OSError,
                         http.client.HTTPException,
@@ -155,6 +200,14 @@ class CrossrefClient:
                         raise CrossrefUnavailable(
                             f"Crossref response read/parse failed: {e}"
                         ) from e
+                    # Callers read the body as an object (#1184 item 3). A 200
+                    # is never an empty one, and `{}` is what a 404 returns.
+                    if not isinstance(data, dict) or not data:
+                        kind = "an empty JSON object" if data == {} else f"a JSON {type(data).__name__}"
+                        raise CrossrefUnavailable(
+                            f"Crossref response is {kind}, not a usable object"
+                        )
+                    return data
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     return {}
@@ -166,13 +219,13 @@ class CrossrefClient:
                     self._last_request_at = time.monotonic()
                     continue
                 raise CrossrefUnavailable(f"Crossref HTTP {e.code}: {e.reason}") from e
-            except (urllib.error.URLError, TimeoutError) as e:
+            except (OSError, http.client.HTTPException) as e:
                 raise CrossrefUnavailable(f"Crossref network error: {e}") from e
 
         raise CrossrefUnavailable("Crossref rate limit exhausted after retries")
 
     def doi_lookup_with_title_check(
-        self, doi: str, expected_title: str,
+        self, doi: str, expected_title: str | None,
     ) -> dict[str, Any] | None:
         """DOI lookup with mandatory Levenshtein 0.70 title cross-check.
 
@@ -182,14 +235,24 @@ class CrossrefClient:
         data = self._get(f"/works/{urllib.parse.quote(doi, safe='')}", {})
         if not data:  # 404 -> empty dict from _get
             return None
-        message = data.get("message", {})
+        message = data.get("message")
+        # A 200 whose message is missing or not an object, such as
+        # {"status": "error"} or a list, is not a work record (#1184 items 19, 21).
+        if not isinstance(message, dict):
+            raise CrossrefUnavailable("Crossref DOI response has no message object")
         title = _extract_title(message)
-        if _similarity(title, expected_title) >= _TITLE_SIMILARITY_THRESHOLD:
+        # A blank title on either side was not cross-checked. Two empty
+        # strings score 1.0, so require text before scoring (#1163).
+        # A null reference title is that same empty text (#1171).
+        reference_title = expected_title or ""
+        if not _normalize_title(title) or not _normalize_title(reference_title):
+            return None
+        if _similarity(title, reference_title) >= _TITLE_SIMILARITY_THRESHOLD:
             return message
         return None  # DOI_MISMATCH
 
     def title_search(
-        self, title: str, year: int | None = None,
+        self, title: str | None, year: int | None = None,
     ) -> dict[str, Any] | None:
         """Title search under the #431 exact-title-or-bust gate.
 
@@ -204,10 +267,22 @@ class CrossrefClient:
         exact-but-generic title (§0.12.2) is NOT promoted either. The loop
         returns the best exact candidate, or None → the resolver reduces a
         title-keyed miss to `unresolvable` (never a false `matched`)."""
+        # A null or empty-normalized title matches a missing or punctuation-only
+        # hit at similarity 1.0. Do not send that search (#1177).
+        if title is None or not _normalize_title(title):
+            return None
         if generic_title(title):
             return None
         data = self._get("/works", {"query.title": title, "rows": "5"})
+        # A 404 comes back as {} and is a miss. A 200 without message.items,
+        # such as {"status": "error"}, is not (#1184 item 4).
+        message = data.get("message")
+        if data and not (isinstance(message, dict) and isinstance(message.get("items"), list)):
+            raise CrossrefUnavailable("Crossref search response has no message.items list")
         candidates = data.get("message", {}).get("items", [])
+        # An item that is not an object is not a work record (#1184 item 20).
+        if not all(isinstance(cand, dict) for cand in candidates):
+            raise CrossrefUnavailable("Crossref search items hold a non-object entry")
         scored = []
         for cand in candidates:
             cand_title = _extract_title(cand)

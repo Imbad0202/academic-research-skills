@@ -193,11 +193,7 @@ def compute_ss_unmatched_signal(
             ),
             # S2's lookup() does DOI-first then title internally, so queried_by
             # follows the same has-an-id rule as the other resolvers (C-V6(a)).
-            compute=lambda: (
-                not bool(client.lookup(entry).get("matched", False)),
-                None,
-                queried_by_for(entry, id_field="doi"),
-            ),
+            compute=lambda: _resolve_s2(entry, client),
         )
     except SemanticScholarUnavailable:
         return None  # degradation → omit field, never cached
@@ -233,6 +229,7 @@ def _cached_verdict_detailed(
     compute,
     bypass_stale: bool = False,
     require_queried_by: bool = True,
+    require_match_source: bool = False,
 ) -> tuple[bool, str | None, str | None, bool]:
     """#541 detailed form of `_cached_verdict`: returns
     (unmatched, matched_by, queried_by, served_from_cache) so the
@@ -256,6 +253,12 @@ def _cached_verdict_detailed(
         cached is not None
         and "matched" in cached
         and cached.get("decision_version") == RESOLVER_DECISION_VERSION
+        and (
+            not require_match_source or not cached["matched"]
+            # A title match can follow a failed ID lookup.
+            or cached.get("matched_by") == "title"
+            or (cached.get("matched_by") == "doi" and cached.get("queried_by") == "id")
+        )
         and (
             not require_queried_by
             # Gate callers additionally require TYPED payload values: matched
@@ -664,8 +667,29 @@ def resolve_arxiv_detailed(
     )
 
 
+def _resolve_s2(entry: Mapping[str, Any], client) -> tuple[bool, str | None, str]:
+    # Honor lookup overrides, preferring provenance when the closest
+    # implementation supplies it and the default adapter has not been replaced.
+    implementation = getattr(client, "__dict__", {})
+    if "lookup" not in implementation and "lookup_with_match_source" not in implementation:
+        implementation = next(
+            (vars(cls) for cls in type(client).__mro__
+             if "lookup" in vars(cls) or "lookup_with_match_source" in vars(cls)),
+            {},
+        )
+    if "lookup_with_match_source" in implementation and (
+        "_default_lookup" not in implementation
+        or implementation["lookup"] is implementation["_default_lookup"]
+    ):
+        result, matched_by = client.lookup_with_match_source(entry)
+    else:
+        result, matched_by = client.lookup(entry), None
+    return not bool(result.get("matched", False)), matched_by, queried_by_for(entry, id_field="doi")
+
+
 def resolve_s2_detailed(
     entry: Mapping[str, Any], client, *, cache=None, bypass_stale: bool = False,
+    require_match_source: bool = False,
 ) -> tuple[bool, str | None, str | None, bool]:
     """Cache-through detailed S2 flow for the verification gate (#541).
     Same cache key as `compute_ss_unmatched_signal` (interoperable rows).
@@ -680,10 +704,7 @@ def resolve_s2_detailed(
             id_label="doi", id_value=entry.get("doi"),
             title=entry.get("title", ""),
         ),
-        compute=lambda: (
-            not bool(client.lookup(entry).get("matched", False)),
-            None,
-            queried_by_for(entry, id_field="doi"),
-        ),
+        compute=lambda: _resolve_s2(entry, client),
         bypass_stale=bypass_stale,
+        require_match_source=require_match_source,
     )

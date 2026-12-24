@@ -17,9 +17,11 @@ the workflow at .github/workflows/spec-consistency.yml.
 """
 from __future__ import annotations
 
+import importlib.util
 import subprocess
 import sys
 import textwrap
+import time
 from pathlib import Path
 
 import pytest
@@ -309,6 +311,16 @@ def test_unknown_entry_key_fails(workdir: Path) -> None:
         "          - run: pytest -v scripts/test_real_a.py",
         "          - run: pytest --tb=short scripts/test_real_a.py",
         "          - run: pytest -xvs --tb=short scripts/test_real_a.py",
+        "          - run: pytest -k manifest scripts/test_real_a.py",
+        "          - run: pytest -m slow scripts/test_real_a.py",
+        "          - run: pytest -k 'a or b' scripts/test_real_a.py",
+        '          - run: pytest -k "a or b" scripts/test_real_a.py',
+        "          - run: pytest --deselect foo scripts/test_real_a.py",
+        "          - run: pytest -o 'filterwarnings=ignore:foo|bar' scripts/test_real_a.py",
+        "          - run: pytest -q>/dev/null scripts/test_real_a.py",
+        r"          - run: pytest --ignore=build\|old scripts/test_real_a.py",
+        "          - run: pytest --ignore scripts/test_other.py scripts/test_real_a.py",
+        "          - run: pytest --ignore -v scripts/test_real_a.py",
         # quoted paths
         '          - run: pytest "scripts/test_real_a.py"',
         "          - run: pytest 'scripts/test_real_a.py'",
@@ -318,24 +330,58 @@ def test_unknown_entry_key_fails(workdir: Path) -> None:
         "          - run: python -m pytest scripts/test_real_a.py",
         "          - run: python3 -m pytest scripts/test_real_a.py",
         "          - run: python -m pytest -q scripts/test_real_a.py",
+        "          - run: python -m pytest -k manifest scripts/test_real_a.py",
         "          - run: py.test scripts/test_real_a.py",
         "          - run: uv run pytest scripts/test_real_a.py",
         # quoted + flag combo
         '          - run: pytest -v "scripts/test_real_a.py"',
+        "          - run: >-\n"
+        "              pytest -q\n"
+        "              scripts/test_real_a.py",
+        "          - run: (pytest scripts/test_real_a.py)",
+        '          - run: pytest -o "junit_suite_name=\\"CI\\"" scripts/test_real_a.py',
+        "          - run: >-\n"
+        "              pytest\n"
+        "              -q\n"
+        "              scripts/test_real_a.py",
+        "          - run: >-\n"
+        "              pytest\n"
+        "              -k manifest\n"
+        "              scripts/test_real_a.py",
+        "          - run: >-\n"
+        "              pytest --ignore\n"
+        "              scripts/test_real_a.py",
     ],
     ids=[
         "flag-first-short",
         "flag-first-long",
         "multiple-flags",
+        "keyword-option-value",
+        "marker-option-value",
+        "quoted-keyword-option-value",
+        "double-quoted-keyword-option-value",
+        "deselect-option-value",
+        "quoted-pipe-in-option-value",
+        "redirect-attached-to-flag",
+        "escaped-pipe-in-option-value",
+        "ignore-value-then-test-file",
+        "ignore-without-value-then-test-file",
         "double-quoted-path",
         "single-quoted-path",
         "relative-path-prefix",
         "python-m-pytest",
         "python3-m-pytest",
         "python-m-pytest-with-flag",
+        "python-m-pytest-with-option-value",
         "py.test-shorthand",
         "uv-run-pytest",
         "flag-and-quote-combo",
+        "folded-block",
+        "subshell-parens",
+        "double-quoted-option-value-with-escaped-quotes",
+        "folded-block-flag-on-own-line",
+        "folded-block-option-value-on-own-line",
+        "folded-block-ignore-value-on-own-line",
     ],
 )
 def test_direct_pytest_bypass_variants_fail(workdir: Path, bypass_invocation: str) -> None:
@@ -399,6 +445,148 @@ def test_line_continuation_bypass_fails(workdir: Path) -> None:
     assert "test_real_a.py" in combined
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pytest -k manifest ; cat scripts/test_real_a.py",
+        "pytest -k manifest && cat scripts/test_real_a.py",
+        "pytest -k manifest || cat scripts/test_real_a.py",
+        "pytest -k manifest | cat scripts/test_real_a.py",
+        "pytest -q < scripts/test_real_a.py",
+        "pytest -k manifest > scripts/test_real_a.py",
+        "pytest -k manifest & cat scripts/test_real_a.py",
+        "pytest tests/\ncat scripts/test_real_a.py",
+        "pytest -q; cat scripts/test_real_a.py",
+    ],
+    ids=[
+        "semicolon",
+        "and",
+        "or",
+        "pipe",
+        "stdin-redirect",
+        "redirect-out",
+        "background",
+        "literal-block-next-line",
+        "semicolon-attached-to-flag",
+    ],
+)
+def test_pytest_path_outside_arguments_passes(workdir: Path, command: str) -> None:
+    manifest = workdir / "scripts" / "_ci_pytest_manifest.toml"
+    _write(manifest, """
+    [[pytest]]
+    id = "real-a"
+    path = "scripts/test_real_a.py"
+    """)
+    workflow = workdir / ".github" / "workflows" / "spec-consistency.yml"
+    workflow.write_text(
+        "jobs:\n"
+        "  spec:\n"
+        "    runs-on: ubuntu-latest\n"
+        "    steps:\n"
+        "      - run: |\n"
+        + textwrap.indent(command, "          ")
+        + "\n",
+        encoding="utf-8",
+    )
+
+    result = _run(manifest, workflow, root=workdir)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def _workflow_with(workdir: Path, command: str) -> tuple[Path, Path]:
+    manifest = workdir / "scripts" / "_ci_pytest_manifest.toml"
+    _write(manifest, """
+    [[pytest]]
+    id = "real-a"
+    path = "scripts/test_real_a.py"
+    """)
+    workflow = workdir / ".github" / "workflows" / "spec-consistency.yml"
+    workflow.write_text(
+        "jobs:\n"
+        "  spec:\n"
+        "    runs-on: ubuntu-latest\n"
+        "    steps:\n"
+        "      - run: python scripts/run_ci_pytest_manifest.py\n"
+        f"      - run: {command}\n",
+        encoding="utf-8",
+    )
+    return manifest, workflow
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pytest --ignore scripts/test_real_a.py",
+        "pytest --ignore-glob scripts/test_real_a.py",
+        "pytest --deselect scripts/test_real_a.py::test_one",
+    ],
+    ids=["ignore-value", "ignore-glob-value", "deselect-node-id-value"],
+)
+def test_exclusion_option_separate_value_fails_with_hint(workdir: Path, command: str) -> None:
+    """A test path or test ID given as the separate value of `--ignore`,
+    `--ignore-glob` or `--deselect` is still reported as a direct run, and
+    the failure message ends with the hint that suggests the `=` form
+    (#1184 item 22)."""
+    spec = importlib.util.spec_from_file_location("check_ci_pytest_manifest", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    manifest, workflow = _workflow_with(workdir, command)
+
+    result = _run(manifest, workflow, root=workdir)
+
+    assert result.returncode != 0
+    reports = [
+        line for line in result.stderr.splitlines() if "direct pytest invocation" in line
+    ]
+    assert len(reports) == 1, result.stderr
+    assert reports[0].endswith(module.DIRECT_PYTEST_HINT), result.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pytest --ignore=scripts/test_real_a.py",
+        "pytest --ignore-glob=scripts/test_real_a.py",
+        "pytest --deselect=scripts/test_real_a.py::test_one",
+    ],
+    ids=["ignore-equals-value", "ignore-glob-equals-value", "deselect-equals-node-id"],
+)
+def test_exclusion_option_equals_value_passes(workdir: Path, command: str) -> None:
+    """The `=` form of `--ignore`, `--ignore-glob` and `--deselect` with a
+    plain test path or test ID is not reported, which is what the hint
+    suggests (#1184 item 22)."""
+    manifest, workflow = _workflow_with(workdir, command)
+
+    result = _run(manifest, workflow, root=workdir)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_pytest_install_before_separate_step_passes(workdir: Path) -> None:
+    manifest = workdir / "scripts" / "_ci_pytest_manifest.toml"
+    _write(manifest, """
+    [[pytest]]
+    id = "real-a"
+    path = "scripts/test_real_a.py"
+    """)
+    workflow = workdir / ".github" / "workflows" / "spec-consistency.yml"
+    _write(workflow, """
+    jobs:
+      spec:
+        runs-on: ubuntu-latest
+        steps:
+          - run: python scripts/run_ci_pytest_manifest.py
+          - run: pip install -r requirements-dev.txt pytest
+          - run: python3 scripts/check_x.py scripts/test_real_a.py
+    """)
+
+    result = _run(manifest, workflow, root=workdir)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_pytest_path_substring_in_comment_does_not_match(workdir: Path) -> None:
     """The drift guard strips YAML comments before scanning, so an example
     inside a `#` comment must NOT trip the lint. This test pins that
@@ -423,3 +611,46 @@ def test_pytest_path_substring_in_comment_does_not_match(workdir: Path) -> None:
     result = _run(manifest, workflow, root=workdir)
 
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_pytest_in_step_name_passes(workdir: Path) -> None:
+    """A step name that mentions pytest and a test file is not a command."""
+    manifest = workdir / "scripts" / "_ci_pytest_manifest.toml"
+    _write(manifest, """
+    [[pytest]]
+    id = "real-a"
+    path = "scripts/test_real_a.py"
+    """)
+    workflow = workdir / ".github" / "workflows" / "spec-consistency.yml"
+    _write(workflow, """
+    jobs:
+      spec:
+        runs-on: ubuntu-latest
+        steps:
+          - name: Run pytest for scripts/test_real_a.py
+            run: python scripts/run_ci_pytest_manifest.py
+    """)
+
+    result = _run(manifest, workflow, root=workdir)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    "flag", ["-k", "-v", "--ignore", "--ignore x"], ids=["many-k", "many-v", "many-ignore", "many-ignore-value"]
+)
+def test_many_flags_without_test_file_finish_quickly(flag: str) -> None:
+    """The option-value branch and the dash-token branch must not overlap,
+    or a long flag list with no test file backtracks exponentially."""
+    spec = importlib.util.spec_from_file_location("check_ci_pytest_manifest", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    command = "pytest " + " ".join([flag] * 40) + " tests/"
+
+    start = time.perf_counter()
+    match = module.DIRECT_PYTEST_RE.search(command)
+    elapsed = time.perf_counter() - start
+
+    assert match is None
+    assert elapsed < 1.0, f"regex took {elapsed:.2f}s on {command!r}"

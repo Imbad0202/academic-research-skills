@@ -1,11 +1,11 @@
 # Claude Code 向け Academic Research Skills
 
-[![Version](https://img.shields.io/badge/version-v3.23.2-blue)](https://github.com/Imbad0202/academic-research-skills/releases/tag/v3.23.2)
+[![Version](https://img.shields.io/badge/version-v3.24.7-blue)](https://github.com/Imbad0202/academic-research-skills/releases/tag/v3.24.7)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.20696614-blue)](https://doi.org/10.5281/zenodo.20696614)
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)](https://creativecommons.org/licenses/by-nc/4.0/)
 [![Sponsor](https://img.shields.io/badge/sponsor-Buy%20Me%20a%20Coffee-orange?logo=buy-me-a-coffee)](https://buymeacoffee.com/crucify020v)
 
-[English](README.md) | [简体中文版](README.zh-CN.md) | [繁體中文版](README.zh-TW.md) | [한국어](README.ko-KR.md) | [Español](README.es-ES.md)
+[English](README.md) | [简体中文版](README.zh-CN.md) | [繁體中文版](README.zh-TW.md) | [한국어](README.ko-KR.md) | [Español](README.es-ES.md) | [Português](README.pt-BR.md) | [Bahasa Indonesia](README.id-ID.md)
 
 学術研究のための Claude Code スキル統合スイート。研究から論文公開までの全工程をカバーします。
 
@@ -48,7 +48,7 @@ v3.3 は [**PaperOrchestra**](https://arxiv.org/abs/2604.05018)（Song, Song, Pf
 
 - [Claude Code](https://docs.claude.com/en/docs/claude-code/setup)（最新版。プラグインパッケージングは最近のバージョンが必要）
 - `ANTHROPIC_API_KEY` をエクスポート、または初回 `claude` 実行時に設定
-- *オプション:* DOCX 用の Pandoc、APA 7.0 PDF 用の tectonic + Source Han Serif TC（Markdown 出力はどちらがなくても動作）
+- *オプション:* DOCX 用の Pandoc、APA 7.0 PDF 用の tectonic（Markdown 出力はどちらがなくても動作）。中国語・日本語・韓国語の文字を含む論文を PDF に出力する場合は、[CJK フォント](docs/SETUP.md)も必要です。
 
 **プラグインインストール（v3.7.0+、推奨）:**
 
@@ -59,13 +59,13 @@ v3.3 は [**PaperOrchestra**](https://arxiv.org/abs/2604.05018)（Song, Song, Pf
 
 **動作確認:** `/ars-plan` を実行して取り組んでいる論文について説明してください — ARS がソクラテス式対話を開始し、章構成をマップします。代わりに単発テストを行うには、`/ars-lit-review "your topic"` を試してください。
 
-**👉 [docs/SETUP.md](docs/SETUP.md)** — 完全ガイド: Claude Code インストール、API キー設定、DOCX/PDF 用のオプション Pandoc/tectonic、クロスモデル検証（`ARS_CROSS_MODEL`）、6 つのインストール方法（Plugin、プロジェクトスキル、グローバルスキル、claude.ai Project、リポジトリクローン、Claude Science インポート）。
+**👉 [docs/SETUP.md](docs/SETUP.md)** — 完全ガイド: Claude Code インストール、API キー設定、DOCX/PDF 用のオプション Pandoc/tectonic、クロスモデル検証（`ARS_CROSS_MODEL`）、5 つのインストール方法（ガイドと同じ番号: Method 0 Plugin（Claude Code／claude.ai／Claude Desktop）、1 プロジェクトスキルまたはグローバルスキル、2 リポジトリをクローンした独立プロジェクト、3 Claude Cowork、4 claude.ai Project またはスキルのアップロード）、Claude Science アプリへの既存のインポートと、任意の移行に関する注記（Method 5）。
 
 > **お使いのインストール経路でどの制御機構が動作するか？** 利用可否は経路によって異なります。経路別の対照表を参照してください: [docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)（英語）。
 
 **👉 [docs/DATA_FLOWS.md](docs/DATA_FLOWS.md)** — どのデータがマシンの外に出るか（書誌 resolver、明示的な同意を要するオプションのクロスモデル呼び出し、更新チェック）、ローカルキャッシュの内容と保持期間、各経路の無効化方法。（英語）
 
-**Claude Science をお使いですか？** 5 つのスキルは直接インポートできます: **Skills → Import from GitHub** で `https://github.com/Imbad0202/academic-research-skills` を貼り付け、**Preview** → **Import**（本リポジトリ v3.14.0+ が必要 — インポーターは marketplace manifest に明示されたスキルパスを読み取ります）。インポートはその時点のスナップショットです: ARS の更新後は再インポートしてください。インポートされたスキルは ARS の方法論（研究・執筆・査読プロトコル）を伝えます。Claude Code 固有の仕組み — slash commands、hooks、サブエージェントオーケストレーション — は移行されません。詳細は [docs/SETUP.md](docs/SETUP.md) の Method 5 を参照。
+**単体版 Claude Science アプリを使っていましたか？** Anthropic は 2026 年 12 月 16 日（Enterprise は 2027 年 1 月 8 日）にこのアプリへのアクセスを終了します。Claude Science は Claude の中で続きます。アプリに GitHub から ARS のスキルをインポートしていた場合は、[claude.ai/move-claude-science](https://claude.ai/move-claude-science) で移行を選べます。Team と Enterprise では、管理者の許可が必要な場合があり、組織によってはまだ利用できないこともあります。Anthropic の[移行 FAQ](https://claude.com/docs/claude-science/migration-faq) は、移行されるカスタムスキルに GitHub インポートを含めています。移行したスキルは指示を保ちますが、オフの状態で届くことがあります。ARS は、この移行も、Claude 内の Claude Science で ARS が読み込まれるか、実行できるかも検証していません。claude.ai または Claude Desktop に新しく入れる場合は、[docs/SETUP.md](docs/SETUP.md) の Method 0 にあるアカウント marketplace を使ってください。詳細は Method 5 にあります。
 
 **Pi を使用していますか？** `pi install git:github.com/Imbad0202/academic-research-skills` で、リポジトリ内のコミュニティ管理 wrapper をインストールできます。元の ARS コンテンツを正本として維持し、Pi 固有のオーケストレーションと hook の制限を明記しています。詳細は [`pi/README.md`](pi/README.md) を参照してください。
 
@@ -187,6 +187,7 @@ You: "status"
 "Convert to LaTeX" / "Convert citations to IEEE"      → format-convert モード
 "Check citations"                                     → citation-check モード
 "Generate an AI disclosure statement for NeurIPS"     → disclosure モード
+"Audit my rebuttal draft against the reviews"         → rebuttal-audit モード
 ```
 
 #### Academic Paper Reviewer（6 モード）
@@ -268,7 +269,7 @@ You: "status"
 
 基準ごとの証拠に紐づく **ナラティブ判断** を行う 7 エージェントの多視点レビュー。モード: full、re-review、quick、methodology-focus、guided、calibration。現在の live review と Schema 6 package は常に `NOT_CALIBRATED` で、full calibration は有界な候補 profile のみを生成し、live review への適用は未実装です。固定総得点を Accept / Minor Revision / Major Revision / Reject に対応させません。初回レビューパネル vs. 契約管理された再レビューディスパッチの境界: ARCHITECTURE.md §3 Stage 3 / Stage 3' を参照。
 
-### Academic Pipeline（v3.23.2）
+### Academic Pipeline（v3.24.7）
 
 整合性検証、二段階レビュー、ソクラテス式コーチング、コラボレーション評価を持つ 10 ステージのオーケストレーター。パイプラインのルール（エージェントが従うプロトコルであり、実行時の保証ではない）: 各ステージにユーザー確認チェックポイントが必要。整合性検証（Stage 2.5 + 4.5）は MANDATORY であり、記録されないバイパス経路は存在しない（すべてのオーバーライドは Stage 6 のためにユーザーの理由の記録を要する）。R&R Traceability Matrix（Schema 11）は各査読コメントを著者の改訂主張に対応づけ、再審査でそれが検証されたかどうかを記録する。v3.4 は Stage 2.5 / 4.5 に Compliance Agent（PRISMA-trAIce + RAISE）を追加した。v3.5 はすべての FULL/SLIM チェックポイントとパイプライン完了時に **Collaboration Depth Observer**（`collaboration_depth_agent`、advisory のみ — 決してブロックしない）を追加する。MANDATORY 整合性ゲート（2.5 / 4.5）は、コンプライアンスチェックが希薄化されないよう observer を明示的にスキップする。Wang & Zhang（2026）, IJETHE 23:11 に基づく。エージェント、成果物、ゲートを含むステージごとのマトリクス: ARCHITECTURE.md §3 を参照。
 
@@ -357,14 +358,23 @@ https://github.com/Imbad0202/academic-research-skills
 
 ここには直近 3 リリースのみを掲載しています。完全な更新履歴は英語版の [CHANGELOG.md](CHANGELOG.md) を参照してください。v3.21.2 までの日本語版リリース要約は [docs/changelog-archive/ja-JP.md](docs/changelog-archive/ja-JP.md) に凍結保存され、以後更新されません。
 
-### v3.23.2 (2026-10-24) — 整合性チェックは引用された版のみを読む、Stage 2.5 は常に実行、アダプター・起動通知・Windows の修正
+### v3.24.7 (2026-12-22) — PyYAML 6.0.5、引用チェックの修正、インポートの修復
 
-> **修正のみで新しい skill はない。プロンプト層の変更 1 件に小規模な挙動チェックを行い、ほかは効果未測定:** v3.23.2 では、Stage 2.5 と 4.5 の主張チェックが、原稿が引用している版とだけ主張を照合します（#1006）。引用された版を読めないときは、ワーキングペーパーやプレプリントを代わりに読まず、アクセスに関する注記を記録して、その版の PDF をユーザーに求めます。合成フィクスチャ 1 件を 6 回実行したところ（Claude Opus 5.5 と Claude Fable 5.1 で各 3 回、Web ツールは無効）、6 回ともこのルールに従いました。以前の整合性レポートがあってもパイプラインは Stage 2.5 を省略せず、レポートは参考として添付されます（#995）。必須の入力が欠けているときは、どの規則文書でも段階の移行が止まります（#990）。ソクラテス式メンターの例は、ユーザーのアイデアに順位を付けなくなりました（#992）。SessionStart の起動通知は更新のお知らせをユーザーに表示し、モデル向けの起動内容は約 2.1 KB 短くなりました（#999）。Obsidian アダプターは引用符なしの ISO 日付の年を受け付け、真偽値と上付き数字の年を拒否します（#988、#989）。6 つの lint は Windows でもパスを POSIX 形式で比較します（#964、#978）。Pi ラッパーは Pi の構造化プロンプトセクションと組み合わせて動作するようになりました（#985）。`CITATION.cff` に著者の ORCID iD を追加しました（#1007）。#978、#985、#988 は外部コントリビューターによるものです。
+> **Python スクリプトを実行する場合は、PyYAML を自分で更新してください。** 6.0.5 より前のバージョンには CVE-2026-142207 があり、細工された YAML ファイルによって CPU 時間が過剰に消費されます。ARS を更新しても PyYAML は更新されず、スクリプトはインストール済みのバージョンを確認しません。`python3 -m pip install --upgrade "PyYAML>=6.0.5"` を実行してください。Python 3.10 以降が必要です（#1344）。
+>
+> **そのほかは主に修復で、新しい skill やモードはありません。** プロンプトレベルの変更の多くは未測定です。#1250 については小規模な確認を行い、1 つの IEEE テストケースを 3 回実行し、ARS が正しい引用を参考文献なしと誤って報告することはありませんでした。
+>
+> - **引用チェック：** 番号付きの `[N]` リストを常に IEEE とみなすことはなくなりました（#1239）。引用の照合には、各スタイル固有のキーを使います（#1250）。出典が述べていないことをその出典に帰した文は、書式の誤りではなく帰属の誤りとして数えます（#1238）。APA 7、Chicago、MLA の規則をいくつか修正しました（#1273、#1295、#1303、#1315）。
+> - **出典検証：** 引用ゲートは、DOI の登録機関を doi.org に問い合わせます（#1232）。`deep-research` では、どの検索でも見つからない文献は、捏造の証拠がない限り、人による確認のために残します（#1270）。
+> - **インポートとスクリーニング：** Zotero アダプターは Better BibTeX の JSON エクスポートを読み込みます（#1297）。`Müller2020` や `王2020` のように ASCII 以外の文字（記号を除く）を含む引用キーは、拒否せずに変換します（#1306）。日付が無効な Obsidian ノートがあっても、インポートは止まりません（#1320）。`sr-screener` は Covidence の CSV エクスポートから年を読み取ります（#1284）。再インポートすると一部の引用キーが変わることがあるため、それらを引用している原稿を確認してください。
+> - **日常の利用：** 自分の原稿の一部の編集を依頼すると、通常は `revision` モードに進みます（#1260）。パフォーマンスの説明では Claude Opus 5.6 または Claude Fable 5.2 を推奨しています（#1350）。インドネシア語の README を追加しました（#1279）。
+>
+> そのほかの変更は [CHANGELOG](CHANGELOG.md) の 3.24.7 の各項目にあります。
 
-### v3.23.1 (2026-10-16) — write-scope ガードの修正、sr-screener の RFC 4180 準拠 CSV 読み込み、モデル現況の整合（Gemini 4 Argon）
+### v3.24.6 (2026-12-13) — Gemini 4 Argon の提供終了前の Gemini 4 Neon への切り替え、DOI リストに対する任意の撤回チェック、執筆エージェントの割合の規則
 
-> **修正とモデル現況の整合、新しい skill はなく、精度や性能の向上は主張しない:** v3.23.1 は、チェックなしで書き込みを通していた write-scope ガードの 2 つの経路を塞ぎます。1 つは plugin から派遣された agent、もう 1 つは Windows 組み込みの `timeout.exe` です（#972）。ドキュメントもガードが実際に作動する場面を明記しました（#974）。`sr-screener` は、サンプルから推測した引用符規則ではなく RFC 4180 の引用符規則で CSV エクスポートを読み込みます（#979）。Gemini 4 Argon を provisional として掲載し、推奨 Google 検証モデルとしました。`gemini-3.1-pro-preview` は validated のままです（#980）。ルーティング中核は、メッセージ途中の `[direct-mode]` トークンがエスケープハッチではないと明記しました（#892）。plugin インストールでのスモークテストでは、Claude Fable 5.1 が変更後も 6 セッション中 3 回このトークンに従ったため（変更前は 6 回中 6 回）、受け入れ基準は満たされず、#892 は未解決のままです。外部貢献者による lint と Windows の小さな修正（#956、#963、#965、#977）があり、`THIRD_PARTY.md` に md-to-word を掲載しました（#969）。
+> **モデル更新、引用リゾルバー、formatter、レビューの修正と、任意のチェック 1 つ、執筆エージェント向けの割合の規則 1 つと文章の質に関する注意 2 項目。新しい skill やモードはなし、プロンプトレベルの変更は未測定:** Google が 2026-12-15 に `gemini-4-argon` の提供を終了し、その後はリクエストを `gemini-4-carbon` に回して Carbon の料金で課金するため、推奨する Google のクロスモデル検証モデルを Gemini 4 Argon から Gemini 4 Neon に変えました。Neon は暫定で、smoke や bakeoff はまだ行っていません。選んだ理由はコストと遅延で、検証の精度が示されたからではありません。ARS は `gemini-4-argon` ではリクエストを送りません。まだそれを指定している環境は単一モデルの検証に戻ります（#1235）。panel-claim 監査の Google の判定役も Neon に移りましたが、Neon の結果はまだ採点していません（#1219）。推奨する OpenAI のモデル id を GPT-6.2 Astra から GPT-6.3 Astra に変えました。ChatGPT サブスクリプションの引用トランスポートでは入口の smoke を通過した記録がありますが、API 経路の smoke や Promotion Bakeoff の記録はないため、どちらのトランスポートでも暫定です。ARS はまだその system card を監査していません（#1263）。`scripts/check_manuscript_retractions.py check --list <file>` は、ユーザーが書いたリストファイルにある DOI だけを OpenAlex と Crossref で調べ、撤回、係争中、復帰の DOI を Editorial Decision Letter の参考用の添付資料として報告します。レビューでは、ユーザーはまずチェックが送る DOI（`--dry-run`）を確認し、いつ実行するかを決めます。原稿は読まず、合成 fixture でテストしましたが、実際の接続では実行しておらず、レビューの質への効果も主張しません（#1108、#1140）。レポートと論文の執筆エージェントは、出典が割合を報告しているとき、または出典の件数から、分母が文の指す集団全体であり、分子がその中で条件を満たすメンバーをちょうどすべて数えていると分かるときだけ割合を書きます。出典が裏付けない割合が本文に必要なときは、出典の数値を報告し、`[MATERIAL GAP: ...]` を加えます（#1244）。Writing Quality Check の §D に、作業を止めない項目が 2 つ加わりました。隣り合う記述の間の書かれていない関係と、この論文で役割を果たしていない段落です（#1246）。#1244 の論証マップ作業のための held-out セットを 2 つ用意しました。論証の依存関係のセット（#1247、#1251）と、焦点とつながりのセット（#1244）で、まだ被験者は一度も実行していません。改訂 token 監査は `≤`、`≥`、`≈`、`≠` の直後に書かれた数の符号の変化を見つけるようになりましたが、ASCII の `<` や `>` の直後では見つけられず、`x≤-1, y≥1` を `x≤1, y≥-1` にするような入れ替えは、2 つの読み方のどちらで調べても変化が見えないため、変化なしと報告されます（#1244）。Pi ラッパーは `sr-screener` を 5 つ目の skill として組み込み、合成データの 1 バッチを、レビュアーを別々の Pi プロセスで動かして最後まで実行しました。1 つの Pi セッション内での subagent の派遣は未テストで、分離された subagent がない場合は `quick` モードだけが使えます（#1223、#1224）。OpenAlex、Crossref、Semantic Scholar は、JSON として解析できてもオブジェクトではない HTTP 200 の本文と、レコードのフィールドがない DOI の応答を、該当なしではなく利用不可として報告します。404 は引き続き該当なしです（#1184 の項目 2–4 と 19–21）。完全一致タイトルの照合は、組版用のダッシュや引用符を、それが表す ASCII の句読点として扱います（#1201）。formatter は生成した LaTeX から PDF の参考文献バックエンドを選び、`full` モードでは LaTeX と PDF の出力で引用されていない項目を残し、MLA 9、IEEE、Vancouver、Chicago Notes-Bibliography での雑誌論文と書籍の年の位置を直し、IEEE と Vancouver の間で変換するときは番号が初出順になっていない場合を除いて参考文献の番号を保ち、APA 7 の LaTeX 出力では論文に CJK の文字があるときだけ `xeCJK` を読み込みます（#1187、#1192、#1193、#1194、#1198）。これらの formatter の規則はプロンプトレベルです。E4 と Devil's Advocate のレビュープロンプト、著者宛ての手紙のチェッカー、委員会通信の起動条件、出典検証、run ledger、Windows でのレビュー契約のチェック、write-scope guard の起動スクリプト、Pipeline の Stage 5、レビュー委員会の provenance キャリア、CI manifest lint、トップジャーナルの参考資料のその他の変更と、使われていない補助関数 7 つの削除は、[CHANGELOG](CHANGELOG.md) の 3.24.6 の各項目で説明しています（#1195、#1209、#1210、#1215、#1123、#1141、#1137、#1142、#1229、#1211、#1204、#1025、#1130、#1184、#1222、#1208、#1231）。
 
-### v3.23.0 (2026-10-03) — 5 つ目の skill `sr-screener`、パイプラインの机上ウォークスルーによる修正、証拠と台帳の強化
+### v3.24.5 (2026-11-26) — 改訂後の引用の再チェック、Tier 0 の完全一致タイトル規則、ユーザーが指定した主張の前提チェック
 
-> **skill を 1 つ追加し、パイプライン実行を最初から最後まで読み通して見つかった動作上の問題を修正、プロンプト層の変更は効果未測定、`sr-screener` はスクリーニング精度を主張しない:** v3.23.0 は 5 つ目の skill `sr-screener` を追加します（#919、@erfanz97 による貢献）。レビューのプロトコルをユーザーが確認する適格基準に変換し、互いの判断を知らない 2 つのレビュアー subagent と裁定者 1 名で、タイトル・抄録と全文をスクリーニングします。テストは合成レコードを使い、スプレッドシート出力では数式テキストを無効化します（#951）。既定のパイプライン実行を机上でたどったウォークスルー（#925〜#929）により、既定の実行は次のように変わりました。v3.6.7 Audit Artifact Gate はオプトインになり、論文が自身の実験を報告しているかを研究者に一度だけ尋ね、実行全体に設定した制約はユーザーの原文どおり保存され、適用される後続の各ディスパッチに引用され（審査ステージではチェックポイントで適用）、インテグリティ・ゲートは 1 つのルールに従ってペイウォールの向こうの文献を注記として扱い、Stage 5 と 6 は求められたファイルだけを作り、オプトインのスイッチは Stage 5 で拒否される項目を Stage 4.5 で示します。Stage 2.5 と 4.5 のチェックポイントは orchestrator が指定したフォルダから証拠行を再生し（#933、#947、#948）、ゲートが捏造と判定した文献は以後の改訂に入らず（#936）、台帳の読み取り処理は解析エラーをファイルの内容を引用せずに報告します（#898、#945）。小さな変更: 読解出力が個々の文献の方法がどの条件で歪むかを述べること（#916）、文献レビューの形式は著者が決めることを固定の時点で伝える注記（#921）、生成側に合わせた Schema 1（#938）、session のモデルを引き継ぐ `/ars-citation-check`（#912）。
+> **引用、出典検証、formatter の修正と、ユーザーが求めたときだけ動く新しいステップ。新しい skill やモードはなし、プロンプトレベルの変更は未測定:** `academic-paper` の `full` モードでは、Phase 6 の改訂ラウンドまたは Option A の編集で引用や参考文献リストの項目が追加、削除、変更された場合、Phase 7 の前に引用を再チェックし、formatter は再チェック後の原稿と参考文献リストを使います（#1071）。改訂ラウンドの外でユーザーがチャットで頼んだ引用の修正は対象外で、#1145 で追跡しています。formatter は、報告された不一致のために残す必要がある引用や参考文献の項目を残しますが、残した項目も目標の形式に従う必要があります。正確な例外は CHANGELOG の項目にあります（#1152、#1155、#1161）。これらの引用と formatter の規則はプロンプトレベルです。Tier 0 のプロンプトは、正規化したタイトルが完全に一致するときだけタイトル検索や DOI の結果を受け入れ、第一著者の姓の一致も求めます（#1146）。著者の照合と、DOI の結果に対する完全一致タイトルの照合はプロンプトレベルで、これらの照合のためにスクリプトは変更していません。OpenAlex、Crossref、arXiv のプロトコルにも、タイトル検索について同じ完全一致タイトル規則を記載しました（#1148）。Semantic Scholar、OpenAlex、Crossref の DOI 検索と arXiv ID の検索では、どちらかのタイトルが正規化すると空文字列になる結果を採用しません（#1163、#1166）。対象 DOI についての Crossref の撤回通知と復帰通知の最新の日時が同じ場合、入力の順序にかかわらず `disputed` を返します（#1150）。日付が粗く前後を決められない Crossref の撤回通知と復帰通知は `disputed` を返し、年または年月しか分からない通知日を正確な通知日として報告しなくなりました（#1154、#1170）。OpenAlex、Crossref、arXiv は、ステータス行を受け取る前にリクエストが失敗した場合やステータス行が不正な場合に既存の unavailable エラーを出し、Semantic Scholar は不正なステータス行を受け取ると、そのバッチの残りのリクエストを送りません（#1181）。参考文献のタイトルが null の場合や、正規化すると空になる場合、OpenAlex、Crossref、arXiv はタイトル検索をしません（#1171、#1177、#1180）。formatter では、語数が 1% 以上変わると節ごとの比較が始まり、変化そのものでは不合格にならなくなりました（#1162）。formatter は Vancouver の本文中の引用番号を丸括弧、IEEE の番号を角括弧にします。Author Information の手順に従って著者情報をすべて削除することを完全性チェックが認めるのは、ブラインドレビュー版だけです。入力の著者リストの一部がすでに省略されていて、必要な氏名を確認できない場合は、名前を補わずに内容の問題として報告します（#1172）。これらの formatter の規則はプロンプトレベルです。ユーザーが主張の前提の確認を求めると、`source_verification_agent` は前提を一つから四つ挙げ、Reference Existence Verification を通過した出典と照合して、各前提に結果を付けます。主張を採否で判定することはなく、プロンプトレベルの単一の agent による評価です（#1128、#1133）。条件が四つを超える主張は分割が不完全になることがあり、そのことは示されません。必要と示された前提が一つもないときは、どの前提にも裏付けがなくても、`Reading` が「必要な前提はすべて成り立つ」と書くことがあります。その場合も、裏付けのない前提には印が付き、主張全体は二つの独立した出典による照合を受けます。小さな修正: Phase 6 のレビュー入力が各ラウンドで読む原稿を明記（#1136）、Phase 6a の lint 指示が #684 の pointer authority を許可（#1143）、委員会通信の二か所の案内が Activation gate と一致（#1123、#1132）、`timeline_extraction_agent` が存在しないチェックを引用しなくなった（#1129）、resume や compaction の後の SessionStart の告知が plugin agent の現在の名前を使う（#1168）、arXiv のプロトコルに、arXiv ID のない引用は arXiv リゾルバーをスキップすると明記（#1178）。README に DeepSeek Harness（DSH）向けの姉妹ディストリビューションを掲載しました。Claude Code の hooks は移植されておらず、ARS のメンテナーはそのコードを監査も実行もしていません（#1126）。翻訳版 README 三つに `rebuttal-audit` の例を追加しました（#1176）。
