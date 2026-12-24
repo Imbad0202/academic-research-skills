@@ -11,10 +11,11 @@ deep-research provides 8 modes suited to different research stages and needs. Th
 ```
 User Input
     │
+    ├── Evaluating a source or explicitly requesting deep-research review mode?
+    │   └── Yes ──→ review mode
+    │
     ├── Have a clear research question?
-    │   ├── Yes ──→ Evaluating a source or explicitly requesting deep-research review mode?
-    │   │            ├── Yes ──→ review mode
-    │   │            └── No ───→ Need PRISMA-compliant systematic review / meta-analysis?
+    │   ├── Yes ──→ Need PRISMA-compliant systematic review / meta-analysis?
     │   │                         ├── Yes ──→ systematic-review mode
     │   │                         └── No ───→ Need a complete report?
     │   │                                     ├── Yes ──→ full mode

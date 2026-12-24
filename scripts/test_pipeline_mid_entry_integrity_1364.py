@@ -178,3 +178,25 @@ def test_mid_entry_example_waits_for_card_acceptance_before_dispatch() -> None:
         < before_dispatch.index("Reviewer Configuration Cards")
         < before_dispatch.index("**User**: I accept the cards as shown.")
     )
+
+def test_review_round3_consistency_fixes() -> None:
+    orchestrator = (PIPELINE / "agents/pipeline_orchestrator_agent.md").read_text(encoding="utf-8")
+    assert "three correction rounds without a PASS" in orchestrator
+
+    state_machine = (PIPELINE / "references/pipeline_state_machine.md").read_text(encoding="utf-8")
+    assert "recorded FAIL-loop continuation decision" in state_machine
+
+    guide = (ROOT / "deep-research/references/mode_selection_guide.md").read_text(encoding="utf-8")
+    flow = guide.split("## Decision Flowchart", 1)[1].split("---", 1)[0]
+    assert flow.index("Evaluating a source or explicitly requesting deep-research review mode?") < flow.index("Have a clear research question?")
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert '"Review this paper\'s research quality"' not in readme
+    assert '"Evaluate this paper before citing it"' in readme
+
+    example = (PIPELINE / "examples/mid_entry_example.md").read_text(encoding="utf-8")
+    assert "Phase 0 Coverage & Reviewer Card Approval" in example
+    assert example.index("Phase 0 Coverage & Reviewer Card Approval") < example.index("**5 Review Reports Compiled:**")
+    assert "Tortured-phrase advisory (#660)" in example
+    assert "Cross-document consistency advisory (#672)" in example
+    assert example.index("Cross-document consistency advisory (#672)") < example.index("Confirm proceeding to Stage 5")

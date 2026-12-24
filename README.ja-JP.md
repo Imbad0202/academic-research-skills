@@ -171,7 +171,7 @@ You: "status"
 "Guide my research on X"                              → socratic モード（ガイド付き）
 "Fact-check these claims"                             → fact-check モード
 "Do a literature review on X"                         → lit-review モード
-"Review this paper's research quality"                → review モード
+"Evaluate this paper before citing it"                 → review モード
 ```
 
 #### Academic Paper（11 モード）

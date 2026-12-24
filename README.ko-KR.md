@@ -177,7 +177,7 @@ You: "status"
 "Fact-check these claims"                             → fact-check 모드
 "Do a literature review on X"                         → lit-review 모드
 "Compare these papers in WHY/HOW/WHAT format"         → three-way-scan 모드
-"Review this paper's research quality"                → review 모드
+"Evaluate this paper before citing it"                 → review 모드
 ```
 
 #### Academic Paper (11개 모드)

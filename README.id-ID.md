@@ -197,7 +197,7 @@ Anda: "status"
 "Periksa fakta klaim-klaim ini"                         → fact-check mode
 "Lakukan tinjauan literatur tentang X"                  → lit-review mode
 "Bandingkan artikel-artikel ini dalam format WHY/HOW/WHAT" → three-way-scan mode
-"Telaah kualitas riset artikel ini"                     → review mode
+"Evaluasi sumber ini sebelum dikutip"                   → review mode
 ```
 
 #### Academic Paper (11 mode)

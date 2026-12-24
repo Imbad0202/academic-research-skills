@@ -287,6 +287,10 @@ Fixed seat: Devil's Advocate
             Core-argument stress test, strongest counter-explanations
 ```
 
+**Orchestrator (Phase 0 Coverage & Reviewer Card Approval)**: All 4 scoring seats plus the fixed Devil's Advocate cover the manuscript's ML modeling, higher education, ethics, and journal-fit dimensions. Please confirm this reviewer configuration before dispatching the review panel.
+
+**User**: Confirmed — go ahead with this panel.
+
 **5 Review Reports Compiled:**
 
 ```
@@ -354,9 +358,13 @@ Confirm the final draft to verify at Stage 4.5 (FINAL INTEGRITY).
 ```
 Dispatching integrity_verification_agent with the author-updated final draft.
 Integrity Report (Final): PASS (zero issues, including the final-output pre-check)
+
+Stage-5 Entry Checkpoint Advisories (bound to accepted draft):
+- Tortured-phrase advisory (#660): not_checked (no phrase snapshot supplied)
+- Cross-document consistency advisory (#672): not_checked (no preregistration-artifact/1.0 companion supplied)
 ```
 
-**Orchestrator**: Final integrity verification passed for this draft. Proceed to Stage 5, and which citation style should it use?
+**Orchestrator**: Final integrity verification passed for this draft, and the mandatory #660 and #672 advisories are recorded above (both `not_checked` because no phrase snapshot or preregistration companion was supplied). Confirm proceeding to Stage 5, and let me know which citation style to use.
 
 **User**: Proceed to Stage 5 with APA 7.0 citations.
 

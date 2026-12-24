@@ -181,7 +181,7 @@ ARS Stage 2 寫作      →  用驗證過的實驗結果撰寫論文
 "引導我研究 X"                                → socratic mode（蘇格拉底引導）
 "幫我查核這些說法"                            → fact-check mode（事實查核）
 "幫我做文獻回顧"                              → lit-review mode（文獻回顧）
-"審查這篇論文的研究品質"                      → review mode（論文審查）
+"引用前評估這篇文獻"                          → review mode（文獻評估）
 ```
 
 #### Academic Paper（學術論文撰寫，11 種模式）

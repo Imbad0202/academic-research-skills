@@ -171,7 +171,7 @@ ARS Stage 2 写作      →  用验证过的实验结果撰写论文
 "引导我研究 X"                                → socratic mode（苏格拉底引导）
 "帮我核查这些说法"                            → fact-check mode（事实核查）
 "帮我做文献回顾"                              → lit-review mode（文献回顾）
-"审查这篇论文的研究质量"                      → review mode（论文审查）
+"引用前评估这篇文献"                          → review mode（文献评估）
 ```
 
 #### Academic Paper（学术论文撰写，11 种模式）

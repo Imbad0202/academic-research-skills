@@ -40,7 +40,7 @@ stable `run_id`. Reuse that value for every action-time activity receipt; never
 derive or refresh it from a clock, path, artifact contents, or transcript.
 
 **Important: mid-entry routing rules**
-- User brings a paper and requests "review" -> go to Stage 2.5 (INTEGRITY) first, then Stage 3 (REVIEW) after passing
+- User brings a paper and requests "review" -> go to Stage 2.5 (INTEGRITY) first, then Stage 3 (REVIEW) after passing (or after an explicit, recorded user decision to continue after three correction rounds without a PASS, carrying the "partially unverified" warning)
 - Cannot jump directly to Stage 3, even when the user provides a previous integrity verification report; that report is context for the Stage 2.5 run, not a substitute for it
 - When user enters mid-pipeline, check for Material Passport — see "Mid-Entry Material Passport Check" below; then ask the experiment intake question if § Experiment Intake Question (#925) applies
 

@@ -197,7 +197,7 @@ You: "status"
 "Fact-check these claims"                             → fact-check mode
 "Do a literature review on X"                         → lit-review mode
 "Compare these papers in WHY/HOW/WHAT format"         → three-way-scan mode
-"Review this paper's research quality"                → review mode
+"Evaluate this paper before citing it"                 → review mode
 ```
 
 #### Academic Paper (11 modes)
