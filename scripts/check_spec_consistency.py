@@ -331,9 +331,9 @@ def check_readme_changelog_section(
 ) -> None:
     """The README changelog section carries exactly README_CHANGELOG_KEEP.
 
-    `paren` is "ascii" (`### vX.Y.Z (YYYY-MM-DD)`, en / ja / ko / es) or
+    `paren` is "ascii" (`### vX.Y.Z (YYYY-MM-DD)`, en / ja / ko / es / pt / id) or
     "fullwidth" (`### vX.Y.Z（YYYY-MM-DD）`, zh-TW / zh-CN). The section must
-    link to CHANGELOG.md and, for translated READMEs, to the frozen archive.
+    link to CHANGELOG.md and, when `archive` is set, to that frozen archive.
     Fenced code and HTML comments are stripped first, so a commented-out or
     fenced copy of the section neither satisfies nor trips the checks.
     """
@@ -373,339 +373,184 @@ def check_readme_changelog_section(
             fail(f"{rel_path}: changelog section must link to {link}")
 
 
-def check_readme_sections() -> None:
-    rel_path = "README.md"
-    text = read(rel_path)
+# Each README lists the five skills in one table, one row per skill:
+# `| **<skill>** v<version> | <what it does> <N modes>. | ... |`. The version is
+# pinned here once for every language; the mode phrase is localized.
+README_SKILL_VERSIONS = {
+    "Deep Research": "2.12.1",
+    "Academic Paper": "3.3.1",
+    "Academic Paper Reviewer": "1.11.1",
+    "SR-Screener": "1.0.0",
+    "Academic Pipeline": "3.24.7",
+}
+README_MODE_COUNTS = {
+    "Deep Research": 8,
+    "Academic Paper": 11,
+    "Academic Paper Reviewer": 6,
+    "SR-Screener": 8,
+}
+# pt-BR and id-ID were added after the 2026-09-15 README slimming, so they have
+# no frozen docs/changelog-archive/ copy and link only to CHANGELOG.md.
+README_CONFIGS = {
+    "README.md": {
+        "modes": "{n} modes",
+        "docx_line": "DOCX (via Pandoc when available)",
+        "changelog_h2": "## Changelog",
+        "paren": "ascii",
+        "archive": None,
+    },
+    "README.zh-TW.md": {
+        "modes": "{n} 種模式",
+        "docx_line": "DOCX（Pandoc 可用時）",
+        "changelog_h2": "## 更新紀錄",
+        "paren": "fullwidth",
+        "archive": "docs/changelog-archive/zh-TW.md",
+    },
+    "README.zh-CN.md": {
+        "modes": "{n} 种模式",
+        "docx_line": "DOCX（Pandoc 可用时）",
+        "changelog_h2": "## 更新纪录",
+        "paren": "fullwidth",
+        "archive": "docs/changelog-archive/zh-CN.md",
+    },
+    "README.ja-JP.md": {
+        "modes": "{n} モード",
+        "docx_line": "DOCX（利用可能な場合 Pandoc 経由）",
+        "changelog_h2": "## Changelog",
+        "paren": "ascii",
+        "archive": "docs/changelog-archive/ja-JP.md",
+    },
+    "README.ko-KR.md": {
+        "modes": "{n}개 모드",
+        "docx_line": "DOCX (가능한 경우 Pandoc 경유)",
+        "changelog_h2": "## 변경 이력",
+        "paren": "ascii",
+        "archive": "docs/changelog-archive/ko-KR.md",
+    },
+    "README.es-ES.md": {
+        "modes": "{n} modos",
+        "docx_line": "DOCX (mediante Pandoc cuando está disponible)",
+        "changelog_h2": "## Registro de cambios",
+        "paren": "ascii",
+        "archive": "docs/changelog-archive/es-ES.md",
+    },
+    "README.pt-BR.md": {
+        "modes": "{n} modos",
+        "docx_line": "DOCX (via Pandoc quando disponível)",
+        "changelog_h2": "## Registro de alterações",
+        "paren": "ascii",
+        "archive": None,
+    },
+    "README.id-ID.md": {
+        "modes": "{n} mode",
+        "docx_line": "DOCX (melalui Pandoc bila tersedia)",
+        "changelog_h2": "## Catatan Perubahan",
+        "paren": "ascii",
+        "archive": None,
+    },
+}
 
+
+def check_readme_skill_table(rel_path: str, text: str, modes: str) -> None:
+    """The skill table has one row per skill with its version and mode count."""
+    table = [
+        [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip()[1:])]
+        for line in strip_non_rendering(text).splitlines()
+        if line.strip().startswith("|")
+    ]
+    for name, version in README_SKILL_VERSIONS.items():
+        rows = [cells for cells in table if cells[0].startswith(f"**{name}** ")]
+        if len(rows) != 1:
+            fail(f"{rel_path}: expected one skill table row for {name}, found {len(rows)}")
+            continue
+        cells = rows[0]
+        if cells[0] != f"**{name}** v{version}":
+            fail(f"{rel_path}: skill table row for {name} must say v{version}")
+        if name in README_MODE_COUNTS:
+            phrase = modes.format(n=README_MODE_COUNTS[name])
+            if not re.search(r"(?<!\d)" + re.escape(phrase) + r"(?![A-Za-z])", " ".join(cells[1:2])):
+                fail(f"{rel_path}: skill table row for {name} missing {phrase!r}")
+
+
+def check_readme(rel_path: str) -> None:
+    config = README_CONFIGS[rel_path]
+    text = read(rel_path)
     expect_contains(rel_path, "version-v3.24.7-blue")
     expect_contains(rel_path, "releases/tag/v3.24.7")
-    check_readme_changelog_section(rel_path, text, "## Changelog", "ascii")
-    for heading in (
-        "#### Deep Research (8 modes)",
-        "#### Academic Paper (11 modes)",
-        "#### Academic Paper Reviewer (6 modes)",
-        "### Deep Research (v2.12.1)",
-        "### Academic Paper (v3.3.1)",
-        "### Academic Paper Reviewer (v1.11.1)",
-        "### Academic Pipeline (v3.24.7)",
-    ):
-        if heading not in text:
-            fail(f"{rel_path}: missing heading {heading!r}")
-
-    paper_usage = extract_section(
-        text, "#### Academic Paper (11 modes)", "#### Academic Paper Reviewer (6 modes)"
+    check_readme_changelog_section(
+        rel_path, text, config["changelog_h2"], config["paren"], archive=config["archive"]
     )
-    for expected in ("outline-only mode", "abstract-only mode", "disclosure mode"):
-        if expected not in paper_usage:
-            fail(f"{rel_path}: Academic Paper usage section missing {expected!r}")
-    for forbidden in ("bilingual-abstract mode", "writing-polish mode", "full-auto mode"):
-        if forbidden in paper_usage:
-            fail(f"{rel_path}: Academic Paper usage section still contains {forbidden!r}")
-
-    deep_usage = extract_section(
-        text, "#### Deep Research (8 modes)", "#### Academic Paper (11 modes)"
-    )
-    if "review mode" not in deep_usage:
-        fail(f"{rel_path}: Deep Research usage section missing 'review mode'")
-    if "paper-review" in deep_usage:
-        fail(f"{rel_path}: Deep Research usage section still contains 'paper-review'")
-
-    reviewer_usage = extract_section(
-        text, "#### Academic Paper Reviewer (6 modes)", "#### Academic Pipeline (Orchestrator)"
-    )
-    if "calibration mode" not in reviewer_usage:
-        fail(f"{rel_path}: reviewer usage section missing 'calibration mode'")
-
+    check_readme_skill_table(rel_path, text, config["modes"])
     for forbidden in (
         "6th independent reviewer",
         "Peer review gains 6th independent reviewer",
     ):
         expect_absent(rel_path, forbidden)
     # DOCX contract lines moved to docs/SETUP.md in v3.3.6; checked there instead.
-    expect_contains(rel_path, "DOCX (via Pandoc when available)")
+    expect_contains(rel_path, config["docx_line"])
     check_relative_markdown_links(rel_path)
 
 
-def check_readme_ja_sections() -> None:
-    """Symmetric coverage of README.ja-JP.md added in PR #161 (closes #170).
-
-    Pre-#170 the lint silently skipped this file. ja-JP uses ASCII parentheses
-    for release blocks (matching the English README), full-width parentheses
-    for mode and skill-detail headings, and "モード" instead of "mode".
-    """
-    rel_path = "README.ja-JP.md"
-    text = read(rel_path)
-
-    expect_contains(rel_path, "version-v3.24.7-blue")
-    expect_contains(rel_path, "releases/tag/v3.24.7")
-    check_readme_changelog_section(rel_path, text, "## Changelog", "ascii", archive="docs/changelog-archive/ja-JP.md")
-    for heading in (
-        "#### Deep Research（8 モード）",
-        "#### Academic Paper（11 モード）",
-        "#### Academic Paper Reviewer（6 モード）",
-        "#### Academic Pipeline（オーケストレーター）",
-        "### Deep Research（v2.12.1）",
-        "### Academic Paper（v3.3.1）",
-        "### Academic Paper Reviewer（v1.11.1）",
-        "### Academic Pipeline（v3.24.7）",
-    ):
-        if heading not in text:
-            fail(f"{rel_path}: missing heading {heading!r}")
-
-    for forbidden in (
-        "6th independent reviewer",
-        "Peer review gains 6th independent reviewer",
-    ):
-        expect_absent(rel_path, forbidden)
-
-    # Mode-section content guards (e.g. `outline-only モード` inside the
-    # Academic Paper usage block) are deliberately not enforced here; the
-    # zh-TW checker uses `extract_section` for that and #171's schema-driven
-    # refactor will fold the three locales together. Adding the extract_section
-    # mirror now would be discarded by that refactor.
-    expect_contains(rel_path, "DOCX（利用可能な場合 Pandoc 経由）")
-    check_relative_markdown_links(rel_path)
+def check_readmes() -> None:
+    for rel_path in README_CONFIGS:
+        check_readme(rel_path)
 
 
-def check_readme_ko_sections() -> None:
-    """Symmetric coverage of README.ko-KR.md added with Korean localization.
-
-    Korean typography uses ASCII parentheses, so the release-block headings match
-    the English / ja-JP convention verbatim (NOT the full-width zh-CN/zh-TW form).
-    Localized mode headings use ASCII parens + "N개 모드"; skill-detail headings
-    reuse the English ASCII-paren form. Mode-section inner-content guards are
-    deliberately omitted here, mirroring check_readme_ja_sections — the #171
-    schema-driven refactor will fold the locales together, so an extract_section
-    mirror added now would be discarded by it.
-    """
-    rel_path = "README.ko-KR.md"
-    text = read(rel_path)
-
-    expect_contains(rel_path, "version-v3.24.7-blue")
-    expect_contains(rel_path, "releases/tag/v3.24.7")
-    check_readme_changelog_section(rel_path, text, "## 변경 이력", "ascii", archive="docs/changelog-archive/ko-KR.md")
-    for heading in (
-        "#### Deep Research (8개 모드)",
-        "#### Academic Paper (11개 모드)",
-        "#### Academic Paper Reviewer (6개 모드)",
-        "#### Academic Pipeline (오케스트레이터)",
-        "### Deep Research (v2.12.1)",
-        "### Academic Paper (v3.3.1)",
-        "### Academic Paper Reviewer (v1.11.1)",
-        "### Academic Pipeline (v3.24.7)",
-    ):
-        if heading not in text:
-            fail(f"{rel_path}: missing heading {heading!r}")
-
-    for forbidden in (
-        "6th independent reviewer",
-        "Peer review gains 6th independent reviewer",
-    ):
-        expect_absent(rel_path, forbidden)
-
-    expect_contains(rel_path, "DOCX (가능한 경우 Pandoc 경유)")
-    check_relative_markdown_links(rel_path)
-
-
-ZH_README_CONFIGS = (
+USAGE_CONFIGS = (
     {
-        "rel_path": "README.zh-TW.md",
-        "headings": (
-            "#### Deep Research（深度研究，8 種模式）",
-            "#### Academic Paper（學術論文撰寫，11 種模式）",
-            "#### Academic Paper Reviewer（論文審查，6 種模式）",
-            "### Deep Research (v2.12.1)",
-            "### Academic Paper (v3.3.1)",
-            "### Academic Paper Reviewer (v1.11.1)",
-            "### Academic Pipeline (v3.24.7)",
-        ),
+        "rel_path": "docs/USAGE.md",
+        "deep_start": "#### Deep Research (8 modes)",
+        "paper_start": "#### Academic Paper (11 modes)",
+        "reviewer_start": "#### Academic Paper Reviewer (6 modes)",
+        "pipeline_start": "#### Academic Pipeline (Orchestrator)",
+        "screener_start": "#### SR-Screener (8 modes)",
+    },
+    {
+        "rel_path": "docs/USAGE.zh-TW.md",
+        "deep_start": "#### Deep Research（深度研究，8 種模式）",
         "paper_start": "#### Academic Paper（學術論文撰寫，11 種模式）",
         "reviewer_start": "#### Academic Paper Reviewer（論文審查，6 種模式）",
-        "pipeline_start": "#### Academic Pipeline（全流程調度器）",
-        "deep_start": "#### Deep Research（深度研究，8 種模式）",
-        "docx_line": "DOCX（Pandoc 可用時）",
-        "changelog_h2": "## 更新紀錄",
-        "archive": "docs/changelog-archive/zh-TW.md",
-    },
-    {
-        "rel_path": "README.zh-CN.md",
-        "headings": (
-            "#### Deep Research（深度研究，8 种模式）",
-            "#### Academic Paper（学术论文撰写，11 种模式）",
-            "#### Academic Paper Reviewer（论文审查，6 种模式）",
-            "### Deep Research (v2.12.1)",
-            "### Academic Paper (v3.3.1)",
-            "### Academic Paper Reviewer (v1.11.1)",
-            "### Academic Pipeline (v3.24.7)",
-        ),
-        "paper_start": "#### Academic Paper（学术论文撰写，11 种模式）",
-        "reviewer_start": "#### Academic Paper Reviewer（论文审查，6 种模式）",
-        "pipeline_start": "#### Academic Pipeline（全流程调度器）",
-        "deep_start": "#### Deep Research（深度研究，8 种模式）",
-        "docx_line": "DOCX（Pandoc 可用时）",
-        "changelog_h2": "## 更新纪录",
-        "archive": "docs/changelog-archive/zh-CN.md",
+        "pipeline_start": "#### Academic Pipeline（完整流程）",
+        "screener_start": "#### SR-Screener（研究篩選，8 種模式）",
     },
 )
+USAGE_MODES = {
+    "deep": (
+        "full", "quick", "systematic-review", "socratic", "fact-check", "lit-review",
+        "three-way-scan", "review",
+    ),
+    "paper": (
+        "full", "plan", "outline-only", "revision", "revision-coach", "abstract-only",
+        "lit-review", "format-convert", "citation-check", "disclosure", "rebuttal-audit",
+    ),
+    "reviewer": (
+        "full", "quick", "guided", "methodology-focus", "re-review", "calibration",
+    ),
+    "screener": (
+        "protocol", "quick", "pilot", "ta-screen", "ft-screen", "adjudicate", "audit", "report",
+    ),
+}
 
 
-def check_readme_zh_sections() -> None:
-    for config in ZH_README_CONFIGS:
+def check_usage_docs() -> None:
+    """docs/USAGE*.md gives one example for every mode of each skill."""
+    for config in USAGE_CONFIGS:
         rel_path = config["rel_path"]
         text = read(rel_path)
-
-        expect_contains(rel_path, "version-v3.24.7-blue")
-        expect_contains(rel_path, "releases/tag/v3.24.7")
-        check_readme_changelog_section(
-            rel_path, text, config["changelog_h2"], "fullwidth", archive=config["archive"]
-        )
-        for heading in config["headings"]:
-            if heading not in text:
-                fail(f"{rel_path}: missing heading {heading!r}")
-
-        paper_usage = extract_section(
-            text,
-            config["paper_start"],
-            config["reviewer_start"],
-        )
-        for expected in ("outline-only mode", "abstract-only mode", "disclosure mode"):
-            if expected not in paper_usage:
-                fail(f"{rel_path}: Academic Paper usage section missing {expected!r}")
-        for forbidden in ("bilingual-abstract mode", "writing-polish mode", "full-auto mode"):
-            if forbidden in paper_usage:
-                fail(f"{rel_path}: Academic Paper usage section still contains {forbidden!r}")
-
-        deep_usage = extract_section(
-            text,
-            config["deep_start"],
-            config["paper_start"],
-        )
-        if "review mode" not in deep_usage:
-            fail(f"{rel_path}: Deep Research usage section missing 'review mode'")
-        if "paper-review" in deep_usage:
-            fail(f"{rel_path}: Deep Research usage section still contains 'paper-review'")
-
-        reviewer_usage = extract_section(
-            text,
-            config["reviewer_start"],
-            config["pipeline_start"],
-        )
-        if "calibration mode" not in reviewer_usage:
-            fail(f"{rel_path}: reviewer usage section missing 'calibration mode'")
-
-        for forbidden in (
-            "6th independent reviewer",
-            "Peer review gains 6th independent reviewer",
-        ):
-            expect_absent(rel_path, forbidden)
-        # DOCX contract lines moved to setup docs in v3.3.6; checked there instead.
-        expect_contains(rel_path, config["docx_line"])
+        bounds = {
+            "deep": (config["deep_start"], config["paper_start"]),
+            "paper": (config["paper_start"], config["reviewer_start"]),
+            "reviewer": (config["reviewer_start"], config["pipeline_start"]),
+            "screener": (config["screener_start"], "\n### "),
+        }
+        for skill, (start, end) in bounds.items():
+            section = extract_section(text, start, end)
+            for mode in USAGE_MODES[skill]:
+                if not re.search(rf'(?m)^[ \t]*"[^"\n]*[^"\s][^"\n]*".*→ {re.escape(mode)} mode(?![\w-])', section):
+                    fail(f"{rel_path}: {start!r} has no example for {mode!r}")
         check_relative_markdown_links(rel_path)
-
-
-def check_readme_es_sections() -> None:
-    """Symmetric coverage of README.es-ES.md added with es-ES localization.
-
-    es-ES uses ASCII parentheses (like ko-KR / ja-JP), with "modos" instead of
-    "modes" and "(orquestador)" for the pipeline heading. The DOCX contract line
-    is the Spanish-language variant.
-    """
-    rel_path = "README.es-ES.md"
-    text = read(rel_path)
-
-    expect_contains(rel_path, "version-v3.24.7-blue")
-    expect_contains(rel_path, "releases/tag/v3.24.7")
-    check_readme_changelog_section(rel_path, text, "## Registro de cambios", "ascii", archive="docs/changelog-archive/es-ES.md")
-    for heading in (
-        "#### Deep Research (8 modos)",
-        "#### Academic Paper (11 modos)",
-        "#### Academic Paper Reviewer (6 modos)",
-        "#### Academic Pipeline (orquestador)",
-        "### Deep Research (v2.12.1)",
-        "### Academic Paper (v3.3.1)",
-        "### Academic Paper Reviewer (v1.11.1)",
-        "### Academic Pipeline (v3.24.7)",
-    ):
-        if heading not in text:
-            fail(f"{rel_path}: missing heading {heading!r}")
-
-    for forbidden in (
-        "6th independent reviewer",
-        "Peer review gains 6th independent reviewer",
-    ):
-        expect_absent(rel_path, forbidden)
-
-    expect_contains(rel_path, "DOCX (mediante Pandoc cuando está disponible)")
-    check_relative_markdown_links(rel_path)
-
-
-def check_readme_pt_sections() -> None:
-    """Symmetric coverage of README.pt-BR.md added with pt-BR localization.
-
-    pt-BR uses ASCII parentheses (like es-ES / ko-KR / ja-JP), with "modos"
-    instead of "modes" and "(orquestrador)" for the pipeline heading. The
-    DOCX contract line is the Portuguese-language variant. pt-BR was added
-    after the 2026-09-15 README slimming, so it has no frozen
-    docs/changelog-archive/ copy and the changelog section links only to
-    CHANGELOG.md.
-    """
-    rel_path = "README.pt-BR.md"
-    text = read(rel_path)
-
-    expect_contains(rel_path, "version-v3.24.7-blue")
-    expect_contains(rel_path, "releases/tag/v3.24.7")
-    check_readme_changelog_section(rel_path, text, "## Registro de alterações", "ascii")
-    for heading in (
-        "#### Deep Research (8 modos)",
-        "#### Academic Paper (11 modos)",
-        "#### Academic Paper Reviewer (6 modos)",
-        "#### Academic Pipeline (orquestrador)",
-        "### Deep Research (v2.12.1)",
-        "### Academic Paper (v3.3.1)",
-        "### Academic Paper Reviewer (v1.11.1)",
-        "### Academic Pipeline (v3.24.7)",
-    ):
-        if heading not in text:
-            fail(f"{rel_path}: missing heading {heading!r}")
-
-    for forbidden in (
-        "6th independent reviewer",
-        "Peer review gains 6th independent reviewer",
-    ):
-        expect_absent(rel_path, forbidden)
-
-    expect_contains(rel_path, "DOCX (via Pandoc quando disponível)")
-    check_relative_markdown_links(rel_path)
-
-
-def check_readme_id_sections() -> None:
-    rel_path = "README.id-ID.md"
-    text = read(rel_path)
-
-    expect_contains(rel_path, "version-v3.24.7-blue")
-    expect_contains(rel_path, "releases/tag/v3.24.7")
-    check_readme_changelog_section(rel_path, text, "## Catatan Perubahan", "ascii")
-    for heading in (
-        "#### Deep Research (8 mode)",
-        "#### Academic Paper (11 mode)",
-        "#### Academic Paper Reviewer (6 mode)",
-        "#### Academic Pipeline (orkestrator)",
-        "### Deep Research (v2.12.1)",
-        "### Academic Paper (v3.3.1)",
-        "### Academic Paper Reviewer (v1.11.1)",
-        "### Academic Pipeline (v3.24.7)",
-    ):
-        if heading not in text:
-            fail(f"{rel_path}: missing heading {heading!r}")
-
-    for forbidden in (
-        "6th independent reviewer",
-        "Peer review gains 6th independent reviewer",
-    ):
-        expect_absent(rel_path, forbidden)
-
-    expect_contains(rel_path, "DOCX (melalui Pandoc bila tersedia)")
-    check_relative_markdown_links(rel_path)
+    for rel_path in ("docs/DESIGN_RATIONALE.md", "docs/DESIGN_RATIONALE.zh-TW.md"):
+        check_relative_markdown_links(rel_path)
 
 
 def check_setup_docs() -> None:
@@ -2005,13 +1850,8 @@ def main() -> int:
     check_suite_skill_date_sanity()
     check_pipeline_docs()
     check_architecture_component_version()
-    check_readme_sections()
-    check_readme_zh_sections()
-    check_readme_ja_sections()
-    check_readme_ko_sections()
-    check_readme_es_sections()
-    check_readme_pt_sections()
-    check_readme_id_sections()
+    check_readmes()
+    check_usage_docs()
     check_setup_docs()
     check_docx_contract()
     check_reference_docs()

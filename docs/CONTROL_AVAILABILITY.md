@@ -22,7 +22,7 @@ anchors to ISO/IEC 42001) — not an ISO-mandated artifact.
 | **Repo clone** — Claude Code run inside a clone of this repository | [SETUP Method 2](SETUP.md#method-2-as-a-standalone-project) | Nothing wired by the plugin manifest runs (note 3). |
 | **Cowork** — skills uploaded to Claude Cowork (desktop) | [SETUP Method 3](SETUP.md#method-3-claude-cowork-desktop) | Each skill is uploaded on its own; the upload registers none of ARS's agents, commands or hooks, and `deep-research` is uploaded as `ars-deep-research` (note 12). Two checks saw a built-in sub-agent dispatched; whether the coordinated pipeline and its staged checkpoints run as designed has not been tested. |
 | **claude.ai Project** — repo attached to a claude.ai Project as retrievable knowledge | [SETUP Method 4](SETUP.md#method-4-use-with-claudeai-web) | Read-only knowledge: Claude can read and cite the skill bodies, but nothing executes — no activation, routing, hooks, scripts, or orchestration. (The Method 4a upload path is documented but not recommended; see SETUP § Method 4a.) Anthropic lists "Add from GitHub" as not yet supported in the merged chat and Cowork experience. |
-| **Claude Science app** — skills imported via "Import from GitHub" into the standalone app, which Anthropic closes on December 16, 2026 (January 8, 2027 for Enterprise) | [SETUP Method 5](SETUP.md#method-5-claude-science-import-v3140) | Methodology layer only; Claude Code-specific machinery does not transfer, and the app substitutes its own agent system (details: SETUP Method 5). Imports are point-in-time snapshots. This column covers only the standalone app. ARS has not tested the move to a Claude account or whether its skills or plugin load or run in Claude Science inside Claude. |
+| **Claude Science app** — skills imported via "Import from GitHub" into the standalone app, which Anthropic closed on December 16, 2026 (January 8, 2027 for Enterprise) | [SETUP Method 5](SETUP.md#method-5-claude-science-import-v3140) | Methodology layer only; Claude Code-specific machinery does not transfer, and the app substitutes its own agent system (details: SETUP Method 5). Imports are point-in-time snapshots. This column covers only the standalone app. ARS has not tested the move to a Claude account or whether its skills or plugin load or run in Claude Science inside Claude. |
 | **Pi port** — community-maintained wrapper for the Pi coding agent | [`pi/README.md`](../pi/README.md) | Two documented boundaries: the wrapper itself supplies no agent isolation or orchestration — an installed Pi orchestration capability is used when available, otherwise roles run sequentially (degraded execution, disclosed, not independent multi-agent review) — and no Claude hooks (write-scope enforcement stays prompt-level). `/ars-pi-doctor` reports what the local environment supplies. |
 
 ## Availability matrix
@@ -42,7 +42,7 @@ applying your channel's channel-wide limitation above.
 | SessionStart announce, update reminder, and compaction handoff reminder | Conditional ⁽⁸⁾ | Absent ⁽¹¹⁾ | Announce: Active; reminders: Untested ⁽¹¹⁾ | Absent ⁽³⁾ | Absent ⁽³⁾ | Absent | Absent | Absent | Absent |
 | Write-scope guard (`PreToolUse` hook) | Conditional ⁽²⁾ | Absent ⁽¹¹⁾ | Untested ⁽¹¹⁾ | Absent ⁽³⁾ | Absent ⁽³⁾ | Absent | Absent | Absent | Absent |
 | Plugin agents with tools allowlist (#514) ⁽⁴⁾ | Active | Absent ⁽¹¹⁾ | Untested ⁽¹¹⁾ | Absent ⁽³⁾ | Absent ⁽³⁾ | Absent | Absent | Absent | Absent |
-| Subagent orchestration (Task-tool multi-agent dispatch) | Active | Untested ⁽¹¹⁾ | Active ⁽¹¹⁾ | Active | Active | Untested ⁽¹²⁾ | Absent | Absent | Conditional |
+| Subagent orchestration (Task-tool multi-agent dispatch) | Active | Untested ⁽¹¹⁾ | Untested ⁽¹¹⁾ | Active | Active | Untested ⁽¹²⁾ | Absent | Absent | Conditional |
 | Python-backed opt-in features (repo `scripts/`) | Conditional ⁽⁵⁾ | Conditional ⁽⁵⁾ ⁽¹¹⁾ | Conditional ⁽⁵⁾ ⁽¹¹⁾ | Conditional ⁽⁵⁾ | Conditional ⁽⁵⁾ | Absent | Absent | Absent | Conditional ⁽⁵⁾ |
 | Cross-model verification (consent-gated second model) | Conditional ⁽⁶⁾ | Untested ⁽¹¹⁾ | Untested ⁽¹¹⁾ | Conditional ⁽⁶⁾ | Conditional ⁽⁶⁾ | Absent | Absent | Absent | Absent |
 | Prompt-level checkpoints and integrity gates | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Conditional | Absent | Conditional | Conditional |
@@ -67,7 +67,7 @@ runtime graceful-degradation mechanisms is
    launcher; missing either produces a *defined degraded state*, never a block — see
    the [environment degradations](#environment-degradations-within-a-channel) table.
    The guard is optional subagent hardening; core skills are unaffected when it is
-   inactive (README Requirements). It fences a Bucket A role only when that role runs as
+   inactive ([SETUP](SETUP.md)). It fences a Bucket A role only when that role runs as
    a subagent dispatched under its own agent type, which today means the plugin agents
    `synthesis-agent` and `research-architect-agent`; roles that run inline in the main
    session, the default for most, are not fenced (#973).
@@ -77,27 +77,27 @@ runtime graceful-degradation mechanisms is
    do not run, and agent dispatch uses the in-skill prompt templates without the
    frontmatter tools allowlist. A user may wire the hook into their own Claude Code
    settings manually, at which point the note-2 conditions apply.
-4. The allowlist's canonical contents live in the three plugin agents' frontmatter,
-   pinned in CI by `scripts/check_tools_allowlist.py` — this page deliberately does not
+4. The allowlist's canonical contents live in the plugin agents' frontmatter;
+   CI pins the three that can write files (`scripts/check_tools_allowlist.py`) — this page deliberately does not
    restate the list.
 5. These features (e.g. the citation-verification gate CLI, the revision
    token-conservation checker, the submission-package verifier, the PDF read preflight,
    the cache commands — a non-exhaustive, growing set) shell out to Python scripts at
-   the repository root (`scripts/`, `shared/`), not inside the four skill folders. They
+   the repository root (`scripts/`, `shared/`), not inside the skill folders. They
    need (a) a real Python interpreter and (b) the repo checkout present: automatic for
    the plugin channel (the plugin root is the repo snapshot) and repo clones; for a
    skills-copy install, keep the original clone — the copied skill folders alone cannot
    run them. On Pi, they work if Python and the repo are present (`pi/README.md`).
    The pipeline's run ledger (`scripts/run_ledger.py`, #887) has the same conditions;
    where they are not met, the orchestrator says that no ledger is kept.
-6. Note-5 conditions, plus a transport: provider API credentials and `curl` for the
+6. Note-5 conditions, plus a transport: provider API credentials, `curl` and `jq` for the
    general transports, or — for the citation-only calls — a Codex CLI
    ChatGPT-subscription login (`ARS_CROSS_MODEL_TRANSPORT=codex`). All transports sit
    behind the same boundary defined in
    [`shared/cross_model_verification.md`](../shared/cross_model_verification.md): the
    user's **explicit consent per session** — the `ARS_CROSS_MODEL` environment variable
-   is configuration, not consent. Unset, the feature is invisible and makes zero
-   network calls.
+   is configuration, not consent. Unset, the feature makes zero network calls;
+   only reviewer calibration mentions that no second model is available.
 7. The MANDATORY checkpoints, integrity gates, and IRON RULE constraints are
    **prompt-level, trust-based controls with audit trails**, executed by the session
    model following the skill instructions — not coercive runtime enforcement. Documented
@@ -118,7 +118,8 @@ runtime graceful-degradation mechanisms is
    workflow they want. Claude Code loads this repository's `.claude/CLAUDE.md` only for
    sessions started inside the checkout, so the core also rides in the SessionStart
    announce and in each skill's `SKILL.md` (#892). **Plugin:** before any skill loads,
-   through the announce (note-8 conditions), and again once a skill loads. **Repo clone:**
+   through the announce (note-8 conditions), and again once a skill loads. When the project
+   already carries the core in its `.claude/CLAUDE.md`, the announce points to that copy. **Repo clone:**
    from `.claude/CLAUDE.md` at session start, and from `SKILL.md`. **Skills copy:** at
    session start from the project's `.claude/CLAUDE.md` when it carries the merged ARS
    text, as SETUP Method 1 instructs for a project install (a merged copy does not update
@@ -177,7 +178,8 @@ runtime graceful-degradation mechanisms is
    local folder before #1037, the SessionStart announce appeared, and a skill script ran on
    a cloud copy of the plugin and wrote its output to the folder. In a project after #1037,
    the session listed the four plugin agents and dispatched
-   `academic-research-skills:synthesis-agent` directly. Not exercised in either column: the
+   `academic-research-skills:synthesis-agent` directly; a single dispatch is not multi-agent
+   orchestration, so that row stays Untested. Not exercised in either column: the
    write-scope guard, the tools allowlist, the update reminder, the compaction handoff
    reminder, cross-model verification, sr-screener's dual review, a full pipeline run, and
    projects on claude.ai in a browser.
@@ -204,8 +206,8 @@ and a missing or unusable `timeout` binary is a bounding-mechanism swap under wh
 operating normally — its real decisions (including deny) still apply, with only an
 overrun resolving to pass-through. The guard is an optional
 hardening layer, and a broken guard must not lock a user out of their own files
-(maintainer decision recorded in `hooks/run_guard.sh`; user-facing summary in the
-README Requirements bullet). This table is a convenience summary, not a second
+(maintainer decision recorded in `hooks/run_guard.sh`; user-facing summary in
+[SETUP](SETUP.md)). This table is a convenience summary, not a second
 authority: the indexed rows are the `write_scope_guard_*` mechanisms in
 [`shared/contracts/degradation_registry.json`](../shared/contracts/degradation_registry.json)
 (#769), whose anchors into `hooks/run_guard.sh` are lint-pinned, and which also cover

@@ -782,9 +782,15 @@ class ReverseInvariantTests(unittest.TestCase):
                 )
 
     def test_intake_declaration_producer_documented(self) -> None:
-        """The declaration is set at Stage 1 intake — README documents it."""
-        readme = (REPO / "README.md").read_text(encoding="utf-8")
-        self.assertIn("experiment_intake_declaration", readme)
+        """The declaration is set at Stage 1 intake. The usage guide tells the
+        user about it and links to the schema file that names the field."""
+        usage = (REPO / "docs/USAGE.md").read_text(encoding="utf-8")
+        (line,) = (x for x in usage.splitlines()
+                   if x.startswith("**Tell ARS about your experiments"))
+        self.assertIn("after Stage 1", line)
+        self.assertIn("(../shared/handoff_schemas.md)", line)
+        schemas = (REPO / "shared/handoff_schemas.md").read_text(encoding="utf-8")
+        self.assertIn("experiment_intake_declaration", schemas)
 
     def test_orchestrator_asks_the_intake_question(self) -> None:
         """#925: in pipeline runs the orchestrator produces the declaration by

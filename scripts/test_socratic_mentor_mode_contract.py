@@ -14,7 +14,7 @@ def _between(text: str, start: str, end: str) -> str:
     return text[start_at:end_at]
 
 
-def test_convergence_uses_mode_gate() -> None:
+def test_convergence_uses_mode_gate_and_ends_goal_oriented() -> None:
     mentor = MENTOR.read_text(encoding="utf-8")
     modes = _between(mentor, "### Behavioral Differences", "### Mode Transition").splitlines()
     conditions = _between(mentor, "### Auto-End Conditions (Precise)", "### Convergence Mechanism")
@@ -26,15 +26,12 @@ def test_convergence_uses_mode_gate() -> None:
         "Enabled (standard behavior) |"
     ]
     assert (
-        "2. **Convergence**: End when 3+ convergence signals are active and "
-        "**Auto-convergence** is enabled for the current mode in **Behavioral Differences** "
-        "→ output full RQ Brief with all INSIGHTs. When **Auto-convergence** is disabled, "
-        "keep tracking convergence signals and follow the other conditions."
-    ) in conditions.splitlines()
-    assert "- **3+ signals active** = **CONVERGED** → Apply Auto-End Condition 2" in convergence.splitlines()
-    assert (
-        "- **All 4 core signals active** = **FULLY CONVERGED** → Apply Auto-End Condition 2"
-    ) in convergence.splitlines()
+        "2. **Convergence** (goal-oriented mode only): 3+ convergence signals active "
+        "(per Convergence Rules below) → output full RQ Brief with all INSIGHTs."
+    ) in conditions
+    assert "- **3+ signals active** (goal-oriented mode only) = **CONVERGED** → Apply Auto-End Condition 2" in convergence
+    assert "may end the dialogue or proceed to remaining layers at a faster pace" not in convergence
+    assert "- **All 4 core signals active** (goal-oriented mode only) = **FULLY CONVERGED** → Apply Auto-End Condition 2" in convergence
 
 
 def test_exploratory_question_mix_overrides_layer_targets() -> None:
@@ -64,19 +61,14 @@ def test_exploratory_question_mix_overrides_layer_targets() -> None:
 def test_layer_completion_respects_mode() -> None:
     mentor = MENTOR.read_text(encoding="utf-8")
     protocol = PROTOCOL.read_text(encoding="utf-8")
-    thresholds = _between(mentor, "### Layer Transition Quantified Thresholds", "### What Does NOT Count")
     conditions = _between(mentor, "### Auto-End Conditions (Precise)", "### Convergence Mechanism")
     compilation = _between(mentor, "### Compilation Output", "## Collaboration with Other Agents")
     flow = _between(protocol, "## 5-Layer Dialogue Flow", "## Dialogue Management Rules")
 
-    assert [line for line in thresholds.splitlines() if line.startswith("- **Forced Advancement**")] == [
-        "- **Forced Advancement**: In goal-oriented mode only, after 8 turns in a single Layer "
-        "(Layers 1–4) without user-initiated depth → auto-advance to next Layer with summary"
-    ]
     assert (
-        "1. In goal-oriented mode, all 5 Layers completed with >= 3 INSIGHTs each → output full RQ Brief"
+        "1. In goal-oriented mode, all 5 Layers completed with >= 3 INSIGHTs each → output full RQ Brief. "
+        "In exploratory mode, continue after Layer 5 while no end condition applies."
     ) in conditions.splitlines()
-    assert "In exploratory mode, continue after Layer 5 while no end condition applies." in conditions
     assert (
         "4. Total turns exceed max rounds (40 in goal-oriented mode, 60 in exploratory mode) "
         "→ force-complete with summary and RQ Brief"

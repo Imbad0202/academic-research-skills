@@ -183,17 +183,17 @@ def test_ca2_same_slug_in_copied_file_does_not_satisfy(repo: Path) -> None:
     assert not any("CA-1" in e for e in errors)
 
 
-def test_ca3_label_keeps_filename_but_target_moves_fires(repo: Path) -> None:
-    # The visible label retaining the filename must not satisfy CA-3; only
-    # the resolved link DESTINATION counts (codex R2 finding).
+def test_ca3_label_stays_but_target_moves_fires(repo: Path) -> None:
+    # The unchanged visible label must not satisfy CA-3; only the resolved
+    # link DESTINATION counts (codex R2 finding).
     readme = repo / "README.md"
     text = readme.read_text(encoding="utf-8")
-    old = "[docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)"
+    old = "[Control availability](docs/CONTROL_AVAILABILITY.md)"
     assert old in text
     readme.write_text(
         text.replace(
             old,
-            "[docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY_GONE.md)",
+            "[Control availability](docs/CONTROL_AVAILABILITY_GONE.md)",
         ),
         encoding="utf-8",
     )
@@ -206,7 +206,7 @@ def test_ca3_commented_out_inbound_link_fires(repo: Path) -> None:
     # not satisfy CA-3 (codex R3 finding).
     readme = repo / "README.md"
     text = readme.read_text(encoding="utf-8")
-    old = "[docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)"
+    old = "[Control availability](docs/CONTROL_AVAILABILITY.md)"
     assert old in text
     readme.write_text(
         text.replace(old, f"<!-- {old} -->"), encoding="utf-8"
@@ -234,7 +234,7 @@ def test_ca3_html_block_line_does_not_render_link(repo: Path) -> None:
     # finding). The whole link-carrying line is replaced so the mutated
     # line starts with `<!--`.
     readme = repo / "README.md"
-    link = "[docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)"
+    link = "[Control availability](docs/CONTROL_AVAILABILITY.md)"
     lines = readme.read_text(encoding="utf-8").split("\n")
     idx = next(i for i, line in enumerate(lines) if link in line)
     lines[idx] = f"<!-- note --> {link}"
@@ -249,7 +249,7 @@ def test_ca3_inline_comment_before_link_still_renders(repo: Path) -> None:
     # so CA-3 must stay satisfied.
     readme = repo / "README.md"
     text = readme.read_text(encoding="utf-8")
-    old = "[docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)"
+    old = "[Control availability](docs/CONTROL_AVAILABILITY.md)"
     assert old in text
     readme.write_text(
         text.replace(old, f"<!-- note --> {old}"), encoding="utf-8"
@@ -274,7 +274,7 @@ def test_ca3_blockquoted_html_block_line_fires(repo: Path) -> None:
     # block-quote content too, so the link does not render (codex R5
     # finding). The stripper must look through leading `>` markers.
     readme = repo / "README.md"
-    link = "[docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)"
+    link = "[Control availability](docs/CONTROL_AVAILABILITY.md)"
     lines = readme.read_text(encoding="utf-8").split("\n")
     idx = next(i for i, line in enumerate(lines) if link in line)
     lines[idx] = f"> <!-- note --> {link}"
@@ -303,7 +303,7 @@ def test_ca3_link_inside_code_fence_fires(repo: Path) -> None:
     # A link surviving only inside a ``` fence renders literally, not as a
     # link, so CA-3 must fire (codex R7 finding).
     readme = repo / "README.md"
-    link = "[docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)"
+    link = "[Control availability](docs/CONTROL_AVAILABILITY.md)"
     lines = readme.read_text(encoding="utf-8").split("\n")
     idx = next(i for i, line in enumerate(lines) if link in line)
     lines[idx] = f"```text\n{link}\n```"
@@ -330,7 +330,7 @@ def test_ca3_link_inside_four_backtick_fence_fires(repo: Path) -> None:
     # end it, so a link inside stays literal and CA-3 fires (codex R8
     # finding).
     readme = repo / "README.md"
-    link = "[docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)"
+    link = "[Control availability](docs/CONTROL_AVAILABILITY.md)"
     lines = readme.read_text(encoding="utf-8").split("\n")
     idx = next(i for i, line in enumerate(lines) if link in line)
     lines[idx] = f"````markdown\n```\n{link}\n```\n````"
@@ -356,8 +356,8 @@ def test_image_form_of_inbound_link_does_not_satisfy_ca3(repo: Path) -> None:
     _mutate(
         repo,
         "README.md",
-        "[docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)",
-        "![docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)",
+        "[Control availability](docs/CONTROL_AVAILABILITY.md)",
+        "![Control availability](docs/CONTROL_AVAILABILITY.md)",
     )
     errors = run_all_checks(repo)
     assert any("CA-3" in e and "README.md" in e for e in errors)

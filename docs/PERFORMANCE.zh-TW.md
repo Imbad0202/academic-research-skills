@@ -22,13 +22,13 @@
 | `academic-paper-reviewer` full | ~50K | ~30K | ~$1.10 |
 | `academic-paper-reviewer` quick | ~15K | ~8K | ~$0.30 |
 | **完整 pipeline（10 階段）** | **~200K+** | **~100K+** | **~$4-6** |
-| + 跨模型驗證 | +~10K（外部）| +~5K（外部）| +~$0.60-1.10 |
+| + 跨模型驗證 | 由第二供應商計費 | 由第二供應商計費 | [+~$3.20-7.00](../shared/cross_model_verification.md#cost-considerations) |
 
 *以 ~15,000 字論文、~60 篇引用為基準估算。實際消耗隨論文長度、修訂輪數、對話深度而異。費用以 Opus 4.x 實測、Anthropic API 2026 年 4 月定價計算；換用更新模型時請當成數量級參考，不是精確報價。*
 
 > **2026-12 牌價換算。** 以 2026-12 的牌價換算，上表完整 pipeline 的 token 數（約 200K 輸入 + 100K 輸出）每次約為：Claude Opus 5.6 **~$2.80**（每百萬輸入／輸出 token 各 US$4／US$20；Opus 5.5 價格相同）；Claude Fable 5.2 **~$5.60**（各 US$8／US$40）；Claude Fable 5.1 **~$7**（各 US$10／US$50）。以上都尚未計入 cache 折扣（[模型價格](https://platform.claude.com/docs/en/about-claude/models/overview)）。這是用 token 欄位算出來的數字，不是重新實測：沒有任何 pipeline 在這些模型上重跑計時。這些模型都一律會推理（thinking 無法關閉），所以對話密集的模式可能比 Opus 4.x 列多用一些輸出 token；調高推理強度也可能再增加用量。
 
-> **v3.11 引用查驗（#182）。** 確定性引用存在性 gate 呼叫的是外部書目 API（Semantic Scholar / OpenAlex / Crossref / arXiv），不是 LLM，因此**不增加上表的 Claude token 成本**——只在首次查詢時有網路延遲。持久化 SQLite cache（`~/.cache/ars/verification.db`，90 天 TTL）讓每篇論文只查驗一次、跨草稿重用；對已 cache 的書目重跑不做任何網路請求。見 [SETUP](SETUP.zh-TW.md#引用查驗-cachev3.11182)。
+> **v3.11 引用查驗（#182）。** 確定性引用存在性 gate 呼叫的是外部書目 API（Semantic Scholar / OpenAlex / Crossref / arXiv；DOI 另查 doi.org，由 DataCite 或 JaLC 登錄者再查該機構），不是 LLM，因此**不增加上表的 Claude token 成本**，只在連線查詢時有網路延遲。持久化 SQLite cache（`~/.cache/ars/verification.db`，90 天 TTL）讓查驗過的論文可以跨草稿重用。設定 `ARS_CACHE_REVALIDATE=1` 時，較舊的紀錄會重新連線查驗。見 [SETUP](SETUP.zh-TW.md#引用查驗-cachev311182)。
 
 ## 建議 Claude Code 設定
 
@@ -38,11 +38,11 @@
 | **Auto 模式**（建議） | 自動接受大多數工具動作，讓長時間 pipeline 大幅減少中斷；同時由伺服器端 classifier 擋下超出你請求範圍的危險動作（例如部署到 production、force-push 或直接 push main、資料外洩）。明確的 ask 規則與 classifier 攔截仍可能跳出確認。是「手動逐項確認」與「完全不檢查」之間的折衷。 | 啟動時加上 `claude --permission-mode auto`（若可用），或在 `~/.claude/settings.json` 設定 `"permissions": { "defaultMode": "auto" }`；啟動後確認當前模式（研究預覽） | [Permission modes](https://code.claude.com/docs/en/permission-modes) |
 | **Skip Permissions** | 跳過例行的工具使用確認，且不做任何安全檢查。比 auto 模式更快，但移除所有護欄。設計用途是用完即拋、無網路連線的隔離沙箱，不適合真實開發機器。 | 啟動時加上 `claude --dangerously-skip-permissions`（等同 `--permission-mode bypassPermissions`） | [Permission modes](https://code.claude.com/docs/en/permission-modes) |
 
-> **⚠️ 模式選擇**：大多數無人值守的 pipeline，建議使用 auto 模式。它讓長時間執行大幅減少中斷，同時由 classifier 擋下超出你請求範圍的危險動作，但 ask 規則與 classifier 攔截仍可能跳出確認。auto 模式是研究預覽：它不保證安全，也不能取代敏感操作的人工審查，且行為可能變動。Skip Permissions 則完全移除這層安全網，僅應在無網路連線的隔離沙箱中使用，且你要確定可以接受 Claude 在無檢查的情況下執行檔案讀寫與 shell 指令。
+> **⚠️ 模式選擇**：想讓長時間的 pipeline 少跳出授權確認時，建議使用 auto 模式。pipeline 仍會在每個檢查點停下，等你回答。auto 模式讓長時間執行大幅減少中斷，同時由 classifier 擋下超出你請求範圍的危險動作，但 ask 規則與 classifier 攔截仍可能跳出確認。auto 模式是研究預覽：它不保證安全，也不能取代敏感操作的人工審查，且行為可能變動。Skip Permissions 則完全移除這層安全網，僅應在無網路連線的隔離沙箱中使用，且你要確定可以接受 Claude 在無檢查的情況下執行檔案讀寫與 shell 指令。
 
 ### v3.7.0 Plugin agent 與模型路由
 
-當 ARS 以 Claude Code plugin 方式安裝（`/plugin install academic-research-skills`）時，會把三個下游 worker agent 暴露為 plugin-shipped subagent：`synthesis-agent`、`research-architect-agent`、`report-compiler-agent`（#1037 之前是底線名稱）。三個 agent frontmatter 都標 `model: inherit`，意思是它們**繼承派工 session 的模型**而非寫死特定 floor：
+當 ARS 以 Claude Code plugin 方式安裝（`/plugin install academic-research-skills`）時，會把四個 agent 暴露為 plugin-shipped subagent。`screening-reviewer-agent` 只能讀取（`Read, Grep`），模型由 `sr-screener` 的 `screening_config.json` 決定。另外三個是下游 worker：`synthesis-agent`、`research-architect-agent`、`report-compiler-agent`（#1037 之前是底線名稱）。這三個 agent 的 frontmatter 都標 `model: inherit`，意思是它們**繼承派工 session 的模型**而非寫死特定 floor：
 
 - Opus session 跑完整 pipeline 時 agent 是 Opus，保留這三個 agent 設計的整合深度。
 - Sonnet session 取得 Sonnet agent，跟主 session cost / latency 對齊。
@@ -50,9 +50,9 @@
 
 自 #514（於 #521 出貨）起，這三個 agent 的 frontmatter 同時帶固定的 tools 白名單——`tools: Read, Write, Edit, Grep, Glob`，無 shell、無網路抓取——派工當下即是最小權限；白名單內容由 `scripts/check_tools_allowlist.py`（#524）在 CI 鎖定。
 
-意涵：**plugin agent 的 token 成本完全跟著上表各模式估算走，沒有額外加減**（`ARS_MODEL_TIERING` 未設定時）。dispatched agent 跟主 session 同一個模型，主 session 已經付的成本沒有再多一層 plugin agent 收費。設定 `ARS_MODEL_TIERING=economy` 時，plugin 暴露的 execution 型 agent（如 `report_compiler_agent`）改走分層規則——比 session model 低一階、樓地板 Opus 級（見 `shared/model_tiering.md`）。如果 pipeline 中途換模型（例如 revision pass 改用 Sonnet 省成本），下一輪 agent 派工自動跟上。
+意涵：**plugin agent 的 token 成本完全跟著上表各模式估算走，沒有額外加減**（`ARS_MODEL_TIERING` 未設定時）。dispatched agent 跟主 session 同一個模型，主 session 已經付的成本沒有再多一層 plugin agent 收費。設定 `ARS_MODEL_TIERING=economy` 時，plugin 暴露的 execution 型 agent（如 `report-compiler-agent`）改走分層規則——比 session model 低一階、樓地板 Opus 級（見 `shared/model_tiering.md`）。如果 pipeline 中途換模型（例如 revision pass 改用 Sonnet 省成本），下一輪 agent 派工自動跟上。
 
-其他 ARS agent（`bibliography_agent`、`literature_strategist_agent` 等）在 v3.7.0 不暴露為 plugin agent；它們仍是 in-skill prompt template，由主 session 內聯執行，**預設**沒有獨立的模型路由層。Opt-in 的 `ARS_MODEL_TIERING`（#517）在其上加了一層 dispatch 時的路由規則：當分層方向適用於某角色時，session 會把該角色以子代理形式派發、鎖定目標層級（內聯角色也一樣——「派發為子代理」正是其機制）；flag 未設定時，本段描述的行為完全不變。見 `shared/model_tiering.md`。更廣的 plugin agent 覆蓋留到後續版本。
+其他 ARS agent（`bibliography_agent`、`literature_strategist_agent` 等）在 v3.7.0 不暴露為 plugin agent；它們仍是 in-skill prompt template，由主 session 內聯執行，**預設**沒有獨立的模型路由層。Opt-in 的 `ARS_MODEL_TIERING`（#517）在其上加了一層 dispatch 時的路由規則：當分層方向適用於某角色時，session 會把該角色以子代理形式派發、鎖定目標層級（內聯角色也一樣——「派發為子代理」正是其機制）；flag 未設定時，本段描述的行為完全不變。見 `shared/model_tiering.md`。
 
 **Opus 5.6 與 Fable 系列的分層（2026-12）。** 分層階梯把 Fable 系列排在 Opus 5.6 之上，是因為原廠的產品排序如此，不是因為 Fable 每項任務都比較強（見本頁開頭的模型說明）。在 Opus 5.6 session 上，`quality-boost` 會把檢核點的呼叫送到最前沿那一層。執行環境把那一層解析成 Fable 5.2 時，每個 token 的牌價是 Opus 5.6 的 2 倍，換來的效益 ARS 沒有量測過；你可以先試著調高 session 的推理強度。兩種做法哪一種花費較少，ARS 沒有量測過：`quality-boost` 只提高檢核點呼叫的單價，調高推理強度則可能讓 session 裡每一次呼叫都多用 token。在 Fable session 上，`economy` 會把執行型 agent 送到 Opus 級。`opus` 別名在 Anthropic API 與多數雲端供應商指的是 Opus 5.6，但有些環境會給較舊的 Opus（[別名說明](https://code.claude.com/docs/en/model-config#model-aliases)）；這筆取捨對品質的影響，ARS 同樣沒有量測過。兩個方向都一樣：派到另一個模型的 subagent 不會沿用你替 session 選的推理強度（[subagent 的推理強度](https://code.claude.com/docs/en/model-config#effort-level-of-subagents-and-teammates)）。
 
@@ -61,11 +61,11 @@
 完整 pipeline 設計為 human-in-the-loop，每個階段都需使用者確認。實務上一次完整執行會跨越數小時到數天，遠長於 Anthropic 的 prompt cache TTL（5 分鐘）。兩項結果：
 
 1. **階段間 cache miss 是常態。** 當 stage checkpoint 停留超過 5 分鐘，下一階段會以未快取狀態讀取 context。這是 human-paced pipeline 不可避免的成本。
-2. **跨 session 續跑依賴 Material Passport。** ARS 本身不跨 session 保留 orchestrator 狀態。要在新 session 續跑，把 Material Passport YAML 貼回即可；orchestrator 讀取 `compliance_history[]` 與階段完成標記定位中斷點。
+2. **跨 session 續跑依賴 Material Passport。** 要在新 session 續跑，請提供 Material Passport，以及放在它旁邊的執行紀錄檔（`<passport-stem>_run_ledger.yaml`，內含你先前的回答）；orchestrator 讀取 `compliance_history[]` 與階段完成標記定位中斷點。
 
 ### v3.6.2 Sprint Contract 審稿成本（`full` / `methodology-focus` 模式必跑）
 
-Schema 13 sprint contract 把每個 reviewer agent 切成 Phase 1（不見論文、先承諾評分準則）+ Phase 2（看論文做審稿）兩階段。已 ship template 的兩個模式（`full` panel 5 + `methodology-focus` panel 2）下，每位 reviewer 約等於跑兩個 LLM turn。保留模式（`re-review` / `calibration` / `guided` / `quick`）維持 pre-v3.6.2 行為。
+Schema 13 sprint contract 把每個 reviewer agent 切成 Phase 1（不見論文、先承諾評分準則）+ Phase 2（看論文做審稿）兩階段。已 ship template 的兩個模式（`full` panel 5 + `methodology-focus` panel 2）下，每位 reviewer 約等於跑兩個 LLM turn。`calibration`、`guided`、`quick` 不使用這份契約。`re-review` 有自己的契約，分三次呼叫（`shared/contracts/re_review/`）。
 
 | Skill / 模式 | Token 影響 | 備註 |
 |---|---|---|
@@ -81,7 +81,7 @@ Schema 13 sprint contract 把每個 reviewer agent 切成 Phase 1（不見論文
 
 | Skill / 模式 | 輸入 Token | 輸出 Token | 估算費用 |
 |---|---|---|---|
-| `deep-research systematic-review`（僅 2.5）| +~5–8K | +~3–5K | +~$0.15 |
+| 僅 Stage 2.5 的檢查 | +~5–8K | +~3–5K | +~$0.15 |
 | 全 pipeline SR（2.5 + 4.5）| +~10–15K | +~5–8K | +~$0.30 |
 | `academic-paper full`（pre-finalize）| +~3–5K | +~2–3K | +~$0.08 |
 
@@ -94,7 +94,7 @@ Schema 13 sprint contract 把每個 reviewer agent 切成 Phase 1（不見論文
 1. Session A 跑完一個 stage 到 FULL checkpoint。
 2. 從 checkpoint 通知抄下 `[PASSPORT-RESET: hash=<hash>, stage=<completed>, next=<next>]` tag。
 3. 開新的 Claude Code session（session B），貼入 `resume_from_passport=<hash>`。支援可選覆蓋：`resume_from_passport=<hash> stage=<n> mode=<m>`。
-4. Session B 只讀 passport ledger，不重播 session A 的對話。Orchestrator 找到相符的 `kind: boundary` entry，append 一個 `kind: resume` entry 完成消費，然後繼續。繼續的 stage 由以下順序決定：使用者在 resume 指令附上 `stage=` 時以其為準，否則當 boundary 帶 `pending_decision` 時由 orchestrator 先重新詢問使用者再用對應選項的 `next_stage`，否則才採用記錄的 `next` 欄位。所有選項都終止時，`next` 可以是 `null`。
+4. Session B 只讀 passport ledger，不重播 session A 的對話。Orchestrator 找到相符的 `kind: boundary` entry，append 一個 `kind: resume` entry 完成消費，然後繼續。若 boundary 帶 `pending_decision`，orchestrator 一定會先詢問該項決定，即使你已附上 `stage=`。之後依下列順序決定繼續的 stage：resume 指令附上的 `stage=`、所選選項的 `next_stage`，最後才是記錄的 `next` 欄位。所有選項都終止時，`next` 可以是 `null`。
 
 **何時重置比延續划算：**
 
@@ -124,7 +124,7 @@ Resume 指令本身沒有路徑語法。客製 passport 位置在專案的 `CLAU
 
 ## 文獻語料庫導入（v3.6.4+）
 
-Material Passport 的 `literature_corpus[]` 欄位由**使用者自行撰寫的 adapter** 產出，不是 ARS 本身。v3.6.4 附三個 reference adapter：`scripts/adapters/folder_scan.py`、`scripts/adapters/zotero.py`、`scripts/adapters/obsidian.py`。執行方式與自行撰寫 adapter 的指引見 [`scripts/adapters/README.md`](../scripts/adapters/README.md)。
+Material Passport 的 `literature_corpus[]` 欄位由你執行的 adapter 產出，或由 `sr-screener` 的 `report` 模式產出。v3.6.4 附三個 reference adapter：`scripts/adapters/folder_scan.py`、`scripts/adapters/zotero.py`、`scripts/adapters/obsidian.py`。執行方式與自行撰寫 adapter 的指引見 [`scripts/adapters/README.md`](../scripts/adapters/README.md)。
 
 ### 效能定位
 
@@ -143,13 +143,13 @@ Material Passport 的 `literature_corpus[]` 欄位由**使用者自行撰寫的 
 
 ### 消費端整合
 
-v3.6.5 起，Phase 1 兩個文獻 agent 透過 **corpus-first、search-fills-gap** 流程讀取 `literature_corpus[]`：`deep-research/agents/bibliography_agent.md` 與 `academic-paper/agents/literature_strategist_agent.md`。兩者走相同的五步流程與四條 Iron Rule（Same criteria / No silent skip / No corpus mutation / Graceful fallback on parse failure）。Search Strategy 報告新增 PRE-SCREENED 可重現區塊，列出已納入／排除／略過的 corpus entry，並含 F3 zero-hit 與 F4 provenance 報告。消費端啟動採 presence-based — passport 帶非空 `literature_corpus[]` 且解析成功時自動進入；解析失敗時 fallback 到 external-DB-only flow，並 surface `[CORPUS PARSE FAILURE]`。
+v3.6.5 起，兩個文獻 agent 透過 **corpus-first、search-fills-gap** 流程讀取 `literature_corpus[]`：`deep-research/agents/bibliography_agent.md`（Phase 2）與 `academic-paper/agents/literature_strategist_agent.md`（Phase 1）。兩者走相同的五步流程與四條 Iron Rule（Same criteria / No silent skip / No corpus mutation / Graceful fallback on parse failure）。Search Strategy 報告新增 PRE-SCREENED 可重現區塊，列出已納入／排除／略過的 corpus entry，並含 F3 zero-hit 與 F4 provenance 報告。消費端啟動採 presence-based — passport 帶非空 `literature_corpus[]` 且解析成功時自動進入；解析失敗時 fallback 到 external-DB-only flow，並 surface `[CORPUS PARSE FAILURE]`。
 
-完整 consumer 協定見 [`academic-pipeline/references/literature_corpus_consumers.md`](../academic-pipeline/references/literature_corpus_consumers.md)。`citation_compliance_agent` 的 corpus 整合留到 v3.6.6+。
+完整 consumer 協定見 [`academic-pipeline/references/literature_corpus_consumers.md`](../academic-pipeline/references/literature_corpus_consumers.md)。`citation_compliance_agent` 的 corpus 整合已延後，目標版本未定（v3.8 之後）。
 
 ### v3.6.5 corpus consumer 成本（presence 觸發）
 
-Material Passport 帶非空 `literature_corpus[]` 時，Phase 1 讀取量隨 corpus 大小線性增長。PRE-SCREENED block 的 emit 本身屬 prompt-layer（成本可忽略）；LLM 成本來自 Step 1 pre-screening — 對每筆 corpus entry 套用當前 Inclusion / Exclusion 條件，比對 `title`（一定有）與已填的選填欄位（`abstract` / `tags`）。
+Material Passport 帶非空 `literature_corpus[]` 時，這兩個 agent 的讀取量隨 corpus 大小線性增長。PRE-SCREENED block 的 emit 本身屬 prompt-layer（成本可忽略）；LLM 成本來自 Step 1 pre-screening — 對每筆 corpus entry 套用當前 Inclusion / Exclusion 條件，比對 `title`（一定有）與已填的選填欄位（`abstract` / `tags`）。
 
 | Corpus 規模 | Step 1 pre-screening（每位 consumer）| 備註 |
 |---|---|---|

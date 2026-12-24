@@ -1,12 +1,12 @@
 # Cross-paper workflow — carrying your own prior work forward
 
-ARS deliberately keeps no memory across papers ([POSITIONING.md § Recorded non-goals](../POSITIONING.md#recorded-non-goals-scope-boundaries-without-a-mechanism)): no claim registry, no carried-forward limitations, no reviewer-history profile. The per-paper Material Passport is the only state carrier. That is not a missing feature — gates that trusted ambient cross-paper memory would be evaluating state nobody declared in the current run, which is exactly the laundering channel the anti-leakage discipline closes.
+ARS deliberately keeps no memory across papers ([POSITIONING.md § Recorded non-goals](../POSITIONING.md#recorded-non-goals-scope-boundaries-without-a-mechanism)): no claim registry, no carried-forward limitations, no reviewer-history profile. Each paper's state stays with that paper, in its Material Passport and the run ledger beside it. That is not a missing feature — gates that trusted ambient cross-paper memory would be evaluating state nobody declared in the current run, which is exactly the laundering channel the anti-leakage discipline closes.
 
 A returning author still has everything needed to build on their own prior work. The carry-forward is **scholar-initiated, explicit, and per-run** — three moves, no new mechanism:
 
 ## 1. Re-feed the prior paper's Material Passport
 
-Passports are already the pipeline's only input port. If your previous paper was written with ARS, its literature corpus + passport is a complete, verification-stamped record of what you cited and what the gates found. Feed it to the new run the same way you would feed any corpus:
+If your previous paper was written with ARS, its Material Passport records the literature you supplied and what the gates found. Feed it to the new run the same way you would feed any corpus:
 
 - The new run treats it as declared input — every entry re-enters the normal verification path (cache hits make re-verification cheap; the 90-day SQLite cache is keyed per citation, not per paper).
 - Nothing is trusted *because* it came from your prior paper. A prior `ok` is a head start, not a waiver — stamps are re-derived under the current run's policies.
@@ -23,7 +23,7 @@ The highest-value cross-paper carry is usually not the bibliography — it is th
 
 If you run ARS inside Claude Code, the assistant's own memory can serve as a *personal* reminder layer — "last paper's reviewer 2 flagged the sampling frame," "I promised a follow-up on X." Two caveats, both load-bearing:
 
-- **ARS gates never read or trust assistant memory.** Passports remain the only state of record. A memory note is a prompt to *you* to supply the material explicitly (moves 1-2 above); it is never itself evidence, provenance, or input to a gate.
+- **ARS gates never read or trust assistant memory.** The paper's workflow state is in its passport and the run ledger beside it. A memory note is a prompt to *you* to supply the material explicitly (moves 1-2 above); it is never itself evidence, provenance, or input to a gate.
 - Memory is a convenience of your environment, not part of the workflow contract. The workflow above must work identically on a machine with no memory at all — if it doesn't, state has leaked outside the passport.
 
 ---

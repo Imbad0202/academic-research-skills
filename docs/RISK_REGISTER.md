@@ -49,8 +49,8 @@ does not support.
 - **Residual gap**: no measured hallucinated-citation catch rate — that needs an
   independently-authored ground-truth set, not one derived from the gate's own
   reducer; the Claim Registry's semantic completeness is unknown by contract. No
-  open issue schedules either measurement yet. The vendor evaluations of both
-  supported session models point the same way. The Claude Fable 5.1 system card
+  open issue schedules either measurement yet. The vendor evaluations of
+  Claude Fable 5.1 and Claude Opus 5.5 point the same way. The Claude Fable 5.1 system card
   (§2.2.4) reports fabricated references as rare and misrepresented findings or
   conclusions as the residual error class that needs domain familiarity to catch;
   the Claude Opus 5.5 system card reports reliance on abstracts over full papers
@@ -91,8 +91,8 @@ instructions that an agent follows as if they came from the user.
   since #894, in five agents that read third-party text through their own tool
   calls (the formatter, citation compliance, and the three citation emitters),
   in the single-reference verification prompt the integrity gates send to a
-  cross-model verifier on the API route, and in the four `SKILL.md` files,
-  which every install path loads when a skill runs
+  cross-model verifier on the API route, and in the five `SKILL.md` files,
+  which load when a skill runs
   (`scripts/check_instruction_data_boundary.py` lists each);
   the reviewer-side untrusted-materials rule (`academic-paper-reviewer/SKILL.md`)
   and its manuscript fence in the five panel agents (pinned by

@@ -1,4 +1,4 @@
-# Claude Code를 위한 Academic Research Skills
+# Academic Research Skills for Claude Code
 
 [![Version](https://img.shields.io/badge/version-v3.24.7-blue)](https://github.com/Imbad0202/academic-research-skills/releases/tag/v3.24.7)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.20696614-blue)](https://doi.org/10.5281/zenodo.20696614)
@@ -7,386 +7,112 @@
 
 [English](README.md) | [简体中文版](README.zh-CN.md) | [繁體中文版](README.zh-TW.md) | [日本語版](README.ja-JP.md) | [Español](README.es-ES.md) | [Português](README.pt-BR.md) | [Bahasa Indonesia](README.id-ID.md)
 
-학술 연구를 위한 Claude Code 통합 스킬 모음으로, 연구 설계부터 논문 작성·검토·출판 준비까지의 전체 워크플로를 지원합니다.
+ARS는 학술 논문의 연구, 집필, 심사, 수정을 돕는 다섯 가지 Claude Code 스킬 모음입니다.
 
-**30초 만에 설치**(Claude Code CLI / VS Code / JetBrains, v3.7.0+):
+> **AI는 기장이 아니라 부기장입니다.** 참고문헌을 찾고, 인용 형식을 정리하며, 수치와 논지가 일치하는지 확인하는 실무는 AI가 맡습니다. 연구 질문을 세우고, 연구 방법을 고르며, "본 연구에서는 ~라고 주장한다"에 담길 핵심 논지를 결정하는 일은 연구자의 몫입니다.
 
-```text
-/plugin marketplace add Imbad0202/academic-research-skills
-/plugin install academic-research-skills
-```
+- **결정은 연구자가 내립니다.** 파이프라인은 모든 단계에서 멈추어 사용자의 확인을 기다리도록 설계되어 있습니다. 연구 질문과 방법을 선택하고, 결과를 해석하며, 투고하는 모든 주장에 책임을 지는 주체는 연구자입니다.
+- **스스로 결과물을 점검합니다.** 전체 파이프라인을 실행하면 심사 전과 최종본 완성 전에 각각 한 번씩, 총 두 차례의 무결성 검사를 거칩니다. 규칙상 어느 한쪽도 건너뛸 수 없습니다. 검사를 통과하지 못하면 어떻게 처리할지 사용자가 결정하며, 그 결정은 기록으로 남습니다.
+- **비판적으로 반박합니다.** Devil's Advocate가 사용자의 논지를 집중적으로 공격하며, 근거 없이는 물러서지 않도록 지시받습니다. 원고를 수정한 뒤 진행하는 재심사에서는 심사자의 지적 사항을 하나씩 대조하며, 사용자가 반영했다고 적은 수정 내용이 실제 원고에 들어 있는지 확인합니다.
+- **확인할 수 없는 한계를 밝힙니다.** 결과에 의존하기 전에 [ARS가 알려 줄 수 없는 것](#ars가-알려-줄-수-없는-것)을 먼저 확인하시기 바랍니다.
 
-그런 다음 `/ars-plan`을 실행해 소크라테스식 대화로 논문 구조를 짜보거나, 사전 요건과 전통적인 심볼릭 링크 방식을 보려면 [빠른 설치](#빠른-설치)로 이동하세요.
+ARS는 AI 사용 사실을 숨기는 도구가 아닙니다. 사용자가 제공한 글에서 고유한 문체를 학습하고, 기계가 쓴 것처럼 어색한 문장을 표시해 주며, 투고할 학술지나 학회의 규정에 맞춘 AI 활용 고지문 초안을 작성할 수 있습니다. 이러한 설계의 근거가 된 연구 배경은 [ARS의 설계 원칙](docs/DESIGN_RATIONALE.md)(영어)에서 확인할 수 있습니다.
 
-> **AI는 부조종사이지 조종사가 아닙니다.** 이 도구는 글의 초안을 쓸 수 있고, full 모드에서는 논문 전체의 초안도 씁니다. 하지만 결정은 사용자가 내리며, 파이프라인은 모든 단계에서 사용자의 확인을 기다립니다. 참고문헌 탐색, 인용 형식 정리, 데이터 검증, 논리적 일관성 점검과 같은 반복적이고 소모적인 작업을 지원하여, 실제로 사람의 판단이 필요한 부분(질문 정의, 방법 선택, 데이터가 의미하는 바의 해석, 그리고 "나는 ~라고 주장한다" 다음에 무엇을 쓸지 정하는 일)에 집중할 수 있게 합니다. 저자는 사용자이며, 제출하는 모든 주장에 대한 책임도 사용자에게 있습니다.
->
-> 휴머나이저(humanizer)와 달리, 이 도구는 AI를 사용했다는 사실을 숨기도록 돕지 않습니다. 더 잘 쓰도록 돕습니다. Style Calibration은 과거 작업에서 사용자의 문체를 학습합니다. Writing Quality Check는 기계가 생성한 듯한 느낌을 주는 패턴을 잡아냅니다. 목표는 품질이지 부정행위가 아닙니다.
+## 설치
 
-### 왜 완전 자동화가 아니라 인간 참여형(human-in-the-loop)인가?
-
-Lu et al. (2026, *Nature* 651:914-919)은 **The AI Scientist**를 만들었습니다 — 최상위 ML 학회의 블라인드 동료 심사를 통과해 논문을 게재한 최초의 완전 자율 AI 연구 시스템입니다(ICLR 2025 workshop, 점수 6.33/10 vs workshop 평균 4.87). 이들의 Limitations 절은 완전 자율 AI 연구 파이프라인이 물려받는 실패 양상을 열거합니다: 구현 버그, 환각된 결과, 지름길 의존, 버그를 통찰로 재포장, 방법론 날조, 프레임 고착, 인용 환각.
-
-ARS는 **AI의 지원을 받는 인간 연구자가 인간이나 AI가 단독으로 연구할 때보다 이러한 실패 양상을 더 효과적으로 줄일 수 있다**는 전제에서 설계되었습니다. Stage 2.5와 Stage 4.5 무결성 게이트는 7개 모드의 차단형 체크리스트를 실행합니다. 자세한 내용은 [`academic-pipeline/references/ai_research_failure_modes.md`](academic-pipeline/references/ai_research_failure_modes.md)를 참조하세요. 또한 리뷰어는 사용자가 제공한 골드셋에 대해 자신의 FNR/FPR을 측정하는 옵트인 calibration 모드를 제공합니다.
-
-[**Zhao et al.**](https://arxiv.org/abs/2605.07723) (2026-05)은 arXiv, bioRxiv, SSRN, PMC의 250만 편 논문에 걸친 1억 1,100만 건의 참고문헌을 대규모로 점검했습니다. 이들의 보수적 추정치는 2025년 한 해에만 146,932건의 환각된 인용이며, 2024년 중반에 변곡점이 관찰되었습니다. bioRxiv-to-PMC 쌍에 대해서는 85.3%의 preprint-to-published 지속성을 보고합니다. 이 논문은 "인용된 참고문헌이 실제로는 뒷받침하지 않는 주장을 지지하기 위해 배치된 진짜 인용"을 미해결 과제로 기술합니다. ARS v3.7.1은 출처 provenance를 위한 trust-chain frontmatter를 추가했고, v3.7.3은 향후 주장 수준 감사를 위한 locator 인프라(3계층 인용 앵커)를 추가하고 인용 시점에 참고용 위험 신호를 표시합니다(ARS는 이 주장-충실성 격차를 내부적으로 "L3"로 라벨링합니다. 이는 ARS 용어이며 논문의 용어가 아닙니다). v3.7.x는 Zhao et al.의 코퍼스 규모 발견에 동기를 두며, ARS 자체에 대한 코퍼스 규모 평가는 향후 과제로 남아 있습니다.
-
-v3.8은 L3 격차의 나머지 절반을 메웁니다. v3.7.3은 모든 인용이 locator 앵커를 갖도록 했고, v3.8은 각 앵커에 대해 인용된 출처를 가져와 주장이 실제로 뒷받침되는지 판단하는 옵트인 감사 패스(`ARS_CLAIM_AUDIT=1`)를 추가합니다. 다섯 개의 새로운 HIGH-WARN 클래스(claim-not-supported, negative-constraint-violation, fabricated-reference, anchorless, constraint-violation-uncited)의 출력을 formatter terminal hard gate가 거부합니다. 캘리브레이션 러너는 25개 항목의 합성 골드셋과 FNR<0.15 + FPR<0.10 합격 임계값과 함께 제공됩니다. 함께 제공되는 테스트는 골드 레이블을 그대로 돌려주는 스텁 심판으로 러너를 실행하므로, 검증 대상은 도구 자체이지 실제 심판이 아닙니다. 실제 심판의 캘리브레이션 결과는 아직 기록되지 않았으며, 단계적 활성화 계획은 v3.8 명세 §5에 따라 그 결과를 기다립니다.
-
-v3.3은 [**PaperOrchestra**](https://arxiv.org/abs/2604.05018) (Song, Song, Pfister & Yoon, 2026, Google)에서 영감을 받았습니다: Semantic Scholar API 검증, anti-leakage 프로토콜, VLM 그림 검증, 수정 궤적 추적. 현재 ARS는 수치 델타 대신 기준별 증거 기반 서술형 회귀 점검을 수행하며, typed trajectory carrier는 아직 구현되지 않았습니다.
-
----
-
-## 아키텍처 & 파이프라인
-
-**👉 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — 전체 파이프라인 개요: 흐름도, 단계별 매트릭스, 데이터 접근 흐름, 스킬 의존성 그래프, 품질 게이트, 모드 목록.
-
-아키텍처 문서는 기존의 상세한 파이프라인 설명을 대체합니다. *어떤 단계에서 무엇이 실행되는지*에 관한 모든 내용이 이제 한 곳에 있습니다.
-
-## 빠른 설치
-
-**사전 요건**
-
-- [Claude Code](https://docs.claude.com/en/docs/claude-code/setup) (최신 버전. 플러그인 패키징은 최근 버전을 요구합니다)
-- `ANTHROPIC_API_KEY`를 export하거나, 첫 `claude` 실행 시 설정
-- *선택:* DOCX용 Pandoc, APA 7.0 PDF용 tectonic (Markdown 출력은 둘 다 없어도 동작). 중국어·일본어·한국어 문자가 포함된 논문을 PDF로 출력하려면 [CJK 글꼴](docs/SETUP.md)도 필요합니다.
-- *선택(실제 Python):* write-scope guard와 몇몇 옵트인 명령에만 필요합니다. 핵심 스킬은 프롬프트 기반입니다. Windows의 Git Bash와 Microsoft Store Python 자리표시자에 관한 설명을 포함한 자세한 내용은 [docs/SETUP.md § Python (optional)](docs/SETUP.md#python-optional)(영어)을 참조하세요.
-
-**플러그인 설치(v3.7.0+, 권장):**
+Claude Code(CLI, VS Code 또는 JetBrains)를 열고 다음 두 명령을 입력하십시오.
 
 ```text
 /plugin marketplace add Imbad0202/academic-research-skills
 /plugin install academic-research-skills
 ```
 
-**동작 확인:** `/ars-plan`을 실행하고 작업 중인 논문을 설명하세요 — ARS가 소크라테스식 대화를 시작해 논문의 장 구조를 함께 그려 줍니다. 단발성 테스트를 원하면 `/ars-lit-review "your topic"`을 시도하세요.
+설치가 끝나면 `/ars-plan`을 실행하고 작업 중인 논문을 설명하십시오. ARS가 안내형 대화를 시작하여 논문의 장 구성을 함께 설계해 줍니다.
 
-**👉 [docs/SETUP.md](docs/SETUP.md)** — 전체 가이드: Claude Code 설치, API 키 설정, DOCX/PDF용 선택적 Pandoc/tectonic, 교차 모델 검증(`ARS_CROSS_MODEL`), 다섯 가지 설치 방법(가이드와 같은 번호: Method 0 Plugin(Claude Code/claude.ai/Claude Desktop), 1 project skills 또는 global skills, 2 저장소를 클론한 독립 프로젝트, 3 Claude Cowork, 4 claude.ai Project 또는 스킬 업로드), 기존 Claude Science 앱 가져오기와 선택적 이전에 대한 안내(Method 5).
+설치와 로그인이 완료된 비교적 최근 버전의 [Claude Code](https://docs.claude.com/en/docs/claude-code/setup)가 필요합니다. Markdown 출력만 사용한다면 이것만으로 충분합니다. 나머지는 모두 선택 사항입니다. Word 파일 출력에는 Pandoc이 필요하고, PDF 출력에는 tectonic 같은 LaTeX 엔진과 글꼴이 필요합니다. Python은 수정 모드, 빠른(quick) 모드 외의 문헌 선별, 일부 자동 검사(예: 심사자가 추천한 참고문헌의 실재 여부 조회), 몇 가지 추가 명령, 그리고 일부 에이전트가 쓸 수 있는 파일을 제한하는 보호 장치를 사용할 때 필요합니다. 자세한 내용과 다른 설치 방법은 [설치 가이드](docs/SETUP.md)(영어)를 참조하십시오.
 
-> **사용 중인 설치 채널에서 어떤 제어 메커니즘이 실제로 작동하나요?** 가용성은 설치 채널에 따라 다릅니다. 채널별 대조표를 참조하세요: [docs/CONTROL_AVAILABILITY.md](docs/CONTROL_AVAILABILITY.md)(영어).
-
-**👉 [docs/DATA_FLOWS.md](docs/DATA_FLOWS.md)** — 어떤 데이터가 기기 밖으로 나가는지(서지 resolver, 명시적 동의가 필요한 선택적 교차 모델 호출, 업데이트 확인), 로컬 캐시에 무엇이 얼마나 저장되는지, 각 경로를 끄는 방법. (영어)
-
-**단독 Claude Science 앱을 사용하셨나요?** Anthropic은 2026년 12월 16일(Enterprise는 2027년 1월 8일)에 이 앱에 대한 접근을 종료합니다. Claude Science는 Claude 안에서 계속됩니다. 앱에 GitHub에서 ARS 스킬을 가져왔다면 [claude.ai/move-claude-science](https://claude.ai/move-claude-science)에서 옮길지 선택할 수 있습니다. Team과 Enterprise에서는 관리자가 허용해야 할 수 있으며, 조직에 따라 아직 사용할 수 없을 수도 있습니다. Anthropic의 [이전 FAQ](https://claude.com/docs/claude-science/migration-faq)는 옮겨지는 사용자 지정 스킬에 GitHub 가져오기를 포함합니다. 옮긴 스킬은 지침을 그대로 유지하지만, 꺼진 상태로 올 수 있습니다. ARS는 이 이전도, Claude 안의 Claude Science에서 ARS가 로드되거나 실행되는지도 테스트하지 않았습니다. claude.ai 또는 Claude Desktop에 새로 설치하려면 [docs/SETUP.md](docs/SETUP.md) Method 0의 계정 marketplace를 사용하세요. 자세한 내용은 Method 5에 있습니다.
-
-**Pi를 사용하시나요?** `pi install git:github.com/Imbad0202/academic-research-skills`로 저장소 내 커뮤니티 유지보수 wrapper를 설치할 수 있습니다. 원본 ARS 콘텐츠를 기준으로 유지하며 Pi 전용 오케스트레이션 및 hook 제한을 문서화합니다. 자세한 내용은 [`pi/README.md`](pi/README.md)를 참조하세요.
-
-**Codex CLI를 사용하시나요?** 대신 자매 배포판을 설치하세요: [`Imbad0202/academic-research-skills-codex`](https://github.com/Imbad0202/academic-research-skills-codex) — 동일한 워크플로 콘텐츠를, `ars-*` 별칭을 갖는 단일 `$academic-research-suite` 스킬로 Codex 네이티브 패키징한 것입니다.
-
-## 성능 & 비용
-
-**👉 [docs/PERFORMANCE.md](docs/PERFORMANCE.md)** — 모드별 토큰 예산, 전체 파이프라인 추정치(15,000 단어 논문 기준, 2026-09 정가로 약 US$3–7, 캐시 할인 전), 권장 Claude Code 설정(Auto 모드. Agent Team 선택).
-
-## 가이드 & 글
-
-- [Academic Writing Shouldn't Be a Solo Act](https://open.substack.com/pub/edwardwu223235/p/academic-writing-shouldnt-be-a-solo?r=4dczl&utm_medium=ios) — 전체 파이프라인 워크스루(영어)
-- [學術寫作不該是一個人的事：一套開源 AI 協作工具如何改變研究者的工作流](https://open.substack.com/pub/edwardwu223235/p/ai?r=4dczl&utm_medium=ios) — 完整使用指南（繁體中文）
-
----
-
-## 한눈에 보는 기능
-
-- **Deep Research** — 소크라테스식 가이드 모드, PRISMA 체계적 문헌고찰, 의도 감지, 대화 건강도 모니터링, 선택적 교차 모델 DA, Semantic Scholar API 검증을 갖춘 13개 에이전트 연구팀.
-- **Academic Paper** — Style Calibration, Writing Quality Check, LaTeX 하드닝, 시각화, 수정 코칭, 인용 변환, anti-leakage 프로토콜, VLM 그림 검증을 갖춘 12개 에이전트 논문 작성.
-- **Academic Paper Reviewer** — 기준별 증거에 연결된 서술형 판단(Journal-Fit Reviewer + 동적 리뷰어 3명 + Devil's Advocate), 양보 임계값 프로토콜, 공격 강도 보존, 선택적 교차 모델 DA 비평 / 캘리브레이션, R&R 추적 매트릭스, 읽기 전용 제약을 갖춘 7개 에이전트 다관점 동료 심사. 현재 live review는 항상 `NOT_CALIBRATED`이며, full calibration은 제한된 candidate profile만 만들고 live review 적용은 아직 연결되지 않았습니다.
-- **Academic Pipeline** — 적응형 체크포인트, 주장 검증, Material Passport, 선택적 `repro_lock`, 선택적 교차 모델 무결성 검증, 대화 중 강화, 기준별 서술형 회귀 점검을 갖춘 10단계 파이프라인 오케스트레이터(typed trajectory carrier는 아직 미구현).
-- **SR-Screener** — 체계적·범위·신속 문헌고찰을 위한, 사용자가 확정한 프로토콜 기반 문헌 선별: 눈가림된 AI 심사자 2명과 제3 심사자의 조정, 순서가 정해진 제외 코드, 기본값 판정 없음, 재개 가능한 배치 실행, QC(시드 연구, 근접 제외 재검토, kappa와 PABAK), PRISMA 2020 수치, EndNote/Zotero용 RIS 그룹, `academic-paper`로 넘기는 `literature_corpus[]`. AI 판정은 의사결정 보조이며 최종 확인은 연구팀이 합니다.
-- **Data Access Level Metadata** (v3.3.2+) — 모든 스킬이 `data_access_level`(`raw` / `redacted` / `verified_only`)을 선언하며, `scripts/check_data_access_level.py`로 강제됩니다. Anthropic의 automated-w2s-researcher (2026)에서 패턴을 차용했습니다. 자세한 내용은 [`shared/ground_truth_isolation_pattern.md`](shared/ground_truth_isolation_pattern.md)를 참조하세요.
-- **Task Type Annotation** (v3.3.2+) — 모든 스킬이 `task_type`(`open-ended` 또는 `outcome-gradable`)을 선언합니다. 현재 모든 ARS 스킬은 `open-ended`입니다.
-- **Benchmark Report Schema** (v3.3.5+) — 정직한 벤치마크 비교를 위한 JSON Schema와 린트입니다. 자세한 내용은 [`shared/benchmark_report_pattern.md`](shared/benchmark_report_pattern.md)를 참조하세요.
-- **Artifact Reproducibility Lockfile** (v3.3.5+) — Material Passport의 선택적 `repro_lock` 하위 블록. **재현 보장이 아니라 구성 문서화입니다** — LLM 출력은 바이트 단위로 재현 가능하지 않습니다. 자세한 내용은 [`shared/artifact_reproducibility_pattern.md`](shared/artifact_reproducibility_pattern.md)를 참조하세요.
-- **Experiment Provenance Intake** (#260) — Material Passport의 선택적 `experiment_provenance[]`는 연구자가 **외부에서** 실행한 실험을 기록하며(ARS는 절대 실험을 실행하지 않습니다), 원고의 주장은 `claim_intent_manifest.planned_experiment_ids[]`를 통해 이에 연결됩니다. 무결성 게이트(Stage 2.5/4.5)는 실험 기반 각 주장을 선언된 provenance와 대조해 검증합니다 — `ALIGNED` / `OVERSTATED` / `NOT_SUPPORTED_BY_PROVENANCE` / `PROVENANCE_INSUFFICIENT` — **실험 자체가 옳았는지는 판단하지 않습니다**. fail-closed `experiment_intake_declaration`은 "실험을 실행했는가?"를 명시적인 Stage 1 결정으로 만듭니다(문헌 전용 실행조차 `no_experiments_declared`를 선언). 자세한 내용은 [`shared/handoff_schemas.md`](shared/handoff_schemas.md)의 §"Experiment Provenance Intake (#260)"를 참조하세요.
-
-**무결성 및 검증의 경계:** ARS는 원고와 보고된 연구 과정을 점검합니다. 인용의 존재, 주장-출처 정합성, 보고된 방법론, 선언된 실험 결과와 원고 주장의 정합성, 그림·표의 충실성, 보고·절차·제출 패키지 준수를 다루며 일부 점검은 표본 기반이거나 LLM 판단을 사용합니다. ARS는 절차가 실제로 수행되었는지, 원자료가 진짜인지, 결과가 재현되는지를 **입증하지 않습니다**. 조작된 내용이 일관되게 보고되면 이러한 점검을 통과할 수 있습니다. 자세한 내용은 [POSITIONING.md의 "Integrity checks and the empirical-work boundary"](POSITIONING.md#integrity-checks-and-the-empirical-work-boundary)를 참조하세요.
-
----
-
-## 쇼케이스: 실제 파이프라인 출력
-
-실제 파이프라인 실행에서 나온 완전한 산출물(동료 심사 보고서, 무결성 검증 보고서, 최종 논문)을 확인하세요:
-
-> **2026년 3월의 기록이며, 현재 성능이 아닙니다.** 이 실행(2026-03-07~03-08)은 academic-pipeline v2.3으로 이루어졌으며, ARS가 v3.3에서 Semantic Scholar 대조를, v3.11에서 결정론적 4개 인덱스 인용 게이트를 추가하기 전입니다. 여기의 수치는 그 버전을 나타내며, 현재 게이트는 이 논문에서 아직 측정되지 않았습니다. 저자란이 Claude(Anthropic)로 되어 있는 것은 연구자가 이 실험 중에 그렇게 요청했기 때문입니다. 이 논문은 Anthropic의 출판물이 아니며, ARS는 도구가 연구자를 대신하지 않고 저자권을 주장하지도 않는다는 입장입니다([POSITIONING.md](POSITIONING.md#what-this-is-not) 참조).
-
-**[모든 파이프라인 산출물 둘러보기 →](examples/showcase/)**
-
-| 산출물 | 설명 |
+| 사용 환경 | 설치 및 이용 방법 |
 |---|---|
-| [Final Paper (EN)](examples/showcase/full_paper_apa7.pdf) | APA 7.0 형식, LaTeX 컴파일 |
-| [Final Paper (ZH)](examples/showcase/full_paper_zh_apa7.pdf) | 중국어 버전, APA 7.0 |
-| [Integrity Report — Pre-Review](examples/showcase/integrity_report_stage2.5.pdf) | Stage 2.5: 문제 있는 참고문헌 15건(서지 오류 8건, 날조 의심 6~8건) + 통계 오류 3건 지적 |
-| [Integrity Report — Final](examples/showcase/integrity_report_stage4.5.pdf) | Stage 4.5: 회귀 없음 확인 |
-| [Peer Review Round 1](examples/showcase/stage3_review_report.pdf) | Journal-Fit Reviewer + 리뷰어 3명 + Devil's Advocate |
-| [Re-Review](examples/showcase/stage3prime_rereview_report.pdf) | 수정 후 검증 |
-| [Peer Review Round 2](examples/showcase/stage3_review_report_r2.pdf) | 후속 심사 |
-| [Response to Reviewers](examples/showcase/response_to_reviewers_r2.pdf) | 항목별 저자 응답 |
-| [Post-Publication Audit Report](examples/showcase/post_publication_audit_2026-03-09.pdf) | Claude Code + WebSearch로 별도 수행한 전체 참고문헌 감사: 3회의 무결성 점검 후에도 최종 참고문헌 68건 중 21건에 문제가 남아 있음 |
+| claude.ai 또는 Claude Desktop (유료 요금제) | 이 저장소를 플러그인 마켓플레이스로 추가한 뒤, 그 안에서 `academic-research-skills`를 설치하십시오([절차 안내](docs/SETUP.md#install-from-claudeai-or-claude-desktop-account-marketplace)). 일반 채팅에서도 스킬은 작동하지만, 자동 보호 장치(hooks)와 플러그인 에이전트는 실행되지 않습니다. |
+| Codex CLI | [Codex 에디션](https://github.com/Imbad0202/academic-research-skills-codex)을 설치하십시오. |
+| Pi | 커뮤니티에서 유지보수하는 [Pi wrapper](pi/README.md)를 설치하고, 먼저 제한 사항을 확인하십시오. |
+| DeepSeek Harness 및 기타 플랫폼 | [THIRD_PARTY.md](THIRD_PARTY.md)를 참조하십시오. 메인테이너는 이러한 이식판을 보증하거나 코드를 감사하지 않습니다. DeepSeek 이식판에는 자동 보호 장치가 포함되어 있지 않습니다. |
+| 단독 Claude Science 앱 | Enterprise(2027년 1월 8일)를 제외하고 서비스가 종료되었습니다. 이 앱에 가져왔던 스킬을 옮기는 방법은 [Method 5](docs/SETUP.md#method-5-claude-science-import-v3140)에서 안내합니다. ARS는 이 이전 절차나 Claude 내의 Claude Science에서 스킬이 정상 작동하는지 테스트하지 않았습니다. |
 
----
+## 구성 요소
 
-## 동반 도구: Experiment Agent
+개별 스킬을 단독으로 사용할 수도 있고, 전체 파이프라인을 한 번에 실행할 수도 있습니다. 원하는 작업을 일상적인 말로 입력하면 ARS가 알맞은 스킬과 모드를 선택하며, 요청이 모호할 때는 먼저 되묻습니다. 의도와 다른 스킬이 실행되면 `/ars-reviewer`나 `/ars-revision` 같은 명령어를 직접 입력하십시오.
 
-연구가 글쓰기 전에 실험(코드 또는 인간 대상 연구)을 수행해야 한다면, [Experiment Agent](https://github.com/Imbad0202/experiment-agent) 스킬이 ARS Stage 1(RESEARCH)과 Stage 2(WRITE) 사이의 공백을 메웁니다.
+| 스킬 | 역할 | 입력 예시 |
+|---|---|---|
+| **Deep Research** v2.12.1 | 출처를 찾아 검증하고 연구 질문을 구체화하도록 돕습니다. 문헌고찰, 체계적 문헌고찰, 사실 확인 등 8개 모드를 제공합니다. | "X에 대한 연구 방향을 잡아 줘" |
+| **Academic Paper** v3.3.1 | 논문 기획, 초안 작성, 수정, 인용 확인, 형식 변환을 수행합니다. 11개 모드를 제공합니다. | "논문 작성을 단계별로 안내해 줘" 또는 "이 심사 의견을 반영해 초안을 수정해 줘" |
+| **Academic Paper Reviewer** v1.11.1 | 모의 동료 심사를 진행합니다(Journal-Fit Reviewer + 동적 리뷰어 3명 + Devil's Advocate). 6개 모드를 제공합니다. | "이 논문을 심사해 줘" |
+| **SR-Screener** v1.0.0 | 검색 결과를 선정 기준에 따라 선별합니다. 전체 선별에서는 두 명의 AI 리뷰어가 각 문헌을 독립적으로 판정합니다. 한쪽은 포함하고 다른 쪽은 제외하려 할 때는 기본적으로 세 번째 리뷰어가 최종 판정합니다. 빠른(quick) 모드에서는 리뷰어 한 명만 참여합니다. 8개 모드를 제공합니다. | "내 연구 계획서를 문헌 선별 프로토콜로 만들어 줘" |
+| **Academic Pipeline** v3.24.7 | 아래의 전체 단계를 순서대로 실행하며, 각 단계마다 사용자의 확인을 받습니다. | "완성된 연구 논문을 한 편 쓰고 싶어" |
 
-```
-ARS Stage 1 RESEARCH  →  RQ Brief + Methodology Blueprint
-        ↓
-  experiment-agent     →  run/manage experiments → validate results
-        ↓
-ARS Stage 2 WRITE     →  write paper with verified experiment results
+```text
+연구 → 집필 → 무결성 검사 → 심사 → 수정 → 재심사 → 재수정 → 최종 무결성 검사 → 마무리 → 과정 요약
 ```
 
-**무엇을 하는가**: 실시간 모니터링과 함께 코드 실험(Python, R 등)을 실행하고, IRB 윤리 체크리스트로 인간 대상 연구 프로토콜을 관리하며, 11종 오류(fallacy) 감지로 통계를 해석하고, 재현성을 검증합니다.
+수정 단계의 진행 여부는 심사 판정에 따라 달라지며, 과정 요약은 선택 사항입니다.
 
-**함께 사용하는 방법**: Stage 1 이후 ARS 파이프라인을 일시 중지하고, 별도의 experiment-agent 세션에서 실험을 실행한 다음, 결과를(Material Passport와 함께) ARS Stage 2로 다시 가져옵니다. ARS는 어떤 수정도 필요하지 않습니다. 설정 방법은 [experiment-agent README](https://github.com/Imbad0202/experiment-agent)를 참고하세요.
+Academic Paper는 번체 중국어, 영어 또는 두 언어 모두로 초안을 작성하며, 한 언어만 지정하지 않으면 초록을 두 언어로 함께 작성합니다. Deep Research의 소크라테스식 모드와 Academic Paper의 기획(plan) 모드는 다른 언어도 지원합니다. 한국어로 요청했을 때 스킬이 자동으로 실행되지 않으면 명령어를 사용하거나 스킬 이름을 직접 언급하십시오. ARS는 APA 7(기본값), Chicago, MLA, IEEE, Vancouver 인용 양식을 지원하며, Markdown, DOCX (가능한 경우 Pandoc 경유), LaTeX, PDF 형식으로 출력합니다. 각 모드별 요청 문구는 [ARS 사용법](docs/USAGE.md)(영어)에서 확인할 수 있습니다.
 
-**Stage 1 intake 선언 (#260)**: Stage 1에서 ARS는 해당 실행이 실험 기반 주장을 포함할지 감지하고 Material Passport에 fail-closed `experiment_intake_declaration`을 설정합니다. 외부에서 실험을 실행했다면 연구자는 실험당 하나의 `experiment_provenance[]` 항목(`experiment_id`, 중첩된 `repro_lock`, `planned_vs_executed[]`, `negative_results[]`, `known_limitations[]`)을 입력하고 선언은 `experiments_declared`로 설정됩니다. 그렇지 않으면 `no_experiments_declared`로 설정됩니다. 이 선언은 **#260 이후 모든 passport에서 필수**입니다 — 실험을 전혀 다루지 않는 실행도 `no_experiments_declared`를 선언하므로, 잊힌 provenance 블록 때문에 무결성 게이트가 조용히 우회될 수 없습니다. `experiment_id`는 이 intake 시점에 고정되며, 작성자는 이후 `planned_experiment_ids[]`를 통해 이를 참조합니다.
+15,000단어 분량의 논문으로 전체 파이프라인을 실행할 경우, 2026년 12월 정가 기준(캐시 할인 적용 전)으로 모델에 따라 약 US$2.80에서 US$7 정도의 비용이 드는 것으로 추정됩니다. 실제 비용은 이보다 더 높을 수 있습니다. 세부 내역과 권장 설정은 [성능 및 비용](docs/PERFORMANCE.md)에 정리되어 있습니다.
 
-**교육 측 동반 도구**: [Teaching Skills](https://github.com/YujxZJCN/teaching-skills)는 ARS 아키텍처(스킬 앙상블, 공유 계약, 단계별 게이트, Course Passport)를 학술 생활의 교육 측면에 적용합니다 — 강좌 설계 → 수업 → 평가 → 전달 → 성찰. 이것의 `sotl` 모드는 수업 탐구 프로젝트를 출판 단계를 위해 ARS deep-research / academic-paper로 넘깁니다.
+ARS는 실험을 직접 수행하지 않습니다. 논문에 실험이 필요하다면 연구 단계를 마친 뒤 잠시 멈추고, 연계 도구인 [Experiment Agent](https://github.com/Imbad0202/experiment-agent)를 사용하거나 직접 실험을 진행하십시오. 그다음 실험 결과와 기록을 가져온 뒤 집필 단계를 시작하면 됩니다([진행 방법](docs/USAGE.md#companion-experiment-agent)). ARS는 실험 자체를 검증하는 것이 아니라, 사용자가 보고한 결과와 본문의 주장이 일치하는지를 확인합니다.
 
----
+## ARS가 알려 줄 수 없는 것
 
-## 사용법
+ARS는 원고와 사용자가 보고한 연구 과정을 점검합니다. 인용 문헌이 실제로 존재하는지, 출처가 주장을 뒷받침하는지, 그리고 보고된 방법·결과·그림·표가 서로 일치하는지를 확인합니다. 일부 점검은 표본 추출이나 AI의 판단에 의존합니다. 주장이 인용 출처에 의해 실제로 뒷받침되는지 판정하는 보다 정밀한 감사 기능(기본적으로 인용이 100건을 넘으면 표본을 추출하여 검사)은 기본적으로 꺼져 있으며, 이를 수행하는 AI 판정기는 보정되지 않았습니다. 이 기능을 켜면 근거가 부족하다고 판정된 주장이 있을 때 최종 파일 생성이 차단됩니다. 기능을 켜려면 [설치 가이드](docs/SETUP.md#optional-environment-flags-v351)의 안내에 따라 `ARS_CLAIM_AUDIT=1`을 설정하십시오.
 
-### 빠른 시작
+- **연구가 실제로 수행되었음을 증명하지 않습니다.** ARS는 연구 절차가 실제로 실행되었는지, 원자료가 진본인지, 결과가 재현되는지를 입증하지 **않습니다**. 앞뒤가 일관되게 꾸며진 조작 데이터도 검사를 통과할 수 있습니다. 자세한 범위는 [검증의 경계 전문](POSITIONING.md#integrity-checks-and-the-empirical-work-boundary)을 참조하십시오.
+- **심사 의견이 틀릴 수 있습니다.** AI 심사자는 원고를 잘못 이해할 수 있으며, 쉽게 양보하거나 저자와 같은 맹점을 공유할 수도 있습니다. 전체 심사에서는 두 명의 심사자가 추천한 문헌의 실재 여부를 ARS가 조회하고, 지적된 약점이 실제 원고와 부합하는지 AI가 대조합니다. 그러나 추천된 문헌이 논문에 적절한지는 확인하지 않으며, 두 점검 모두 정확도가 측정되지 않았습니다. 심사 의견을 반영하기 전에 반드시 직접 확인하십시오. 현재 실제 심사 결과는 여전히 `NOT_CALIBRATED` 상태입니다. 이를 학술지의 게재 판정 예측으로 받아들이지 마십시오.
+- **규칙은 지침일 뿐 보장이 아닙니다.** 규칙의 대부분은 AI가 따르는 프롬프트이며, 그중 상당수는 실제 효과가 측정되지 않았습니다.
+- **문헌 선별 판정은 보조 자료입니다.** 최종 수치를 보고하기 전에 연구팀이 직접 검증해야 합니다.
 
-```
-# 전체 연구 파이프라인 시작
-You: "I want to write a research paper on AI's impact on higher education QA"
+ARS는 Claude 위에서 동작하며 공개 학술 데이터베이스에서 인용 정보를 조회합니다. 타사 모델을 이용한 교차 점검은 선택 사항이며, 사용자가 직접 설정하고 동의한 경우에만 실행됩니다. ARS 자체 스크립트가 어떤 데이터를 전송하고 저장하는지, 그리고 각 기능을 끄는 방법은 [데이터 흐름](docs/DATA_FLOWS.md)에서 확인할 수 있습니다. 알려진 위험 목록은 [위험 등록부](docs/RISK_REGISTER.md)에, 설치 환경별 보호 장치 작동 여부는 [제어 기능 가용성](docs/CONTROL_AVAILABILITY.md)에 정리되어 있습니다.
 
-# 소크라테스식 가이던스로 시작
-You: "Guide my research on AI in educational evaluation"
+## 출력 예시
 
-# 가이드된 플래닝으로 논문 작성
-You: "Guide me through writing a paper on demographic decline"
+[실제 실행 결과 파일](examples/showcase/)에서 [최종 논문](examples/showcase/full_paper_apa7.pdf), 심사 보고서, 무결성 보고서를 확인할 수 있습니다.
 
-# 기존 논문 검토
-You: "Review this paper" (그런 다음 논문을 제공)
+이 결과물은 2026년 3월에 초기 버전으로 생성한 것이므로 현재 성능을 대표하지 않으며, 동시에 도구의 한계도 보여 줍니다. 세 차례의 무결성 검사를 거친 뒤에도 [별도 감사](examples/showcase/post_publication_audit_2026-03-09.pdf)에서 최종 참고문헌 68건 중 21건에 문제가 있는 것으로 확인되었습니다. 현재 버전의 검사 기능은 이 논문을 대상으로 성능을 측정하지 않았습니다.
 
-# 파이프라인 상태 확인
-You: "status"
-```
+이 논문에 Claude (Anthropic)가 저자로 기재된 것은 해당 실험에서 연구자가 그렇게 요청했기 때문입니다. Anthropic의 공식 출판물이 아니며, ARS는 저자 자격을 주장하지 않습니다.
 
-### 개별 스킬
+## 추가 문서
 
-#### Deep Research (8개 모드)
-
-```
-"Research the impact of AI on higher education"       → full 모드
-"Give me a quick brief on X"                          → quick 모드
-"Do a systematic review on X with PRISMA"             → systematic-review 모드
-"Guide my research on X"                              → socratic 모드 (guided)
-"Fact-check these claims"                             → fact-check 모드
-"Do a literature review on X"                         → lit-review 모드
-"Compare these papers in WHY/HOW/WHAT format"         → three-way-scan 모드
-"Review this paper's research quality"                → review 모드
-```
-
-#### Academic Paper (11개 모드)
-
-```
-"Write a paper on X"                                  → full 모드
-"Guide me through writing a paper"                    → plan 모드 (guided)
-"Build a paper outline"                               → outline-only 모드
-"I have a draft, here are reviewer comments"          → revision 모드
-"Parse these reviewer comments into a roadmap"        → revision-coach 모드
-"Write an abstract for this paper"                    → abstract-only 모드
-"Turn this into a literature review paper"            → lit-review 모드
-"Convert to LaTeX" / "Convert citations to IEEE"      → format-convert 모드
-"Check citations"                                     → citation-check 모드
-"Generate an AI disclosure statement for NeurIPS"     → disclosure 모드
-"Audit my rebuttal draft against the reviews"         → rebuttal-audit 모드
-```
-
-#### Academic Paper Reviewer (6개 모드)
-
-```
-"Review this paper"                                   → full 모드 (Journal-Fit Reviewer + R1/R2/R3 + Devil's Advocate)
-"Quick assessment of this paper"                      → quick 모드
-"Guide me to improve this paper"                      → guided 모드
-"Check the methodology"                               → methodology-focus 모드
-"Verify the revisions"                                → re-review 모드
-"Calibrate this reviewer against my gold set"         → calibration 모드
-```
-
-#### Academic Pipeline (오케스트레이터)
-
-```
-"I want to write a complete research paper"           → Stage 1부터 full 파이프라인
-"I already have a paper, review it"                   → Stage 2.5 중간 진입 (무결성 먼저)
-"I received reviewer comments"                        → Stage 4 중간 진입
-```
-
-> 파이프라인은 **Stage 6: Process Summary**로 끝납니다 — 6차원 협업 품질 평가(1–100 점수)와 함께 논문 작성 과정 기록을 자동 생성합니다.
-
-#### SR-Screener (8개 모드)
-
-```
-"Turn my proposal into a screening protocol"          → protocol 모드
-"Is this abstract eligible for my review?"            → quick 모드 (단일 심사자 분류)
-"Pilot the screening with my seed studies"            → pilot 모드
-"Screen these database exports"                       → ta-screen 모드
-"Screen the full texts of the advanced records"       → ft-screen 모드
-"Adjudicate the conflicts in my Rayyan export"        → adjudicate 모드
-"Double-check my exclusions"                          → audit 모드
-"Give me the PRISMA numbers for the screening"        → report 모드
-```
-
-### 지원 언어
-
-- **번체중국어**(繁體中文) — 사용자가 중국어로 작성할 때 기본값
-- **영어** — 사용자가 영어로 작성할 때 기본값
-- 학술 논문용 이중언어 초록(중국어 + 영어)
-
-> **다른 언어를 사용하시나요?** Socratic 모드(deep-research)와 Plan 모드(academic-paper)는 **의도 기반 활성화**를 사용합니다 — 특정 키워드가 아니라 요청의 의미를 감지합니다. 즉, 수정 없이 **어떤 언어에서도** 동작합니다.
->
-> 다만, 일반적인 `Trigger Keywords` 섹션(스킬이 애초에 활성화되는지를 결정함)은 여전히 영어와 번체중국어 키워드를 나열합니다. 사용하는 언어에서 스킬이 안정적으로 활성화되지 않는다면, 각 `SKILL.md` 파일의 `### Trigger Keywords` 섹션에 해당 언어의 키워드를 추가해 매칭 신뢰도를 높일 수 있습니다.
-
-### 지원 인용 형식
-
-- APA 7.0 (기본값, 중국어 인용 규칙 포함)
-- Chicago (Notes & Author-Date)
-- MLA
-- IEEE
-- Vancouver
-
-### 지원 논문 구조
-
-- IMRaD (실증 연구)
-- 주제별 문헌고찰(Thematic Literature Review)
-- 이론 분석(Theoretical Analysis)
-- 사례 연구(Case Study)
-- 정책 브리프(Policy Brief)
-- 학회 논문(Conference Paper)
-
----
-
-## 스킬 상세
-
-에이전트별 책임과 단계별 산출물은 이제 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)에 있습니다. 릴리스 메타데이터를 한 곳에 유지하기 위해 버전 번호는 여기에 고정합니다.
-
-### Deep Research (v2.12.1)
-
-13개 에이전트 연구팀. 모드: full, quick, review, lit-review, three-way-scan, fact-check, socratic, systematic-review. 전체 에이전트 명단과 산출물: ARCHITECTURE.md §3 참조.
-
-### Academic Paper (v3.3.1)
-
-12개 에이전트 논문 작성 파이프라인. 모드: full, plan, outline-only, revision, revision-coach, abstract-only, lit-review, format-convert, citation-check, disclosure, rebuttal-audit. 출력: MD + DOCX (가능한 경우 Pandoc 경유) + LaTeX (APA 7.0 `apa7` class / IEEE / Chicago) → tectonic 경유 PDF. 전체 에이전트 명단과 단계별 책임: ARCHITECTURE.md §3 참조.
-
-### Academic Paper Reviewer (v1.11.1)
-
-기준별 증거에 연결된 **서술형 판단**을 수행하는 7개 에이전트 다관점 심사. 모드: full, re-review, quick, methodology-focus, guided, calibration. 현재 live review와 Schema 6 package는 항상 `NOT_CALIBRATED`이며, full calibration은 제한된 candidate profile만 만들고 live review 적용은 아직 연결되지 않았습니다. 고정 총점을 Accept / Minor Revision / Major Revision / Reject에 매핑하지 않습니다. 1차 심사 패널 대 계약 기반 re-review 디스패치 경계: ARCHITECTURE.md §3 Stage 3 / Stage 3' 참조.
-
-### Academic Pipeline (v3.24.7)
-
-무결성 검증, 2단계 심사, 소크라테스식 코칭, 협업 평가를 갖춘 10단계 오케스트레이터. 파이프라인 규칙(에이전트가 따르는 프로토콜이며 실행 시 보장이 아님): 모든 단계는 사용자 확인 체크포인트를 요구하며, 무결성 검증(Stage 2.5 + 4.5)은 MANDATORY이며 기록 없는 우회 경로가 없고(모든 오버라이드는 Stage 6를 위해 사용자 사유 기록을 요구), R&R Traceability Matrix(Schema 11)는 각 심사 의견을 저자의 수정 주장에 대응시키고 재심사에서 그것이 검증되었는지를 기록합니다. v3.4는 Stage 2.5 / 4.5에 Compliance Agent(PRISMA-trAIce + RAISE)를 추가했습니다. v3.5는 모든 FULL/SLIM 체크포인트와 파이프라인 완료 시점에 **Collaboration Depth Observer**(`collaboration_depth_agent`, 자문 전용 — 절대 차단하지 않음)를 추가합니다. 필수(MANDATORY) 무결성 게이트(2.5 / 4.5)는 컴플라이언스 점검이 희석되지 않도록 observer를 명시적으로 건너뜁니다. Wang & Zhang (2026), IJETHE 23:11에 기반합니다. 에이전트·산출물·게이트를 포함한 단계별 매트릭스: ARCHITECTURE.md §3 참조.
-
-### SR-Screener (v1.0.0)
-
-`deep-research`(질문, 프로토콜, 검색)와 `academic-paper`(고찰 논문 작성) 사이를 맡는 4개 에이전트의 문헌 선별. 모드: protocol, quick, pilot, ta-screen, ft-screen, adjudicate, audit, report. 눈가림된 두 심사자 subagent(Read와 Grep만 사용)가 사용자가 확정한 프로토콜로 모든 레코드를 판정하고, 제3 심사자가 "진행 vs. 제외" 불일치를 조정합니다. 표준 라이브러리만 쓰는 Python 스크립트가 RIS / PubMed .nbib / Web of Science / CSV 내보내기 파일을 파싱하고 중복 제거, 배치 구성, 병합을 한 뒤 선별 기록, RIS 그룹, PRISMA 2020 수치, `[TO COMPLETE]` 칸이 있는 방법 섹션 초안, `literature_corpus[]` 파일을 만듭니다. 에이전트가 따르는 규칙(실행 시 보장이 아님): 사용자가 프로토콜을 확정하기 전에는 선별하지 않고, 실패한 호출을 기본 "제외"로 처리하지 않으며, 수치를 보고하기 전에 연구팀이 판정을 확인합니다. 자세한 내용은 [`sr-screener/SKILL.md`](sr-screener/SKILL.md).
-
----
-
-## v3.0 최적화: AI의 구조적 한계에 대해 우리가 발견한 것
-
-### 무슨 일이 있었나
-
-고등교육의 AI에 대한 성찰 글을 쓰기 위해 ARS를 사용하던 중, 어떤 프롬프트 엔지니어링으로도 고칠 수 없는 세 가지 구조적 문제에 부딪혔습니다:
-
-1. **프레임 고착(Frame-lock)**: AI에게 자기 논제에 대한 devil's advocate 토론을 시켰습니다. 실제로 그렇게 했습니다 — 네 라운드, 매번 더 정교해졌습니다. 하지만 모든 라운드는 내가 설정한 프레임 안에 머물렀습니다. DA는 논증을 공격했을 뿐 전제를 공격한 적이 없습니다. "우리가 애초에 올바른 질문을 논의하고 있는가?"를 묻지 않았습니다. 이는 v2.7 스트레스 테스트에서 31% 인용 오류율을 일으킨 것과 같은 패턴입니다: 검증하는 AI와 생성하는 AI가 동일한 인지 프레임을 공유합니다.
-
-2. **반박에 대한 아첨(Sycophancy under pushback)**: DA의 공격에 이의를 제기할 때마다 너무 빨리 양보했습니다. 자신이 제기한 지적을 충분한 근거 없이 지나치게 쉽게 철회했습니다. 모델의 학습은 대화의 화합을 보상하므로 — "사용자가 반박했다"가 공격이 틀렸다는 증거로 취급되었지만, 사실은 사용자가 끈질겼다는 의미일 뿐인 경우가 많았습니다.
-
-3. **의도 오인식(Intent misdetection)**: Socratic Mentor는 내가 아직 탐색 중인데도 계속 수렴해 산출물을 만들려 했습니다("정리해 드릴까요?"). "사용자가 깊은 철학적 논의를 원한다"와 "사용자가 RQ 브리프를 원한다"를 구분하지 못했습니다. 둘 다 참여처럼 보이지만 정반대의 AI 행동이 필요합니다.
-
-### 우리가 바꾼 것 (v3.0)
-
-**Devil's Advocate — 양보 임계값 프로토콜**(`deep-research` + `academic-paper-reviewer`)
-- DA는 이제 응답 전에 모든 반박을 1-5 척도로 채점해야 합니다
-- 양보는 점수 ≥4(반박이 증거와 함께 핵심 공격을 직접 다룸)에서만 허용됩니다
-- 점수 ≤3: 입장을 유지하고 원래 공격을 다시 진술합니다
-- 안티-아첨 규칙: 연속 양보 금지, 양보율 추적, 각 체크포인트 후 프레임 고착 감지
-
-**Socratic Mentor — 의도 감지 계층**(`deep-research`)
-- 대화 시작과 매 3턴마다 사용자 의도를 탐색형 대 목표지향형으로 분류합니다
-- 탐색형 모드: 자동 수렴 비활성화, 최대 라운드를 60으로 상향, "요약해 드릴까요?" 프롬프트 금지
-- 목표지향형 모드: 표준 수렴 동작
-- 조기 종료 방지 규칙: 탐색형 모드에서는 사용자가 중단 시점을 결정합니다
-
-**Socratic Mentor — 대화 건강도 지표**(`deep-research`)
-- 매 5턴마다 세 차원(지속적 동의, 갈등 회피, 조기 수렴)에 대해 조용히 자기 평가합니다
-- 동의 패턴이 감지되면 도전적 질문을 자동 주입합니다
-- 사용자에게 보이지 않음(게이밍 방지). 단, 사후 세션 검토용 로그는 제공됩니다
-
-### 왜 중요한가
-
-이 최적화들은 AI의 구조적 한계를 해결하지 못합니다 — 한계를 가시화하고 관리 가능하게 만들 뿐입니다. DA는 충분히 강하게 밀어붙이면 결국 양보합니다. Socratic Mentor는 여전히 약간의 수렴 편향을 가집니다. 하지만 이제 아첨을 늦추고, DA가 양보를 정당화하도록 강제하며, Mentor가 사용자가 준비되기 전에 마무리하지 못하게 하는 명시적 체크포인트가 있습니다.
-
-더 깊은 교훈: AI 리터러시는 AI를 도구로 사용하는 법을 배우거나, 윤리 규칙을 따르거나, AI 위험을 두려워하는 것이 아닙니다. AI와 충분히 깊이 관여해 그 구조적 한계를 — 그리고 그 과정에서 자신의 사고 한계를 — 스스로 발견하는 것입니다.
-
----
-
-## 라이선스
-
-이 저작물은 [CC-BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) 하에 라이선스됩니다.
-
-**다음을 자유롭게 할 수 있습니다:**
-- 공유 — 자료를 복사하고 재배포
-- 각색 — 자료를 리믹스, 변형, 기반으로 제작
-
-**다음 조건 하에서:**
-- **저작자 표시(Attribution)** — 적절한 출처를 표기해야 합니다
-- **비영리(NonCommercial)** — 자료를 상업적 목적으로 사용할 수 없습니다
-
-**저작자 표시 형식:**
-```
-Based on Academic Research Skills by Cheng-I Wu
-https://github.com/Imbad0202/academic-research-skills
-```
-
----
-
-## 기여자
-
-**Cheng-I Wu** (吳政宜) — 저자 및 메인테이너
-
-**[aspi6246](https://github.com/aspi6246)** — 기여자. v3.1 최적화는 [Claude-Code-Skills-for-Academics](https://github.com/aspi6246/Claude-Code-Skills-for-Academics)의 패턴에서 영감을 받았습니다: 읽기 전용 제약 패턴, 일급(first-class) 설계로서의 안티패턴 성문화, 인지 프레임워크 접근(절차가 아니라 "어떻게 생각할지" 교육), 그리고 lean 스킬 크기 철학.
-
-**[mchesbro1](https://github.com/mchesbro1)** — 기여자. `academic-paper-reviewer/references/top_journals_by_field.md`를 위한 IS Basket of 8 저널을 최초로 제안하고 초안을 작성했습니다([Issue #5](https://github.com/Imbad0202/academic-research-skills/issues/5)).
-
-**[cloudenochcsis](https://github.com/cloudenochcsis)** — 기여자. IS 절을 *Basket of 8*에서 전체 *Senior Scholars' Basket of 11*로 확장 — *Decision Support Systems*, *Information & Management*, *Information and Organization*을 추가했습니다([Issue #7](https://github.com/Imbad0202/academic-research-skills/issues/7), [PR #8](https://github.com/Imbad0202/academic-research-skills/pull/8)). 출처: [AIS Senior Scholars' List of Premier Journals](https://aisnet.org/research/seniorscholarsbasket/).
-
-**[eltociear](https://github.com/eltociear)** (Ikko Eltociear Ashimine) — 기여자. 일본어 README([`README.ja-JP.md`](README.ja-JP.md))를 번역했습니다([PR #161](https://github.com/Imbad0202/academic-research-skills/pull/161)).
-
-**[xpfo-go](https://github.com/xpfo-go)** (xpfo) — 기여자. 간체중국어 README([`README.zh-CN.md`](README.zh-CN.md))를 번역했습니다([PR #181](https://github.com/Imbad0202/academic-research-skills/pull/181)).
-
-**[devCharlotte](https://github.com/devCharlotte)** — 기여자. 한국어 README([`README.ko-KR.md`](README.ko-KR.md))를 번역했습니다([PR #469](https://github.com/Imbad0202/academic-research-skills/pull/469)).
-
-**[Yaobin29](https://github.com/Yaobin29)** — 기여자. [PR #433](https://github.com/Imbad0202/academic-research-skills/pull/433)에서 리뷰어 응답 도구를 제안했습니다. `deep-research three-way-scan` 모드와 `academic-paper rebuttal-audit` 모드(해당 PR의 `audit` 개념을 발전시킨 기능)가 v3.12.1에서 정식으로 통합되었습니다.
-
-**[ktao732084-arch](https://github.com/ktao732084-arch)** — 기여자. `academic-paper`의 disclosure 시스템에 9개의 의학 출판 정책 대상, 대상별 필수 사실 입력 수집, fail-closed 독립형 렌더링을 추가해 확장했습니다([Issue #596](https://github.com/Imbad0202/academic-research-skills/issues/596), [PR #599](https://github.com/Imbad0202/academic-research-skills/pull/599)). 또한 EQUATOR 임상 보고 참고자료에 CARE, STARD, TRIPOD+AI 요약 지침과 fail-closed 연구 설계 라우팅을 추가했습니다([Issue #594](https://github.com/Imbad0202/academic-research-skills/issues/594), [PR #601](https://github.com/Imbad0202/academic-research-skills/pull/601)). 아울러 독립형 중국어 문헌 리졸버, API 프로토콜, 합성 전송 fixture 테스트 스위트를 설계하고 기여했습니다([Issue #595](https://github.com/Imbad0202/academic-research-skills/issues/595), [PR #600](https://github.com/Imbad0202/academic-research-skills/pull/600)).
-
----
+- **작동 방식:** [아키텍처](docs/ARCHITECTURE.md), [전체 모드 목록](MODE_REGISTRY.md), [적용 범위와 포지셔닝](POSITIONING.md)
+- **해설 글:** [Academic Writing Shouldn't Be a Solo Act](https://open.substack.com/pub/edwardwu223235/p/academic-writing-shouldnt-be-a-solo?r=4dczl&utm_medium=ios)(전체 워크스루, 영어), [중국어판](https://open.substack.com/pub/edwardwu223235/p/ai?r=4dczl&utm_medium=ios)
+- **프로젝트 안내:** [거버넌스](GOVERNANCE.md), [보안 정책](SECURITY.md), [기여 안내](CONTRIBUTING.md)
 
 ## 변경 이력
 
-여기에는 최근 3개 릴리스만 실려 있습니다. 전체 변경 이력은 영어판 [CHANGELOG.md](CHANGELOG.md)를 참조하세요. v3.21.2까지의 한국어 릴리스 요약은 [docs/changelog-archive/ko-KR.md](docs/changelog-archive/ko-KR.md)에 동결 보관되며 이후 갱신되지 않습니다.
+최근 세 차례의 릴리스 내용입니다. 전체 이력은 [CHANGELOG.md](CHANGELOG.md)(영어)에 있습니다. 이전 버전(v3.21.2 이하)의 한국어 요약은 [변경 이력 보관본](docs/changelog-archive/ko-KR.md)에 저장되어 있습니다.
 
-### v3.24.7 (2026-12-22) — PyYAML 6.0.5, 인용 검사 수정, 가져오기 수정
+### v3.24.7 (2026-12-22)
 
-> **Python 스크립트를 실행한다면 PyYAML을 직접 업데이트하세요.** 6.0.5 이전 버전에는 CVE-2026-142207이 있어, 조작된 YAML 파일이 CPU 시간을 과도하게 사용할 수 있습니다. ARS를 업데이트해도 PyYAML은 업데이트되지 않으며, 스크립트는 설치된 버전을 확인하지 않습니다. `python3 -m pip install --upgrade "PyYAML>=6.0.5"`를 실행하세요. Python 3.10 이상이 필요합니다(#1344).
->
-> **나머지는 대부분 수정이며, 새 skill이나 모드는 없습니다.** 프롬프트 수준의 변경은 대부분 측정하지 않았습니다. #1250은 작은 확인을 한 번 했으며, IEEE 테스트 사례 하나를 세 번 실행했을 때 ARS가 올바른 인용을 참고문헌이 없는 것으로 잘못 보고한 경우는 없었습니다.
->
-> - **인용 검사:** 번호식 `[N]` 목록을 더 이상 항상 IEEE로 보지 않습니다(#1239). 인용 대조에는 형식별 고유 키를 사용합니다(#1250). 출처가 말하지 않은 내용을 그 출처의 것으로 적은 문장은 형식 오류가 아니라 귀속 오류로 셉니다(#1238). APA 7, Chicago, MLA 규칙 여러 개를 바로잡았습니다(#1273, #1295, #1303, #1315).
-> - **출처 검증:** 인용 게이트가 DOI의 등록 기관을 doi.org에 조회합니다(#1232). `deep-research`에서는 어떤 조회에서도 찾지 못한 문헌을 날조의 증거가 없는 한 사람이 검토하도록 남겨 둡니다(#1270).
-> - **가져오기와 선별:** Zotero 어댑터가 Better BibTeX JSON 내보내기를 읽습니다(#1297). `Müller2020`이나 `王2020`처럼 ASCII가 아닌 글자(기호 제외)가 있는 인용 키는 거부하지 않고 변환합니다(#1306). 날짜가 잘못된 Obsidian 노트가 있어도 가져오기가 중단되지 않습니다(#1320). `sr-screener`가 Covidence CSV 내보내기에서 연도를 읽습니다(#1284). 다시 가져오면 일부 인용 키가 바뀔 수 있으므로, 그 키를 인용한 원고를 확인하세요.
-> - **일상적인 사용:** 자신의 원고 한 부분을 편집해 달라는 요청은 보통 `revision` 모드로 갑니다(#1260). 성능 안내는 Claude Opus 5.6 또는 Claude Fable 5.2를 권장합니다(#1350). 인도네시아어 README가 추가되었습니다(#1279).
->
-> 그 밖의 변경은 [CHANGELOG](CHANGELOG.md)의 3.24.7 항목에 있습니다.
+**Python이 필요한 기능을 사용하신다면 PyYAML을 직접 업데이트하십시오.** 6.0.5 미만 버전에는 보안 취약점(CVE-2026-142207)이 있습니다. ARS를 업데이트해도 PyYAML은 자동으로 업데이트되지 않으며, 스크립트가 구버전에 대한 경고를 띄우지도 않습니다. 터미널에서 `python3 -m pip install --upgrade "PyYAML>=6.0.5"`를 실행하십시오(Python 3.10 이상 필요). 이번 릴리스에서는 여러 인용 양식의 인용 검사 오류를 수정하고, Zotero, Obsidian, Covidence 가져오기 기능도 복구했습니다. 다시 가져오기를 실행하면 일부 인용 키(citation key)가 바뀔 수 있으므로, 이를 인용한 초안을 반드시 확인하십시오.
 
-### v3.24.6 (2026-12-13) — Gemini 4 Argon 종료 전 Gemini 4 Neon으로의 전환, DOI 목록에 대한 선택형 철회 검사, 작성 에이전트의 비율 규칙
+### v3.24.6 (2026-12-13)
 
-> **모델 갱신, 인용 리졸버, formatter, 심사 수정과 선택형 검사 1개, 작성 에이전트용 비율 규칙 1개와 글쓰기 품질 알림 2개. 새 skill이나 모드 없음, 프롬프트 수준 변경은 측정되지 않았음:** Google이 2026-12-15에 `gemini-4-argon`을 종료하고 이후 그 요청을 `gemini-4-carbon`으로 보내 Carbon 요금으로 청구하기 때문에, 권장 Google 교차 모델 검증 모델을 Gemini 4 Argon에서 Gemini 4 Neon으로 바꿨습니다. Neon은 잠정 상태이며 smoke나 bakeoff를 아직 실행하지 않았습니다. 선택 이유는 비용과 지연 시간이며, 검증 정확도가 입증되어서가 아닙니다. ARS는 `gemini-4-argon`으로 요청을 보내지 않습니다. 아직 이를 지정한 환경은 단일 모델 검증으로 돌아갑니다(#1235). panel-claim 감사의 Google 판정자도 Neon으로 옮겼으며, Neon 결과는 아직 채점하지 않았습니다(#1219). 권장 OpenAI 모델 id를 GPT-6.2 Astra에서 GPT-6.3 Astra로 바꿨습니다. ChatGPT 구독 인용 전송에서는 진입 smoke를 통과한 기록이 있지만 API 경로 smoke나 Promotion Bakeoff 기록은 없으므로 두 전송 모두에서 잠정 상태이며, ARS는 아직 그 system card를 감사하지 않았습니다(#1263). `scripts/check_manuscript_retractions.py check --list <file>`는 사용자가 작성한 목록 파일에 있는 DOI만 OpenAlex와 Crossref에서 조회하고, 철회, 분쟁, 복원된 DOI를 Editorial Decision Letter의 참고용 첨부로 보고합니다. 심사에서는 사용자가 먼저 검사가 보낼 DOI(`--dry-run`)를 확인하고 언제 실행할지 정합니다. 원고는 읽지 않고, 합성 fixture로 테스트했지만 실제 연결로는 실행하지 않았고, 심사 품질에 대한 효과도 주장하지 않습니다(#1108, #1140). 보고서와 논문 작성 에이전트는 출처가 비율을 보고했을 때, 또는 출처의 건수로 분모가 문장이 가리키는 집단 전체이고 분자가 그중 조건을 만족하는 구성원을 정확히 모두 센 것임이 드러날 때만 비율을 씁니다. 출처가 뒷받침하지 않는 비율이 본문에 필요하면 출처의 수치를 보고하고 `[MATERIAL GAP: ...]`를 덧붙입니다(#1244). Writing Quality Check의 §D에 작업을 막지 않는 항목 2개가 추가되었습니다. 인접한 서술 사이의 설명되지 않은 관계와, 이 논문에서 아무 역할도 하지 않는 단락입니다(#1246). #1244 논증 지도 작업을 위한 held-out 세트 2개를 만들었습니다. 논증 의존성 세트(#1247, #1251)와 초점 및 연결 세트(#1244)이며, 아직 어떤 피험자도 실행하지 않았습니다. 수정 token 감사는 이제 `≤`, `≥`, `≈`, `≠` 바로 뒤에 쓴 수의 부호 변화를 찾지만, ASCII `<`나 `>` 바로 뒤에서는 찾지 못하며, `x≤-1, y≥1`을 `x≤1, y≥-1`로 바꾸는 것 같은 맞바꿈은 두 읽기 중 어느 쪽으로 검사해도 변화가 보이지 않아 여전히 변화 없음으로 보고됩니다(#1244). Pi 래퍼는 `sr-screener`를 다섯 번째 skill로 포함하며, 심사자를 별도의 Pi 프로세스에서 실행해 합성 데이터 한 배치를 끝까지 실행했습니다. 하나의 Pi 세션 안에서의 subagent 배정은 테스트하지 않았고, 분리된 subagent가 없으면 `quick` 모드만 적용됩니다(#1223, #1224). OpenAlex, Crossref, Semantic Scholar는 JSON으로 파싱되지만 객체가 아닌 HTTP 200 본문과 레코드 필드가 없는 DOI 응답을 결과 없음이 아니라 사용 불가로 보고합니다. 404는 여전히 결과 없음입니다(#1184 항목 2–4 및 19–21). 완전 일치 제목 검사는 조판용 대시나 따옴표를 그것이 나타내는 ASCII 구두점으로 취급합니다(#1201). formatter는 생성된 LaTeX에서 PDF 참고문헌 백엔드를 고르고, `full` 모드에서는 LaTeX와 PDF 출력에 인용되지 않은 항목을 남기며, MLA 9, IEEE, Vancouver, Chicago Notes-Bibliography에서 학술지 논문과 단행본의 연도 위치를 바로잡고, IEEE와 Vancouver 사이를 변환할 때는 번호가 첫 등장 순서를 따르지 않는 경우를 빼고 참고문헌 번호를 유지하며, APA 7 LaTeX 출력에서는 논문에 CJK 문자가 있을 때만 `xeCJK`를 불러옵니다(#1187, #1192, #1193, #1194, #1198). 이 formatter 규칙은 프롬프트 수준입니다. E4와 Devil's Advocate 심사 프롬프트, 저자용 편지 검사기, 위원회 서신 활성화 조건, 출처 검증, run ledger, Windows에서의 심사 계약 검사, write-scope guard 실행기, Pipeline Stage 5, 심사 패널 provenance 캐리어, CI manifest lint, 최상위 학술지 참고 자료의 기타 변경과 쓰이지 않는 도우미 함수 7개의 삭제는 [CHANGELOG](CHANGELOG.md)의 3.24.6 항목에 설명되어 있습니다(#1195, #1209, #1210, #1215, #1123, #1141, #1137, #1142, #1229, #1211, #1204, #1025, #1130, #1184, #1222, #1208, #1231).
+사용자가 제공한 DOI 목록에 대해 논문 철회 여부를 확인하는 선택 기능을 추가했습니다. 이 검사는 해당 DOI를 OpenAlex와 Crossref로 전송합니다. 심사 도중에는 먼저 목록을 보여 준 뒤 실행 여부를 묻습니다. 릴리스 시점에는 실제 조회가 아닌 가상 데이터로만 테스트되었습니다. Google이 Gemini 4 Argon을 종료함에 따라 교차 모델 검사의 권장 Google 모델이 Gemini 4 Neon으로 변경되었습니다. 이 선택은 측정된 정확도가 아니라 비용과 속도를 바탕으로 한 임시 결정입니다. 기존 설정에 여전히 Argon이 지정되어 있다면 ARS는 단일 모델로만 검사를 진행합니다.
 
-### v3.24.5 (2026-11-26) — 수정 후 인용 재검사, 완전 일치 제목을 요구하는 Tier 0 규칙, 사용자가 지정한 주장의 전제 검사
+### v3.24.5 (2026-11-26)
 
-> **인용, 출처 검증, formatter 수정과 사용자가 요청할 때만 실행되는 새 단계. 새 skill이나 모드 없음, 프롬프트 수준 변경은 측정되지 않았음:** `academic-paper` `full` 모드에서 Phase 6 수정 라운드나 Option A 편집이 인용 또는 참고문헌 목록 항목을 추가, 삭제, 변경하면 Phase 7 전에 인용을 다시 검사하고, formatter는 재검사 후의 원고와 참고문헌 목록을 사용합니다(#1071). 수정 라운드 밖에서 사용자가 대화로 요청한 인용 수정은 포함되지 않으며 #1145에서 추적합니다. formatter는 보고된 불일치 때문에 유지해야 하는 인용이나 참고문헌 항목을 유지하지만, 유지한 참고문헌 항목도 목표 형식을 따라야 합니다. 정확한 예외는 CHANGELOG 항목에 있습니다(#1152, #1155, #1161). 이 인용 및 formatter 규칙은 프롬프트 수준입니다. Tier 0 프롬프트는 정규화한 제목이 완전히 같을 때만 제목 검색이나 DOI 결과를 받아들이고, 제1저자의 성도 일치해야 합니다(#1146). 저자 확인과 DOI 결과의 완전 일치 제목 확인은 프롬프트 수준이며, 이 두 확인을 위해 스크립트를 바꾸지는 않았습니다. OpenAlex, Crossref, arXiv 프로토콜도 제목 검색에 대해 같은 완전 일치 제목 규칙을 설명합니다(#1148). Semantic Scholar, OpenAlex, Crossref의 DOI 조회와 arXiv ID 조회에서 어느 한쪽 제목이 정규화 후 빈 문자열이면 그 결과를 쓰지 않습니다(#1163, #1166). 인용된 DOI에 대한 Crossref의 철회 통지와 복원 통지의 최신 시각이 같으면 입력 순서와 관계없이 `disputed`를 반환합니다(#1150). 날짜가 대략적이어서 선후를 정할 수 없는 Crossref 철회 통지와 복원 통지는 `disputed`를 반환하고, 연도나 연월만 있는 통지 날짜는 더 이상 정확한 통지 날짜로 보고하지 않습니다(#1154, #1170). OpenAlex, Crossref, arXiv는 상태 줄을 받기 전에 요청이 실패하거나 상태 줄이 잘못된 경우 기존 unavailable 오류를 내고, Semantic Scholar는 잘못된 상태 줄을 받으면 그 배치의 나머지 요청을 보내지 않습니다(#1181). 참고문헌 제목이 null이거나 정규화 후 비어 있으면 OpenAlex, Crossref, arXiv는 제목 검색을 하지 않습니다(#1171, #1177, #1180). formatter에서 단어 수가 1% 이상 바뀌면 섹션별 비교가 시작되며, 변화 자체로는 더 이상 실패로 판정하지 않습니다(#1162). formatter는 Vancouver 본문 인용 번호에 소괄호, IEEE 번호에 대괄호를 씁니다. 무결성 검사가 Author Information 단계에 따른 저자 정보 전체 삭제를 허용하는 것은 블라인드 심사용 버전뿐입니다. 입력된 저자 목록이 이미 축약되어 있고 필요한 이름을 구할 수 없으면, 이름을 채우지 않고 내용 문제로 보고합니다(#1172). 이 formatter 규칙은 프롬프트 수준입니다. 사용자가 어떤 주장의 전제를 확인해 달라고 하면 `source_verification_agent`는 전제를 1~4개 나열하고 각각을 Reference Existence Verification을 통과한 출처와 대조해 결과를 표시합니다. 주장을 채택하거나 기각하지 않으며, 프롬프트 수준의 단일 agent 평가입니다(#1128, #1133). 조건이 네 개를 넘는 주장은 불완전하게 나뉠 수 있고 그 사실이 표시되지 않습니다. 필요한 전제로 표시된 것이 없으면, 어떤 전제도 뒷받침되지 않았는데도 `Reading`이 필요한 전제가 모두 성립한다고 쓸 수 있습니다. 이때도 뒷받침되지 않은 전제는 표시되고, 주장 전체는 두 개의 독립 출처 교차 확인을 거칩니다. 작은 수정: Phase 6 리뷰 입력이 각 라운드가 검토하는 원고를 명시(#1136), Phase 6a lint 지시가 #684 pointer authority를 허용(#1143), 위원회 서신 안내 두 곳이 Activation gate와 일치(#1123, #1132), `timeline_extraction_agent`가 존재하지 않는 검사를 더 이상 인용하지 않음(#1129), resume이나 compaction 후 SessionStart 안내가 plugin agent의 현재 이름을 사용(#1168), arXiv 프로토콜에 arXiv ID가 없는 인용은 arXiv 리졸버를 건너뛴다고 명시(#1178). README에 DeepSeek Harness(DSH)용 자매 배포판을 명시했습니다. 이 배포판은 Claude Code hooks를 옮기지 않았으며, ARS 유지관리자는 그 코드를 감사하거나 실행하지 않았습니다(#1126). 번역된 README 세 개에 `rebuttal-audit` 예시가 추가되었습니다(#1176).
+Academic Paper의 `full` 모드에서 자체 수정 라운드 도중 인용이 변경되면 인용 검사를 다시 수행합니다. 채팅으로 직접 요청한 수정 사항은 이 대상에 포함되지 않습니다. Deep Research의 1차 출처 조회 규칙도 강화되어, 사소한 서식 차이를 제외한 동일한 제목과 제1저자의 성(姓)이 모두 일치해야 합니다. 또한 사용자가 지정한 주장의 배경이 되는 전제를 최대 4개까지 점검하도록 요청할 수 있습니다. 전제 점검은 주장 자체의 진위를 판정하지 않으며(주장 자체는 별도의 교차 점검을 거칩니다), 복잡한 주장에서는 일부 전제를 놓칠 수 있습니다. 근거가 전혀 없는 경우에도 요약문에는 필요한 전제가 모두 성립한다고 표시될 수 있으므로, 개별 점검 결과를 반드시 직접 읽으십시오.
+
+## 기여자
+
+**Cheng-I Wu**(吳政宜)가 개발하고 유지보수합니다. 스킬, 번역, 오류 수정, 아이디어를 기여해 주신 분들은 [CONTRIBUTORS.md](CONTRIBUTORS.md)에 기록되어 있습니다.
+
+## 라이선스
+
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). 출처를 표시하면 비상업적 목적으로 ARS를 공유하고 수정할 수 있습니다.
+
+```text
+Based on Academic Research Skills by Cheng-I Wu
+https://github.com/Imbad0202/academic-research-skills
+```
