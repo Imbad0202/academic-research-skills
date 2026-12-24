@@ -64,10 +64,10 @@ class TestRelativeMarkdownLinkGrammar(unittest.TestCase):
 # The README fixtures follow the lint's own version pins, so a version bump
 # edits only check_spec_consistency.py. The suite version and the three kept
 # changelog headings come from README_CHANGELOG_KEEP, whose first entry is the
-# current release. The sub-skill versions come from the zh-TW heading list;
-# the ja and ko checkers pin the same versions inline. The fixtures spell the
-# heading formats themselves, so the tests share the lint's data but not its
-# formatting. The text after each changelog heading's dash is free: the lint
+# current release. The skill versions and mode counts come from
+# README_SKILL_VERSIONS and README_MODE_COUNTS. The fixtures spell the table
+# rows and mode phrases themselves, so the tests share the lint's data but not
+# its formatting. The text after each changelog heading's dash is free: the lint
 # matches the `### vX.Y.Z (YYYY-MM-DD)` prefix.
 CUR_VER, CUR_DATE = csc.README_CHANGELOG_KEEP[0]
 CUR_HEADING = f"### v{CUR_VER} ({CUR_DATE})"
@@ -80,21 +80,20 @@ FULLWIDTH_KEPT = "".join(
 )
 
 
-def _pinned_skill_version(name: str) -> str:
-    prefix = f"### {name} (v"
-    (heading,) = (h for h in csc.ZH_README_CONFIGS[0]["headings"] if h.startswith(prefix))
-    return heading[len(prefix):-1]
-
-
-DR_VER = _pinned_skill_version("Deep Research")
-AP_VER = _pinned_skill_version("Academic Paper")
-APR_VER = _pinned_skill_version("Academic Paper Reviewer")
+def _skill_table(mode_phrase: str) -> str:
+    """The five skill rows, with `{n}` in mode_phrase as the mode count."""
+    rows = []
+    for name, version in csc.README_SKILL_VERSIONS.items():
+        count = csc.README_MODE_COUNTS.get(name)
+        does = "Runs the pipeline." if count is None else f"Does things. {mode_phrase.format(n=count)}."
+        rows.append(f"| **{name}** v{version} | {does} | output |\n")
+    return "| Skill | What it does | Output |\n|---|---|---|\n" + "".join(rows)
 
 
 # Minimal ja-JP README capturing the version-bearing surfaces the lint needs
 # to police: badge, release tag link, the CHANGELOG/archive links plus the three
-# kept release blocks (README_CHANGELOG_KEEP),
-# four localized mode headings, four skill-detail headings, and the DOCX line.
+# kept release blocks (README_CHANGELOG_KEEP), the skill table with localized
+# mode counts, and the DOCX line.
 JA_README = f"""\
 # Academic Research Skills
 
@@ -102,26 +101,7 @@ JA_README = f"""\
 
 ## クイックスタート
 
-#### Deep Research（8 モード）
-- outline-only モード
-- abstract-only モード
-- disclosure モード
-- review モード
-
-#### Academic Paper（11 モード）
-
-#### Academic Paper Reviewer（6 モード）
-- calibration モード
-
-#### Academic Pipeline（オーケストレーター）
-
-### Deep Research（v{DR_VER}）
-### Academic Paper（v{AP_VER}）
-### Academic Paper Reviewer（v{APR_VER}）
-### Academic Pipeline（v{CUR_VER}）
-
-### サポートされる出力フォーマット
-
+{_skill_table("{n} モード")}
 - DOCX（利用可能な場合 Pandoc 経由）
 
 ## Changelog
@@ -148,11 +128,8 @@ def _write_ja_readme(root: Path) -> None:
     (root / "README.ja-JP.md").write_text(JA_README, encoding="utf-8")
 
 
-# Minimal ko-KR README capturing the version-bearing surfaces check_readme_ko_sections
-# polices: badge, release tag link, the same release-block list as the other locales,
-# four localized mode headings ("N개 모드" with ASCII parens — Korean typographic norm
-# matching English/ja, NOT the full-width zh form), four skill-detail headings (English
-# ASCII-paren form reused verbatim), and the Korean DOCX line.
+# Minimal ko-KR README: the same surfaces, with the Korean mode phrase
+# ("N개 모드"), ASCII-paren release headings, and the Korean DOCX line.
 KO_README = f"""\
 # Academic Research Skills
 
@@ -160,26 +137,7 @@ KO_README = f"""\
 
 ## 빠른 시작
 
-#### Deep Research (8개 모드)
-- outline-only 모드
-- abstract-only 모드
-- disclosure 모드
-- review 모드
-
-#### Academic Paper (11개 모드)
-
-#### Academic Paper Reviewer (6개 모드)
-- calibration 모드
-
-#### Academic Pipeline (오케스트레이터)
-
-### Deep Research (v{DR_VER})
-### Academic Paper (v{AP_VER})
-### Academic Paper Reviewer (v{APR_VER})
-### Academic Pipeline (v{CUR_VER})
-
-### 지원되는 출력 형식
-
+{_skill_table("{n}개 모드")}
 - DOCX (가능한 경우 Pandoc 경유)
 
 ## 변경 이력
@@ -194,35 +152,14 @@ def _write_ko_readme(root: Path) -> None:
     (root / "README.ko-KR.md").write_text(KO_README, encoding="utf-8")
 
 
-# Minimal zh-CN README capturing the version-bearing surfaces the lint needs
-# to police via ZH_README_CONFIGS[1]: badge, release tag link, the same
-# release-block list as zh-TW, four Simplified-Chinese localized mode
-# headings, four skill-detail headings, and the Simplified-Chinese DOCX line.
+# Minimal zh-CN README: the same surfaces, with full-width release headings
+# and the Simplified-Chinese mode phrase and DOCX line.
 ZH_CN_README = f"""\
 # Academic Research Skills
 
 [![Version](https://img.shields.io/badge/version-v{CUR_VER}-blue)](https://github.com/Imbad0202/academic-research-skills/releases/tag/v{CUR_VER})
 
-#### Deep Research（深度研究，8 种模式）
-- review mode
-
-#### Academic Paper（学术论文撰写，11 种模式）
-- outline-only mode
-- abstract-only mode
-- disclosure mode
-
-#### Academic Paper Reviewer（论文审查，6 种模式）
-- calibration mode
-
-#### Academic Pipeline（全流程调度器）
-
-### Deep Research (v{DR_VER})
-### Academic Paper (v{AP_VER})
-### Academic Paper Reviewer (v{APR_VER})
-### Academic Pipeline (v{CUR_VER})
-
-### 支持的输出格式
-
+{_skill_table("{n} 种模式")}
 - DOCX（Pandoc 可用时）
 
 ## 更新纪录
@@ -237,35 +174,13 @@ def _write_zh_cn_readme(root: Path) -> None:
     (root / "README.zh-CN.md").write_text(ZH_CN_README, encoding="utf-8")
 
 
-# zh-TW fixture matching ZH_README_CONFIGS[0]. check_readme_zh_sections
-# iterates BOTH configs, so to test the zh-CN branch in isolation we still
-# need a passing zh-TW companion (or vice versa). The minimal zh-TW fixture
-# below uses the same shape with Traditional-Chinese localized strings.
+# Minimal zh-TW README: the same shape with Traditional-Chinese strings.
 ZH_TW_README = f"""\
 # Academic Research Skills
 
 [![Version](https://img.shields.io/badge/version-v{CUR_VER}-blue)](https://github.com/Imbad0202/academic-research-skills/releases/tag/v{CUR_VER})
 
-#### Deep Research（深度研究，8 種模式）
-- review mode
-
-#### Academic Paper（學術論文撰寫，11 種模式）
-- outline-only mode
-- abstract-only mode
-- disclosure mode
-
-#### Academic Paper Reviewer（論文審查，6 種模式）
-- calibration mode
-
-#### Academic Pipeline（全流程調度器）
-
-### Deep Research (v{DR_VER})
-### Academic Paper (v{AP_VER})
-### Academic Paper Reviewer (v{APR_VER})
-### Academic Pipeline (v{CUR_VER})
-
-### 支援的輸出格式
-
+{_skill_table("{n} 種模式")}
 - DOCX（Pandoc 可用時）
 
 ## 更新紀錄
@@ -301,7 +216,7 @@ class TestReadmeJaSections(unittest.TestCase):
             csc.ROOT = root
             _write_ja_readme(root)
 
-            csc.check_readme_ja_sections()
+            csc.check_readme("README.ja-JP.md")
 
             self.assertEqual(
                 csc.ERRORS, [],
@@ -326,7 +241,7 @@ class TestReadmeJaSections(unittest.TestCase):
             )
             (root / "README.ja-JP.md").write_text(stale, encoding="utf-8")
 
-            csc.check_readme_ja_sections()
+            csc.check_readme("README.ja-JP.md")
 
             self.assertTrue(
                 any("README.ja-JP.md" in e and f"v{CUR_VER}" in e for e in csc.ERRORS),
@@ -349,13 +264,13 @@ class TestReadmeKoSections(unittest.TestCase):
 
     def test_aligned_ko_readme_passes(self) -> None:
         """A README.ko-KR.md whose badge / tag link / release headings / Korean
-        mode + skill headings all agree with the suite version must pass."""
+        mode counts all agree with the suite version must pass."""
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             csc.ROOT = root
             _write_ko_readme(root)
 
-            csc.check_readme_ko_sections()
+            csc.check_readme("README.ko-KR.md")
 
             self.assertEqual(
                 csc.ERRORS, [],
@@ -375,26 +290,26 @@ class TestReadmeKoSections(unittest.TestCase):
             )
             (root / "README.ko-KR.md").write_text(stale, encoding="utf-8")
 
-            csc.check_readme_ko_sections()
+            csc.check_readme("README.ko-KR.md")
 
             self.assertTrue(
                 any("README.ko-KR.md" in e and f"v{CUR_VER}" in e for e in csc.ERRORS),
                 msg=f"expected ko-KR drift error in: {csc.ERRORS!r}",
             )
 
-    def test_missing_korean_mode_heading_fails(self) -> None:
-        """If a localized mode heading is dropped (e.g. the "N개 모드" form is
-        accidentally written in the English "(8 modes)" shape), the lint must
-        catch it — proving the heading checks are load-bearing, not vacuous."""
+    def test_missing_korean_mode_count_fails(self) -> None:
+        """If a localized mode count is dropped (e.g. the "N개 모드" form is
+        accidentally written in the English "8 modes" shape), the lint must
+        catch it, proving the table check is load-bearing, not vacuous."""
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             csc.ROOT = root
             broken = KO_README.replace(
-                "#### Deep Research (8개 모드)", "#### Deep Research (8 modes)"
+                "8개 모드", "8 modes"
             )
             (root / "README.ko-KR.md").write_text(broken, encoding="utf-8")
 
-            csc.check_readme_ko_sections()
+            csc.check_readme("README.ko-KR.md")
 
             self.assertTrue(
                 any("README.ko-KR.md" in e and "8개 모드" in e for e in csc.ERRORS),
@@ -412,7 +327,7 @@ class TestReadmeKoSections(unittest.TestCase):
             )
             (root / "README.ko-KR.md").write_text(broken, encoding="utf-8")
 
-            csc.check_readme_ko_sections()
+            csc.check_readme("README.ko-KR.md")
 
             self.assertTrue(
                 any(
@@ -436,7 +351,7 @@ class TestReadmeKoSections(unittest.TestCase):
             )
             (root / "README.ko-KR.md").write_text(regrown, encoding="utf-8")
 
-            csc.check_readme_ko_sections()
+            csc.check_readme("README.ko-KR.md")
 
             self.assertTrue(
                 any(
@@ -459,7 +374,7 @@ class TestReadmeKoSections(unittest.TestCase):
             )
             (root / "README.ko-KR.md").write_text(unlinked, encoding="utf-8")
 
-            csc.check_readme_ko_sections()
+            csc.check_readme("README.ko-KR.md")
 
             self.assertTrue(
                 any(
@@ -483,7 +398,7 @@ class TestReadmeKoSections(unittest.TestCase):
             )
             (root / "README.ko-KR.md").write_text(doubled, encoding="utf-8")
 
-            csc.check_readme_ko_sections()
+            csc.check_readme("README.ko-KR.md")
 
             self.assertTrue(
                 any("README.ko-KR.md" in e and "repeats" in e for e in csc.ERRORS),
@@ -502,7 +417,7 @@ class TestReadmeKoSections(unittest.TestCase):
             fenced = head + "```markdown\n## 변경 이력\n" + section + "```\n\n## 변경 이력\n\n"
             (root / "README.ko-KR.md").write_text(fenced, encoding="utf-8")
 
-            csc.check_readme_ko_sections()
+            csc.check_readme("README.ko-KR.md")
 
             self.assertTrue(
                 any("README.ko-KR.md" in e and CUR_HEADING in e for e in csc.ERRORS),
@@ -510,29 +425,15 @@ class TestReadmeKoSections(unittest.TestCase):
             )
 
 
-# Minimal pt-BR README capturing the surfaces check_readme_pt_sections polices:
-# badge, release tag link, the three kept release blocks (ASCII parens, like
-# es-ES), four localized mode headings ("N modos"), four skill-detail headings,
-# and the Portuguese DOCX line. pt-BR has no frozen changelog archive, so the
-# changelog section links only to CHANGELOG.md.
+# Minimal pt-BR README: the same surfaces with "N modos" and the Portuguese
+# DOCX line. pt-BR has no frozen changelog archive, so the changelog section
+# links only to CHANGELOG.md.
 PT_README = f"""\
 # Academic Research Skills
 
 [![Version](https://img.shields.io/badge/version-v{CUR_VER}-blue)](https://github.com/Imbad0202/academic-research-skills/releases/tag/v{CUR_VER})
 
-#### Deep Research (8 modos)
-
-#### Academic Paper (11 modos)
-
-#### Academic Paper Reviewer (6 modos)
-
-#### Academic Pipeline (orquestrador)
-
-### Deep Research (v{DR_VER})
-### Academic Paper (v{AP_VER})
-### Academic Paper Reviewer (v{APR_VER})
-### Academic Pipeline (v{CUR_VER})
-
+{_skill_table("{n} modos")}
 - DOCX (via Pandoc quando disponível)
 
 ## Registro de alterações
@@ -564,7 +465,7 @@ class TestReadmePtSections(unittest.TestCase):
             csc.ROOT = root
             _write_pt_readme(root)
 
-            csc.check_readme_pt_sections()
+            csc.check_readme("README.pt-BR.md")
 
             self.assertEqual(
                 csc.ERRORS, [],
@@ -582,25 +483,25 @@ class TestReadmePtSections(unittest.TestCase):
                 ).replace(f"releases/tag/v{CUR_VER}", "releases/tag/v3.9.4.0"),
             )
 
-            csc.check_readme_pt_sections()
+            csc.check_readme("README.pt-BR.md")
 
             self.assertTrue(
                 any("README.pt-BR.md" in e and f"v{CUR_VER}" in e for e in csc.ERRORS),
                 msg=f"expected pt-BR drift error in: {csc.ERRORS!r}",
             )
 
-    def test_missing_portuguese_mode_heading_fails(self) -> None:
+    def test_missing_portuguese_mode_count_fails(self) -> None:
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             csc.ROOT = root
             _write_pt_readme(
                 root,
                 PT_README.replace(
-                    "#### Deep Research (8 modos)", "#### Deep Research (8 modes)"
+                    "8 modos", "8 modes"
                 ),
             )
 
-            csc.check_readme_pt_sections()
+            csc.check_readme("README.pt-BR.md")
 
             self.assertTrue(
                 any("README.pt-BR.md" in e and "8 modos" in e for e in csc.ERRORS),
@@ -615,7 +516,7 @@ class TestReadmePtSections(unittest.TestCase):
                 root, PT_README + "### v3.0.0 (2026-04-03) — old release\n"
             )
 
-            csc.check_readme_pt_sections()
+            csc.check_readme("README.pt-BR.md")
 
             self.assertTrue(
                 any("README.pt-BR.md" in e and "v3.0.0" in e for e in csc.ERRORS),
@@ -627,19 +528,7 @@ ID_README = f"""# Academic Research Skills
 
 [![Version](https://img.shields.io/badge/version-v{CUR_VER}-blue)](https://github.com/Imbad0202/academic-research-skills/releases/tag/v{CUR_VER})
 
-#### Deep Research (8 mode)
-
-#### Academic Paper (11 mode)
-
-#### Academic Paper Reviewer (6 mode)
-
-#### Academic Pipeline (orkestrator)
-
-### Deep Research (v{DR_VER})
-### Academic Paper (v{AP_VER})
-### Academic Paper Reviewer (v{APR_VER})
-### Academic Pipeline (v{CUR_VER})
-
+{_skill_table("{n} mode")}
 - DOCX (melalui Pandoc bila tersedia)
 
 ## Catatan Perubahan
@@ -670,7 +559,7 @@ class TestReadmeIdSections(unittest.TestCase):
             root = Path(tmp)
             csc.ROOT = root
             _write_id_readme(root)
-            csc.check_readme_id_sections()
+            csc.check_readme("README.id-ID.md")
             self.assertEqual(csc.ERRORS, [])
 
     def test_stale_id_badge_fails(self) -> None:
@@ -678,15 +567,15 @@ class TestReadmeIdSections(unittest.TestCase):
             root = Path(tmp)
             csc.ROOT = root
             _write_id_readme(root, ID_README.replace(f"version-v{CUR_VER}-blue", "version-v3.9.4.0-blue").replace(f"releases/tag/v{CUR_VER}", "releases/tag/v3.9.4.0"))
-            csc.check_readme_id_sections()
+            csc.check_readme("README.id-ID.md")
             self.assertTrue(any("README.id-ID.md" in e and f"v{CUR_VER}" in e for e in csc.ERRORS))
 
-    def test_missing_indonesian_mode_heading_fails(self) -> None:
+    def test_missing_indonesian_mode_count_fails(self) -> None:
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             csc.ROOT = root
-            _write_id_readme(root, ID_README.replace("#### Deep Research (8 mode)", "#### Deep Research (8 modes)"))
-            csc.check_readme_id_sections()
+            _write_id_readme(root, ID_README.replace("8 mode", "8 modes"))
+            csc.check_readme("README.id-ID.md")
             self.assertTrue(any("README.id-ID.md" in e and "8 mode" in e for e in csc.ERRORS))
 
     def test_fourth_release_heading_fails(self) -> None:
@@ -694,14 +583,13 @@ class TestReadmeIdSections(unittest.TestCase):
             root = Path(tmp)
             csc.ROOT = root
             _write_id_readme(root, ID_README + "### v3.0.0 (2026-04-03) — old release\n")
-            csc.check_readme_id_sections()
+            csc.check_readme("README.id-ID.md")
             self.assertTrue(any("README.id-ID.md" in e and "v3.0.0" in e for e in csc.ERRORS))
 
 
 class TestReadmeZhSections(unittest.TestCase):
-    """Coverage for the ZH_README_CONFIGS tuple branch added when zh-CN
-    joined zh-TW under check_readme_zh_sections. check_readme_zh_sections
-    iterates both configs, so both fixtures must exist on every test path."""
+    """Coverage for the two Chinese READMEs, whose release headings use
+    full-width parentheses."""
 
     def setUp(self) -> None:
         self._orig_root = csc.ROOT
@@ -715,14 +603,15 @@ class TestReadmeZhSections(unittest.TestCase):
 
     def test_aligned_zh_cn_readme_passes(self) -> None:
         """Both zh-TW and zh-CN fixtures aligned to the current release produce no
-        lint errors. Locks the new ZH_README_CONFIGS[1] branch."""
+        lint errors."""
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             csc.ROOT = root
             _write_zh_tw_readme(root)
             _write_zh_cn_readme(root)
 
-            csc.check_readme_zh_sections()
+            csc.check_readme("README.zh-TW.md")
+            csc.check_readme("README.zh-CN.md")
 
             self.assertEqual(
                 csc.ERRORS, [],
@@ -744,12 +633,130 @@ class TestReadmeZhSections(unittest.TestCase):
             )
             (root / "README.zh-CN.md").write_text(stale, encoding="utf-8")
 
-            csc.check_readme_zh_sections()
+            csc.check_readme("README.zh-TW.md")
+            csc.check_readme("README.zh-CN.md")
 
             self.assertTrue(
                 any("README.zh-CN.md" in e and f"v{CUR_VER}" in e for e in csc.ERRORS),
                 msg=f"expected zh-CN drift error in: {csc.ERRORS!r}",
             )
+
+
+class TestReadmeSkillTable(unittest.TestCase):
+    """The skill table: one row per skill, current version, correct mode count."""
+
+    def setUp(self) -> None:
+        self._orig_errors = list(csc.ERRORS)
+        csc.ERRORS.clear()
+
+    def tearDown(self) -> None:
+        csc.ERRORS.clear()
+        csc.ERRORS.extend(self._orig_errors)
+
+    def _errors(self, table: str) -> list[str]:
+        csc.check_readme_skill_table("README.md", table, "{n} modes")
+        return list(csc.ERRORS)
+
+    def test_aligned_table_passes(self) -> None:
+        self.assertEqual(self._errors(_skill_table("{n} modes")), [])
+
+    def test_stale_skill_version_fails(self) -> None:
+        version = csc.README_SKILL_VERSIONS["SR-Screener"]
+        errors = self._errors(_skill_table("{n} modes").replace(
+            f"**SR-Screener** v{version}", "**SR-Screener** v0.0.1"))
+        self.assertTrue(any("SR-Screener" in e for e in errors), errors)
+
+    def test_duplicate_row_fails(self) -> None:
+        table = _skill_table("{n} modes")
+        row = next(line for line in table.splitlines() if "**Deep Research**" in line)
+        for extra in (row, row.replace(" v", " v0."), row.replace("| **", "|  **").replace(" v", " v0.")):
+            with self.subTest(extra=extra):
+                csc.ERRORS.clear()
+                errors = self._errors(table + extra + "\n")
+                self.assertTrue(any("found 2" in e for e in errors), errors)
+
+    def test_mode_count_in_the_example_column_does_not_count(self) -> None:
+        table = _skill_table("{n} modes")
+        row = next(line for line in table.splitlines() if "**Deep Research**" in line)
+        wrong = row.replace("8 modes", "18 modes").replace("| output |", '| "the 8 modes" |')
+        self.assertIn("18 modes", wrong)
+        self.assertIn('"the 8 modes"', wrong)
+        errors = self._errors(table.replace(row, wrong))
+        self.assertTrue(any("Deep Research missing '8 modes'" in e for e in errors), errors)
+
+    def test_larger_count_ending_in_the_same_digit_fails(self) -> None:
+        errors = self._errors(_skill_table("{n} modes").replace("8 modes", "18 modes"))
+        self.assertTrue(any("Deep Research missing '8 modes'" in e for e in errors), errors)
+
+    def test_escaped_pipe_in_a_cell_is_not_a_column(self) -> None:
+        table = _skill_table("{n} modes").replace("Does things.", "Finds A \\| B.")
+        self.assertIn("\\|", table)
+        self.assertEqual(self._errors(table), [])
+
+    def test_row_without_a_second_column_fails(self) -> None:
+        table = _skill_table("{n} modes")
+        row = next(line for line in table.splitlines() if "**Deep Research**" in line)
+        errors = self._errors(table.replace(row, row.split(" | ")[0] + " |"))
+        self.assertTrue(any("Deep Research missing '8 modes'" in e for e in errors), errors)
+
+    def test_fenced_table_does_not_count(self) -> None:
+        errors = self._errors("```\n" + _skill_table("{n} modes") + "```\n")
+        self.assertEqual(len(errors), len(csc.README_SKILL_VERSIONS), errors)
+
+
+class TestUsageDocs(unittest.TestCase):
+    """docs/USAGE*.md keeps one example for every mode."""
+
+    def setUp(self) -> None:
+        self._orig_root = csc.ROOT
+        self._orig_errors = list(csc.ERRORS)
+        csc.ERRORS.clear()
+
+    def tearDown(self) -> None:
+        csc.ROOT = self._orig_root
+        csc.ERRORS.clear()
+        csc.ERRORS.extend(self._orig_errors)
+
+    def _errors(self, rel_path: str | None = None, old: str = "", new: str = "") -> list[str]:
+        repo = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as tmp:
+            csc.ROOT = Path(tmp)
+            (csc.ROOT / "docs").mkdir()
+            for name in ("USAGE.md", "USAGE.zh-TW.md", "DESIGN_RATIONALE.md",
+                         "DESIGN_RATIONALE.zh-TW.md"):
+                text = (repo / "docs" / name).read_text(encoding="utf-8")
+                if f"docs/{name}" == rel_path:
+                    self.assertIn(old, text)
+                    text = text.replace(old, new)
+                (csc.ROOT / "docs" / name).write_text(text, encoding="utf-8")
+            csc.check_usage_docs()
+        # Link targets are not copied into the temporary tree.
+        return [e for e in csc.ERRORS if "broken relative markdown link" not in e]
+
+    def test_shipped_usage_mode_examples_pass(self) -> None:
+        self.assertEqual(self._errors(), [])
+
+    def test_dropped_mode_example_fails(self) -> None:
+        for rel_path in ("docs/USAGE.md", "docs/USAGE.zh-TW.md"):
+            for mode in ("calibration", "rebuttal-audit", "three-way-scan", "adjudicate"):
+                with self.subTest(rel_path=rel_path, mode=mode):
+                    csc.ERRORS.clear()
+                    errors = self._errors(rel_path, f"→ {mode} mode", "→ removed")
+                    self.assertTrue(
+                        any(rel_path in e and repr(mode) in e for e in errors), errors)
+
+    def test_mode_without_its_example_request_fails(self) -> None:
+        for rel_path in ("docs/USAGE.md", "docs/USAGE.zh-TW.md"):
+            with self.subTest(rel_path=rel_path):
+                text = (Path(__file__).resolve().parents[1] / rel_path).read_text(encoding="utf-8")
+                line = next(x for x in text.splitlines() if "→ calibration mode" in x)
+                arrow = line[line.index("→"):]
+                for broken in (arrow, f'"" {arrow}', f'"  " {arrow}'):
+                    csc.ERRORS.clear()
+                    errors = self._errors(rel_path, line, broken)
+                    self.assertTrue(any("'calibration'" in e for e in errors), (broken, errors))
+                csc.ERRORS.clear()
+                self.assertEqual(self._errors(rel_path, line, "  " + line), [])
 
 
 # Minimal docs/ARCHITECTURE.md fixture carrying the THREE marker kinds the invariant-4 check (#345)

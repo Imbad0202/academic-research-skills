@@ -28,7 +28,7 @@
 
 > **2026-12 牌價換算。** 以 2026-12 的牌價換算，上表完整 pipeline 的 token 數（約 200K 輸入 + 100K 輸出）每次約為：Claude Opus 5.6 **~$2.80**（每百萬輸入／輸出 token 各 US$4／US$20；Opus 5.5 價格相同）；Claude Fable 5.2 **~$5.60**（各 US$8／US$40）；Claude Fable 5.1 **~$7**（各 US$10／US$50）。以上都尚未計入 cache 折扣（[模型價格](https://platform.claude.com/docs/en/about-claude/models/overview)）。這是用 token 欄位算出來的數字，不是重新實測：沒有任何 pipeline 在這些模型上重跑計時。這些模型都一律會推理（thinking 無法關閉），所以對話密集的模式可能比 Opus 4.x 列多用一些輸出 token；調高推理強度也可能再增加用量。
 
-> **v3.11 引用查驗（#182）。** 確定性引用存在性 gate 呼叫的是外部書目 API（Semantic Scholar / OpenAlex / Crossref / arXiv），不是 LLM，因此**不增加上表的 Claude token 成本**——只在首次查詢時有網路延遲。持久化 SQLite cache（`~/.cache/ars/verification.db`，90 天 TTL）讓每篇論文只查驗一次、跨草稿重用；對已 cache 的書目重跑不做任何網路請求。見 [SETUP](SETUP.zh-TW.md#引用查驗-cachev3.11182)。
+> **v3.11 引用查驗（#182）。** 確定性引用存在性 gate 呼叫的是外部書目 API（Semantic Scholar / OpenAlex / Crossref / arXiv），不是 LLM，因此**不增加上表的 Claude token 成本**——只在首次查詢時有網路延遲。持久化 SQLite cache（`~/.cache/ars/verification.db`，90 天 TTL）讓每篇論文只查驗一次、跨草稿重用；對已 cache 的書目重跑不做任何網路請求。見 [SETUP](SETUP.zh-TW.md#引用查驗-cachev311182)。
 
 ## 建議 Claude Code 設定
 

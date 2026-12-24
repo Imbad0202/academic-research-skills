@@ -14,7 +14,7 @@ Academic Research Skills 的前置需求與選用設定。只需要 Markdown 輸
 
 ## Python（選用）
 
-核心 skill（研究、寫作、審查）不需要 Python，它們由 prompt 驅動。只有下列情況需要一個**真正的 Python 直譯器**：`PreToolUse` 寫入範圍 guard（選用的 subagent 強化；找不到真正的 Python 時它會安靜地不作用，核心 skill 不受影響），以及少數會呼叫 Python 的選用功能：revision-patch 模式、submission-package 驗證器、`/ars-cache-invalidate`、`/ars-mark-read`、`/ars-unmark-read` 三個指令。
+核心 skill（研究、寫作、審查）由 prompt 驅動，沒有 Python 也能啟動與執行，但其中部分檢查是腳本，沒有 Python 就不會執行。只有下列情況需要一個**真正的 Python 直譯器**：`PreToolUse` 寫入範圍 guard（選用的 subagent 強化；找不到真正的 Python 時它會安靜地不作用，核心 skill 不受影響），以及會呼叫 Python 腳本的功能與檢查：`sr-screener` 除 `quick` 模式以外的模式、以修補檔套用修改的修訂模式、隨審查或草稿附上的檢查（推薦文獻、審查者主張、縮寫，以及選用的撤稿查核），還有少數選用功能：submission-package 驗證器、`/ars-cache-invalidate`、`/ars-mark-read`、`/ars-unmark-read` 三個指令。
 
 Windows 使用者請注意：`python3` 常常是 Microsoft Store 的無功能占位程式，不是真正的 Python。請從 python.org 或用 `winget` 安裝，啟動器才找得到可用的直譯器。guard 啟動器是 POSIX shell script，`hooks.json` 透過 `bash` 呼叫它，所以 Windows 需要 **Git Bash**（Git for Windows 內含）。有 Git Bash 而沒有真正的 Python 時，guard 會安靜地不作用。沒有 Git Bash 時，Claude Code 會退回 PowerShell，而 PowerShell 跑不了 `.sh` 啟動器：guard 不作用，且 `PreToolUse` hook 每次呼叫都會記一筆錯誤，不會安靜略過（這是接受的降級：guard 是選用的，永遠不會擋你的寫入，代價是裝好 Git Bash 之前 hook 會有雜訊）。
 
@@ -81,7 +81,7 @@ sudo zypper install pandoc-cli
 
 ## LaTeX / PDF 輸出（選用）
 
-PDF 輸出需要 [tectonic](https://tectonic-typesetting.github.io/) 和特定字型。**這是選用的**。Markdown 輸出與 DOCX 轉換說明不需要這些。
+PDF 輸出需要 LaTeX 編譯工具和特定字型。裝有 [tectonic](https://tectonic-typesetting.github.io/) 時，ARS 會使用它，否則使用 XeLaTeX。**這是選用的**。Markdown 輸出與 DOCX 轉換說明不需要這些。
 
 ```bash
 # macOS
@@ -104,7 +104,7 @@ curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net | sh
 - **Windows**：系統隨附 **DFKai-SB**（標楷體）；需要時可在「選用功能」中安裝繁體中文補充字型。
 - **Linux**：使用 **Noto Serif CJK TC**。Debian/Ubuntu 可安裝 `fonts-noto-cjk` 套件，也可從 [Noto CJK](https://github.com/notofonts/noto-cjk) 下載。
 
-> 如果只需要 Markdown 輸出或 DOCX 轉換說明，可完全跳過此步驟。直接產出 `.docx` 需要 Pandoc，PDF 需要 `tectonic`。
+> 如果只需要 Markdown 輸出或 DOCX 轉換說明，可完全跳過此步驟。直接產出 `.docx` 需要 Pandoc，PDF 需要 `tectonic` 或 XeLaTeX。
 
 ---
 
@@ -220,7 +220,7 @@ export ARS_CROSS_MODEL="gpt-6.3-astra"          # Current OpenAI flagship — pr
 # GPT-6 Astra, GPT-6.2 Astra, and GPT-6.3 Astra API: low|medium|high|xhigh|max (the Codex citation transport rejects ultra)
 # export ARS_CROSS_MODEL_REASONING_EFFORT="medium"
 
-# Step 3: Run Claude Code as normal — cross-verification activates automatically
+# Step 3: Run Claude Code as normal, then approve cross-model checks when ARS asks
 claude
 ```
 
@@ -537,10 +537,10 @@ Anthropic 目前的 [Project file limits](https://support.claude.com/en/articles
 - 方法 4b 用於內容閱讀，不是主動 Skill execution。若需要 agentic skill execution，請優先使用方法零（Claude Code，或 claude.ai 與 Claude Desktop 的帳號市集）或方法一、方法二。
 - claude.ai 不支援本機 shell commands；結果可能不如依賴本機 scripts 的 Claude Code workflows 完整。
 - 跨模型驗證（`ARS_CROSS_MODEL`）需要 Claude Code 與 API keys。
-- 直接產出 `.docx` 需要 Pandoc，LaTeX/PDF 輸出需要 Claude Code 搭配 `tectonic`；claude.ai 仍可產出 Markdown 與 DOCX 轉換說明。
+- 直接產出 `.docx` 需要 Pandoc，PDF 輸出需要 Claude Code 搭配 `tectonic` 或 XeLaTeX；claude.ai 仍可產出 Markdown 與 DOCX 轉換說明。
 ### 方法五：Claude Science 匯入（v3.14.0+）
 
-> **獨立版 Claude Science 應用程式即將停止。** Anthropic 於 2026 年 12 月 16 日（Enterprise 為 2027 年 1 月 8 日）結束它的存取。Claude Science 會在 Claude 裡繼續提供，網址是 [claude.ai/science](https://claude.ai/science)。不要再透過獨立版應用程式新裝 ARS。本節寫給已經在那裡匯入 ARS 的人。
+> **獨立版 Claude Science 應用程式已停止服務。** Anthropic 已於 2026 年 12 月 16 日結束它的存取（Enterprise 為 2027 年 1 月 8 日）。Claude Science 在 Claude 裡繼續提供，網址是 [claude.ai/science](https://claude.ai/science)。不要再透過獨立版應用程式新裝 ARS。本節寫給已經在那裡匯入 ARS 的人。
 
 **已在應用程式匯入 ARS（可選擇搬移）**
 

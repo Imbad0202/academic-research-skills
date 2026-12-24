@@ -25,6 +25,10 @@ the third-party projects below.
 If you want a project *reviewed and officially recognized* by ARS (rather than merely
 listed), that is a separate track — see **Getting officially recognized** below.
 
+## DeepSeek Harness (DSH) port
+
+[`TY-Cheng/dsh-academic-research-skills`](https://github.com/TY-Cheng/dsh-academic-research-skills) is a community sibling distribution maintained by TY-Cheng, not by the ARS maintainer. It vendors the ARS skills and core files unmodified at a pinned upstream commit, regenerates the commands for DSH, and adds its own skills and tools. The Claude Code hooks, including the per-role write-scope guard, are not ported. The ARS maintainer verified that the vendored skill and core files match the pinned commit and reviewed the port's README and submission documents, but has not audited the port's own code or run the port. The port's documented end-to-end run used version 0.3.0 of the port, before the port added its native DSH team skills and tools in 0.4.4. The run's role prompts all ran inline in one DSH session. That run went through Stage 5 and did not run Stage 6. Its agent reported a DeepSeek model, and no Claude run was made. The run's record shows no separate user decision at the Stage 3, Stage 3′, or Stage 5 entry checkpoints. Version 0.4.5 of the port added checkpoint rules to its `ars-pipeline-team` skill; the documented run predates them. Report DSH-specific issues in that repository.
+
 ## How to get listed
 
 The bar to be listed here is intentionally low, and separate from endorsement. Open an

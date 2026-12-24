@@ -22,7 +22,7 @@ anchors to ISO/IEC 42001) — not an ISO-mandated artifact.
 | **Repo clone** — Claude Code run inside a clone of this repository | [SETUP Method 2](SETUP.md#method-2-as-a-standalone-project) | Nothing wired by the plugin manifest runs (note 3). |
 | **Cowork** — skills uploaded to Claude Cowork (desktop) | [SETUP Method 3](SETUP.md#method-3-claude-cowork-desktop) | Each skill is uploaded on its own; the upload registers none of ARS's agents, commands or hooks, and `deep-research` is uploaded as `ars-deep-research` (note 12). Two checks saw a built-in sub-agent dispatched; whether the coordinated pipeline and its staged checkpoints run as designed has not been tested. |
 | **claude.ai Project** — repo attached to a claude.ai Project as retrievable knowledge | [SETUP Method 4](SETUP.md#method-4-use-with-claudeai-web) | Read-only knowledge: Claude can read and cite the skill bodies, but nothing executes — no activation, routing, hooks, scripts, or orchestration. (The Method 4a upload path is documented but not recommended; see SETUP § Method 4a.) Anthropic lists "Add from GitHub" as not yet supported in the merged chat and Cowork experience. |
-| **Claude Science app** — skills imported via "Import from GitHub" into the standalone app, which Anthropic closes on December 16, 2026 (January 8, 2027 for Enterprise) | [SETUP Method 5](SETUP.md#method-5-claude-science-import-v3140) | Methodology layer only; Claude Code-specific machinery does not transfer, and the app substitutes its own agent system (details: SETUP Method 5). Imports are point-in-time snapshots. This column covers only the standalone app. ARS has not tested the move to a Claude account or whether its skills or plugin load or run in Claude Science inside Claude. |
+| **Claude Science app** — skills imported via "Import from GitHub" into the standalone app, which Anthropic closed on December 16, 2026 (January 8, 2027 for Enterprise) | [SETUP Method 5](SETUP.md#method-5-claude-science-import-v3140) | Methodology layer only; Claude Code-specific machinery does not transfer, and the app substitutes its own agent system (details: SETUP Method 5). Imports are point-in-time snapshots. This column covers only the standalone app. ARS has not tested the move to a Claude account or whether its skills or plugin load or run in Claude Science inside Claude. |
 | **Pi port** — community-maintained wrapper for the Pi coding agent | [`pi/README.md`](../pi/README.md) | Two documented boundaries: the wrapper itself supplies no agent isolation or orchestration — an installed Pi orchestration capability is used when available, otherwise roles run sequentially (degraded execution, disclosed, not independent multi-agent review) — and no Claude hooks (write-scope enforcement stays prompt-level). `/ars-pi-doctor` reports what the local environment supplies. |
 
 ## Availability matrix
@@ -67,7 +67,7 @@ runtime graceful-degradation mechanisms is
    launcher; missing either produces a *defined degraded state*, never a block — see
    the [environment degradations](#environment-degradations-within-a-channel) table.
    The guard is optional subagent hardening; core skills are unaffected when it is
-   inactive (README Requirements). It fences a Bucket A role only when that role runs as
+   inactive ([SETUP](SETUP.md)). It fences a Bucket A role only when that role runs as
    a subagent dispatched under its own agent type, which today means the plugin agents
    `synthesis-agent` and `research-architect-agent`; roles that run inline in the main
    session, the default for most, are not fenced (#973).
@@ -204,8 +204,8 @@ and a missing or unusable `timeout` binary is a bounding-mechanism swap under wh
 operating normally — its real decisions (including deny) still apply, with only an
 overrun resolving to pass-through. The guard is an optional
 hardening layer, and a broken guard must not lock a user out of their own files
-(maintainer decision recorded in `hooks/run_guard.sh`; user-facing summary in the
-README Requirements bullet). This table is a convenience summary, not a second
+(maintainer decision recorded in `hooks/run_guard.sh`; user-facing summary in
+[SETUP](SETUP.md)). This table is a convenience summary, not a second
 authority: the indexed rows are the `write_scope_guard_*` mechanisms in
 [`shared/contracts/degradation_registry.json`](../shared/contracts/degradation_registry.json)
 (#769), whose anchors into `hooks/run_guard.sh` are lint-pinned, and which also cover
