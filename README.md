@@ -96,7 +96,7 @@ The three most recent releases. The full history is in [CHANGELOG.md](CHANGELOG.
 
 ### v3.24.6 (2026-12-13)
 
-Adds an optional retraction check for a list of DOIs that you provide. It was tested on made-up data, not on live lookups. The recommended Google model for cross-model checks is now Gemini 4 Neon, because Google retired Gemini 4 Argon. This choice is provisional and rests on cost and speed, not on measured accuracy. If your setup still names Argon, ARS checks with one model only.
+Adds an optional retraction check for a list of DOIs that you provide. At release it had been tested on made-up data only, not on live lookups. The recommended Google model for cross-model checks is now Gemini 4 Neon, because Google retired Gemini 4 Argon. This choice is provisional and rests on cost and speed, not on measured accuracy. If your setup still names Argon, ARS checks with one model only.
 
 ### v3.24.5 (2026-11-26)
 
