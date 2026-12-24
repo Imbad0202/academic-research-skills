@@ -1,6 +1,6 @@
 # ARS 使用方式
 
-本文件說明各模式的輸入語句、支援的語言與格式，以及帶入實驗結果的方式。各模式及其產出，請參閱 [MODE_REGISTRY.md](../MODE_REGISTRY.md)（英文）；各階段的代理程式、產出與檢核，請參閱 [ARCHITECTURE.md](ARCHITECTURE.md)（英文）。
+本文件說明各模式的輸入語句、支援的語言與格式，以及帶入實驗結果的方式。各模式及其產出，請參閱 [MODE_REGISTRY.md](../MODE_REGISTRY.md)（英文）。各階段的代理程式、產出與檢核，請參閱 [ARCHITECTURE.md](ARCHITECTURE.md)（英文）。
 
 ## 使用方式
 
@@ -23,7 +23,7 @@
 你: "進度" 或 "status"
 ```
 
-### 個別 Skill 使用
+### 個別 skill 使用
 
 #### Deep Research（深度研究，8 種模式）
 
@@ -76,7 +76,7 @@
 resume_from_passport=<hash>                   → 接續先前的執行（見 MODE_REGISTRY）
 ```
 
-> Stage 5 完成後，可選擇由 ARS 產出 **Stage 6** 論文撰寫過程紀錄，內容包含六個面向的協作品質評估（各 1–100 分），也可選擇不產出。
+> Stage 5 完成後，可由 ARS 產出 **Stage 6** 論文撰寫過程紀錄，也可選擇不產出。該紀錄包含六個面向的協作品質評估，各為 1 至 100 分。
 
 #### SR-Screener（研究篩選，8 種模式）
 
@@ -91,18 +91,18 @@ resume_from_passport=<hash>                   → 接續先前的執行（見 MO
 "給我這次篩選的 PRISMA 數字"                  → report mode
 ```
 
-> 正式篩選標題與摘要前，須由研究團隊先標記一批試篩資料供比對。ARS 會列出預估的代理程式呼叫次數，待使用者同意後才執行。
+> 正式篩選標題與摘要前，研究團隊須先標記一批試篩資料供比對。ARS 會先列出預估的代理程式呼叫次數，待使用者同意後才執行。
 
 ### 支援語言
 
-- ARS 依使用者的語言對話，例如繁體中文或英文。
+- ARS 會依使用者的語言對話，例如繁體中文或英文。
 - Academic Paper 可用繁體中文、英文或雙語撰寫論文。摘要預設為雙語，也可只選一種語言。
-- 同儕審查報告依稿件語言撰寫，可另行指定。
-- SR-Screener 的篩選規則、判定與理由以英文記錄，篩選計畫另有規定時從其規定。
+- 同儕審查報告依稿件語言撰寫，也可另行指定。
+- SR-Screener 的篩選規則、判定與理由以英文記錄。若篩選計畫另有規定，則依該計畫為準。
 
-> **使用其他語言？** 蘇格拉底模式（deep-research）和 Plan 模式（academic-paper）依使用者表達的**意圖**啟動，不比對特定關鍵字，因此可用**任何語言**啟動。
+> **使用其他語言？** 蘇格拉底模式（deep-research）與 Plan 模式（academic-paper）依使用者表達的**意圖**啟動，不比對特定關鍵字。因此，這兩種模式能以**任何語言**啟動。
 >
-> 不過，skill 會不會啟動，取決於它的描述和 `Trigger Keywords` 區塊。多數 skill 列有英文、繁體中文、韓文與西班牙文的關鍵字，但各 skill 涵蓋的語言不同。如果你發現 skill 在你的語言下觸發不穩定，可以在各 `SKILL.md` 的 `### Trigger Keywords` 區塊中加入你的語言的關鍵字，提高辨識的準確度。
+> 不過，skill 是否啟動，取決於其描述與 `Trigger Keywords` 區塊。多數 skill 列有英文、繁體中文、韓文與西班牙文關鍵字，但各 skill 涵蓋的語言不同。若 skill 在您使用的語言中觸發不穩定，可在各 `SKILL.md` 的 `### Trigger Keywords` 區塊加入該語言的關鍵字，以提高辨識準確度。
 
 ### 支援引用格式
 
@@ -123,7 +123,7 @@ resume_from_passport=<hash>                   → 接續先前的執行（見 MO
 
 ## 搭配工具：Experiment Agent
 
-若研究須在撰寫前執行實驗（程式實驗或人類參與者研究），可使用 [Experiment Agent](https://github.com/Imbad0202/experiment-agent) skill，銜接 ARS 的 Stage 1（研究）與 Stage 2（撰寫）。
+若研究須在撰寫前執行實驗（包含程式實驗或人類參與者研究），可使用 [Experiment Agent](https://github.com/Imbad0202/experiment-agent) skill，銜接 ARS 的 Stage 1（研究）與 Stage 2（撰寫）。
 
 ```
 ARS Stage 1 研究      →  RQ Brief + Methodology Blueprint
@@ -133,10 +133,10 @@ ARS Stage 1 研究      →  RQ Brief + Methodology Blueprint
 ARS Stage 2 撰寫      →  依帶回的實驗結果撰寫論文
 ```
 
-**功能**：執行程式碼實驗（Python、R 等）並即時監控、管理人類參與者研究的計畫書並提供 IRB 倫理檢核表、解讀統計結果並偵測 11 種統計謬誤，以及驗證可重現性。實際的倫理審查仍由所屬機構辦理。
+**功能**：可執行程式碼實驗（Python、R 等）並即時監控。同時能管理人類參與者研究計畫書，並提供 IRB 倫理檢核表。此外，也能解讀統計結果、偵測 11 種統計謬誤，並驗證可重現性。實際的倫理審查仍由所屬機構辦理。
 
-**搭配使用方式**：ARS 流程完成 Stage 1 後暫停，在另一個 experiment-agent 工作階段執行實驗。完成後，將結果連同 Material Passport 與 Stage 1 的其他交接資料（包含預先登錄的收據檔）帶回 ARS Stage 2。ARS 不需要任何修改。設定方式請參閱 [experiment-agent README](https://github.com/Imbad0202/experiment-agent)。
+**搭配使用方式**：ARS 完成 Stage 1 後先暫停，再於另一個 experiment-agent 工作階段執行實驗。實驗完成後，請將結果連同 Material Passport 及 Stage 1 其他交接資料帶回 ARS Stage 2。上述交接資料包含預先登錄的收據檔。ARS 不需要任何修改。設定方式請參閱 [experiment-agent README](https://github.com/Imbad0202/experiment-agent)。
 
-**實驗情形聲明（#260、#925）**：Stage 1 完成後的確認點，或從 Stage 1 之後進入時，ARS 會詢問論文是否報告您自行執行的實驗或資料分析，並以您的原話記錄在 Material Passport 的 `experiment_intake_declaration`。ARS 不會從稿件推斷答案。若有實驗，須為每項實驗填寫一筆 `experiment_provenance[]`，並將聲明設為 `experiments_declared`；若沒有，則設為 `no_experiments_declared`。純文獻研究也須聲明。`experiment_id` 在此時定案，此步驟於 Stage 2 開始撰寫前結束（若後續沒有 Stage 2，則於第一次研究誠信檢核前結束）。因此可於 Stage 1 後暫停、執行實驗，返回時再登錄。
+**實驗情形聲明（#260、#925）**：在 Stage 1 完成後的確認點，或從 Stage 1 之後進入時，ARS 會詢問論文是否報告您自行執行的實驗或資料分析。您的回覆會以原話記錄在 Material Passport 的 `experiment_intake_declaration`。ARS 不會從稿件推斷答案。若有實驗，須為每項實驗填寫一筆 `experiment_provenance[]`，並將聲明設為 `experiments_declared`。若沒有實驗，則設為 `no_experiments_declared`。純文獻研究也須聲明。`experiment_id` 會在此時定案。此步驟於 Stage 2 開始撰寫前結束。若後續沒有 Stage 2，則於第一次研究誠信檢核前結束。因此，您可在 Stage 1 後暫停並執行實驗，返回時再登錄。
 
-**教學端搭配工具**：[Teaching Skills](https://github.com/YujxZJCN/teaching-skills) 將 ARS 的架構用於教學，涵蓋課程設計、教案、評量、授課與反思；其 `sotl` 模式可將課堂研究交由 ARS 的 deep-research 與 academic-paper 完成發表。
+**教學端搭配工具**：[Teaching Skills](https://github.com/YujxZJCN/teaching-skills) 將 ARS 架構應用於教學，涵蓋課程設計、教案、評量、授課與反思。其 `sotl` 模式可將課堂研究交由 ARS 的 deep-research 與 academic-paper 完成發表。
