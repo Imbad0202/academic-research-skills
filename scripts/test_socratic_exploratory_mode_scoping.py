@@ -73,8 +73,6 @@ The Socratic dialogue ends when ANY of:
 5. User explicitly requests to end → output RQ Brief with achieved INSIGHTs (mark incomplete Layers)
 6. User switches to `full` mode mid-dialogue → hand off accumulated INSIGHTs to research_question_agent
 
-In exploratory mode, continue after Layer 5 while no end condition applies. Condition 3 only suggests a switch. Hand off under condition 6 when the user switches to `full` mode.
-
 When ending under condition 2, the mentor provides a closing summary:
 ```
 "Your thinking has crystallized nicely. Let me summarize where we've landed:

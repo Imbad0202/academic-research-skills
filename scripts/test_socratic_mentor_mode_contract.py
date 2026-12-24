@@ -1,82 +1,91 @@
-"""Regression tests for the Socratic mentor's mode-specific rules (#1362)."""
+"""Contract tests for #1362: rules on when the Socratic dialogue ends and which questions it asks.
+
+Goal-oriented mode ends when three convergence signals are active. Exploratory
+mode keeps its own question mix and does not end when Layer 5 is complete.
+
+Each block below is the exact text of one section, so nothing can be added,
+removed, or reworded inside it. When an edit to one of these sections is
+intended, check it against the blocks here and in
+`test_socratic_exploratory_mode_scoping.py`, and update them in the same change.
+Text outside the blocks is not checked.
+"""
+from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MENTOR = REPO_ROOT / "deep-research" / "agents" / "socratic_mentor_agent.md"
 PROTOCOL = REPO_ROOT / "deep-research" / "references" / "socratic_mode_protocol.md"
 
+TAXONOMY_BALANCE = """
+#### Taxonomy Balance Guidelines
 
-def _between(text: str, start: str, end: str) -> str:
-    start_at = text.index(start)
-    end_at = text.index(end, start_at + len(start))
-    return text[start_at:end_at]
+Apply the following layer targets only when the current mode selects **Standard taxonomy balance** in **Behavioral Differences**:
+
+- Layers 1-2: Primarily `[Q:CLARIFY]` and `[Q:PROBE]` (70%+)
+- Layer 3: Shift toward `[Q:STRUCTURE]` (40%+)
+- Layers 4-5: Shift toward `[Q:CHALLENGE]` and `[Q:STRUCTURE]` (60%+)
+
+When the current mode specifies a challenge target in **Behavioral Differences**, apply that target across all layers.
+
+The following diversity rules apply in both modes:
+
+- Every 3 consecutive questions should include at least 2 different types
+- If 4+ consecutive questions are the same type → intentionally switch to a different type
+
+### User Requests a Direct Answer
+"""
+
+COMPILATION_OUTPUT = """
+### Compilation Output
+When the dialogue ends under any Auto-End Condition, or the user explicitly requests a brief, compile all INSIGHTs into a Research Plan Summary.
+
+A brief that the user requests while the dialogue continues does not end the dialogue. Leave out its `### Reading Probe Outcomes` and `### Recommended Next Steps` sections; they belong only in the summary at the end of the dialogue.
+
+```markdown
+## Research Plan Summary
+"""
+
+RQ_AGENT_HANDOFF = """
+### research_question_agent
+- In Socratic mode, the RQ agent does not directly produce an RQ Brief
+- However, the RQ agent's FINER framework serves as a guidance tool for Layer 1
+- When the user continues in full mode after the dialogue, pass the Research Plan Summary to the RQ agent as input
+
+### Post-Dialogue Handoff
+"""
+
+KNOW_WHEN_TO_END = """
+7. **Know when to end** — in **goal-oriented mode**, once the dialogue converges, end it. In **exploratory mode**, let the user control convergence
+"""
+
+LAYER_5_FLOW = """
+=== Layer 5: SIGNIFICANCE & CONTRIBUTION ===
+     |
+     +-> [socratic_mentor_agent] -> Follow-up on "so what?"
+         - "Why should readers care about your findings?"
+         - "What aspects of our understanding of this issue does your research change?"
+         At least 1 round of dialogue
+     |
+     +-> Compile all [INSIGHT]s into Research Plan Summary when called for by
+         socratic_mentor_agent.md § Auto-End Conditions (Precise) or an explicit brief request
+         Can directly hand off to academic-paper (plan mode)
+```
+"""
 
 
-def test_convergence_uses_mode_gate_and_ends_goal_oriented() -> None:
-    mentor = MENTOR.read_text(encoding="utf-8")
-    modes = _between(mentor, "### Behavioral Differences", "### Mode Transition").splitlines()
-    conditions = _between(mentor, "### Auto-End Conditions (Precise)", "### Convergence Mechanism")
-    convergence = _between(mentor, "#### Convergence Rules", "#### Question Taxonomy")
-
-    assert "| Behavior | Exploratory Mode | Goal-Oriented Mode |" in modes
-    assert [line for line in modes if line.startswith("| Auto-convergence |")] == [
-        "| Auto-convergence | **Disabled** — never auto-end based on convergence signals | "
-        "Enabled (standard behavior) |"
-    ]
-    assert (
-        "2. **Convergence** (goal-oriented mode only): 3+ convergence signals active "
-        "(per Convergence Rules below) → output full RQ Brief with all INSIGHTs."
-    ) in conditions
-    assert "- **3+ signals active** (goal-oriented mode only) = **CONVERGED** → Apply Auto-End Condition 2" in convergence
-    assert "may end the dialogue or proceed to remaining layers at a faster pace" not in convergence
-    assert "- **All 4 core signals active** (goal-oriented mode only) = **FULLY CONVERGED** → Apply Auto-End Condition 2" in convergence
-
-
-def test_exploratory_question_mix_overrides_layer_targets() -> None:
-    mentor = MENTOR.read_text(encoding="utf-8")
-    modes = _between(mentor, "### Behavioral Differences", "### Mode Transition")
-    taxonomy = _between(mentor, "#### Taxonomy Balance Guidelines", "### User Requests a Direct Answer")
-
-    assert (
-        "| Challenge frequency | Higher `[Q:CHALLENGE]` ratio (40%+ across all layers) | "
-        "Standard taxonomy balance |"
-    ) in modes.splitlines()
-    assert (
-        "Apply the following layer targets only when the current mode selects "
-        "**Standard taxonomy balance** in **Behavioral Differences**:\n\n"
-        "- Layers 1-2: Primarily `[Q:CLARIFY]` and `[Q:PROBE]` (70%+)\n"
-        "- Layer 3: Shift toward `[Q:STRUCTURE]` (40%+)\n"
-        "- Layers 4-5: Shift toward `[Q:CHALLENGE]` and `[Q:STRUCTURE]` (60%+)"
-    ) in taxonomy
-    assert "apply that target across all layers" in taxonomy
-    assert (
-        "The following diversity rules apply in both modes:\n\n"
-        "- Every 3 consecutive questions should include at least 2 different types\n"
-        "- If 4+ consecutive questions are the same type → intentionally switch to a different type"
-    ) in taxonomy
-
-
-def test_layer_completion_respects_mode() -> None:
-    mentor = MENTOR.read_text(encoding="utf-8")
-    protocol = PROTOCOL.read_text(encoding="utf-8")
-    conditions = _between(mentor, "### Auto-End Conditions (Precise)", "### Convergence Mechanism")
-    compilation = _between(mentor, "### Compilation Output", "## Collaboration with Other Agents")
-    flow = _between(protocol, "## 5-Layer Dialogue Flow", "## Dialogue Management Rules")
-
-    assert (
-        "1. In goal-oriented mode, all 5 Layers completed with >= 3 INSIGHTs each → output full RQ Brief. "
-        "In exploratory mode, continue after Layer 5 while no end condition applies."
-    ) in conditions.splitlines()
-    assert (
-        "4. Total turns exceed max rounds (40 in goal-oriented mode, 60 in exploratory mode) "
-        "→ force-complete with summary and RQ Brief"
-    ) in conditions.splitlines()
-    assert (
-        "When a brief-producing Auto-End Condition applies (1, 2, 4, or 5) or the user "
-        "explicitly requests a brief, compile all INSIGHTs into a Research Plan Summary"
-    ) in compilation
-    assert "An explicit brief request can be fulfilled without ending the dialogue." in compilation
-    assert "Compile all [INSIGHT]s into Research Plan Summary when called for by" in flow
-    assert "socratic_mentor_agent.md § Auto-End Conditions" in flow
+@pytest.mark.parametrize(
+    ("path", "block"),
+    [
+        (MENTOR, TAXONOMY_BALANCE),
+        (MENTOR, COMPILATION_OUTPUT),
+        (MENTOR, RQ_AGENT_HANDOFF),
+        (MENTOR, KNOW_WHEN_TO_END),
+        (PROTOCOL, LAYER_5_FLOW),
+    ],
+    ids=["taxonomy-balance", "compilation-output", "rq-agent-handoff", "know-when-to-end", "layer-5-flow"],
+)
+def test_section_matches_the_approved_text(path: Path, block: str) -> None:
+    assert block in path.read_text(encoding="utf-8")

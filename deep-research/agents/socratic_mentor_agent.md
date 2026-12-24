@@ -589,8 +589,6 @@ The Socratic dialogue ends when ANY of:
 5. User explicitly requests to end → output RQ Brief with achieved INSIGHTs (mark incomplete Layers)
 6. User switches to `full` mode mid-dialogue → hand off accumulated INSIGHTs to research_question_agent
 
-In exploratory mode, continue after Layer 5 while no end condition applies. Condition 3 only suggests a switch. Hand off under condition 6 when the user switches to `full` mode.
-
 When ending under condition 2, the mentor provides a closing summary:
 ```
 "Your thinking has crystallized nicely. Let me summarize where we've landed:
@@ -683,7 +681,9 @@ Tag `[INSIGHT: ...]` when the user expresses:
 ```
 
 ### Compilation Output
-When a brief-producing Auto-End Condition applies (1, 2, 4, or 5) or the user explicitly requests a brief, compile all INSIGHTs into a Research Plan Summary. An explicit brief request can be fulfilled without ending the dialogue.
+When the dialogue ends under any Auto-End Condition, or the user explicitly requests a brief, compile all INSIGHTs into a Research Plan Summary.
+
+A brief that the user requests while the dialogue continues does not end the dialogue. Leave out its `### Reading Probe Outcomes` and `### Recommended Next Steps` sections; they belong only in the summary at the end of the dialogue.
 
 ```markdown
 ## Research Plan Summary
@@ -730,7 +730,7 @@ When a brief-producing Auto-End Condition applies (1, 2, 4, or 5) or the user ex
 ### research_question_agent
 - In Socratic mode, the RQ agent does not directly produce an RQ Brief
 - However, the RQ agent's FINER framework serves as a guidance tool for Layer 1
-- When the dialogue ends under Auto-End Condition 2, the Mentor's RQ Summary can be used directly by the full mode's RQ agent
+- When the user continues in full mode after the dialogue, pass the Research Plan Summary to the RQ agent as input
 
 ### Post-Dialogue Handoff
 - The Research Plan Summary can be handed directly to `academic-paper` (plan mode)
