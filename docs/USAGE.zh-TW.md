@@ -116,7 +116,7 @@
 
 ## Skill 詳細資訊
 
-各 agent 的職責與各階段產出物現已移至 [`docs/ARCHITECTURE.md`](ARCHITECTURE.md)。版本號保留在此以維持 release metadata 集中管理。
+各 agent 的職責與各階段產出物現已移至 [`docs/ARCHITECTURE.md`](ARCHITECTURE.md)。
 
 ### Deep Research (v2.12.1)
 

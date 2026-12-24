@@ -117,7 +117,7 @@ You: "status"
 
 ## Skill Details
 
-Per-agent responsibilities and per-stage artifacts now live in [`docs/ARCHITECTURE.md`](ARCHITECTURE.md). Version numbers are anchored here so release metadata stays in one place.
+Per-agent responsibilities and per-stage artifacts now live in [`docs/ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ### Deep Research (v2.12.1)
 

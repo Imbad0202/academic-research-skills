@@ -9,10 +9,11 @@
 
 ARS is a set of five Claude Code skills that help you research, write, review, and revise an academic paper.
 
-> **AI is your copilot, not the pilot.** It does the legwork: hunting down references, formatting citations, and checking logic and data. You define the question, choose the method, and decide what comes after "I argue that."
+> **AI is your copilot, not the pilot.** It does the legwork: hunting down references, formatting citations, and checking that the numbers and the argument agree. You define the question, choose the method, and decide what comes after "I argue that."
 
-- **You decide.** The pipeline stops at every stage and waits for your confirmation. You choose the question and the method, you interpret the results, and you answer for every claim you submit.
-- **It checks its own work.** A full run includes two integrity checks, one before review and one before the final version. They cannot be skipped without a reason on record.
+- **You decide.** The pipeline is built to stop at every stage and wait for your confirmation. You choose the question and the method, you interpret the results, and you answer for every claim you submit.
+- **It checks its own work.** A full run includes two integrity checks, one before review and one before the final version. The rules require a recorded reason to skip either one.
+- **It pushes back.** A Devil's Advocate attacks your argument and is told not to give in without evidence. After you revise, the re-review tracks whether each reviewer concern was answered.
 - **It says what it cannot check.** See [What ARS cannot tell you](#what-ars-cannot-tell-you) before you rely on a result.
 
 ARS does not help you hide that you used AI. It can learn your writing voice from samples you provide, flags prose that reads as machine-made, and drafts an AI-use statement for your venue. [Why ARS works this way](docs/DESIGN_RATIONALE.md) covers the research behind these choices.
@@ -28,54 +29,56 @@ In Claude Code (CLI, VS Code, or JetBrains):
 
 Then run `/ars-plan` and describe the paper you are working on. ARS starts a guided dialogue and helps you map out the chapters.
 
-You need a recent version of [Claude Code](https://docs.claude.com/en/docs/claude-code/setup). Word files need Pandoc and PDFs need tectonic. Both are optional. [The setup guide](docs/SETUP.md) covers them, along with API keys and the other ways to install.
+You need a recent version of [Claude Code](https://docs.claude.com/en/docs/claude-code/setup), set up and signed in. That is enough for Markdown output. The rest is optional: Pandoc for Word files, tectonic for PDFs (plus a font for Chinese, Japanese, or Korean text), and Python for a few extra commands and the safeguard that limits which files some agents can write. [The setup guide](docs/SETUP.md) covers all of this and the other ways to install.
 
 | Where you work | What to do |
 |---|---|
-| claude.ai or Claude Desktop (paid plans) | Add this repository as a plugin marketplace ([steps](docs/SETUP.md#install-from-claudeai-or-claude-desktop-account-marketplace)). Hooks and plugin agents do not run in plain chat. |
+| claude.ai or Claude Desktop (paid plans) | Add this repository as a plugin marketplace, then install `academic-research-skills` from it ([steps](docs/SETUP.md#install-from-claudeai-or-claude-desktop-account-marketplace)). In plain chat, the skills work, but the automatic safeguards (hooks) and plugin agents do not run. |
 | Codex CLI | Install the [Codex edition](https://github.com/Imbad0202/academic-research-skills-codex). |
-| Pi | Install the community-maintained [Pi wrapper](pi/README.md). |
-| DeepSeek Harness and other platforms | See [THIRD_PARTY.md](THIRD_PARTY.md). The maintainer does not endorse these ports or audit their code. |
-| The standalone Claude Science app | It has closed, except for Enterprise (January 8, 2027). See [Method 5](docs/SETUP.md#method-5-claude-science-import-v3140). |
+| Pi | Install the community-maintained [Pi wrapper](pi/README.md), and read its limits first. |
+| DeepSeek Harness and other platforms | See [THIRD_PARTY.md](THIRD_PARTY.md). The maintainer does not endorse these ports or audit their code. The DeepSeek port does not include the automatic safeguards. |
+| The standalone Claude Science app | It has closed, except for Enterprise (January 8, 2027). [Method 5](docs/SETUP.md#method-5-claude-science-import-v3140) explains how to move skills you imported there. ARS has not tested the move. |
 
 ## What is inside
 
-You can use one skill alone or run the whole pipeline. Say what you want in plain words, and ARS picks the skill and mode.
+You can use one skill alone or run the whole pipeline. Say what you want in plain words, and ARS picks the skill and mode. If the wrong one starts, use a command instead, such as `/ars-reviewer` or `/ars-revision`.
 
 | Skill | What it does | Try saying |
 |---|---|---|
 | **Deep Research** v2.12.1 | Finds and checks sources, and helps you shape a question. 8 modes, including literature review, systematic review, and fact-check. | "Guide my research on X" |
-| **Academic Paper** v3.3.1 | Plans, drafts, and revises a paper, checks citations, and converts formats. 11 modes. | "Guide me through writing a paper" |
+| **Academic Paper** v3.3.1 | Plans, drafts, and revises a paper, checks citations, and converts formats. 11 modes. | "Guide me through writing a paper" or "I have a draft, here are reviewer comments" |
 | **Academic Paper Reviewer** v1.11.1 | Simulates peer review (Journal-Fit Reviewer + 3 dynamic reviewers + Devil's Advocate). 6 modes. | "Review this paper" |
-| **SR-Screener** v1.0.0 | Screens your search results against your eligibility criteria with two blinded AI reviewers and an adjudicator. 8 modes. | "Turn my proposal into a screening protocol" |
+| **SR-Screener** v1.0.0 | Screens your search results against your eligibility criteria. In a full screening, two AI reviewers judge each record separately, and a third settles conflicts. Quick mode uses one reviewer. 8 modes. | "Turn my proposal into a screening protocol" |
 | **Academic Pipeline** v3.24.7 | Runs the full path below, one confirmed stage at a time. | "I want to write a complete research paper" |
 
 ```text
 Research → Write → Integrity check → Review → Revise → Re-review → Re-revise → Final integrity check → Finalize → Process summary
 ```
 
-ARS writes in Traditional Chinese or English, with abstracts in both. It supports APA 7 (the default), Chicago, MLA, IEEE, and Vancouver, and outputs Markdown, DOCX (via Pandoc when available), LaTeX, and PDF. [Using ARS](docs/USAGE.md) shows what to say for every mode.
+ARS writes in Traditional Chinese or English, with abstracts in both. The guided modes work in any language. It supports APA 7 (the default), Chicago, MLA, IEEE, and Vancouver, and outputs Markdown, DOCX (via Pandoc when available), LaTeX, and PDF. [Using ARS](docs/USAGE.md) shows what to say for every mode.
 
 A full run on a 15,000-word paper costs an estimated US$2.80 to US$7 at December 2026 list prices, depending on the model and before cache discounts. [Performance and cost](docs/PERFORMANCE.md) has the details and the recommended settings.
 
-ARS never runs experiments. If your paper needs one, run it with the companion [Experiment Agent](https://github.com/Imbad0202/experiment-agent) or on your own, then bring the results back. ARS checks your claims against the results you report.
+ARS never runs experiments. If your paper needs one, pause after the research stage, run it with the companion [Experiment Agent](https://github.com/Imbad0202/experiment-agent) or on your own, and bring the results back before you write ([how](docs/USAGE.md#companion-experiment-agent)). ARS checks your claims against the results you report. It does not judge whether the experiment was right.
 
 ## What ARS cannot tell you
 
-ARS checks the manuscript and the process you report: whether citations exist, whether sources support the claims, and whether the reported methods, results, figures, and tables agree. Some checks use samples or an AI's judgement.
+ARS checks the manuscript and the process you report: whether citations exist, whether sources support the claims, and whether the reported methods, results, figures, and tables agree. Some checks use samples or an AI's judgement. A fuller audit, which reads the cited source behind each claim, is off by default (`ARS_CLAIM_AUDIT=1` turns it on), and its AI judge has not been calibrated.
 
 - **It does not prove the research happened.** ARS does **not** establish that procedures were actually performed, that raw data are authentic, or that results reproduce. A consistently reported fabrication can pass. See [the boundary in full](POSITIONING.md#integrity-checks-and-the-empirical-work-boundary).
-- **Its reviews are not calibrated.** Current live reviews remain `NOT_CALIBRATED`, so do not read them as a prediction of a journal's decision.
+- **Its reviews can be wrong.** An AI reviewer can misread your manuscript or recommend a source that does not fit. ARS checks for both, but the accuracy of those checks is unmeasured, so confirm a comment before you act on it. Current live reviews remain `NOT_CALIBRATED`. Do not read them as a prediction of a journal's decision.
 - **Its rules are instructions, not guarantees.** Most of them are prompts that the AI follows, and the effect of many has not been measured.
 - **Screening decisions are support.** Your review team verifies them before you publish the numbers.
 
-Some of your text and citation data can leave your machine. [Data flows](docs/DATA_FLOWS.md) lists what is sent, where, and how to turn each path off. [The risk register](docs/RISK_REGISTER.md) lists the known risks, and [Control availability](docs/CONTROL_AVAILABILITY.md) shows which safeguards run in your install.
+Some of your text and citation data can leave your machine. Checks by a second company's model are optional and ask for your consent. [Data flows](docs/DATA_FLOWS.md) lists what is sent, where, what is stored on your computer, and how to turn each path off. [The risk register](docs/RISK_REGISTER.md) lists the known risks, and [Control availability](docs/CONTROL_AVAILABILITY.md) shows which safeguards run in your install.
 
 ## Example output
 
 [See the files from a real run](examples/showcase/), including the [final paper](examples/showcase/full_paper_apa7.pdf), the review reports, and the integrity reports.
 
 This run is from March 2026 and used an early version, so it does not show current performance. It also shows the limits. After three rounds of integrity checks, [a separate audit](examples/showcase/post_publication_audit_2026-03-09.pdf) still found problems in 21 of the 68 final references. The current checks have not been measured on this paper.
+
+The paper lists Claude (Anthropic) as author because the researcher asked for that in this experiment. It is not an Anthropic publication, and ARS does not claim authorship.
 
 ## More documentation
 
@@ -89,15 +92,15 @@ The three most recent releases. The full history is in [CHANGELOG.md](CHANGELOG.
 
 ### v3.24.7 (2026-12-22)
 
-**If you run the Python scripts, update PyYAML yourself.** Versions before 6.0.5 have a security flaw (CVE-2026-142207), and updating ARS does not update PyYAML. Run `python3 -m pip install --upgrade "PyYAML>=6.0.5"`, which needs Python 3.10 or later. This release also corrects citation checks for several styles and repairs Zotero, Obsidian, and Covidence imports. Some citation keys can change when you import again, so check the drafts that cite them.
+**If you use the features that need Python, update PyYAML yourself.** Versions before 6.0.5 have a security flaw (CVE-2026-142207). Updating ARS does not update PyYAML, and the scripts do not warn you about an old version. In your terminal, run `python3 -m pip install --upgrade "PyYAML>=6.0.5"`, which needs Python 3.10 or later. This release also corrects citation checks for several styles and repairs Zotero, Obsidian, and Covidence imports. Some citation keys can change when you import again, so check the drafts that cite them.
 
 ### v3.24.6 (2026-12-13)
 
-Adds an optional retraction check for a list of DOIs. The recommended Google model for cross-model checks is now Gemini 4 Neon, because Google retired Gemini 4 Argon. If your setup still names Argon, ARS checks with one model only.
+Adds an optional retraction check for a list of DOIs that you provide. It was tested on made-up data, not on live lookups. The recommended Google model for cross-model checks is now Gemini 4 Neon, because Google retired Gemini 4 Argon. This choice is provisional and rests on cost and speed, not on measured accuracy. If your setup still names Argon, ARS checks with one model only.
 
 ### v3.24.5 (2026-11-26)
 
-In a full run, ARS checks citations again when a revision round changes them. A title search now accepts only an exact title match. You can also ask ARS to check the premises behind a claim you name.
+When Academic Paper writes a full paper, it checks citations again if a revision round changes them. Changes you ask for in chat outside a revision round are not covered. A source lookup now needs the same title, apart from case and punctuation, and the same first author. You can also ask ARS to check up to four premises behind a claim you name. It does not judge the claim itself, and it can miss premises of a complex claim.
 
 ## Contributors
 

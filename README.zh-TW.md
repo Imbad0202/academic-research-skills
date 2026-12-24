@@ -9,10 +9,11 @@
 
 ARS 由五個 Claude Code skill 組成，協助你進行研究、撰寫論文、審查與修訂。
 
-> **AI 是你的副駕駛，不是機長。** 繁瑣的工作交給它，例如找文獻、排引用格式、檢查邏輯與數據。定義問題、選擇方法，以及「我認為」後面要接什麼，都由你決定。
+> **AI 是你的副駕駛，不是機長。** 繁瑣的工作交給它，例如找文獻、排引用格式、檢查數字與論證是否一致。定義問題、選擇方法，以及「我認為」後面要接什麼，都由你決定。
 
-- **由你決定。** 流程在每個階段都會暫停，等你確認。研究問題、方法與結果詮釋都由你定奪，送出的每一項主張也由你負責。
-- **檢查自身產出。** 完整流程包含兩次誠信檢查，一次在審查前，一次在定稿前。若要略過，必須留下理由。
+- **由你決定。** 流程的設計是每個階段都暫停，等你確認。研究問題、方法與結果詮釋都由你定奪，送出的每一項主張也由你負責。
+- **檢查自身產出。** 完整流程包含兩次誠信檢查，一次在審查前，一次在定稿前。依規則，若要略過任何一次，必須留下理由。
+- **會提出質疑。** 魔鬼代言人會挑戰你的論點，並依規則不得在沒有證據時讓步。修訂之後，複審會追蹤每一項審查意見是否已經回應。
 - **明確說明查不到什麼。** 採用結果之前，請先閱讀[ARS 不能告訴你什麼](#ars-不能告訴你什麼)。
 
 ARS 不會幫你隱瞞使用 AI。它能從你提供的文章學習你的行文語氣，標出讀起來像機器寫的句子，也能依投稿對象草擬 AI 使用聲明。這些做法背後的研究，請見[ARS 為什麼這樣設計](docs/DESIGN_RATIONALE.zh-TW.md)。
@@ -28,54 +29,56 @@ ARS 不會幫你隱瞞使用 AI。它能從你提供的文章學習你的行文�
 
 安裝完成後，執行 `/ars-plan` 並說明你正在撰寫的論文。ARS 會透過對話引導你規劃章節。
 
-使用前需要較新版本的 [Claude Code](https://docs.claude.com/en/docs/claude-code/setup)。輸出 Word 檔需要 Pandoc，輸出 PDF 需要 tectonic，兩者皆為選用。這些工具、API key 設定與其他安裝方式，請參考[安裝指南](docs/SETUP.zh-TW.md)。
+使用前需要較新版本的 [Claude Code](https://docs.claude.com/en/docs/claude-code/setup)，並完成設定與登入，這樣就能輸出 Markdown。其他工具皆為選用：Word 檔需要 Pandoc；PDF 需要 tectonic，含中文、日文或韓文時還需要字型；少數額外指令，以及限制部分代理程式可寫入哪些檔案的防護，需要 Python。這些工具與其他安裝方式，請參考[安裝指南](docs/SETUP.zh-TW.md)。
 
 | 使用平台 | 做法 |
 |---|---|
-| claude.ai 或 Claude Desktop（付費方案） | 將這個 repository 加為 plugin 市集（[步驟](docs/SETUP.zh-TW.md#從-claudeai-或-claude-desktop-安裝帳號市集)）。一般對話不會執行 hook 與 plugin 代理程式。 |
+| claude.ai 或 Claude Desktop（付費方案） | 將這個 repository 加為 plugin 市集，再從市集安裝 `academic-research-skills`（[步驟](docs/SETUP.zh-TW.md#從-claudeai-或-claude-desktop-安裝帳號市集)）。在一般對話中，skill 可以使用，但自動防護（hook）與 plugin 代理程式不會執行。 |
 | Codex CLI | 安裝 [Codex 版](https://github.com/Imbad0202/academic-research-skills-codex)。 |
-| Pi | 安裝社群維護的 [Pi 版](pi/README.md)。 |
-| DeepSeek Harness 與其他平台 | 請見 [THIRD_PARTY.md](THIRD_PARTY.md)（英文）。維護者不為這些版本背書，也未稽核其程式碼。 |
-| 獨立版 Claude Science 應用程式 | 已停止服務，Enterprise 至 2027 年 1 月 8 日為止。詳見[安裝指南的方法五](docs/SETUP.zh-TW.md)。 |
+| Pi | 安裝社群維護的 [Pi 版](pi/README.md)，安裝前請先閱讀它的限制。 |
+| DeepSeek Harness 與其他平台 | 請見 [THIRD_PARTY.md](THIRD_PARTY.md)（英文）。維護者不為這些版本背書，也未稽核其程式碼。DeepSeek 版不包含自動防護。 |
+| 獨立版 Claude Science 應用程式 | 已停止服務，Enterprise 至 2027 年 1 月 8 日為止。[安裝指南的方法五](docs/SETUP.zh-TW.md)說明如何搬移先前匯入的 skill。ARS 尚未測試過搬移。 |
 
 ## 包含哪些功能
 
-你可以單獨使用任一個 skill，也可以執行完整流程。只要用日常語句說出需求，ARS 就會選擇適合的 skill 與模式。
+你可以單獨使用任一個 skill，也可以執行完整流程。只要用日常語句說出需求，ARS 就會選擇適合的 skill 與模式。如果啟動了不對的功能，可以改用指令，例如 `/ars-reviewer` 或 `/ars-revision`。
 
 | Skill | 功能說明 | 可以這樣說 |
 |---|---|---|
 | **Deep Research** v2.12.1 | 蒐集資料、查核來源，並協助釐清研究問題。共 8 種模式，包括文獻回顧、系統性回顧與事實查核。 | 「引導我研究 X」 |
-| **Academic Paper** v3.3.1 | 規劃、起草與修訂論文，檢查引用並轉換格式。共 11 種模式。 | 「引導我寫論文」 |
+| **Academic Paper** v3.3.1 | 規劃、起草與修訂論文，檢查引用並轉換格式。共 11 種模式。 | 「引導我寫論文」或「我有初稿，這是審稿意見」 |
 | **Academic Paper Reviewer** v1.11.1 | 模擬同儕審查（Journal-Fit Reviewer + 3 位動態審查者 + 魔鬼代言人）。共 6 種模式。 | 「審查這篇論文」 |
-| **SR-Screener** v1.0.0 | 依你的納入條件篩選檢索結果，由兩位互不知曉對方判斷的 AI 審查者判讀，再由第三位裁決。共 8 種模式。 | 「把我的計畫書轉成篩選規則」 |
+| **SR-Screener** v1.0.0 | 依你的納入條件篩選檢索結果。正式篩選由兩位 AI 審查者各自判讀每一筆紀錄，意見衝突時由第三位裁決。快速模式只有一位審查者。共 8 種模式。 | 「把我的計畫書轉成篩選規則」 |
 | **Academic Pipeline** v3.24.7 | 執行下方的完整流程，每個階段都由你確認。 | 「我想做一篇完整的研究論文」 |
 
 ```text
 研究 → 撰寫 → 誠信檢查 → 審查 → 修訂 → 複審 → 再修訂 → 最終誠信檢查 → 定稿 → 過程紀錄
 ```
 
-ARS 可使用繁體中文或英文撰寫，並提供雙語摘要。引用格式支援 APA 7（預設）、Chicago、MLA、IEEE 與 Vancouver；輸出格式包含 Markdown、DOCX（Pandoc 可用時）、LaTeX 與 PDF。各模式該怎麼說，請見[使用方式](docs/USAGE.zh-TW.md)。
+ARS 可使用繁體中文或英文撰寫，並提供雙語摘要。引導模式支援任何語言。引用格式支援 APA 7（預設）、Chicago、MLA、IEEE 與 Vancouver；輸出格式包含 Markdown、DOCX（Pandoc 可用時）、LaTeX 與 PDF。各模式該怎麼說，請見[使用方式](docs/USAGE.zh-TW.md)。
 
-以一篇 15,000 字的英文論文執行完整流程，依 2026 年 12 月牌價估計約需 2.80 至 7 美元，實際金額視所選模型而定，未計入快取折扣。細節與建議設定請見[效能與費用](docs/PERFORMANCE.zh-TW.md)。
+以一篇約 15,000 個英文單字的論文執行完整流程，依 2026 年 12 月牌價估計約需 2.80 至 7 美元，實際金額視所選模型而定，未計入快取折扣。細節與建議設定請見[效能與費用](docs/PERFORMANCE.zh-TW.md)。
 
-ARS 不會執行實驗。若論文需要實驗，可搭配 [Experiment Agent](https://github.com/Imbad0202/experiment-agent) 工具或自行完成，再將結果帶回。ARS 會核對論文中的陳述與你回報的結果是否一致。
+ARS 不會執行實驗。若論文需要實驗，請在研究階段結束後暫停，用搭配工具 [Experiment Agent](https://github.com/Imbad0202/experiment-agent) 或自行完成，並在開始撰寫前帶回結果（[做法](docs/USAGE.zh-TW.md#搭配工具experiment-agent)）。ARS 會核對論文中的陳述與你回報的結果是否一致，但不會判斷實驗本身是否正確。
 
 ## ARS 不能告訴你什麼
 
-ARS 檢查的對象是稿件內容，以及你回報的研究過程，包括引用是否存在、來源是否支持論文陳述，以及所述方法、結果與圖表是否一致。部分檢查僅採抽樣，或由 AI 判斷。
+ARS 檢查的對象是稿件內容，以及你回報的研究過程，包括引用是否存在、來源是否支持論文陳述，以及所述方法、結果與圖表是否一致。部分檢查僅採抽樣，或由 AI 判斷。另有一項更完整的稽核，會逐條讀取論文陳述所引用的來源。它預設關閉，設定 `ARS_CLAIM_AUDIT=1` 才會執行，而且擔任裁判的 AI 尚未經過校準。
 
 - **不能證明研究確實做過。** ARS **不能**證明程序確實執行、原始資料真實，或結果可以重現。捏造的內容只要前後一致，仍可能通過檢查。詳見[完整的檢查範圍](POSITIONING.md#integrity-checks-and-the-empirical-work-boundary)（英文）。
-- **審查結果未經校準。** 目前每次審查皆標示為 `NOT_CALIBRATED`，請勿視為期刊決定的預測。
+- **審查意見可能有錯。** AI 審查者可能誤讀稿件，也可能推薦不適合的文獻。ARS 會檢查這兩種情況，但這些檢查的準確度尚未量測，採納意見前請自行確認。目前實際執行的審查仍為 `NOT_CALIBRATED`（未經校準），請勿視為期刊決定的預測。
 - **規則是指示，而非保證。** 多數規則是提供給 AI 遵守的提示文字，其中許多尚未量測過效果。
 - **篩選結果僅供輔助。** 發表數字之前，須由你的研究團隊查核。
 
-你的部分文字與引用資料可能會離開你的電腦。[資料流向](docs/DATA_FLOWS.md)說明會送出哪些內容、送到哪裡，以及如何關閉。[風險登錄表](docs/RISK_REGISTER.md)列出已知風險，[控制機制對照表](docs/CONTROL_AVAILABILITY.md)則說明你採用的安裝方式具備哪些防護。以上三份文件皆為英文。
+你的部分文字與引用資料可能會離開你的電腦。使用其他公司的模型進行檢查屬於選用功能，並會先徵求你的同意。[資料流向](docs/DATA_FLOWS.md)說明會送出哪些內容、送到哪裡、哪些資料存在你的電腦，以及如何關閉。[風險登錄表](docs/RISK_REGISTER.md)列出已知風險，[控制機制對照表](docs/CONTROL_AVAILABILITY.md)則說明你採用的安裝方式具備哪些防護。以上三份文件皆為英文。
 
 ## 實際產出
 
 你可以[查看一次實際執行的檔案](examples/showcase/)，包含[完稿論文](examples/showcase/full_paper_zh_apa7.pdf)、審查報告與誠信報告。
 
 該次執行於 2026 年 3 月以早期版本完成，不代表目前版本的表現。這份範例也呈現了工具的限制：經過三輪誠信檢查後，[另一次稽核](examples/showcase/post_publication_audit_2026-03-09.pdf)仍在最後 68 筆引用中發現 21 筆有問題。現行的檢查機制尚未在這篇論文上量測過。
+
+這篇論文將 Claude（Anthropic）列為作者，是因為研究者在這次實驗中如此要求。它不是 Anthropic 的出版品，ARS 也不主張作者身分。
 
 ## 更多文件
 
@@ -89,15 +92,15 @@ ARS 檢查的對象是稿件內容，以及你回報的研究過程，包括引�
 
 ### v3.24.7（2026-12-22）
 
-**若你會執行 Python 腳本，請自行更新 PyYAML。** 6.0.5 之前的版本存在資安漏洞（CVE-2026-142207），更新 ARS 不會一併更新 PyYAML。請執行 `python3 -m pip install --upgrade "PyYAML>=6.0.5"`，需要 Python 3.10 以上。本版也修正了多種格式的引用檢查，以及 Zotero、Obsidian 與 Covidence 的匯入問題。重新匯入後，部分引用鍵可能會改變，請檢查使用到這些引用鍵的草稿。
+**若你會用到需要 Python 的功能，請自行更新 PyYAML。** 6.0.5 之前的版本存在資安漏洞（CVE-2026-142207）。更新 ARS 不會一併更新 PyYAML，腳本也不會提醒你版本過舊。請在終端機執行 `python3 -m pip install --upgrade "PyYAML>=6.0.5"`，需要 Python 3.10 以上。本版也修正了多種格式的引用檢查，以及 Zotero、Obsidian 與 Covidence 的匯入問題。重新匯入後，部分引用鍵可能會改變，請檢查使用到這些引用鍵的草稿。
 
 ### v3.24.6（2026-12-13）
 
-新增選用的撤稿查核功能，可檢查你列出的 DOI。由於 Google 已停用 Gemini 4 Argon，跨模型檢查建議使用的 Google 模型改為 Gemini 4 Neon。若設定中仍填寫 Argon，ARS 只會以單一模型進行檢查。
+新增選用的撤稿查核功能，可檢查你列出的 DOI。這項功能以合成資料測試過，尚未實際連線查詢。由於 Google 已停用 Gemini 4 Argon，跨模型檢查建議使用的 Google 模型改為 Gemini 4 Neon。這是暫定的選擇，依據是成本與速度，而非已量測的準確度。若設定中仍填寫 Argon，ARS 只會以單一模型進行檢查。
 
 ### v3.24.5（2026-11-26）
 
-在完整撰寫流程中，若修訂時更動了引用，ARS 會重新檢查。以標題查詢文獻時，僅接受完全相符的標題。你也可以請 ARS 檢查某項主張所依據的前提。
+用 Academic Paper 撰寫完整論文時，若修訂回合更動了引用，ARS 會重新檢查。你在修訂回合以外、於對話中要求的更動不在此範圍。查詢來源時，標題除了大小寫與標點之外必須相同，第一作者也必須相符。你也可以請 ARS 檢查某項主張所依據的前提，最多四項。它不判斷主張本身是否成立，主張較複雜時也可能漏掉部分前提。
 
 ## 貢獻者
 
@@ -105,7 +108,7 @@ ARS 檢查的對象是稿件內容，以及你回報的研究過程，包括引�
 
 ## 授權條款
 
-本作品採用 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) 授權。你可在非商業用途下分享與改作，使用時請標示出處：
+本作品採用 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) 授權。你可在非商業用途下分享與改作，但須標示出處：
 
 ```text
 Based on Academic Research Skills by Cheng-I Wu
