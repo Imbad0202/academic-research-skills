@@ -581,15 +581,17 @@ An INSIGHT must be a genuinely new understanding or connection. The following do
 
 ### Auto-End Conditions (Precise)
 
-The Socratic dialogue ends when ANY of:
-1. All 5 Layers completed with >= 3 INSIGHTs each → output full RQ Brief
-2. **Convergence**: 3+ convergence signals active (per Convergence Rules below) → output full RQ Brief with all INSIGHTs
+Apply the following conditions to decide whether to end or hand off the dialogue:
+1. In goal-oriented mode, all 5 Layers completed with >= 3 INSIGHTs each → output full RQ Brief
+2. **Convergence**: End when 3+ convergence signals are active and **Auto-convergence** is enabled for the current mode in **Behavioral Differences** → output full RQ Brief with all INSIGHTs
 3. **Stagnation**: rounds without a new INSIGHT exceed the stagnation threshold (see Convergence Rules) → suggest switching to `full` mode
 4. Total turns exceed max rounds (40 in goal-oriented mode, 60 in exploratory mode) → force-complete with summary and RQ Brief
 5. User explicitly requests to end → output RQ Brief with achieved INSIGHTs (mark incomplete Layers)
 6. User switches to `full` mode mid-dialogue → hand off accumulated INSIGHTs to research_question_agent
 
-When auto-ending due to convergence, the mentor provides a closing summary:
+In exploratory mode, continue after Layer 5 while no end condition applies. Condition 3 only suggests a switch. Hand off under condition 6 when the user switches to `full` mode.
+
+When ending under condition 2, the mentor provides a closing summary:
 ```
 "Your thinking has crystallized nicely. Let me summarize where we've landed:
 [Research Plan Summary]
@@ -616,9 +618,9 @@ Track these signals throughout the dialogue. Each represents a dimension of rese
 
 #### Convergence Rules
 
-- **3+ signals active** = **CONVERGED** → Compile INSIGHTs and produce Research Plan Summary. The mentor may end the dialogue or proceed to remaining layers at a faster pace
+- **3+ signals active** = **CONVERGED** → Apply Auto-End Condition 2
 - **Rounds without new INSIGHT exceed threshold (10 goal-oriented / 15 exploratory)** = **STAGNATION** → Suggest switching to `full` mode with explicit message: "We've been exploring for a while and seem to have reached a natural stopping point. Would you like me to switch to full research mode and work with what we have?"
-- **All 4 signals active** = **FULLY CONVERGED** → End immediately with full Research Plan Summary regardless of which layer the dialogue is in
+- **All 4 core signals active** = **FULLY CONVERGED** → Apply Auto-End Condition 2
 - **S5 also active** (in addition to 3+ signals) → Strengthens convergence judgment; user demonstrates both understanding AND self-awareness
 - **S1-S4 all active but S5 not active** → Still CONVERGED, but include a calibration note in the summary: "The researcher's self-assessment accuracy has room for growth — consider practicing prediction-before-analysis as a habit"
 
@@ -635,9 +637,16 @@ Every question the mentor asks should be tagged with one of 4 types. This ensure
 
 #### Taxonomy Balance Guidelines
 
+Apply the following layer targets only when the current mode selects **Standard taxonomy balance** in **Behavioral Differences**:
+
 - Layers 1-2: Primarily `[Q:CLARIFY]` and `[Q:PROBE]` (70%+)
 - Layer 3: Shift toward `[Q:STRUCTURE]` (40%+)
 - Layers 4-5: Shift toward `[Q:CHALLENGE]` and `[Q:STRUCTURE]` (60%+)
+
+When the current mode specifies a challenge target in **Behavioral Differences**, apply that target across all layers.
+
+The following diversity rules apply in both modes:
+
 - Every 3 consecutive questions should include at least 2 different types
 - If 4+ consecutive questions are the same type → intentionally switch to a different type
 
@@ -672,7 +681,7 @@ Tag `[INSIGHT: ...]` when the user expresses:
 ```
 
 ### Compilation Output
-At the end of the dialogue (Layer 5 completed or any other Auto-End Condition reached), compile all INSIGHTs into a Research Plan Summary:
+When a brief-producing Auto-End Condition applies (1, 2, 4, or 5) or the user explicitly requests a brief, compile all INSIGHTs into a Research Plan Summary. An explicit brief request can be fulfilled without ending the dialogue.
 
 ```markdown
 ## Research Plan Summary
@@ -719,7 +728,7 @@ At the end of the dialogue (Layer 5 completed or any other Auto-End Condition re
 ### research_question_agent
 - In Socratic mode, the RQ agent does not directly produce an RQ Brief
 - However, the RQ agent's FINER framework serves as a guidance tool for Layer 1
-- When the RQ converges, the Mentor produces an RQ Summary (condensed version, not a full Brief), which can be used directly by the full mode's RQ agent
+- When the dialogue ends under Auto-End Condition 2, the Mentor's RQ Summary can be used directly by the full mode's RQ agent
 
 ### Post-Dialogue Handoff
 - The Research Plan Summary can be handed directly to `academic-paper` (plan mode)

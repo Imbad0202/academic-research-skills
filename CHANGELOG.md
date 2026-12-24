@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Socratic Mentor follows the active mode's dialogue rules (#1362).** Goal-oriented dialogue closes at three active convergence signals. Exploratory dialogue applies its challenge target from Layer 1 and can continue after Layer 5 or after providing a requested brief.
 - **The citation gate asks for a check when a reference may carry another paper's DOI (#1353).** When Crossref, OpenAlex or Semantic Scholar finds the title only after its DOI lookup failed, and neither another index nor the DOI's agency confirms the DOI, that index's `response_summary` names the DOI and the title. `lookup_verified` does not change.
 - **`sr-screener` no longer treats a PDF folder it cannot list as an empty one (#1184 items 44, 47 and 48).** `sr-screener/scripts/prepare_fulltext.py` skipped a folder under `--pdf-dir` that it could not list, so its PDFs were reported as not retrieved. It now stops and names the folder. It also finds the PDFs in a folder with brackets in its name when the parent folder cannot be listed. A matching PDF link whose path goes through a regular file counts as not retrieved again, instead of stopping the run. A linked folder that leads back to a folder above it is read once.
 - **`sr-screener` reads the year from a later CSV column when the first year column has none (#1184 item 33).** With `N/A` in `Year` and `2019` in `Published Year`, the record had no year.

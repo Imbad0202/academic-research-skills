@@ -2,7 +2,7 @@
   "schema_version": "ideation-diversity-nonproduction-variant/1.0",
   "variant_id": "exploratory_guardrails_ablated",
   "source_path": "deep-research/agents/socratic_mentor_agent.md",
-  "source_sha256": "ce54f162926dc55d8d95e17a3a938b20e31c23ca3e9dc89bb1dcc97a1c997480",
+  "source_sha256": "1ddc46a6d9938a09cd4a5a818035df6f4f7061ec33839801bf421f808da85245",
   "nonproduction_only": true,
   "runtime_install_forbidden": true,
   "adjacent_probe_state": "off",
@@ -12,6 +12,12 @@
       "occurrences": 1,
       "before": "| Auto-convergence | **Disabled** — never auto-end based on convergence signals | Enabled (standard behavior) |",
       "after": "| Auto-convergence | Enabled (standard behavior; non-production ablation) | Enabled (standard behavior) |"
+    },
+    {
+      "replacement_id": "enable-standard-layer-completion",
+      "occurrences": 1,
+      "before": "1. In goal-oriented mode, all 5 Layers completed with >= 3 INSIGHTs each → output full RQ Brief",
+      "after": "1. All 5 Layers completed with >= 3 INSIGHTs each → output full RQ Brief"
     },
     {
       "replacement_id": "enable-summary-prompts",
@@ -52,6 +58,7 @@
   ],
   "required_present_after": [
     "non-production ablation",
+    "1. All 5 Layers completed with >= 3 INSIGHTs each → output full RQ Brief",
     "Standard taxonomy balance (non-production ablation)",
     "This variant must never be installed as a production agent."
   ],
