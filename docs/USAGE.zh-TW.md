@@ -65,7 +65,7 @@
 "用我的 gold set 校準 reviewer"               → calibration mode（校準）
 ```
 
-> 複審會將修訂稿與第一輪審查比對。請保留原稿、修訂稿、修訂路線圖，以及您對各項意見的回應。
+> 複審會將修訂稿與第一輪審查比對，請保留第一輪審查與修訂過程的所有檔案。
 
 #### Academic Pipeline（完整流程）
 
@@ -73,7 +73,7 @@
 "我想做一篇完整的研究論文"                    → 從 Stage 1 開始完整 pipeline
 "用我現有的論文啟動完整流程"                  → 從 Stage 2.5 進入（先做研究誠信檢核）
 "啟動完整流程，依這些審查意見修訂"            → 從 Stage 4 進入
-resume_from_passport=<hash>                   → 接續先前的執行（見 MODE_REGISTRY）
+resume_from_passport=<hash>                   → 接續先前的執行（該次執行須已設定 ARS_PASSPORT_RESET=1）
 ```
 
 > Stage 5 完成後，可由 ARS 產出 **Stage 6** 論文撰寫過程紀錄，也可選擇不產出。該紀錄包含六個面向的協作品質評估，各為 1 至 100 分。
@@ -91,7 +91,7 @@ resume_from_passport=<hash>                   → 接續先前的執行（見 MO
 "給我這次篩選的 PRISMA 數字"                  → report mode
 ```
 
-> 正式篩選標題與摘要前，研究團隊須先標記一批試篩資料供比對。ARS 會先列出預估的代理程式呼叫次數，待使用者同意後才執行。
+> 正式篩選需要能執行子代理程式的環境。研究團隊須先標記一批試篩資料，且 ARS 不得排除團隊保留的紀錄。ARS 接著會列出預估的代理程式呼叫次數，待使用者同意後才執行。
 
 ### 支援語言
 
@@ -137,6 +137,6 @@ ARS Stage 2 撰寫      →  依帶回的實驗結果撰寫論文
 
 **搭配使用方式**：ARS 完成 Stage 1 後先暫停，再於另一個 experiment-agent 工作階段執行實驗。實驗完成後，請將結果連同 Material Passport 及 Stage 1 其他交接資料帶回 ARS Stage 2。上述交接資料包含預先登錄的收據檔。ARS 不需要任何修改。設定方式請參閱 [experiment-agent README](https://github.com/Imbad0202/experiment-agent)。
 
-**實驗情形聲明（#260、#925）**：在 Stage 1 完成後的確認點，或從 Stage 1 之後進入時，ARS 會詢問論文是否報告您自行執行的實驗或資料分析。您的回覆會以原話記錄在 Material Passport 的 `experiment_intake_declaration`。ARS 不會從稿件推斷答案。若有實驗，須為每項實驗填寫一筆 `experiment_provenance[]`，並將聲明設為 `experiments_declared`。若沒有實驗，則設為 `no_experiments_declared`。純文獻研究也須聲明。`experiment_id` 會在此時定案。此步驟於 Stage 2 開始撰寫前結束。若後續沒有 Stage 2，則於第一次研究誠信檢核前結束。因此，您可在 Stage 1 後暫停並執行實驗，返回時再登錄。
+**說明實驗情形（#260、#925）**：Stage 1 完成後，或從後面的階段進入時，ARS 會詢問論文是否報告您自行執行的實驗或資料分析，並記錄您的回答，不會從稿件推斷。若有，請為每項實驗或分析提供紀錄，包括原定計畫、實際執行內容、未達預期的結果與已知限制。若沒有，也請說明，純文獻研究亦同。您可在 Stage 1 後暫停並執行實驗，返回後於開始撰寫前登錄。欄位請參閱 [handoff_schemas.md](../shared/handoff_schemas.md)（英文）。
 
-**教學端搭配工具**：[Teaching Skills](https://github.com/YujxZJCN/teaching-skills) 將 ARS 架構應用於教學，涵蓋課程設計、教案、評量、授課與反思。其 `sotl` 模式可將課堂研究交由 ARS 的 deep-research 與 academic-paper 完成發表。
+**教學端搭配工具**：[Teaching Skills](https://github.com/YujxZJCN/teaching-skills) 將 ARS 架構應用於教學，涵蓋課程設計、教案、評量、授課與反思。其 `sotl` 模式可將課堂研究交由 ARS 的 deep-research 與 academic-paper 接續處理，協助撰寫論文與準備投稿。

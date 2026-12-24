@@ -65,7 +65,7 @@ You: "status"
 "Calibrate this reviewer against my gold set"         → calibration mode
 ```
 
-> Re-review compares the revision with the first review. Keep the original paper, the revised paper, the revision roadmap, and your response to each item.
+> Re-review compares your revision with the first review, so keep all the files from that review and from your revision.
 
 #### Academic Pipeline (Orchestrator)
 
@@ -73,7 +73,7 @@ You: "status"
 "I want to write a complete research paper"           → full pipeline from Stage 1
 "Start the pipeline with my existing paper"           → mid-entry at Stage 2.5 (integrity first)
 "Start the pipeline: revise with these reviews"       → mid-entry at Stage 4
-resume_from_passport=<hash>                           → resume an earlier run (see MODE_REGISTRY)
+resume_from_passport=<hash>                           → resume a run that had ARS_PASSPORT_RESET=1 set
 ```
 
 > After Stage 5, you can have ARS write the **Stage 6** process record, which includes a Collaboration Quality Evaluation on six dimensions (1–100 each), or decline it.
@@ -91,7 +91,7 @@ resume_from_passport=<hash>                           → resume an earlier run 
 "Give me the PRISMA numbers for the screening"        → report mode
 ```
 
-> Before a full title and abstract screening, your team labels a pilot set for comparison. ARS then shows the estimated number of agent calls and waits for your approval.
+> Full screening needs subagents. First, your team labels a pilot set, and ARS must not exclude any record that your team kept. ARS then shows the estimated number of agent calls and waits for your approval.
 
 ### Supported Languages
 
@@ -133,10 +133,10 @@ ARS Stage 1 RESEARCH  →  RQ Brief + Methodology Blueprint
 ARS Stage 2 WRITE     →  write paper with the results you bring back
 ```
 
-**What it does**: executes code experiments (Python, R, etc.) with real-time monitoring, manages human study protocols with IRB ethics checklist, interprets statistics with 11-type fallacy detection, and verifies reproducibility.
+**What it does**: executes code experiments (Python, R, etc.) with real-time monitoring, manages human study protocols with IRB ethics checklist, interprets statistics with 11-type fallacy detection, and verifies reproducibility. Your institution still does the actual ethics review.
 
 **How to use together**: pause the ARS pipeline after Stage 1, run experiments in a separate experiment-agent session, then bring the results back to ARS Stage 2, together with the Material Passport and the rest of the Stage 1 handoff, including its preregistration receipt. ARS requires zero modification. See the [experiment-agent README](https://github.com/Imbad0202/experiment-agent) for setup instructions.
 
-**Stage 1 intake declaration (#260, #925)**: at the checkpoint after Stage 1, or on entry when a run starts after Stage 1, ARS asks you whether the paper reports experiments or data analyses you ran yourself, and records your answer, in your words, in a fail-closed `experiment_intake_declaration` on the Material Passport. ARS does not infer the answer from the manuscript. If you ran experiments externally, the scholar enters one `experiment_provenance[]` entry per experiment (`experiment_id`, nested `repro_lock`, `planned_vs_executed[]`, `negative_results[]`, `known_limitations[]`) and the declaration is set to `experiments_declared`; if not, it is set to `no_experiments_declared`. The declaration is **required on every post-#260 passport** — a run that touches no experiments still declares `no_experiments_declared`, so the integrity gate can never be silently bypassed by a forgotten provenance block. The `experiment_id`s are frozen at this intake point, which closes before the first Stage 2 writer is dispatched (or before the first integrity gate when no Stage 2 lies ahead), so you can pause after Stage 1, run the experiments, and record them when you return; the writers later reference them via `planned_experiment_ids[]`.
+**Tell ARS about your experiments (#260, #925)**: after Stage 1, or when you enter at a later stage, ARS asks whether the paper reports experiments or data analyses that you ran yourself. It records your answer and does not guess from the manuscript. If you ran any, give ARS a record of each one: what you planned, what you ran, negative results, and known limitations. If you ran none, say so, even for a literature-only paper. You can pause after Stage 1, run the experiments, and record them when you return, before writing starts. [handoff_schemas.md](../shared/handoff_schemas.md) lists the fields.
 
 **Teaching-side companion**: [Teaching Skills](https://github.com/YujxZJCN/teaching-skills) applies the ARS architecture (skill ensembles, shared contracts, staged gates, a Course Passport) to the teaching side of academic life — course design → lessons → assessment → delivery → reflection; its `sotl` mode hands classroom-inquiry projects off to ARS deep-research / academic-paper for the publication phase.
