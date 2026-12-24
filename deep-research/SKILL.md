@@ -183,7 +183,7 @@ User Input
     |              +-- Yes --> socratic mode
     |              +-- No --> full mode (Phase 1 will be interactive)
     |
-    +-- Already have text to review? --> review mode
+    +-- Evaluating a source or explicitly requesting deep-research review mode? --> review mode
     +-- Only need fact-checking? --> fact-check mode
 ```
 

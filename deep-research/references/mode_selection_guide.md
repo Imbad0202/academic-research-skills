@@ -12,7 +12,7 @@ deep-research provides 8 modes suited to different research stages and needs. Th
 User Input
     │
     ├── Have a clear research question?
-    │   ├── Yes ──→ Have a text to review?
+    │   ├── Yes ──→ Evaluating a source or explicitly requesting deep-research review mode?
     │   │            ├── Yes ──→ review mode
     │   │            └── No ───→ Need PRISMA-compliant systematic review / meta-analysis?
     │   │                         ├── Yes ──→ systematic-review mode
@@ -85,9 +85,9 @@ User Input
 
 | Item | Description |
 |------|------|
-| **Applicable Scenario** | Already have a paper/report/draft that needs professional review and feedback |
+| **Applicable Scenario** | Evaluate a source for research use, or explicitly request deep-research review mode for a text |
 | **Not Applicable** | No text to review yet; need to write research from scratch; need literature search |
-| **Typical Users** | Graduate students who finished a paper and need peer review feedback, self-check before journal submission, peer review |
+| **Typical Users** | Researchers evaluating sources or requesting feedback on a research or policy report |
 | **Expected Output** | Review report with Editorial Verdict (Accept/Revise/Reject), specific revision suggestions, ethics review |
 | **Expected Dialogue Rounds** | 0-1 round |
 | **Agents Activated** | 3 (Editor + Devil's Advocate + Ethics) |
@@ -95,9 +95,8 @@ User Input
 
 **Trigger Examples**:
 ```
-"Review this paper"
-"Help me review this paper's methodology"
-"Check this manuscript before submission"
+"Evaluate this paper before citing it"
+"Assess this source"
 ```
 
 ---
@@ -220,7 +219,7 @@ User Input
 | "Help me do a complete literature review" | Complete report (with analysis and conclusions) | `full`, not `lit-review` | lit-review only produces bibliography and synthesis, no original analysis |
 | "Quickly check the situation with X" | Fact-checking | `fact-check`, not `quick` | If only needing to verify specific facts, fact-check is more precise |
 | "I want to research X" / 「我想研究X」(but can't articulate what they want to know) | Research thinking clarification | `socratic`, not `full` | full mode's Phase 1 also offers interaction, but socratic goes deeper |
-| "Help me fix this paper" | Paper revision guidance | `review`, not `full` | Already has text, needs review not research from scratch |
+| "Review this paper" | Standalone manuscript review | `academic-paper-reviewer` (full) | The request is for a paper review |
 | "I need APA-formatted references" | Reference formatting | `lit-review`, not `full` | If only a reference list and formatting is needed, no complete research required |
 | "Help me think of a research topic" / 「幫我想研究題目」 | Research direction exploration | `socratic` | Best suited for users without a clear direction |
 | "Systematic review of X" | PRISMA-compliant review | `systematic-review`, not `lit-review` | lit-review is a narrative survey; systematic-review follows PRISMA protocol with risk of bias and optional meta-analysis |
@@ -263,7 +262,7 @@ systematic-review → academic-paper  Write up systematic review as a paper
 | 3 agents (Editor + DA + Ethics) | Dedicated paper review skill |
 | Suitable for quality review of any text | Designed specifically for academic paper review process |
 | Produces Editorial Verdict | Produces structured review comments |
-| Recommended for: initial draft screening, non-academic texts | Recommended for: formal pre-submission review |
+| Recommended for: source assessment or explicit deep-research text review | Recommended for: standalone manuscript review |
 
 ---
 

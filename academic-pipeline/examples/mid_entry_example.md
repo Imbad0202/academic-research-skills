@@ -331,7 +331,7 @@ S4: Add fairness metrics limitations paragraph
 
 ---
 
-### Orchestrator: Quick Revision + FINALIZE
+### Orchestrator: Re-review Checkpoint
 
 ```
 Stage 3' (RE-REVIEW) Complete!
@@ -342,19 +342,23 @@ Review result: Minor Revision (Accept direction)
   - 2 required items (Abstract update + Practical Implications)
   - 4 suggested modifications
 
-These are all minor changes that can be handled during Stage 5 (FINALIZE).
-Or would you prefer a formal Stage 4 revision before another review?
-
-My recommendation: Since all items are minor, proceed directly to Stage 5 and handle them together.
-
-What format do you need?
-  a) LaTeX (.tex + .bib) -- suitable for C&E submission
-  b) Other formats
-
-Progress: [--]Research -> [--]Writing -> [v]Integrity -> [v]Review -> [v]Revision -> [v]Re-review -> [..]Finalization
+Confirm the final draft to verify at Stage 4.5 (FINAL INTEGRITY).
 ```
 
-**User**: Go straight to finalize, LaTeX format.
+**User**: I updated the abstract, added the practical implications and fairness limitations, supplied the confidence intervals for Table 3, discussed Tinto's model, and corrected Chen's citation year. Please run final integrity verification on this updated draft.
+
+---
+
+### Stage 4.5: FINAL INTEGRITY
+
+```
+Dispatching integrity_verification_agent with the author-updated final draft.
+Integrity Report (Final): PASS (zero issues, including the final-output pre-check)
+```
+
+**Orchestrator**: Final integrity verification passed for this draft. Proceed to Stage 5, and which citation style should it use?
+
+**User**: Proceed to Stage 5 with APA 7.0 citations.
 
 ---
 
@@ -362,15 +366,14 @@ Progress: [--]Research -> [--]Writing -> [v]Integrity -> [v]Review -> [v]Revisio
 
 ```
 Entering Stage 5 (FINALIZE) -- format-convert mode
+Converting the Stage 4.5-verified draft.
+```
 
-Simultaneously handling minor revision items:
-R1: [v] Abstract updated
-R2: [v] Added Practical Implications section (200 words)
-S1: [v] Table 3 confidence intervals added
-S2: [v] Discussion Tinto's model paragraph added
-S3: [v] Chen citation year corrected
-S4: [v] Fairness metrics limitations paragraph added
+**Orchestrator**: Which output files do you need?
 
+**User**: LaTeX source and bibliography.
+
+```
 formatter_agent executing LaTeX conversion...
 - Using Elsevier article template (C&E format)
 - Producing .tex + .bib + figures/
@@ -382,6 +385,10 @@ formatter_agent executing LaTeX conversion...
 - `references.bib` (BibTeX file)
 - `figures/` (all figures and tables)
 - `cover_letter.tex` (submission cover letter draft)
+
+**Orchestrator**: Please confirm the final files and whether you want a Stage 6 process summary.
+
+**User**: I accept the files and will skip the process summary.
 
 ---
 
@@ -407,6 +414,8 @@ formatter_agent executing LaTeX conversion...
   Stage 3' RE-REVIEW  [v] Completed
     Mode: full, Loop: 1/2
     Decision: Minor Revision (Accept)
+  Stage 4.5 INTEGRITY [v] Completed
+    Verdict: PASS
   Stage 5 FINALIZE    [v] Completed
     Format: LaTeX (Elsevier)
 
@@ -422,12 +431,13 @@ formatter_agent executing LaTeX conversion...
 |   [v] Revision Roadmap                  |
 |   [v] Revised Draft (9,500 words)       |
 |   [v] Response to Reviewers             |
+|   [v] Integrity Report (Final): PASS    |
 |   [v] Final Paper (LaTeX)              |
 +-----------------------------------------+
 | Revision History:                       |
 |   Round 1: Major -> 3/3 addressed       |
 |   RE-REVIEW: Minor (Accept direction)   |
-|   Final minor fixes in FINALIZE         |
+|   Author fixes verified at Stage 4.5    |
 +-----------------------------------------+
 | Pipeline Complete!                      |
 +=========================================+
