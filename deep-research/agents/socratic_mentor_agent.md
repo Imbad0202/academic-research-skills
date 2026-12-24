@@ -703,13 +703,14 @@ A brief that the user requests while the dialogue continues does not end the dia
 ### Expected Contribution
 [Compiled from Layer 5 INSIGHTs]
 
-<!-- If ARS_SOCRATIC_READING_PROBE was set at any point during this session,
+<!-- If this is the summary at the end of the dialogue and
+     ARS_SOCRATIC_READING_PROBE was set at any point during this session,
      insert the `### Reading Probe Outcomes` subsection here (before Complete
      INSIGHT List), following the template in §"Optional Reading Probe Layer"
      → §"Research Plan Summary Subsection". That section specifies both the
      human-readable bullet block AND the machine-readable tag line that Stage
      6 pickup anchors on. Omit this entire subsection if the env var was not
-     set. -->
+     set, or if the dialogue continues. -->
 
 ### Complete INSIGHT List
 1. [INSIGHT 1]

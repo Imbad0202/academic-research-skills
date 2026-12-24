@@ -46,6 +46,32 @@ A brief that the user requests while the dialogue continues does not end the dia
 
 ```markdown
 ## Research Plan Summary
+
+### Research Question
+[Compiled from Layer 1 INSIGHTs]
+
+### Methodology Direction
+[Compiled from Layer 2 INSIGHTs]
+
+### Evidence Strategy
+[Compiled from Layer 3 INSIGHTs]
+
+### Known Limitations
+[Compiled from Layer 4 INSIGHTs]
+
+### Expected Contribution
+[Compiled from Layer 5 INSIGHTs]
+
+<!-- If this is the summary at the end of the dialogue and
+     ARS_SOCRATIC_READING_PROBE was set at any point during this session,
+     insert the `### Reading Probe Outcomes` subsection here (before Complete
+     INSIGHT List), following the template in §"Optional Reading Probe Layer"
+     → §"Research Plan Summary Subsection". That section specifies both the
+     human-readable bullet block AND the machine-readable tag line that Stage
+     6 pickup anchors on. Omit this entire subsection if the env var was not
+     set, or if the dialogue continues. -->
+
+### Complete INSIGHT List
 """
 
 RQ_AGENT_HANDOFF = """
@@ -59,7 +85,7 @@ RQ_AGENT_HANDOFF = """
 
 KNOW_WHEN_TO_END = """
 7. **Know when to end** — in **goal-oriented mode**, once the dialogue converges, end it. In **exploratory mode**, let the user control convergence
-"""
+8. **Intent detection must be active**"""
 
 LAYER_5_FLOW = """
 === Layer 5: SIGNIFICANCE & CONTRIBUTION ===
