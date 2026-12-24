@@ -7,7 +7,9 @@
 
 [English](README.md) | [简体中文版](README.zh-CN.md) | [日本語版](README.ja-JP.md) | [한국어](README.ko-KR.md) | [Español](README.es-ES.md) | [Português](README.pt-BR.md) | [Bahasa Indonesia](README.id-ID.md)
 
-ARS 由五個 Claude Code skill 組成，協助你進行研究、撰寫論文、審查與修訂。繁瑣的工作交給它，決定由你做，論文始終屬於你。
+ARS 由五個 Claude Code skill 組成，協助你進行研究、撰寫論文、審查與修訂。
+
+> **AI 是你的副駕駛，不是機長。** 繁瑣的工作交給它，例如找文獻、排引用格式、檢查邏輯與數據。定義問題、選擇方法，以及「我認為」後面要接什麼，都由你決定。
 
 - **由你決定。** 流程在每個階段都會暫停，等你確認。研究問題、方法與結果詮釋都由你定奪，送出的每一項主張也由你負責。
 - **檢查自身產出。** 完整流程包含兩次誠信檢查，一次在審查前，一次在定稿前。若要略過，必須留下理由。

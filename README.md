@@ -7,7 +7,9 @@
 
 [简体中文版](README.zh-CN.md) | [繁體中文版](README.zh-TW.md) | [日本語版](README.ja-JP.md) | [한국어](README.ko-KR.md) | [Español](README.es-ES.md) | [Português](README.pt-BR.md) | [Bahasa Indonesia](README.id-ID.md)
 
-ARS is a set of five Claude Code skills that help you research, write, review, and revise an academic paper. It does the legwork. You make the decisions, and the paper stays yours.
+ARS is a set of five Claude Code skills that help you research, write, review, and revise an academic paper.
+
+> **AI is your copilot, not the pilot.** It does the legwork: hunting down references, formatting citations, and checking logic and data. You define the question, choose the method, and decide what comes after "I argue that."
 
 - **You decide.** The pipeline stops at every stage and waits for your confirmation. You choose the question and the method, you interpret the results, and you answer for every claim you submit.
 - **It checks its own work.** A full run includes two integrity checks, one before review and one before the final version. They cannot be skipped without a reason on record.
