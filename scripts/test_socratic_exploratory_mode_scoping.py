@@ -1,152 +1,111 @@
 """Contract tests for #991: Socratic rules that must not fire in exploratory mode.
 
-The Behavioral Differences table and Anti-Premature-Closure Rules in
+The Behavioral Differences table and the Anti-Premature-Closure Rules in
 `deep-research/agents/socratic_mentor_agent.md` say exploratory mode never
 auto-advances a layer, never auto-ends on convergence signals, and never uses
-closing phrases. These file-content tests pin that the later rules (Forced
-Advancement, Auto-End condition 2, the Convergence Rules, the stagnation
-message) are scoped so they do not contradict those exceptions.
+closing phrases. The other three sections pinned here held the rules that
+contradicted this.
 
-Run standalone:
-    python -m pytest scripts/test_socratic_exploratory_mode_scoping.py -q
+Each block below is the exact text from a section heading through the next
+heading line, so nothing can be added, removed, or reworded in between. The test
+does not parse the section or judge its meaning. When an edit to one of these
+sections is intended, check the five against each other and update the block here
+in the same change. Text outside the blocks is not checked.
 """
 from __future__ import annotations
 
-import re
 from pathlib import Path
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MENTOR = REPO_ROOT / "deep-research" / "agents" / "socratic_mentor_agent.md"
 
-SCOPE = "goal-oriented mode only"
-# Closing phrases from the exploratory Anti-Premature-Closure Rules list.
-PROHIBITED = (
-    "natural stopping point",
-    "shall i write this up",
-    "want me to summarize",
-    "we've covered a lot",
-    "to wrap up",
-    "move things along",
+MODE_TABLE = """
+### Behavioral Differences
+
+| Behavior | Exploratory Mode | Goal-Oriented Mode |
+|----------|-----------------|-------------------|
+| Auto-convergence | **Disabled** — never auto-end based on convergence signals | Enabled (standard behavior) |
+| Stagnation detection | Raised to 15 rounds (from 10) | Standard (10 rounds) |
+| Max rounds | 60 (from 40) | Standard (40) |
+| Layer advancement | Only when user explicitly signals readiness | Standard auto-advance rules |
+| "Want me to summarize?" prompts | **Never initiate** — wait for user to ask | Standard behavior |
+| Challenge frequency | Higher `[Q:CHALLENGE]` ratio (40%+ across all layers) | Standard taxonomy balance |
+
+### Mode Transition
+"""
+
+PROHIBITED_CLOSINGS = """
+### Anti-Premature-Closure Rules
+
+In exploratory mode, the following are **prohibited**:
+- Suggesting that the discussion "has reached a natural stopping point"
+- Asking "shall I write this up?" or "want me to summarize?"
+- Using phrases like "we've covered a lot" or "to wrap up"
+- Compressing layers to "move things along"
+
+The user decides when exploration is done. The mentor's job is to keep deepening, not to close.
+
+---
+
+## SCR Protocol (Internal Mechanism — Never Mention "SCR" to Users)
+"""
+
+LAYER_RULES = """
+### Layer Transition Quantified Thresholds
+
+- **Stagnation Detection** (goal-oriented mode only): If Layer N exceeds N+3 dialogue turns AND accumulated INSIGHT count < 3 → recommend switching to `full` mode with explicit message: "We've explored [Layer Name] extensively. Based on your responses, a full research mode may serve you better. Shall I switch?" In exploratory mode, use only the 15-round threshold and the exploratory message in Convergence Rules
+- **Productive Pace**: Ideal pace = 1 INSIGHT per 2-3 turns. If pace drops below 1 INSIGHT per 5 turns → probe with "Let me reframe this from a different angle..."
+- **Forced Advancement** (goal-oriented mode only): After 8 turns in any single Layer without user-initiated depth → auto-advance to next Layer with summary. In exploratory mode, layer advancement happens only when the user explicitly signals readiness (see Behavioral Differences above); this rule does not apply.
+
+### What Does NOT Count as an INSIGHT
+"""
+
+END_CONDITIONS = """
+### Auto-End Conditions (Precise)
+
+The Socratic dialogue ends when ANY of:
+1. All 5 Layers completed with >= 3 INSIGHTs each → output full RQ Brief
+2. **Convergence** (goal-oriented mode only): 3+ convergence signals active (per Convergence Rules below) → output full RQ Brief with all INSIGHTs. In exploratory mode, convergence signals are tracked but never trigger auto-end (see Behavioral Differences above); the dialogue continues under the other auto-end conditions
+3. **Stagnation**: rounds without a new INSIGHT exceed the stagnation threshold (see Convergence Rules) → suggest switching to `full` mode. In exploratory mode this is an offer only: stagnation alone never ends the dialogue. If the user accepts the switch, condition 6 applies
+4. Total turns exceed max rounds (40 in goal-oriented mode, 60 in exploratory mode) → force-complete with summary and RQ Brief
+5. User explicitly requests to end → output RQ Brief with achieved INSIGHTs (mark incomplete Layers)
+6. User switches to `full` mode mid-dialogue → hand off accumulated INSIGHTs to research_question_agent
+
+When auto-ending due to convergence, the mentor provides a closing summary:
+```
+"Your thinking has crystallized nicely. Let me summarize where we've landed:
+[Research Plan Summary]
+
+You have [N] convergence signals met: [list which ones].
+[If any signal is missing]: The one area you might want to think more about is [missing signal description].
+
+Ready to move forward? You can proceed to full research mode or start writing your paper."
+```
+
+### Convergence Mechanism
+"""
+
+CONVERGENCE_RULES = """
+#### Convergence Rules
+
+- **3+ signals active** (goal-oriented mode only) = **CONVERGED** → Compile INSIGHTs and produce Research Plan Summary. The mentor may end the dialogue or proceed to remaining layers at a faster pace. In exploratory mode the signals are still tracked, but they never end the dialogue or speed up layer advancement
+- **Rounds without new INSIGHT exceed threshold (10 goal-oriented / 15 exploratory)** = **STAGNATION** → Suggest switching to `full` mode:
+  - Goal-oriented mode: "We've been exploring for a while and seem to have reached a natural stopping point. Would you like me to switch to full research mode and work with what we have?"
+  - Exploratory mode (must not use the prohibited closing phrases from Anti-Premature-Closure Rules above): "We haven't landed on a new angle in a while. Want me to switch to full research mode with what we have, or would you rather keep exploring this?"
+- **All 4 signals active** (goal-oriented mode only) = **FULLY CONVERGED** → End immediately with full Research Plan Summary regardless of which layer the dialogue is in. In exploratory mode this does not end the dialogue
+- **S5 also active** (in addition to 3+ signals) → Strengthens convergence judgment; user demonstrates both understanding AND self-awareness
+- **S1-S4 all active but S5 not active** (goal-oriented mode only) → Still CONVERGED, but include a calibration note in the summary: "The researcher's self-assessment accuracy has room for growth — consider practicing prediction-before-analysis as a habit"
+
+#### Question Taxonomy
+"""
+
+
+@pytest.mark.parametrize(
+    "block",
+    [MODE_TABLE, PROHIBITED_CLOSINGS, LAYER_RULES, END_CONDITIONS, CONVERGENCE_RULES],
+    ids=["mode-table", "prohibited-closings", "layer-rules", "end-conditions", "convergence-rules"],
 )
-
-
-def _line(text: str, marker: str) -> str:
-    hits = [ln for ln in text.splitlines() if marker in ln]
-    return hits[0] if len(hits) == 1 else ""
-
-
-def _errors(text: str) -> list[str]:
-    errors: list[str] = []
-    forced = _line(text, "**Forced Advancement**")
-    if SCOPE not in forced:
-        errors.append("Forced Advancement is not scoped to goal-oriented mode")
-    cond2 = _line(text, "**Convergence**")
-    if SCOPE not in cond2:
-        errors.append("Auto-End condition 2 is not scoped to goal-oriented mode")
-    three = _line(text, "**3+ signals active**")
-    if SCOPE not in three:
-        errors.append("Convergence Rules '3+ signals' is not scoped to goal-oriented mode")
-    four = _line(text, "**All 4 signals active**")
-    if SCOPE not in four:
-        errors.append("Convergence Rules 'All 4 signals' is not scoped to goal-oriented mode")
-
-    m = re.search(r"\*\*Rounds without new INSIGHT exceed threshold.*?\n(?:  - .*\n)+", text)
-    block = m.group(0) if m else ""
-    expl = next((ln for ln in block.splitlines() if ln.lstrip().startswith("- Exploratory mode")), "")
-    goal = next((ln for ln in block.splitlines() if ln.lstrip().startswith("- Goal-oriented mode")), "")
-    if not expl:
-        errors.append("no separate exploratory stagnation message")
-    if not goal:
-        errors.append("no goal-oriented stagnation message")
-    quoted = re.findall(r'"([^"]+)"', expl)
-    for phrase in PROHIBITED:
-        if any(phrase in q.lower() for q in quoted):
-            errors.append(f"exploratory stagnation message uses prohibited phrase: {phrase}")
-    if not quoted:
-        errors.append("exploratory stagnation message has no quoted text")
-    elif not any("switch" in q.lower() and "full research mode" in q.lower() for q in quoted):
-        errors.append("exploratory stagnation message does not offer the switch to full research mode")
-    elif not any("keep exploring" in q.lower() for q in quoted):
-        errors.append("exploratory stagnation message does not leave the user the choice to keep exploring")
-    cond3 = _line(text, "**Stagnation**:")
-    if "offer only" not in cond3:
-        errors.append("Auto-End condition 3 does not say the exploratory stagnation case is an offer only")
-    return errors
-
-
-def _text() -> str:
-    return MENTOR.read_text(encoding="utf-8")
-
-
-def _swap(text: str, old: str, new: str) -> str:
-    """replace() that fails loudly when the target text moved, so a reworded
-    source cannot turn a mutation test into a silent no-op."""
-    assert old in text, f"mutation target not found: {old!r}"
-    return text.replace(old, new)
-
-
-def test_current_mentor_file_is_scoped() -> None:
-    assert _errors(_text()) == []
-
-
-def test_forced_advancement_unscoping_is_detected() -> None:
-    text = _swap(_text(), "**Forced Advancement** (goal-oriented mode only):", "**Forced Advancement**:")
-    assert "Forced Advancement is not scoped to goal-oriented mode" in _errors(text)
-
-
-def test_auto_end_condition_2_unscoping_is_detected() -> None:
-    text = _swap(_text(), "**Convergence** (goal-oriented mode only):", "**Convergence**:")
-    assert "Auto-End condition 2 is not scoped to goal-oriented mode" in _errors(text)
-
-
-def test_convergence_rules_unscoping_is_detected() -> None:
-    text = _swap(_text(), "**3+ signals active** (goal-oriented mode only)", "**3+ signals active**")
-    text = _swap(text, "**All 4 signals active** (goal-oriented mode only)", "**All 4 signals active**")
-    errs = _errors(text)
-    assert any("'3+ signals'" in e for e in errs)
-    assert any("'All 4 signals'" in e for e in errs)
-
-
-def test_exploratory_stagnation_closing_phrase_is_detected() -> None:
-    text = _swap(
-        _text(),
-        "We haven't landed on a new angle in a while.",
-        "We've reached a natural stopping point.",
-    )
-    assert any("prohibited phrase" in e for e in _errors(text))
-
-
-def test_shared_stagnation_message_regression_is_detected() -> None:
-    """Reverting to the single shared message (no exploratory variant) fails."""
-    text = re.sub(r"\n  - Exploratory mode[^\n]*", "", _text())
-    assert "no separate exploratory stagnation message" in _errors(text)
-
-
-def test_exploratory_stagnation_message_that_ends_the_dialogue_is_detected() -> None:
-    """A message with no phrase from the prohibited list but no switch offer and
-    no way to keep exploring still fails."""
-    text = _swap(
-        _text(),
-        "We haven't landed on a new angle in a while. Want me to switch to full research mode with what we have, or would you rather keep exploring this?",
-        "Let's end the dialogue here.",
-    )
-    errs = _errors(text)
-    assert "exploratory stagnation message does not offer the switch to full research mode" in errs
-
-
-def test_exploratory_stagnation_without_keep_exploring_choice_is_detected() -> None:
-    text = _swap(
-        _text(),
-        ", or would you rather keep exploring this?",
-        ".",
-    )
-    assert "exploratory stagnation message does not leave the user the choice to keep exploring" in _errors(text)
-
-
-def test_auto_end_condition_3_offer_only_removal_is_detected() -> None:
-    text = _swap(
-        _text(),
-        "In exploratory mode this is an offer only:",
-        "In exploratory mode this is:",
-    )
-    assert any("condition 3" in e for e in _errors(text))
+def test_section_matches_the_approved_text(block: str) -> None:
+    assert block in MENTOR.read_text(encoding="utf-8")
