@@ -246,11 +246,13 @@ The judge is invoked ONCE per citation with both the alignment question and the 
 > - central: the claim appears in the abstract, results, or main conclusions as the
 >   source's own result or claim (for a review article or book, its own synthesis
 >   conclusion, meta-analytic estimate, or overarching thesis counts as central)
-> - peripheral: the claim appears only in the introduction, literature review,
->   limitations, or as speculation in the discussion
+> - peripheral: the claim is stated as the source's own remark or context only in the
+>   introduction, literature review, limitations, or discussion (not attributed to
+>   another work; if attributed to another work, `second_hand` takes precedence)
 > - second_hand: the claim is attributed in the source to another work (the source cites
 >   someone else for it, including an individual primary study's result summarized in a
->   review article or book)
+>   review article or book; takes precedence over `peripheral` when both apply, such as
+>   another study's result reported in an introduction or literature review)
 > - undetermined: retrieval does not include enough of the source to tell (always return
 >   undetermined when RETRIEVAL SCOPE is abstract_only)
 >

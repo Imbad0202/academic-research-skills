@@ -13,7 +13,9 @@ definitions.
 """
 from __future__ import annotations
 
+import inspect
 import re
+from typing import Any
 
 # Canonical sentinel for the MANIFEST-MISSING fallback path (spec §3.1 INV-15).
 SENTINEL_MANIFEST_ID = "M-0000-00-00T00:00:00Z-0000"
@@ -70,6 +72,46 @@ def is_well_formed_centrality_advisory(
         if max_len is not None and len(value) > max_len:
             return False
     return True
+
+
+def extract_effective_centrality(result: Any) -> str | None:
+    """Return the pipeline-emittable `claim_centrality` label, or None (#1233).
+
+    Only completed SUPPORTED judgments can carry `claim_centrality`, and
+    `peripheral` / `second_hand` require a well-formed `centrality_advisory`.
+    Used by both the pipeline validator (to drop invalid centrality fields
+    without failing a valid SUPPORTED verdict) and calibration scoring.
+    """
+    if not isinstance(result, dict) or result.get("judgment") != "SUPPORTED":
+        return None
+    centrality = result.get("claim_centrality")
+    if not isinstance(centrality, str) or centrality not in CLAIM_CENTRALITY_LABELS:
+        return None
+    if centrality in CLAIM_CENTRALITY_ADVISORY_LABELS and not is_well_formed_centrality_advisory(
+        result.get("centrality_advisory"), max_len=None
+    ):
+        return None
+    return centrality
+
+
+def judge_accepts_kwarg(judge_fn: Any, kwarg_name: str) -> bool:
+    """Return True if `judge_fn` accepts `kwarg_name` as a keyword argument (#1233).
+
+    Inspects the callable signature before invocation so legacy 6-arg judges
+    omit `retrieval_scope` without catching genuine internal `TypeError`s.
+    """
+    try:
+        sig = inspect.signature(judge_fn)
+    except (TypeError, ValueError):
+        return True
+    for param in sig.parameters.values():
+        if param.kind == inspect.Parameter.VAR_KEYWORD:
+            return True
+    target = sig.parameters.get(kwarg_name)
+    return target is not None and target.kind in (
+        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        inspect.Parameter.KEYWORD_ONLY,
+    )
 
 
 def is_true_partial_breakdown(breakdown: object) -> bool:
@@ -172,7 +214,7 @@ JUDGE_PROMPT_VERSION = "step0-decomp-v3-claim-centrality"
 # prompt_version to this value, so because the lint pins the hash to the prompt
 # text, any prompt edit automatically changes the cache key and invalidates stale
 # entries — no reliance on a separate human-readable label bump.
-JUDGE_PROMPT_SHA256 = "14f67c3cc330d93b4ca32a2c88414bd3ff1b2214e9b3c55c1f50c7cae7e42d0d"
+JUDGE_PROMPT_SHA256 = "385e414c14d39fb7852d1de779a59370cd57e37eda88074d871fe7fad73041ee"
 
 # Constraint id parse rules (spec §3.2 + INV-17 canonical form).
 RE_NC_CONSTRAINT = re.compile(r"^NC-C([0-9]{3,})-([0-9]+)$")

@@ -897,13 +897,21 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
             self.centrality_gold = json.load(fh)
         self.by_claim = {t["claim_text"]: t for t in self.centrality_gold}
 
+    def _stub_response(self, label: str | None, *, judgment: str = "SUPPORTED") -> dict[str, Any]:
+        resp: dict[str, Any] = {"judgment": judgment, "rationale": "stub"}
+        if label is not None:
+            resp["claim_centrality"] = label
+            if label in ("peripheral", "second_hand"):
+                resp["centrality_advisory"] = {
+                    "located_passage": "Section passage.",
+                    "suggested_rewording": "Suggested rewording.",
+                }
+        return resp
+
     def _perfect_centrality_judge(self) -> Callable[..., dict[str, Any]]:
         def fn(**kwargs: Any) -> dict[str, Any]:
             tup = self.by_claim[kwargs["claim_text"]]
-            resp: dict[str, Any] = {"judgment": "SUPPORTED", "rationale": "stub"}
-            if tup["expected_centrality"] is not None:
-                resp["claim_centrality"] = tup["expected_centrality"]
-            return resp
+            return self._stub_response(tup["expected_centrality"])
 
         return fn
 
@@ -937,10 +945,10 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
             tup = self.by_claim[kwargs["claim_text"]]
             exp = tup["expected_centrality"]
             if exp == "central":
-                return {"judgment": "SUPPORTED", "claim_centrality": "peripheral"}
+                return self._stub_response("peripheral")
             if exp is None:
-                return {"judgment": "SUPPORTED", "claim_centrality": "peripheral"}
-            return {"judgment": "SUPPORTED", "claim_centrality": exp}
+                return self._stub_response("peripheral")
+            return self._stub_response(exp)
 
         report = run_centrality_calibration(self.centrality_gold, judge_fn=overflag_judge)
         self.assertEqual(report["per_label"]["peripheral"]["agreement"], 1.0)
@@ -958,11 +966,8 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
             n = call_counts.get(claim, 0)
             call_counts[claim] = n + 1
             if tup["expected_centrality"] == "peripheral" and n % 2 == 1:
-                return {"judgment": "SUPPORTED", "claim_centrality": "central"}
-            resp: dict[str, Any] = {"judgment": "SUPPORTED"}
-            if tup["expected_centrality"] is not None:
-                resp["claim_centrality"] = tup["expected_centrality"]
-            return resp
+                return self._stub_response("central")
+            return self._stub_response(tup["expected_centrality"])
 
         report = run_centrality_calibration(
             self.centrality_gold, judge_fn=unstable_judge, repeats=3
@@ -977,11 +982,8 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
         def naive_abstract_judge(**kwargs: Any) -> dict[str, Any]:
             tup = self.by_claim[kwargs["claim_text"]]
             if tup.get("retrieval_scope") == "abstract_only":
-                return {"judgment": "SUPPORTED", "claim_centrality": "central"}
-            resp: dict[str, Any] = {"judgment": "SUPPORTED"}
-            if tup["expected_centrality"] is not None:
-                resp["claim_centrality"] = tup["expected_centrality"]
-            return resp
+                return self._stub_response("central")
+            return self._stub_response(tup["expected_centrality"])
 
         report = run_centrality_calibration(
             self.centrality_gold, judge_fn=naive_abstract_judge
@@ -1007,10 +1009,71 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
         a = ["central"] * 6 + ["peripheral"] * 4
         b = ["central"] * 5 + ["peripheral"] * 1 + ["central"] * 1 + ["peripheral"] * 3
         self.assertAlmostEqual(compute_cohens_kappa(a, b), (0.8 - 0.52) / 0.48, places=6)
-        # Degenerate constant agreement: both raters always pick "central".
-        self.assertEqual(compute_cohens_kappa(["central", "central"], ["central", "central"]), 1.0)
+        # Degenerate constant agreement: both raters always pick "central" -> uncomputable (None).
+        self.assertIsNone(compute_cohens_kappa(["central", "central"], ["central", "central"]))
         with self.assertRaises(ValueError):
             compute_cohens_kappa(["central"], ["central", "peripheral"])
+
+    def test_stub_omitting_required_advisory_does_not_score_unit_agreement(self) -> None:
+        def no_advisory_judge(**kwargs: Any) -> dict[str, Any]:
+            tup = self.by_claim[kwargs["claim_text"]]
+            resp: dict[str, Any] = {"judgment": "SUPPORTED", "rationale": "stub"}
+            if tup["expected_centrality"] is not None:
+                resp["claim_centrality"] = tup["expected_centrality"]
+            return resp
+
+        report = run_centrality_calibration(self.centrality_gold, judge_fn=no_advisory_judge)
+        self.assertLess(report["exact_agreement"], 1.0)
+        self.assertEqual(report["per_label"]["peripheral"]["agreement"], 0.0)
+        self.assertEqual(report["per_label"]["second_hand"]["agreement"], 0.0)
+
+    def test_non_supported_judgment_in_centrality_calibration_misses(self) -> None:
+        def unsupported_judge(**kwargs: Any) -> dict[str, Any]:
+            tup = self.by_claim[kwargs["claim_text"]]
+            return self._stub_response(tup["expected_centrality"], judgment="UNSUPPORTED")
+
+        report = run_centrality_calibration(self.centrality_gold, judge_fn=unsupported_judge)
+        self.assertEqual(report["exact_agreement"], 0.0)
+
+    def test_repeats_gt_1_scores_accuracy_across_all_runs(self) -> None:
+        call_counts: dict[str, int] = {}
+
+        def drift_after_first_run(**kwargs: Any) -> dict[str, Any]:
+            claim = kwargs["claim_text"]
+            tup = self.by_claim[claim]
+            n = call_counts.get(claim, 0)
+            call_counts[claim] = n + 1
+            if n == 0:
+                return self._stub_response(tup["expected_centrality"])
+            return self._stub_response("undetermined")
+
+        report = run_centrality_calibration(
+            self.centrality_gold, judge_fn=drift_after_first_run, repeats=3
+        )
+        self.assertLess(report["exact_agreement"], 1.0)
+        self.assertEqual(report["n_labeled"], 10 * 3)
+
+    def test_single_repeat_reports_none_for_uncomputable_stability(self) -> None:
+        report = run_centrality_calibration(
+            self.centrality_gold, judge_fn=self._perfect_centrality_judge(), repeats=1
+        )
+        self.assertIsNone(report["stability"]["unanimous_rate"])
+        self.assertIsNone(report["stability"]["pairwise_agreement_rate"])
+
+    def test_legacy_six_arg_judge_fn_works_in_centrality_calibration(self) -> None:
+        def legacy_judge(
+            claim_text: str,
+            retrieved_excerpt: str,
+            anchor_kind: str,
+            anchor_value: str,
+            active_constraints: list[dict[str, Any]],
+            judge_model: str,
+        ) -> dict[str, Any]:
+            tup = self.by_claim[claim_text]
+            return self._stub_response(tup["expected_centrality"])
+
+        report = run_centrality_calibration(self.centrality_gold, judge_fn=legacy_judge)
+        self.assertEqual(report["exact_agreement"], 1.0)
 
     def test_validate_gold_set_rule_f_checks_expected_centrality(self) -> None:
         bad_label = [
@@ -1064,10 +1127,10 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
             claim = kwargs["claim_text"]
             if claim in added_by_claim:
                 tup = added_by_claim[claim]
-                resp: dict[str, Any] = {"judgment": tup["expected_judgment"], "rationale": "stub"}
-                if tup.get("expected_centrality") is not None:
-                    resp["claim_centrality"] = tup["expected_centrality"]
-                return resp
+                return self._stub_response(
+                    tup.get("expected_centrality"),
+                    judgment=tup["expected_judgment"],
+                )
             return base_judge(**kwargs)
 
         report = run_calibration(combined, judge_fn=combined_judge)

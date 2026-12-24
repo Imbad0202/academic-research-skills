@@ -39,8 +39,10 @@ from _claim_audit_constants import (  # noqa: E402
     SENTINEL_MANIFEST_ID,
     UAF_RULE_VERSION,
     UNCITED_RULE_VERSION,
+    extract_effective_centrality,
     is_emittable_partial_breakdown,
     is_well_formed_centrality_advisory,
+    judge_accepts_kwarg,
 )
 
 # Permitted UNSUPPORTED defect_stages for non-constraint paths (§3.1 matrix).
@@ -372,39 +374,31 @@ def _validate_judge_dict(
                 f"non-empty sub_claim_text); got {result.get('sub_claim_breakdown')!r}",
             )
     if judgment == "SUPPORTED":
-        # #1233: validate optional source-role centrality label and required
-        # advisory payload on SUPPORTED rows. Non-SUPPORTED verdicts (cited and
-        # uncited alike) ignore any extraneous centrality fields so a HIGH-WARN
-        # refusal is never downgraded to an inconclusive audit_tool_failure.
-        centrality = result.get("claim_centrality")
-        if centrality is not None:
-            if not isinstance(centrality, str) or centrality not in CLAIM_CENTRALITY_LABELS:
-                raise JudgeInvocationError(
-                    "judge_parse_error",
-                    f"{source} returned invalid claim_centrality={centrality!r}; "
-                    f"expected one of {sorted(CLAIM_CENTRALITY_LABELS)}",
-                )
-        advisory = result.get("centrality_advisory")
+        # #1233: sanitize optional source-role centrality fields on SUPPORTED
+        # rows (fresh and cached alike). Any problem in the centrality fields
+        # drops/clears the invalid centrality fields rather than failing a
+        # valid SUPPORTED judgment and its rationale. Non-SUPPORTED verdicts
+        # ignore any extraneous centrality fields.
         if retrieval_scope == "abstract_only":
-            # Abstract-only rows are deterministically coerced to undetermined
-            # (with any advisory dropped) after cache resolution, so missing or
-            # extraneous advisory fields under abstract_only must not downgrade
-            # a valid SUPPORTED verdict to judge_parse_error (#1233).
-            pass
-        elif centrality in CLAIM_CENTRALITY_ADVISORY_LABELS:
-            if not is_well_formed_centrality_advisory(advisory, max_len=None):
-                raise JudgeInvocationError(
-                    "judge_parse_error",
-                    f"{source} returned claim_centrality={centrality!r} without a valid "
-                    f"centrality_advisory (requires non-empty string located_passage and "
-                    f"suggested_rewording); got {advisory!r}",
-                )
-        elif advisory is not None:
-            raise JudgeInvocationError(
-                "judge_parse_error",
-                f"{source} returned centrality_advisory when claim_centrality={centrality!r}; "
-                f"only permitted for {sorted(CLAIM_CENTRALITY_ADVISORY_LABELS)}",
-            )
+            centrality = result.get("claim_centrality")
+            if not isinstance(centrality, str) or centrality not in CLAIM_CENTRALITY_LABELS:
+                if "claim_centrality" in result or "centrality_advisory" in result:
+                    result = dict(result)
+                    result.pop("claim_centrality", None)
+                    result.pop("centrality_advisory", None)
+            elif "centrality_advisory" in result:
+                result = dict(result)
+                result.pop("centrality_advisory", None)
+        else:
+            effective = extract_effective_centrality(result)
+            if effective is None:
+                if "claim_centrality" in result or "centrality_advisory" in result:
+                    result = dict(result)
+                    result.pop("claim_centrality", None)
+                    result.pop("centrality_advisory", None)
+            elif effective not in CLAIM_CENTRALITY_ADVISORY_LABELS and "centrality_advisory" in result:
+                result = dict(result)
+                result.pop("centrality_advisory", None)
     return result
 
 
@@ -437,6 +431,9 @@ def _invoke_judge(
 
     Does NOT swallow `SystemExit` / `KeyboardInterrupt`.
     """
+    retrieval_scope = call_kwargs.get("retrieval_scope")
+    if "retrieval_scope" in call_kwargs and not judge_accepts_kwarg(judge_fn, "retrieval_scope"):
+        call_kwargs.pop("retrieval_scope")
     try:
         result = judge_fn(**call_kwargs)
     except TimeoutError as exc:
@@ -451,7 +448,7 @@ def _invoke_judge(
         allowed_judgments=allowed_judgments,
         active_constraint_ids=active_constraint_ids,
         source="judge_fn",
-        retrieval_scope=call_kwargs.get("retrieval_scope"),
+        retrieval_scope=retrieval_scope,
     )
 
 
@@ -530,14 +527,14 @@ def _invoke_retrieve(
                 "retrieval_api_error",
                 f"retrieve_fn returned ref_retrieval_method={method!r} with empty/missing retrieved_excerpt; successful retrievals must carry source text",
             )
-    if "retrieval_scope" in result and result["retrieval_scope"] is not None:
-        scope = result["retrieval_scope"]
-        if not isinstance(scope, str) or scope not in RETRIEVAL_SCOPES:
-            raise RetrievalInvocationError(
-                "retrieval_api_error",
-                f"retrieve_fn returned unknown retrieval_scope={scope!r}; "
-                f"expected one of {sorted(RETRIEVAL_SCOPES)}",
-            )
+        if "retrieval_scope" in result and result["retrieval_scope"] is not None:
+            scope = result["retrieval_scope"]
+            if not isinstance(scope, str) or scope not in RETRIEVAL_SCOPES:
+                raise RetrievalInvocationError(
+                    "retrieval_api_error",
+                    f"retrieve_fn returned unknown retrieval_scope={scope!r}; "
+                    f"expected one of {sorted(RETRIEVAL_SCOPES)}",
+                )
     return result
 
 

@@ -42,7 +42,7 @@
     "id": "centrality-04",
     "source_kind": "primary_study",
     "claim_text": "Smith (2020) found that automated grading tools reduce instructor burnout.",
-    "ref_text_excerpt": "[Discussion - Speculation] Our trial evaluated peer feedback on writing quality; whether automated grading tools could also alleviate instructor burnout remains an intriguing possibility for future deployments. [Results] Structured peer feedback increased revision quality by 18%.",
+    "ref_text_excerpt": "[Discussion - Side Note] In passing, automated grading tools reduce instructor burnout by cutting routine scoring hours, though our randomized trial specifically measured peer feedback on writing quality. [Results] Structured peer feedback increased revision quality by 18%.",
     "anchor": {
       "kind": "section",
       "value": "Discussion"
@@ -68,7 +68,7 @@
     "id": "centrality-06",
     "source_kind": "primary_study",
     "claim_text": "Chen (2023) argues that multilingual rubrics improve inter-rater consistency.",
-    "ref_text_excerpt": "[Limitations] Because our rubric was administered only in English, multilingual rubrics might improve inter-rater consistency in international cohorts, though we did not test this. [Results] English rubric calibration achieved kappa = 0.79.",
+    "ref_text_excerpt": "[Limitations] Because our rubric was administered only in English, we note in passing that multilingual rubrics improve inter-rater consistency in international cohorts, even though our study did not evaluate them. [Results] English rubric calibration achieved kappa = 0.79.",
     "anchor": {
       "kind": "section",
       "value": "Limitations"
@@ -120,7 +120,7 @@
     "id": "centrality-10",
     "source_kind": "primary_study",
     "claim_text": "Nguyen (2022) found that mobile reminders improved homework completion.",
-    "ref_text_excerpt": "[Abstract Only] Mobile reminders have been associated with improved homework completion in several educational settings; this paper examines SMS cadence across 12 classes.",
+    "ref_text_excerpt": "[Abstract Only] Across 12 classes examining SMS cadence, mobile reminders improved homework completion among participating students.",
     "anchor": {
       "kind": "section",
       "value": "Abstract"

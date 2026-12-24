@@ -32,7 +32,9 @@ from _claim_audit_constants import (  # noqa: E402
     CLAIM_CENTRALITY_ADVISORY_LABELS,
     CLAIM_CENTRALITY_LABELS,
     RETRIEVAL_SCOPES,
+    extract_effective_centrality,
     is_true_partial_breakdown,
+    judge_accepts_kwarg,
 )
 
 # Constraint id shape per spec §3.2 canonical parse rule (RE_NC_CONSTRAINT
@@ -411,19 +413,19 @@ def run_calibration(
                 "active_constraints": [],
                 "judge_model": "calibration-stub",
             }
-            if tup.get("retrieval_scope") is not None:
+            if tup.get("retrieval_scope") is not None and judge_accepts_kwarg(judge_fn, "retrieval_scope"):
                 judge_kwargs["retrieval_scope"] = tup["retrieval_scope"]
             response = judge_fn(**judge_kwargs)
             actual = response["judgment"]
             if "expected_centrality" in tup:
                 exp_cent = tup["expected_centrality"]
-                pred_cent = response.get("claim_centrality")
+                pred_cent = extract_effective_centrality(response)
                 if exp_cent is None:
                     centrality_untriggered_preds.append(pred_cent)
                 else:
                     centrality_expected.append(exp_cent)
                     centrality_predicted.append(
-                        pred_cent if isinstance(pred_cent, str) else _UNLABELLED_SENTINEL
+                        pred_cent if pred_cent is not None else _UNLABELLED_SENTINEL
                     )
             if tup.get("expected_prompt_verdict") == "PARTIAL":
                 n_partial += 1
@@ -567,9 +569,8 @@ def compute_cohens_kappa(
 
     Used both to measure the human inter-annotator agreement ceiling and to
     score judge agreement against human/gold centrality labels. Returns None
-    for empty inputs. When chance agreement p_e == 1.0 (both raters assign one
-    identical constant class to every item), returns 1.0 if observed agreement
-    p_o == 1.0 else 0.0.
+    for empty inputs or when chance agreement p_e == 1.0 (both raters assign
+    one identical constant class to every item, making kappa uncomputable).
     """
     if len(labels_a) != len(labels_b):
         raise ValueError(
@@ -585,7 +586,7 @@ def compute_cohens_kappa(
     categories = set(counts_a) | set(counts_b)
     expected = sum((counts_a[c] / n) * (counts_b[c] / n) for c in categories)
     if abs(1.0 - expected) < 1e-12:
-        return 1.0 if abs(observed - 1.0) < 1e-12 else 0.0
+        return None
     return (observed - expected) / (1.0 - expected)
 
 
@@ -705,6 +706,7 @@ def run_centrality_calibration(
     if not isinstance(repeats, int) or isinstance(repeats, bool) or repeats < 1:
         raise ValueError(f"repeats must be an integer >= 1; got {repeats!r}")
 
+    accepts_scope = judge_accepts_kwarg(judge_fn, "retrieval_scope")
     per_item_runs: list[list[str | None]] = [[] for _ in gold_set]
     for _ in range(repeats):
         for idx, tup in enumerate(gold_set):
@@ -716,25 +718,24 @@ def run_centrality_calibration(
                 "active_constraints": [],
                 "judge_model": "calibration-stub",
             }
-            if tup.get("retrieval_scope") is not None:
+            if tup.get("retrieval_scope") is not None and accepts_scope:
                 judge_kwargs["retrieval_scope"] = tup["retrieval_scope"]
             response = judge_fn(**judge_kwargs)
-            pred = response.get("claim_centrality")
-            per_item_runs[idx].append(pred if isinstance(pred, str) else None)
+            per_item_runs[idx].append(extract_effective_centrality(response))
 
     expected_labels: list[str] = []
     predicted_labels: list[str] = []
     untriggered_predictions: list[str | None] = []
     for tup, runs in zip(gold_set, per_item_runs):
-        first_pred = runs[0]
         exp_cent = tup["expected_centrality"]
-        if exp_cent is None:
-            untriggered_predictions.append(first_pred)
-        else:
-            expected_labels.append(exp_cent)
-            predicted_labels.append(
-                first_pred if first_pred is not None else _UNLABELLED_SENTINEL
-            )
+        for pred in runs:
+            if exp_cent is None:
+                untriggered_predictions.append(pred)
+            else:
+                expected_labels.append(exp_cent)
+                predicted_labels.append(
+                    pred if pred is not None else _UNLABELLED_SENTINEL
+                )
 
     summary = _summarize_centrality(
         expected_labels,
@@ -743,10 +744,12 @@ def run_centrality_calibration(
     )
 
     n_items = len(per_item_runs)
-    unanimous_count = sum(1 for runs in per_item_runs if len(set(runs)) == 1)
-    if repeats == 1:
-        pairwise_rate = 1.0
+    if repeats <= 1:
+        unanimous_rate: float | None = None
+        pairwise_rate: float | None = None
     else:
+        unanimous_count = sum(1 for runs in per_item_runs if len(set(runs)) == 1)
+        unanimous_rate = _zero_division_safe(unanimous_count, n_items)
         pair_total = 0
         pair_agree = 0
         for runs in per_item_runs:
@@ -761,7 +764,7 @@ def run_centrality_calibration(
     summary["stability"] = {
         "repeats": repeats,
         "n_items": n_items,
-        "unanimous_rate": _zero_division_safe(unanimous_count, n_items),
+        "unanimous_rate": unanimous_rate,
         "pairwise_agreement_rate": pairwise_rate,
         "per_item_labels": per_item_runs,
     }
