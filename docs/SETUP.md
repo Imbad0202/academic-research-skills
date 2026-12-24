@@ -134,7 +134,7 @@ v3.6.5 wires `bibliography_agent` (deep-research, Phase 2) and `literature_strat
 
 ## Optional environment flags (v3.5.1+)
 
-ARS exposes a few opt-in flags. The table says what each one does. A setting stays in effect for as long as the environment variable is set: one shell if you export it there, every session if you add it to your shell profile. These flags are behavior toggles; for standing *content* preferences (citation style, search inclusion), see [§"Standing preferences via CLAUDE.md"](#standing-preferences-via-claudemd) below.
+ARS exposes a few optional flags. The table says what each one does. A setting stays in effect for as long as the environment variable is set: one shell if you export it there, every session if you add it to your shell profile. These flags are behavior toggles; for standing *content* preferences (citation style, search inclusion), see [§"Standing preferences via CLAUDE.md"](#standing-preferences-via-claudemd) below.
 
 | Flag | Since | What it does | Reference |
 |---|---|---|---|
