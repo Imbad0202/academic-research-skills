@@ -6,7 +6,7 @@ whose mechanisms ARS has adapted (see **Upstream & related projects** below).
 
 ## Disclaimer
 
-**Listing here is not an endorsement.** The entries below are community-submitted
+**Listing here is not an endorsement.** The projects in the **Listed projects** table are community-submitted
 and have **not been reviewed, tested, or verified** by the ARS maintainer. They are
 operated by independent third parties, not affiliated with this project.
 
@@ -56,7 +56,7 @@ directory listing. See the Platform Port Reminder policy and open an issue to di
 | Project | Maintainer | What it does | Link |
 |---------|-----------|--------------|------|
 | ClawMama | kinhunt (third party) | Hosted OpenClaw/Hermes-style agent offering a first-run trial of the Academic Research Pipeline via Telegram or WhatsApp | [Try in Telegram or WhatsApp](https://app.clawmama.run/skills/639wu5/hermes?utm_source=github&utm_medium=issue&utm_campaign=skill_outreach_academic_research_skills) |
-| OrcaRouter | OrcaRouter team | OpenAI- and Anthropic-compatible gateway usable as the cross-model verification provider in Academic Research Skills via `ARS_OPENAI_COMPAT_BASE_URL` + `ARS_CROSS_MODEL`, with namespaced model IDs (e.g. `anthropic/claude-sonnet-5`) routing through the ungrounded OpenAI-compatible path | [orcarouter.ai](https://www.orcarouter.ai) |
+| OrcaRouter | OrcaRouter team | OpenAI- and Anthropic-compatible gateway usable as the cross-model verification provider in Academic Research Skills via `ARS_OPENAI_COMPAT_BASE_URL` + `ARS_OPENAI_COMPAT_API_KEY` + `ARS_CROSS_MODEL`, with namespaced model IDs (e.g. `anthropic/claude-sonnet-5`) routing through the ungrounded OpenAI-compatible path | [orcarouter.ai](https://www.orcarouter.ai) |
 | Academic Research Skills OpenClaw Port | ChunkyPanda29 (third party) | Port of the four ARS skills to the OpenClaw agent harness, adapting harness-specific wording in the four `SKILL.md` files; the write-scope guard runs as a step the skill performs rather than a hook | [ChunkyPanda29/academic-research-skills-openclaw](https://github.com/ChunkyPanda29/academic-research-skills-openclaw) |
 | md-to-word | ls-open (third party) | Deterministic Markdown → Word (`.docx`) typesetting engine: layout is declared in a plain-text `format.txt` and checked by automated gates before and after export; aimed at Chinese thesis and journal DOCX delivery (Simplified/Traditional Chinese and English presets, with manuals in Chinese and English) | [ls-open/md-to-word](https://github.com/ls-open/md-to-word) |
 

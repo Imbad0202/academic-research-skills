@@ -39,7 +39,7 @@ You: "I have a vague idea about AI's impact on higher education quality assuranc
       but I'm not sure how to frame the research question. Can you guide me?"
 ```
 
-Claude will enter Socratic mode — asking questions to help you clarify your thinking, not giving you answers directly. After 5-15 rounds of dialogue, you'll have a focused research question and methodology direction.
+Claude will enter Socratic mode — asking questions to help you clarify your thinking, not giving you answers directly. The dialogue often takes 5-15 rounds and works toward a focused research question and a methodology direction. If it does not converge, Claude suggests another mode.
 
 ### Example: Write a paper
 
@@ -54,7 +54,7 @@ You: "Help me write a paper about the impact of declining birth rates
 You: "Review this paper" (then paste or attach the paper)
 ```
 
-### Example: Full pipeline (research → write → review → revise → publish)
+### Example: Full pipeline (research → write → review → revise → finalize)
 
 ```
 You: "I want to produce a complete research paper about how agentic AI

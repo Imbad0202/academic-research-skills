@@ -42,7 +42,7 @@ applying your channel's channel-wide limitation above.
 | SessionStart announce, update reminder, and compaction handoff reminder | Conditional ⁽⁸⁾ | Absent ⁽¹¹⁾ | Announce: Active; reminders: Untested ⁽¹¹⁾ | Absent ⁽³⁾ | Absent ⁽³⁾ | Absent | Absent | Absent | Absent |
 | Write-scope guard (`PreToolUse` hook) | Conditional ⁽²⁾ | Absent ⁽¹¹⁾ | Untested ⁽¹¹⁾ | Absent ⁽³⁾ | Absent ⁽³⁾ | Absent | Absent | Absent | Absent |
 | Plugin agents with tools allowlist (#514) ⁽⁴⁾ | Active | Absent ⁽¹¹⁾ | Untested ⁽¹¹⁾ | Absent ⁽³⁾ | Absent ⁽³⁾ | Absent | Absent | Absent | Absent |
-| Subagent orchestration (Task-tool multi-agent dispatch) | Active | Untested ⁽¹¹⁾ | Active ⁽¹¹⁾ | Active | Active | Untested ⁽¹²⁾ | Absent | Absent | Conditional |
+| Subagent orchestration (Task-tool multi-agent dispatch) | Active | Untested ⁽¹¹⁾ | Untested ⁽¹¹⁾ | Active | Active | Untested ⁽¹²⁾ | Absent | Absent | Conditional |
 | Python-backed opt-in features (repo `scripts/`) | Conditional ⁽⁵⁾ | Conditional ⁽⁵⁾ ⁽¹¹⁾ | Conditional ⁽⁵⁾ ⁽¹¹⁾ | Conditional ⁽⁵⁾ | Conditional ⁽⁵⁾ | Absent | Absent | Absent | Conditional ⁽⁵⁾ |
 | Cross-model verification (consent-gated second model) | Conditional ⁽⁶⁾ | Untested ⁽¹¹⁾ | Untested ⁽¹¹⁾ | Conditional ⁽⁶⁾ | Conditional ⁽⁶⁾ | Absent | Absent | Absent | Absent |
 | Prompt-level checkpoints and integrity gates | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Active ⁽⁷⁾ | Conditional | Absent | Conditional | Conditional |
@@ -77,27 +77,27 @@ runtime graceful-degradation mechanisms is
    do not run, and agent dispatch uses the in-skill prompt templates without the
    frontmatter tools allowlist. A user may wire the hook into their own Claude Code
    settings manually, at which point the note-2 conditions apply.
-4. The allowlist's canonical contents live in the three plugin agents' frontmatter,
-   pinned in CI by `scripts/check_tools_allowlist.py` — this page deliberately does not
+4. The allowlist's canonical contents live in the plugin agents' frontmatter;
+   CI pins the three that can write files (`scripts/check_tools_allowlist.py`) — this page deliberately does not
    restate the list.
 5. These features (e.g. the citation-verification gate CLI, the revision
    token-conservation checker, the submission-package verifier, the PDF read preflight,
    the cache commands — a non-exhaustive, growing set) shell out to Python scripts at
-   the repository root (`scripts/`, `shared/`), not inside the four skill folders. They
+   the repository root (`scripts/`, `shared/`), not inside the skill folders. They
    need (a) a real Python interpreter and (b) the repo checkout present: automatic for
    the plugin channel (the plugin root is the repo snapshot) and repo clones; for a
    skills-copy install, keep the original clone — the copied skill folders alone cannot
    run them. On Pi, they work if Python and the repo are present (`pi/README.md`).
    The pipeline's run ledger (`scripts/run_ledger.py`, #887) has the same conditions;
    where they are not met, the orchestrator says that no ledger is kept.
-6. Note-5 conditions, plus a transport: provider API credentials and `curl` for the
+6. Note-5 conditions, plus a transport: provider API credentials, `curl` and `jq` for the
    general transports, or — for the citation-only calls — a Codex CLI
    ChatGPT-subscription login (`ARS_CROSS_MODEL_TRANSPORT=codex`). All transports sit
    behind the same boundary defined in
    [`shared/cross_model_verification.md`](../shared/cross_model_verification.md): the
    user's **explicit consent per session** — the `ARS_CROSS_MODEL` environment variable
-   is configuration, not consent. Unset, the feature is invisible and makes zero
-   network calls.
+   is configuration, not consent. Unset, the feature makes zero network calls;
+   only reviewer calibration mentions that no second model is available.
 7. The MANDATORY checkpoints, integrity gates, and IRON RULE constraints are
    **prompt-level, trust-based controls with audit trails**, executed by the session
    model following the skill instructions — not coercive runtime enforcement. Documented
@@ -118,7 +118,8 @@ runtime graceful-degradation mechanisms is
    workflow they want. Claude Code loads this repository's `.claude/CLAUDE.md` only for
    sessions started inside the checkout, so the core also rides in the SessionStart
    announce and in each skill's `SKILL.md` (#892). **Plugin:** before any skill loads,
-   through the announce (note-8 conditions), and again once a skill loads. **Repo clone:**
+   through the announce (note-8 conditions), and again once a skill loads. When the project
+   already carries the core in its `.claude/CLAUDE.md`, the announce points to that copy. **Repo clone:**
    from `.claude/CLAUDE.md` at session start, and from `SKILL.md`. **Skills copy:** at
    session start from the project's `.claude/CLAUDE.md` when it carries the merged ARS
    text, as SETUP Method 1 instructs for a project install (a merged copy does not update
@@ -177,7 +178,8 @@ runtime graceful-degradation mechanisms is
    local folder before #1037, the SessionStart announce appeared, and a skill script ran on
    a cloud copy of the plugin and wrote its output to the folder. In a project after #1037,
    the session listed the four plugin agents and dispatched
-   `academic-research-skills:synthesis-agent` directly. Not exercised in either column: the
+   `academic-research-skills:synthesis-agent` directly; a single dispatch is not multi-agent
+   orchestration, so that row stays Untested. Not exercised in either column: the
    write-scope guard, the tools allowlist, the update reminder, the compaction handoff
    reminder, cross-model verification, sr-screener's dual review, a full pipeline run, and
    projects on claude.ai in a browser.

@@ -61,7 +61,7 @@ Either shape is accepted under the same maintainer-facing conditions:
 
 ARS ships one default locale: English plus Traditional Chinese (zh-TW), the pairing the bilingual abstract, the Chinese citation guide, the worked examples, and the PDF fonts assume. Support for another output locale is delivered as a **locale pack**, and every non-default pack is community-maintained, whether it lives under `locales/<locale>/` in this repository or in a sibling distribution. The maintainer owns the extension interface and the default behaviour; the maintainer does not translate, review, or support a pack's language content.
 
-Until the locale mechanism lands (Phase 1 tracked in #862, design in #850), activation-layer contributions are still accepted on their own: a translated README under the existing README drift lints, and conservative, intent-specific trigger phrases under the #509 rules (no broad standalone words, routing smoke evidence, boundary fixtures under `tests/fixtures/issue_133_routing/`, and all four `description` fields kept under the Agent Skills 1,024-character limit).
+Until the locale mechanism lands (Phase 1 tracked in #862, design in #850), activation-layer contributions are still accepted on their own: a translated README under the existing README drift lints, and conservative, intent-specific trigger phrases under the #509 rules (no broad standalone words, routing smoke evidence, boundary fixtures under `tests/fixtures/issue_133_routing/`, and all five `description` fields kept under the Agent Skills 1,024-character limit).
 
 A pack is accepted and stays listed as supported under these conditions:
 
@@ -80,7 +80,7 @@ Third-party directory listings in `THIRD_PARTY.md` remain a separate, non-endors
 
 - **One concern per PR** — don't mix unrelated changes
 - **Describe what and why** — explain the motivation, not just the change
-- **Reference issues** — if your PR addresses an open issue, link it
+- **Reference issues** — write `Closes #N`, `Fixes #N`, or `Resolves #N` in the PR body. CI fails without it. If no issue applies, write `[skip-closes-check]` and the reason
 - **Test your changes** — if you're modifying agent definitions, try running the skill to confirm it works as expected
 - **Keep READMEs in sync** — if your change affects user-facing documentation, update `README.md`, `README.zh-CN.md`, `README.zh-TW.md`, `README.ja-JP.md`, `README.ko-KR.md`, `README.es-ES.md`, `README.pt-BR.md`, and `README.id-ID.md` when applicable
 
