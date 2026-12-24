@@ -151,7 +151,7 @@ This document defines all legal states, transition conditions, transition action
 |------|----|-------------|--------|
 | INIT | Stage 1 | User confirms starting from Stage 1 | Detect mode preference, launch deep-research |
 | INIT | Stage 2 | User has research materials, confirms skipping Stage 1 | Detect materials, launch academic-paper |
-| INIT | Stage 2.5 | User has a complete paper draft for Stage 3, with or without a prior integrity report | Launch integrity_verification_agent and attach any eligible prior integrity report as context |
+| INIT | Stage 2.5 | User has a complete paper draft for Stage 3, with or without a prior integrity report, and confirms Stage 2.5 entry. The `experiment_intake_declaration` is recorded and required experiment provenance is supplied (see experiment intake below). | Launch integrity_verification_agent and attach any eligible prior integrity report as context |
 | INIT | Stage 4 | User has review comments | Confirm paper + review comments, launch revision |
 | INIT | Stage 5 | User has final draft for format conversion | Confirm format requirements, launch format-convert |
 | Stage 1 | **checkpoint** | Stage 1 completed | Wait for user confirmation |
@@ -160,7 +160,7 @@ This document defines all legal states, transition conditions, transition action
 | checkpoint | Stage 2.5 | User confirms | Pass Paper Draft to integrity agent |
 | Stage 2.5 | **checkpoint** | PASS, or recorded Integrity Check FAIL Loop resolution (§ below) | Wait for user confirmation |
 | Stage 2.5 | Stage 2.5 (retry) | FAIL | Fix issues, re-verify (max 3 rounds) |
-| checkpoint | Stage 3 | User confirms | Pass verified paper to reviewer |
+| checkpoint | Stage 3 | User confirms after Stage 2.5 PASS or makes an explicit, recorded decision to continue after three failed integrity rounds (see Integrity Check FAIL Loop below) | Pass the paper and Integrity Report to the reviewer. For FAIL-loop continuation, include the "partially unverified" warning. |
 | Stage 3 | **checkpoint** | Decision produced | Wait for user confirmation (MANDATORY — review decision) |
 | checkpoint | Stage 4 | Decision = Minor/Major, user confirms | Pass Revision Roadmap |
 | checkpoint | Stage 4.5 | Decision = Accept, user confirms | Skip revision, go directly to final verification |

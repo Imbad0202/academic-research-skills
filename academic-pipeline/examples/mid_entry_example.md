@@ -97,7 +97,6 @@ Entering Stage 3 (REVIEW) -- using academic-paper-reviewer quick mode
 Loading academic-paper-reviewer SKILL.md...
 Receiving the user-provided paper draft and its current-run Integrity Report (Pre)...
 field_analyst_agent analyzing paper domain...
-eic_agent executing quick assessment...
 ```
 
 **Field Analysis (quick version):**
@@ -109,6 +108,14 @@ Target journal: Computers & Education (SSCI Q1, IF: 12.0)
 Journal-Fit Reviewer Persona:
   Computers & Education Associate Editor
   Specialization: Learning Analytics, Educational AI
+```
+
+The orchestrator shows the Coverage and Stakeholder Coverage sections and all Reviewer Configuration Cards as written by the field analyst, then waits for the user's acceptance of the full set.
+
+**User**: I accept the cards as shown.
+
+```
+eic_agent executing quick assessment with the accepted configuration...
 ```
 
 **Journal-Fit Reviewer Quick Assessment:**

@@ -66,7 +66,7 @@ I want to write a research paper on the impact of AI on higher education quality
 
 **Mid-entry (existing paper):**
 ```
-I already have a paper, help me review it
+Start the academic pipeline with my existing draft for review, revision, and submission preparation.
 ```
 --> academic-pipeline detects mid-entry, starting from Stage 2.5 (INTEGRITY)
 

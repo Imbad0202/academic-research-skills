@@ -58,6 +58,15 @@ def test_legal_transitions_require_stage_2_5_at_intake() -> None:
     _, _, precondition, _ = integrity_entries[0]
     assert "complete paper draft" in precondition
     assert "with or without a prior integrity report" in precondition
+    assert "confirms Stage 2.5 entry" in precondition
+    assert "`experiment_intake_declaration` is recorded" in precondition
+    assert "required experiment provenance is supplied" in precondition
+
+    [stage_3] = [row for row in rows if row[:2] == ["checkpoint", "Stage 3"]]
+    assert "User confirms" in stage_3[2]
+    assert "PASS" in stage_3[2]
+    assert "recorded decision to continue after three failed integrity rounds" in stage_3[2]
+    assert '"partially unverified" warning' in stage_3[3]
 
 
 def test_stage_1_cannot_bypass_stage_2_5() -> None:
@@ -85,3 +94,22 @@ def test_mid_entry_example_runs_integrity_before_review() -> None:
     _, heading, integrity = before_review.partition("\n### Stage 2.5: INTEGRITY\n")
     assert heading, "The example must run Stage 2.5 before Stage 3"
     assert "Integrity Report (Pre): PASS" in integrity
+
+
+def test_mid_entry_example_waits_for_card_acceptance_before_dispatch() -> None:
+    quick_review = _section(
+        "examples/mid_entry_example.md",
+        "### Stage 3: REVIEW (quick mode)",
+        "**Journal-Fit Reviewer Quick Assessment:**",
+    )
+    before_dispatch, dispatch, _ = quick_review.partition(
+        "eic_agent executing quick assessment"
+    )
+    assert dispatch, "The example must dispatch the quick reviewer"
+    assert "Reviewer Configuration Cards" in before_dispatch
+    assert "**User**: I accept the cards as shown." in before_dispatch
+    assert (
+        before_dispatch.index("**Field Analysis (quick version):**")
+        < before_dispatch.index("Reviewer Configuration Cards")
+        < before_dispatch.index("**User**: I accept the cards as shown.")
+    )
