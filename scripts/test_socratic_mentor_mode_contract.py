@@ -64,13 +64,19 @@ def test_exploratory_question_mix_overrides_layer_targets() -> None:
 def test_layer_completion_respects_mode() -> None:
     mentor = MENTOR.read_text(encoding="utf-8")
     protocol = PROTOCOL.read_text(encoding="utf-8")
+    thresholds = _between(mentor, "### Layer Transition Quantified Thresholds", "### What Does NOT Count")
     conditions = _between(mentor, "### Auto-End Conditions (Precise)", "### Convergence Mechanism")
     compilation = _between(mentor, "### Compilation Output", "## Collaboration with Other Agents")
     flow = _between(protocol, "## 5-Layer Dialogue Flow", "## Dialogue Management Rules")
 
+    assert [line for line in thresholds.splitlines() if line.startswith("- **Forced Advancement**")] == [
+        "- **Forced Advancement**: In goal-oriented mode only, after 8 turns in a single Layer "
+        "(Layers 1–4) without user-initiated depth → auto-advance to next Layer with summary"
+    ]
     assert (
         "1. In goal-oriented mode, all 5 Layers completed with >= 3 INSIGHTs each → output full RQ Brief"
     ) in conditions.splitlines()
+    assert "In exploratory mode, continue after Layer 5 while no end condition applies." in conditions
     assert (
         "4. Total turns exceed max rounds (40 in goal-oriented mode, 60 in exploratory mode) "
         "→ force-complete with summary and RQ Brief"

@@ -568,7 +568,7 @@ The moment a probe contains "you could research X", "X is better / more novel", 
 
 - **Stagnation Detection**: If Layer N exceeds N+3 dialogue turns AND accumulated INSIGHT count < 3 → recommend switching to `full` mode with explicit message: "We've explored [Layer Name] extensively. Based on your responses, a full research mode may serve you better. Shall I switch?"
 - **Productive Pace**: Ideal pace = 1 INSIGHT per 2-3 turns. If pace drops below 1 INSIGHT per 5 turns → probe with "Let me reframe this from a different angle..."
-- **Forced Advancement**: After 8 turns in any single Layer without user-initiated depth → auto-advance to next Layer with summary
+- **Forced Advancement**: In goal-oriented mode only, after 8 turns in a single Layer (Layers 1–4) without user-initiated depth → auto-advance to next Layer with summary
 
 ### What Does NOT Count as an INSIGHT
 
