@@ -251,8 +251,9 @@ def verify_citation(
     doi / arxiv_id, obtained_via. `clients` is a mapping {crossref, openalex,
     semantic_scholar, arxiv} of resolver clients (injected so callers control
     network / cache). The optional doi_authority client checks the full DOI.
-    A title match after a DOI lookup adds a DOI check to the resolver's
-    `response_summary`.
+    When an index finds the title only after its DOI lookup failed, and neither
+    another index nor the DOI's agency confirms the DOI, that index's
+    `response_summary` asks for a check of the DOI.
 
     `ref_slug` is the writer-prose `<!--ref:slug-->` marker this citation renders
     under, supplied by the caller — never read off the corpus entry (same
@@ -324,9 +325,17 @@ def verify_citation(
         resolver_outcomes = {name: outcome for name, (outcome, _, _) in ran.items()}
         any_from_cache = any(from_cache for _, from_cache, _ in ran.values())
         doi = entry.get("doi")
+        index_doi_match = any(
+            source == "doi" and outcome["status"] == STATUS_MATCHED
+            for outcome, _, source in ran.values()
+        )
+        # Crossref has no arXiv DOIs, for example, and finds such a paper by title.
+        doi_confirmed = index_doi_match or (
+            authority is not None and authority["reason"] == "matched")
         for outcome, _, source in ran.values():
             if (
                 doi
+                and not doi_confirmed
                 and source == "title"
                 and outcome["queried_by"] == "id"
                 and outcome["status"] == STATUS_MATCHED
@@ -339,10 +348,7 @@ def verify_citation(
             s2_outcome, _, s2_source = ran["semantic_scholar"]
             if s2_outcome["status"] == STATUS_MATCHED and s2_source in ("doi", "title"):
                 s2_outcome["matched_by"] = s2_source
-            authority["index_doi_match"] = any(
-                source == "doi" and outcome["status"] == STATUS_MATCHED
-                for outcome, _, source in ran.values()
-            )
+            authority["index_doi_match"] = index_doi_match
     summary = {
         "citation_key": entry.get("citation_key"),
         "ref_slug": ref_slug,

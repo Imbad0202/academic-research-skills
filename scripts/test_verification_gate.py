@@ -116,12 +116,35 @@ def test_title_match_warns_after_doi_attempt(resolver, doi):
     assert result["queried_by"] == ("id" if doi else "title")
     warning = result["response_summary"]
     if doi:
-        assert warning is not None
-        assert doi in warning
-        assert entry["title"] in warning
-        assert "check" in warning.lower()
+        assert warning == (
+            "Matched by title after DOI lookup. Check whether DOI 10.5555/paper-a "
+            "belongs to 'Title of paper B'."
+        )
     else:
         assert warning is None
+
+
+@pytest.mark.parametrize("confirmed_by", ["index", "agency", None])
+def test_title_match_does_not_warn_when_the_doi_is_confirmed(confirmed_by):
+    """Crossref has no arXiv DOIs, so it finds a published preprint by title only."""
+    from verification_gate import verify_citation
+
+    entry = _entry(doi="10.48550/arxiv.1706.03762")
+    clients = _clients()
+    clients["crossref"].title_search.return_value = {"title": entry["title"]}
+    if confirmed_by == "index":
+        clients["openalex"].doi_lookup_with_title_check.return_value = {"title": entry["title"]}
+    authority = clients["doi_authority"] = MagicMock()
+    authority.registration_agency.return_value = "DataCite"
+    authority.metadata.return_value = MagicMock(
+        titles=[entry["title"]],
+        first_author_families=["Vaswani"] if confirmed_by == "agency" else ["Kim"])
+
+    outcome = verify_citation(entry, clients, ref_slug=_DEFAULT_REF_SLUG, cache=None)
+
+    crossref = outcome["resolver_outcomes"]["crossref"]
+    assert (crossref["status"], crossref["queried_by"]) == ("matched", "id")
+    assert (crossref["response_summary"] is None) == (confirmed_by is not None)
 
 
 def test_id_keyed_unmatched_yields_false():
