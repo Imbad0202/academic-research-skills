@@ -14,7 +14,8 @@
 ```
 I've already written an English paper titled "Machine Learning Approaches for
 Predicting University Attrition Risk in Taiwan," approximately 7,000 words.
-I'd like a simulated review before submitting.
+I'd like to start the academic pipeline with this draft for a simulated review
+before submitting, with the option to revise and format it afterward.
 ```
 
 ---
@@ -27,10 +28,10 @@ I'd like a simulated review before submitting.
 Detection results:
 - Materials: Complete English paper draft (7,000 words)
 - Goal: Simulated review + revision + submission preparation
-- Entry point: Stage 3 (REVIEW)
+- Entry point: Stage 2.5 (INTEGRITY)
 - User type: Experienced researcher
 
-Detected that you have a complete paper — you can proceed directly to Stage 3 (REVIEW).
+Your complete draft enters at Stage 2.5 (INTEGRITY) before Stage 3 (REVIEW).
 
 Before starting, let me confirm a few things:
 1. What's the paper structure? (IMRaD / other)
@@ -53,16 +54,38 @@ Got it. Pipeline configuration:
 
   Stage 1 RESEARCH    [--] Skipped (you already have a research foundation)
   Stage 2 WRITE       [--] Skipped (you already have a complete paper)
+  Stage 2.5 INTEGRITY [ ] Pre-review integrity verification
   Stage 3 REVIEW:     quick -- Journal-Fit Reviewer quick assessment first, checking the big picture
   Stage 4 REVISE:     TBD -- based on Stage 3 results
   Stage 5 FINALIZE:   TBD -- when needed
 
-Start Stage 3 (REVIEW) quick mode?
+Start Stage 2.5 (INTEGRITY)?
 
-Progress: [--]Research -> [--]Writing -> [..]Review -> [ ]Revision -> [ ]Finalization
+Progress: [--]Research -> [--]Writing -> [ ]Integrity -> [ ]Review -> [ ]Revision -> [ ]Finalization
 ```
 
 **User**: Start.
+
+**Orchestrator** asks the experiment intake question. The draft has no prior Material Passport.
+
+> Does this paper report experiments or data analyses that you ran yourself, for example a survey you administered, data you analyzed, or a model you trained? Please answer in your own words. If it does, you will be asked to record each one; ARS does not run experiments.
+
+**User**: Yes. I trained and evaluated the three models using institutional records and Ministry of Education open data.
+
+The orchestrator records the scholar's answer as `experiments_declared`. The scholar records their experiment provenance before dispatch. Their entries use `repro_lock: null` with a reason because the models were trained locally without LLM prompts or an ARS session.
+
+---
+
+### Stage 2.5: INTEGRITY
+
+```
+Dispatching integrity_verification_agent with the paper draft and recorded experiment intake.
+Integrity Report (Pre): PASS
+```
+
+**Orchestrator**: The pre-review integrity check passed for this draft. Proceed to Stage 3 quick review?
+
+**User**: Proceed with quick review.
 
 ---
 
@@ -72,7 +95,7 @@ Progress: [--]Research -> [--]Writing -> [..]Review -> [ ]Revision -> [ ]Finaliz
 Entering Stage 3 (REVIEW) -- using academic-paper-reviewer quick mode
 
 Loading academic-paper-reviewer SKILL.md...
-Receiving user-provided paper draft...
+Receiving the user-provided paper draft and its current-run Integrity Report (Pre)...
 field_analyst_agent analyzing paper domain...
 eic_agent executing quick assessment...
 ```
@@ -161,7 +184,7 @@ OK, updating pipeline:
 
 Start Stage 4 (REVISE)?
 
-Progress: [--]Research -> [--]Writing -> [v]Review -> [..]Revision -> [ ]Re-review -> [ ]Finalization
+Progress: [--]Research -> [--]Writing -> [v]Integrity -> [v]Review -> [..]Revision -> [ ]Re-review -> [ ]Finalization
 ```
 
 **User**: Start revision.
@@ -222,7 +245,7 @@ This is revision cycle 1 (max 2 cycles).
 
 Submit for full review?
 
-Progress: [--]Research -> [--]Writing -> [v]Review -> [v]Revision -> [..]Re-review -> [ ]Finalization
+Progress: [--]Research -> [--]Writing -> [v]Integrity -> [v]Review -> [v]Revision -> [..]Re-review -> [ ]Finalization
 ```
 
 **User**: Submit.
@@ -321,7 +344,7 @@ What format do you need?
   a) LaTeX (.tex + .bib) -- suitable for C&E submission
   b) Other formats
 
-Progress: [--]Research -> [--]Writing -> [v]Review -> [v]Revision -> [v]Re-review -> [..]Finalization
+Progress: [--]Research -> [--]Writing -> [v]Integrity -> [v]Review -> [v]Revision -> [v]Re-review -> [..]Finalization
 ```
 
 **User**: Go straight to finalize, LaTeX format.
@@ -367,6 +390,8 @@ formatter_agent executing LaTeX conversion...
 
   Stage 1 RESEARCH    [--] Skipped
   Stage 2 WRITE       [--] Skipped
+  Stage 2.5 INTEGRITY [v] Completed
+    Verdict: PASS
   Stage 3 REVIEW      [v] Completed
     Mode: quick
     Decision: Major Revision (3 items)
@@ -385,6 +410,7 @@ formatter_agent executing LaTeX conversion...
 |   [--] Bibliography (skipped)           |
 |   [--] Synthesis (skipped)              |
 |   [v] Paper Draft (user-provided)       |
+|   [v] Integrity Report (Pre): PASS      |
 |   [v] Review Reports (quick + full)     |
 |   [v] Revision Roadmap                  |
 |   [v] Revised Draft (9,500 words)       |

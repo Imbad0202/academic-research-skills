@@ -151,8 +151,7 @@ This document defines all legal states, transition conditions, transition action
 |------|----|-------------|--------|
 | INIT | Stage 1 | User confirms starting from Stage 1 | Detect mode preference, launch deep-research |
 | INIT | Stage 2 | User has research materials, confirms skipping Stage 1 | Detect materials, launch academic-paper |
-| INIT | Stage 2.5 | User has complete paper | Launch integrity_verification_agent |
-| INIT | Stage 3 | User has verified paper + integrity report | Confirm paper language/domain, launch reviewer |
+| INIT | Stage 2.5 | User has a complete paper draft for Stage 3, with or without a prior integrity report | Launch integrity_verification_agent and attach any eligible prior integrity report as context |
 | INIT | Stage 4 | User has review comments | Confirm paper + review comments, launch revision |
 | INIT | Stage 5 | User has final draft for format conversion | Confirm format requirements, launch format-convert |
 | Stage 1 | **checkpoint** | Stage 1 completed | Wait for user confirmation |
@@ -198,7 +197,7 @@ This document defines all legal states, transition conditions, transition action
 
 | From | To | Reason |
 |------|----|--------|
-| Stage 1 | Stage 3 | Cannot skip Stage 2 and 2.5 (unless mid-entry + has paper) |
+| Stage 1 | Stage 3 | A complete draft can enter at Stage 2.5. Stage 3 requires the Stage 2.5 checkpoint. |
 | Stage 2 | Stage 3 | **Cannot skip Stage 2.5 (integrity check is mandatory)** |
 | Stage 4 | Stage 5 | Cannot skip RE-REVIEW (revision must be re-reviewed) |
 | Stage 3' | Stage 5 | **Cannot skip Stage 4.5 (final integrity check is mandatory)** |
