@@ -172,31 +172,16 @@ python scripts/revision_roadmap.py validate-bundle \
 
 ## Author-initiated revision without a roadmap (#1267)
 
-When an author runs standalone `revision` mode directly with no reviewer
-comments and no `integrity-correction-list/1.0` (for example, a one-line edit
-like "change 24 to 22 in Methods" or "feel certain sections need improvement"):
+An author's own edit that meets the entry condition in `academic-paper/SKILL.md`
+§ Author-initiated revision without a roadmap (#1267) follows that section, not the commands above.
+Do not fabricate a `revision-roadmap/1.1`, adjudication, manifest, or patch file for
+it, and do not run `ars_apply_revision_patch.py`. A patch round with a missing file
+does not qualify: stop and supply the file.
 
-- **Scope authority:** The author's explicit request stands in for the roadmap.
-  Do not fabricate a `revision-roadmap/1.1`, `author-adjudication/1.0`,
-  `claim-surface-manifest/1.0`, or `revision_patch_round<N>.json`, and do not
-  invoke `ars_apply_revision_patch.py`. If the request does not name target
-  sections or specific changes, confirm them with the author before editing.
-- **Artifacts produced:** Only the changed passage(s) as exact before/after pairs
-  (or, when editing a file, targeted substitution of only those passages plus
-  the exact diff) and a concise change summary (`Source: Author`,
-  `Exact target`, `Action Taken`). Do not re-emit untouched sections, and do not
-  emit `<output>.apply-report.json`.
-- **Evidence bundle:** `revision-evidence-bundle/1.0` records nothing for
-  roadmap-free author edits. They sit outside `#670` patch rounds and never
-  claim a `#670` authorization witness or `PASS` bundle status. If the paper
-  later enters a `#670` review or pipeline round, run `ars_anchorize_draft.py`
-  on the current draft at round entry.
-- **Blast-radius and post-edit rules:** Change only the requested passage(s) or
-  block(s), do not add unrequested sections or analyses (Anti-Pattern 7), do not
-  strengthen claims or drop protected hedges unless the author explicitly
-  requests it, apply the `#936` abstract contradiction check, and run
-  `citation_compliance_agent` (#1068) when citations or references change (or
-  when requested).
+`revision-evidence-bundle/1.0` records nothing for such an edit, and an earlier
+integrity PASS receipt or bundle no longer covers the edited draft. Before a later
+pipeline round, re-anchorize the current draft with `ars_anchorize_draft.py` and get a
+new integrity PASS.
 
 ## Marker lifecycle (one rule for all marker kinds)
 
