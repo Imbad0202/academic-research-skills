@@ -64,7 +64,7 @@ def test_utility_commands_run_from_a_paper_folder(tmp_path):
             .replace("$ARGUMENTS", arguments)
             .replace("<path>", str(passport))
         )
-        result = subprocess.run(["bash", "-c", command], cwd=tmp_path, env=env, text=True, capture_output=True)
+        result = subprocess.run(["bash", "-e", "-c", command], cwd=tmp_path, env=env, text=True, capture_output=True)
         assert result.returncode == 0, (name, result.stderr)
     log = yaml.safe_load((tmp_path / "my passport_human_read_log.yaml").read_text())
     assert log["human_read"][0]["citation_key"] == "smith2024"

@@ -12,7 +12,7 @@ Read scope is required for every new mark (#738; declaration-only — pass throu
 
 Implementation:
 ```bash
-IFS= read -r -d '' ars_root <<'ARS_ROOT'
+IFS= read -r -d '' ars_root <<'ARS_ROOT' || true
 ${CLAUDE_PLUGIN_ROOT}
 ARS_ROOT
 python3 "${ars_root%?}/scripts/ars_mark_read.py" $ARGUMENTS --passport-path "<path>"
