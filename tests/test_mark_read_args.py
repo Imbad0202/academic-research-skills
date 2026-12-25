@@ -39,8 +39,8 @@ def passport_with_corpus(tmp_path: Path) -> Path:
 def test_ars_mark_read_writes_read_log(passport_with_corpus: Path) -> None:
     """Mark two citation keys; assert the read-log records both entries.
 
-    Mirrors the bash block ``python3 scripts/ars_mark_read.py
-    $ARGUMENTS --passport-path "<path>"`` with multiple positional
+    Mirrors the bash block of ``commands/ars-mark-read.md``
+    (``ars_mark_read.py $ARGUMENTS --passport-path "<path>"``) with multiple positional
     citation keys, including one with a hyphen.
     """
     script_path = Path("scripts/ars_mark_read.py")

@@ -117,7 +117,7 @@ export default function (pi) {
     const body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim();
     const args = match[2]?.trim() ?? "";
     const hasArgumentPlaceholder = body.includes("$ARGUMENTS") || body.includes("$@");
-    const executableBody = body.replace(
+    const executableBody = body.replaceAll("${CLAUDE_PLUGIN_ROOT}", () => repoRoot).replace(
       /\b(python3?|bash|sh) scripts\/([^\s`]+)/g,
       (_match, command, script) => `${command} "${repoRoot}/scripts/${script}"`,
     );
