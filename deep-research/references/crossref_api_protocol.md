@@ -66,7 +66,7 @@ use this path; DOI-less entries remain unresolved rather than title-matched.
 
 ## v3.9.0 R-L3-2-D constraint
 
-Crossref returns `type` (e.g., `journal-article`, `book-chapter`). **v3.9.0 ignores this field.** Not stored on entries, not surfaced to finalizer, not used in any derivation. v3.10 will introduce adapter-declared `venue_type` with explicit provenance.
+Crossref returns `type` (e.g., `journal-article`, `book-chapter`). **v3.9.0 ignores this field.** Not stored on entries, not surfaced to finalizer, not used in any derivation. Since v3.10, `venue_type` is adapter-declared, with explicit provenance.
 
 ## Crossref-specific notes
 

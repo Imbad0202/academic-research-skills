@@ -46,7 +46,7 @@ Phrases that pin a claim or a positional statement to a specific time window. Re
 - "between 2020 and 2024" (explicit year range)
 - "during their term as [role] in [year]" (role-bounded period)
 - "former [role]" (closed temporal status)
-- "at the time of the [event]" — only protected when the event is named immediately adjacent; otherwise the deictic phrase is itself the failure mode (see `feedback_ars_phase2_phase3_downstream_agent_patterns.md`).
+- "at the time of the [event]" — only protected when the event is named immediately adjacent; otherwise the deictic phrase is itself the failure mode.
 
 **Why protected:** Deictic temporal phrases ("during this period," "at the time," "currently") read differently when separated from their anchoring context. The abstract has no neighbouring context; an abstract-level deictic is unresolvable.
 

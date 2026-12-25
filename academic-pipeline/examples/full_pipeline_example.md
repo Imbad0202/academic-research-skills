@@ -477,6 +477,4 @@ Final deliverables:
 
 If you later need to:
 - Revise again --> just say "revise the paper" (triggers academic-paper revision mode)
-- Create a presentation --> say "make slides" (triggers notebooklm-slides-generator)
-- Convert to a website --> say "make an interactive webpage" (triggers report-to-website)
 ```
