@@ -2676,14 +2676,6 @@ class TP25ClaimCentrality(_PipelineTestBase):
                 {
                     "judgment": "SUPPORTED",
                     "rationale": "ok",
-                    "claim_centrality": "second_hand",
-                },
-                None,
-            ),
-            (
-                {
-                    "judgment": "SUPPORTED",
-                    "rationale": "ok",
                     "claim_centrality": "peripheral",
                     "centrality_advisory": {"located_passage": "   ", "suggested_rewording": "Fix."},
                 },
@@ -2693,7 +2685,7 @@ class TP25ClaimCentrality(_PipelineTestBase):
                 {
                     "judgment": "SUPPORTED",
                     "rationale": "ok",
-                    "claim_centrality": "second_hand",
+                    "claim_centrality": "peripheral",
                     "centrality_advisory": "not a dict",
                 },
                 None,
@@ -2722,6 +2714,46 @@ class TP25ClaimCentrality(_PipelineTestBase):
                 else:
                     self.assertNotIn("claim_centrality", e)
                 self.assertEqual(self._validate_passport(out), [])
+
+    def test_second_hand_without_advisory_stays_and_gets_standard_text(self) -> None:
+        from scripts._claim_audit_constants import SECOND_HAND_ADVISORY_FALLBACK
+        from scripts.claim_audit_finalizer import apply_finalizer
+
+        fallback = dict(SECOND_HAND_ADVISORY_FALLBACK)
+        for advisory, expected in (
+            (None, fallback),
+            ("not a dict", fallback),
+            (
+                {"located_passage": "p. 4 cites Jones (2018).", "suggested_rewording": "  "},
+                {**fallback, "located_passage": "p. 4 cites Jones (2018)."},
+            ),
+        ):
+            payload: dict[str, Any] = {
+                "judgment": "SUPPORTED",
+                "rationale": "ok",
+                "claim_centrality": "second_hand",
+            }
+            if advisory is not None:
+                payload["centrality_advisory"] = advisory
+            for cached in (False, True):
+                with self.subTest(advisory=advisory, cached=cached):
+                    cache: dict[str, Any] = {}
+                    if cached:
+                        self.run_pipeline(
+                            citations=[_citation()], judge_fn=_judge_supported(), cache=cache
+                        )
+                        (key,) = cache.keys()
+                        cache[key] = dict(payload)
+                    out = self.run_pipeline(
+                        citations=[_citation()],
+                        judge_fn=lambda _p=payload, **kw: dict(_p),
+                        cache=cache,
+                    )
+                    e = out["claim_audit_results"][0]
+                    self.assertEqual(e["claim_centrality"], "second_hand")
+                    self.assertEqual(e["centrality_advisory"], expected)
+                    self.assertEqual(self._validate_passport(out), [])
+                    self.assertTrue(apply_finalizer(out)["gate_refuse"])
 
     def test_corrupted_cached_centrality_drops_centrality_and_preserves_supported(self) -> None:
         for bad_cached in (

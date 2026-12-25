@@ -35,6 +35,7 @@ from _claim_audit_constants import (  # noqa: E402
     RE_NC_CONSTRAINT,
     RETRIEVAL_SCOPES,
     SAMPLING_STRATEGY,
+    SECOND_HAND_ADVISORY_FALLBACK,
     SENTINEL_MANIFEST_ID,
     UAF_RULE_VERSION,
     UNCITED_RULE_VERSION,
@@ -168,6 +169,15 @@ def _bounded_centrality_text(text: str) -> str:
         return cleaned
     keep = CENTRALITY_ADVISORY_MAX_LEN - len(_RATIONALE_TRUNC_MARK)
     return cleaned[:keep] + _RATIONALE_TRUNC_MARK
+
+
+def _fill_second_hand_advisory(advisory: object) -> dict[str, str]:
+    """Keep the advisory text that the judge gave and fill in what is missing (#1233)."""
+    given = advisory if isinstance(advisory, dict) else {}
+    return {
+        field: value if isinstance(value := given.get(field), str) and value.strip() else fallback
+        for field, fallback in SECOND_HAND_ADVISORY_FALLBACK.items()
+    }
 
 
 def _active_constraints_for_claim(
@@ -376,8 +386,9 @@ def _validate_judge_dict(
         # #1233: sanitize optional source-role centrality fields on SUPPORTED
         # rows (fresh and cached alike). Any problem in the centrality fields
         # drops/clears the invalid centrality fields rather than failing a
-        # valid SUPPORTED judgment and its rationale. Non-SUPPORTED verdicts
-        # ignore any extraneous centrality fields.
+        # valid SUPPORTED judgment and its rationale. A second_hand label blocks
+        # the output, so a missing advisory is filled in, not a reason to drop it.
+        # Non-SUPPORTED verdicts ignore any extraneous centrality fields.
         effective = extract_effective_centrality(result, retrieval_scope=retrieval_scope)
         if effective is None:
             drop = ("claim_centrality", "centrality_advisory")
@@ -387,6 +398,13 @@ def _validate_judge_dict(
             drop = ()
         if any(field in result for field in drop):
             result = {k: v for k, v in result.items() if k not in drop}
+        if effective == "second_hand":
+            result = {
+                **result,
+                "centrality_advisory": _fill_second_hand_advisory(
+                    result.get("centrality_advisory")
+                ),
+            }
     return result
 
 

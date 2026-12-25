@@ -1144,7 +1144,8 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
         report = run_centrality_calibration(self.centrality_gold, judge_fn=no_advisory_judge)
         self.assertLess(report["exact_agreement"], 1.0)
         self.assertEqual(report["per_label"]["peripheral"]["agreement"], 0.0)
-        self.assertEqual(report["per_label"]["second_hand"]["agreement"], 0.0)
+        # The pipeline keeps a second_hand label without its advisory, so it scores.
+        self.assertEqual(report["per_label"]["second_hand"]["agreement"], 1.0)
 
     def test_non_supported_judgment_in_centrality_calibration_misses(self) -> None:
         def unsupported_judge(**kwargs: Any) -> dict[str, Any]:

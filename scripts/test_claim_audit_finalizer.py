@@ -975,7 +975,7 @@ class T512PdfReadIntegrityAdvisory(unittest.TestCase):
         self.assertEqual(fin_tag, pipe_tag)
 
 
-# T-1233: Claim centrality advisories (peripheral / second_hand on SUPPORTED rows).
+# T-1233: Claim centrality on SUPPORTED rows (peripheral advises, second_hand refuses).
 
 
 class T1233ClaimCentralityAdvisory(_FinalizerTestBase):
@@ -1002,8 +1002,8 @@ class T1233ClaimCentralityAdvisory(_FinalizerTestBase):
             "Introduction p. 2: passing remark.",
         )
 
-    def test_second_hand_supported_row_emits_low_warn_and_passes_gate(self) -> None:
-        from scripts.claim_audit_finalizer import ANNOTATION_LOW_WARN_CLAIM_SECOND_HAND
+    def test_second_hand_supported_row_emits_high_warn_and_refuses(self) -> None:
+        from scripts.claim_audit_finalizer import ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND
 
         row = _result(judgment="SUPPORTED", defect_stage=None, ref_retrieval_method="api")
         row["claim_centrality"] = "second_hand"
@@ -1012,10 +1012,36 @@ class T1233ClaimCentralityAdvisory(_FinalizerTestBase):
             "suggested_rewording": "Cite Jones (2018) directly.",
         }
         out = classify_claim_audit_result(row)
-        self.assertEqual(out["annotation"], ANNOTATION_LOW_WARN_CLAIM_SECOND_HAND)
-        self.assertEqual(out["tier"], TIER_LOW_WARN)
-        self.assertFalse(out["gate_refuse"])
-        self.assertTrue(ars_mark_read_clears(annotation=out["annotation"], tier=out["tier"]))
+        self.assertEqual(out["annotation"], ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND)
+        self.assertEqual(out["tier"], TIER_HIGH_WARN)
+        self.assertTrue(out["gate_refuse"])
+        for tier in (TIER_HIGH_WARN, TIER_LOW_WARN):
+            self.assertFalse(ars_mark_read_clears(annotation=out["annotation"], tier=tier))
+
+        fin = apply_finalizer({"claim_audit_results": [row]})
+        self.assertTrue(fin["gate_refuse"])
+        self.assertEqual(fin["gate_refuse_reasons"], [ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND])
+
+    def test_second_hand_plus_pdf_tag_refuses_and_keeps_pdf_advisory(self) -> None:
+        from scripts.claim_audit_finalizer import (
+            ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND,
+            ANNOTATION_LOW_WARN_PDF_READ_INTEGRITY,
+            PDF_READ_INTEGRITY_TAG,
+        )
+
+        row = _result(
+            judgment="SUPPORTED",
+            defect_stage=None,
+            ref_retrieval_method="manual_pdf",
+            rationale=f"Reported from another work {PDF_READ_INTEGRITY_TAG}",
+        )
+        row["claim_centrality"] = "second_hand"
+        fin = apply_finalizer({"claim_audit_results": [row]})
+        self.assertEqual(
+            [a["annotation"] for a in fin["annotations"]],
+            [ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND, ANNOTATION_LOW_WARN_PDF_READ_INTEGRITY],
+        )
+        self.assertEqual(fin["gate_refuse_reasons"], [ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND])
 
     def test_central_and_undetermined_supported_rows_emit_no_annotation(self) -> None:
         for label in ("central", "undetermined"):

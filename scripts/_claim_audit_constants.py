@@ -51,6 +51,13 @@ CLAIM_CENTRALITY_LABELS: frozenset[str] = frozenset(
 CLAIM_CENTRALITY_ADVISORY_LABELS: frozenset[str] = frozenset({"peripheral", "second_hand"})
 RETRIEVAL_SCOPES: frozenset[str] = frozenset({"full_text", "abstract_only"})
 CENTRALITY_ADVISORY_MAX_LEN = 1000
+# Stands in for advisory text that the judge left out of a second_hand result.
+SECOND_HAND_ADVISORY_FALLBACK: dict[str, str] = {
+    "located_passage": "The judge did not report the passage.",
+    "suggested_rewording": (
+        "Cite the original work, or say that this source reports a result from another work."
+    ),
+}
 
 
 def is_well_formed_centrality_advisory(
@@ -93,7 +100,8 @@ def extract_effective_centrality(
 
     Only usable SUPPORTED results can carry `claim_centrality`. Under
     `abstract_only`, every valid label becomes `undetermined`. Otherwise
-    `peripheral` / `second_hand` require a well-formed `centrality_advisory`.
+    `peripheral` requires a well-formed `centrality_advisory`. `second_hand` does
+    not: it blocks the output, so the pipeline keeps it and fills the advisory.
     Used by both the pipeline validator (to drop invalid centrality fields
     without failing a valid SUPPORTED verdict) and calibration scoring.
     """
@@ -104,7 +112,7 @@ def extract_effective_centrality(
         return None
     if retrieval_scope == "abstract_only":
         return "undetermined"
-    if centrality in CLAIM_CENTRALITY_ADVISORY_LABELS and not is_well_formed_centrality_advisory(
+    if centrality == "peripheral" and not is_well_formed_centrality_advisory(
         result.get("centrality_advisory"), max_len=None
     ):
         return None

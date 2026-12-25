@@ -537,14 +537,14 @@ class E2EAdjacentClauseFilter(_E2ETestBase):
 
 
 class E2EClaimCentrality(_E2ETestBase):
-    """#1233 end-to-end: peripheral / second_hand emit LOW-WARN advisories without blocking;
-    genuine central and background citations emit zero centrality advisories."""
+    """#1233 end-to-end: second_hand refuses the output, peripheral only advises;
+    genuine central and background citations emit no centrality annotation."""
 
-    def test_peripheral_and_second_hand_advisories_do_not_block_gate(self) -> None:
+    def test_second_hand_blocks_gate_and_peripheral_advises(self) -> None:
         from scripts.check_claim_audit_consistency import validate_passport
         from scripts.claim_audit_finalizer import (
+            ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND,
             ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL,
-            ANNOTATION_LOW_WARN_CLAIM_SECOND_HAND,
         )
 
         citations = [
@@ -621,12 +621,12 @@ class E2EClaimCentrality(_E2ETestBase):
         )
         self.assertEqual(validate_passport(passport), [])
         out = apply_finalizer(passport)
-        self.assertFalse(out["gate_refuse"])
-        self.assertEqual(out["gate_refuse_reasons"], [])
+        self.assertTrue(out["gate_refuse"])
+        self.assertEqual(out["gate_refuse_reasons"], [ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND])
         annotations = [a["annotation"] for a in out["annotations"]]
         self.assertEqual(
             annotations,
-            [ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL, ANNOTATION_LOW_WARN_CLAIM_SECOND_HAND],
+            [ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL, ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND],
         )
 
 

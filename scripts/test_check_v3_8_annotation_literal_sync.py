@@ -221,7 +221,7 @@ class LintScriptTest(unittest.TestCase):
         # existing HIGH-WARN constant's literal (e.g. CLAIM-NOT-SUPPORTED →
         # CLAIM-UNSUPPORTED) without coordinating with the formatter prose.
         # The lint MUST exit 1 and surface the renamed prefix as missing.
-        # Renaming (not adding) keeps the count at 5 so the constant-count
+        # Renaming (not adding) keeps the count at 6 so the constant-count
         # gate doesn't fire first — the real failure mode is the literal-
         # match gate, which is what we want this test to pin.
         import tempfile
