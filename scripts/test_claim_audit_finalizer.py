@@ -1012,7 +1012,7 @@ class T1233ClaimCentralityAdvisory(_FinalizerTestBase):
             "suggested_rewording": "Cite Jones (2018) directly.",
         }
         out = classify_claim_audit_result(row)
-        self.assertEqual(out["annotation"], ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND)
+        self.assertEqual(out["annotation"], "[HIGH-WARN-CLAIM-SECOND-HAND]")
         self.assertEqual(out["tier"], TIER_HIGH_WARN)
         self.assertTrue(out["gate_refuse"])
         for tier in (TIER_HIGH_WARN, TIER_LOW_WARN):
@@ -1021,6 +1021,13 @@ class T1233ClaimCentralityAdvisory(_FinalizerTestBase):
         fin = apply_finalizer({"claim_audit_results": [row]})
         self.assertTrue(fin["gate_refuse"])
         self.assertEqual(fin["gate_refuse_reasons"], [ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND])
+        self.assertEqual(
+            fin["annotations"][0]["entry"]["centrality_advisory"],
+            {
+                "located_passage": "Literature review p. 4 cites Jones (2018).",
+                "suggested_rewording": "Cite Jones (2018) directly.",
+            },
+        )
 
     def test_second_hand_plus_pdf_tag_refuses_and_keeps_pdf_advisory(self) -> None:
         from scripts.claim_audit_finalizer import (
@@ -1036,7 +1043,12 @@ class T1233ClaimCentralityAdvisory(_FinalizerTestBase):
             rationale=f"Reported from another work {PDF_READ_INTEGRITY_TAG}",
         )
         row["claim_centrality"] = "second_hand"
+        row["centrality_advisory"] = {
+            "located_passage": "Literature review p. 4 cites Jones (2018).",
+            "suggested_rewording": "Cite Jones (2018) directly.",
+        }
         fin = apply_finalizer({"claim_audit_results": [row]})
+        self.assertTrue(fin["gate_refuse"])
         self.assertEqual(
             [a["annotation"] for a in fin["annotations"]],
             [ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND, ANNOTATION_LOW_WARN_PDF_READ_INTEGRITY],

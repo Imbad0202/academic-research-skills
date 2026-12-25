@@ -398,6 +398,9 @@ def _validate_judge_dict(
             drop = ()
         if any(field in result for field in drop):
             result = {k: v for k, v in result.items() if k not in drop}
+        if effective == "undetermined":
+            # Under abstract_only every valid label becomes undetermined.
+            result = {**result, "claim_centrality": effective}
         if effective == "second_hand":
             result = {
                 **result,
@@ -1424,12 +1427,6 @@ def run_audit_pipeline(
             judge_model=judge_model,
         )
         entry["scoped_manifest_id"] = written_scope
-        # #1233: abstract-only retrieval cannot reliably distinguish central from
-        # peripheral placement. Coerce any emitted centrality label to undetermined
-        # (and drop any advisory) after cache resolution without mutating cache.
-        if retrieval_scope == "abstract_only" and "claim_centrality" in entry:
-            entry["claim_centrality"] = "undetermined"
-            entry.pop("centrality_advisory", None)
         # #512 PDF read-integrity precondition, executable path. Sits AFTER cache
         # resolution so hits and fresh invocations are tagged identically (codex
         # #512 P1: a cache hit must not bypass the check). `None` = caller has not

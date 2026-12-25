@@ -628,6 +628,10 @@ class E2EClaimCentrality(_E2ETestBase):
             annotations,
             [ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL, ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND],
         )
+        self.assertEqual(
+            out["annotations"][1]["entry"]["centrality_advisory"]["suggested_rewording"],
+            "Cite Patel (2021) directly for the 22% variance reduction.",
+        )
 
 
 if __name__ == "__main__":  # pragma: no cover

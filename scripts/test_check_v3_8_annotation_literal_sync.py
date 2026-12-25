@@ -257,6 +257,25 @@ class LintScriptTest(unittest.TestCase):
             )
             self.assertIn("HIGH-WARN-CLAIM-UNSUPPORTED-RENAMED", result.stdout)
 
+    def test_lint_detects_two_constants_with_one_literal(self) -> None:
+        import contextlib
+        import io
+        from unittest import mock
+
+        from scripts import check_v3_8_annotation_literal_sync as lint
+
+        real = lint._extract_finalizer_high_warn_constants(lint.FINALIZER_MODULE.read_text())
+        shared = {
+            **real,
+            "ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND": "[HIGH-WARN-CLAIM-NOT-SUPPORTED]",
+        }
+        out = io.StringIO()
+        with mock.patch.object(
+            lint, "_extract_finalizer_high_warn_constants", return_value=shared
+        ), contextlib.redirect_stdout(out):
+            self.assertEqual(lint.main(), 1)
+        self.assertIn("share", out.getvalue())
+
 
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()

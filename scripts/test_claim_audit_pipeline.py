@@ -2547,6 +2547,37 @@ class TP25ClaimCentrality(_PipelineTestBase):
             self.assertEqual(sorted(_CAR_VALIDATOR.iter_errors(e), key=str), [])
             self.assertEqual(self._validate_passport(out), [])
 
+    def test_abstract_only_second_hand_is_undetermined_in_result_and_cache(self) -> None:
+        from scripts.claim_audit_finalizer import apply_finalizer
+
+        payload = {
+            "judgment": "SUPPORTED",
+            "rationale": "Abstract cites another work.",
+            "claim_centrality": "second_hand",
+        }
+        cache: dict[str, Any] = {}
+        for replay in (False, True):
+            if replay:
+                (key,) = cache.keys()
+                self.assertEqual(cache[key]["claim_centrality"], "undetermined")
+                cache[key] = dict(payload)
+            with self.subTest(replay=replay):
+                out = self.run_pipeline(
+                    citations=[_citation()],
+                    retrieve_fn=lambda c: {
+                        "ref_retrieval_method": "api",
+                        "retrieved_excerpt": "Abstract text.",
+                        "retrieval_scope": "abstract_only",
+                    },
+                    judge_fn=lambda **kw: dict(payload),
+                    cache=cache,
+                )
+                e = out["claim_audit_results"][0]
+                self.assertEqual(e["claim_centrality"], "undetermined")
+                self.assertNotIn("centrality_advisory", e)
+                self.assertFalse(apply_finalizer(out)["gate_refuse"])
+                self.assertEqual(self._validate_passport(out), [])
+
     def test_abstract_only_peripheral_without_advisory_coerces_without_parse_error(self) -> None:
         def retrieve_abstract(citation: dict[str, Any]) -> dict[str, Any]:
             return {
@@ -2744,11 +2775,14 @@ class TP25ClaimCentrality(_PipelineTestBase):
                         )
                         (key,) = cache.keys()
                         cache[key] = dict(payload)
-                    out = self.run_pipeline(
-                        citations=[_citation()],
-                        judge_fn=lambda _p=payload, **kw: dict(_p),
-                        cache=cache,
-                    )
+                    calls: list[str] = []
+
+                    def judge_fn(**kwargs: Any) -> dict[str, Any]:
+                        calls.append(kwargs["claim_text"])
+                        return dict(payload)
+
+                    out = self.run_pipeline(citations=[_citation()], judge_fn=judge_fn, cache=cache)
+                    self.assertEqual(len(calls), 0 if cached else 1)
                     e = out["claim_audit_results"][0]
                     self.assertEqual(e["claim_centrality"], "second_hand")
                     self.assertEqual(e["centrality_advisory"], expected)

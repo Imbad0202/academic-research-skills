@@ -158,6 +158,13 @@ def main() -> int:
         )
         return 1
 
+    if len(set(constants.values())) != len(constants):
+        print(
+            f"[v3.8 annotation-sync] FAIL: two ANNOTATION_HIGH_WARN_* constants share "
+            f"one literal: {sorted(constants.items())}"
+        )
+        return 1
+
     formatter_text = FORMATTER_AGENT.read_text()
     # Restrict the search to the REFUSE-list block so the lint actually
     # proves the formatter's terminal hard gate refuses on each annotation
