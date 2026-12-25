@@ -16,7 +16,7 @@ metadata:
 
 Universal deep research tool — a domain-agnostic 13-agent team for rigorous academic research on any topic.
 
-**v2.4** adds writing quality improvements to the report compiler:
+Two writing quality features of the report compiler:
 - **Style Profile consumption** (optional) — If a Style Profile is available from academic-paper intake, the report compiler applies it as a soft guide for the Executive Summary and Synthesis sections. Discipline conventions and report objectivity take priority.
 - **Writing Quality Check** — The report compiler uses `academic-paper/references/writing_quality_check.md` as a diagnostic guide before finalizing (prompts for judgment subordinate to author and venue requirements, not quotas), and flags claims the cited sources do not support as `[MATERIAL GAP]` rather than hedging them (#825).
 
@@ -690,12 +690,9 @@ Unified definitions across all agents. ⚠️ IRON RULE: **CRITICAL severity** =
 
 ## Integration with Other Skills
 
-This skill is domain-agnostic but can be combined with domain-specific skills:
+This skill is domain-agnostic. It works with `academic-paper`:
 
 ```
-deep-research + tw-hei-intelligence     -> Evidence-based HEI policy research
-deep-research + report-to-website       -> Interactive research report
-deep-research + podcast-script-generator -> Research podcast
 deep-research + academic-paper          -> Full research-to-publication pipeline
 deep-research (socratic) + academic-paper (plan) -> Guided research + paper planning
 deep-research (systematic-review) + academic-paper -> PRISMA systematic review paper

@@ -183,4 +183,3 @@ Gap coverage provided by this checklist: **Modes 1, 3, 5, 6, and the pipeline-le
 - ARS `academic-paper-reviewer/references/` — existing 5-type citation hallucination taxonomy (Mode 2).
 - ARS `academic-pipeline/references/claim_verification_protocol.md` — existing integrity verification that this checklist extends.
 - ARS `academic-pipeline/references/integrity_review_protocol.md` — existing integrity review protocol that Stage 2.5 follows.
-- ARS `ROADMAP_v3.2.md` — v3.2 integration plan, item 2.

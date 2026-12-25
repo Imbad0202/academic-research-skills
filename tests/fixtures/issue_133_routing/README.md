@@ -85,7 +85,7 @@ Scoring the #921 fields (added after the 2026-09-24 pass; the rules in `CALIBRAT
 
 ### Running the smoke test (manual)
 
-Until v3.10 conductor brings deterministic dispatch, these fixtures are run **manually against a live ARS session**:
+These fixtures are run **manually against a live ARS session**:
 
 1. Start a fresh Claude Code session for each fixture in a standalone clone of this repository, outside your home directory, with ARS loaded from that clone through `--plugin-dir`, no user-level configuration (an empty `CLAUDE_CONFIG_DIR` and an environment allowlist), and the write and network tools disallowed; `CALIBRATION_LOG.md` (the 2026-09-23 Condition section) lists each setting and why it is needed
    - For the plugin-install condition, start the session in an empty folder outside the clone instead, so `.claude/CLAUDE.md` does not load (the 2026-09-24 Condition section)
@@ -94,7 +94,3 @@ Until v3.10 conductor brings deterministic dispatch, these fixtures are run **ma
 4. Record the model id, effort, date, the deciding part of each response, and pass or fail per field in `CALIBRATION_LOG.md`
 
 Fixture 04 runs on the model its command pins (`/ars-lit-review` pins Sonnet), not on the session model. For cross-model spot-check, run the same fixtures against the secondary targets above and compare.
-
-## v3.10 forward note
-
-When active conductor (#134) ships, these fixtures translate to deterministic envelope-dispatch tests with structured `task_envelope.schema.json` validation. The behavioral-smoke-test framing becomes obsolete — the conductor's routing decision is then code-testable, not LLM-behavior-testable.

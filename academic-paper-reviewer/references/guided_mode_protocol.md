@@ -31,4 +31,4 @@ Phase 2: Does not produce full Editorial Decision; enters dialogue mode instead
 
 ### v3.6.2 sprint contract status
 
-v3.6.2 introduces sprint contracts for `reviewer_full` and `reviewer_methodology_focus` only. A template for this mode will follow in a subsequent patch release. Until then, this mode runs without contract enforcement and retains its pre-v3.6.2 behaviour.
+Only `reviewer_full` and `reviewer_methodology_focus` have sprint contracts. This mode runs without contract enforcement and retains its pre-v3.6.2 behaviour.
