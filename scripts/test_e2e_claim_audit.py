@@ -536,5 +536,106 @@ class E2EAdjacentClauseFilter(_E2ETestBase):
         self.assertEqual(uncited_anns[0]["annotation"], ANNOTATION_UNCITED_ASSERTION)
 
 
+class E2EClaimCentrality(_E2ETestBase):
+    """#1233 end-to-end: second_hand refuses the output, peripheral only advises;
+    genuine central and background citations emit no centrality annotation."""
+
+    def test_second_hand_blocks_gate_and_peripheral_advises(self) -> None:
+        from scripts.check_claim_audit_consistency import validate_passport
+        from scripts.claim_audit_finalizer import (
+            ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND,
+            ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL,
+        )
+
+        citations = [
+            _citation("C-001", "Smith (2024) found that preprints made up 67% of the corpus.", "smith2024"),
+            _citation("C-002", "Doe (2024) found that review latency doubles in Q4.", "doe2024"),
+            _citation("C-003", "Khan (2024) showed that rubric prompts lowered variance by 22%.", "khan2024"),
+            _citation("C-004", "Following Lin (2024), claim faithfulness is defined as alignment with source text.", "lin2024"),
+        ]
+        manifests = [
+            {
+                "manifest_version": "1.0",
+                "manifest_id": MANIFEST_ID,
+                "emitted_by": "synthesis_agent",
+                "emitted_at": "2026-05-16T08:55:00Z",
+                "claims": [
+                    {
+                        "claim_id": c["claim_id"],
+                        "claim_text": c["claim_text"],
+                        "intended_evidence_kind": "empirical",
+                        "planned_refs": [c["ref_slug"]],
+                    }
+                    for c in citations
+                ],
+                "manifest_negative_constraints": [],
+            }
+        ]
+
+        def judge_fn(**kwargs: Any) -> dict[str, Any]:
+            text = kwargs["claim_text"]
+            if "Smith" in text:
+                return {
+                    "judgment": "SUPPORTED",
+                    "rationale": "Main results confirm 67%.",
+                    "claim_centrality": "central",
+                }
+            if "Doe" in text:
+                return {
+                    "judgment": "SUPPORTED",
+                    "rationale": "Stated only as a side remark in the discussion.",
+                    "claim_centrality": "peripheral",
+                    "centrality_advisory": {
+                        "located_passage": "Discussion p. 12: in passing, review latency doubles in Q4.",
+                        "suggested_rewording": "Doe (2024) notes in passing that review latency doubles in Q4.",
+                    },
+                }
+            if "Khan" in text:
+                return {
+                    "judgment": "SUPPORTED",
+                    "rationale": "Attributed to Patel (2021) in literature review.",
+                    "claim_centrality": "second_hand",
+                    "centrality_advisory": {
+                        "located_passage": "Literature review p. 4 cites Patel (2021) for the 22% variance drop.",
+                        "suggested_rewording": "Cite Patel (2021) directly for the 22% variance reduction.",
+                    },
+                }
+            return {
+                "judgment": "SUPPORTED",
+                "rationale": "Definition matches source text.",
+            }
+
+        passport = run_audit_pipeline(
+            citations=citations,
+            manifests=manifests,
+            corpus=[],
+            config={"max_claims_per_paper": 100, "judge_model": "gpt-5.5-xhigh"},
+            retrieve_fn=lambda c: {
+                "ref_retrieval_method": "api",
+                "retrieved_excerpt": f"Full text excerpt for {c['ref_slug']}.",
+                "retrieval_scope": "full_text",
+            },
+            judge_fn=judge_fn,
+            audit_run_id=AUDIT_RUN_ID,
+            now_iso=NOW,
+        )
+        self.assertEqual(validate_passport(passport), [])
+        out = apply_finalizer(passport)
+        self.assertTrue(out["gate_refuse"])
+        self.assertEqual(out["gate_refuse_reasons"], [ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND])
+        annotations = [a["annotation"] for a in out["annotations"]]
+        self.assertEqual(
+            annotations,
+            [ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL, ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND],
+        )
+        self.assertEqual(
+            out["annotations"][1]["entry"]["centrality_advisory"],
+            {
+                "located_passage": "Literature review p. 4 cites Patel (2021) for the 22% variance drop.",
+                "suggested_rewording": "Cite Patel (2021) directly for the 22% variance reduction.",
+            },
+        )
+
+
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()

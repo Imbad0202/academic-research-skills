@@ -27,15 +27,22 @@ from typing import Any, Callable
 # the shared constants module via the same import.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _claim_audit_constants import (  # noqa: E402
+    CENTRALITY_ADVISORY_MAX_LEN,
+    CLAIM_CENTRALITY_ADVISORY_LABELS,
     DRIFT_RULE_VERSION,
     INV6_RATIONALE_PREFIX,
     JUDGE_PROMPT_SHA256,
     RE_NC_CONSTRAINT,
+    RETRIEVAL_SCOPES,
     SAMPLING_STRATEGY,
+    SECOND_HAND_ADVISORY_FALLBACK,
     SENTINEL_MANIFEST_ID,
     UAF_RULE_VERSION,
     UNCITED_RULE_VERSION,
+    extract_effective_centrality,
     is_emittable_partial_breakdown,
+    is_well_formed_centrality_advisory,
+    judge_accepts_kwarg,
 )
 
 # Permitted UNSUPPORTED defect_stages for non-constraint paths (§3.1 matrix).
@@ -155,6 +162,24 @@ def _bounded_judge_rationale(rationale: Any) -> str:
     return _clamp_to_rationale_budget(rationale, reserved=0)
 
 
+def _bounded_centrality_text(text: str) -> str:
+    """Clamp located_passage / suggested_rewording to schema maxLength (#1233)."""
+    cleaned = text.strip()
+    if len(cleaned) <= CENTRALITY_ADVISORY_MAX_LEN:
+        return cleaned
+    keep = CENTRALITY_ADVISORY_MAX_LEN - len(_RATIONALE_TRUNC_MARK)
+    return cleaned[:keep] + _RATIONALE_TRUNC_MARK
+
+
+def _fill_second_hand_advisory(advisory: object) -> dict[str, str]:
+    """Keep the advisory text that the judge gave and fill in what is missing (#1233)."""
+    given = advisory if isinstance(advisory, dict) else {}
+    return {
+        field: value if isinstance(value := given.get(field), str) and value.strip() else fallback
+        for field, fallback in SECOND_HAND_ADVISORY_FALLBACK.items()
+    }
+
+
 def _active_constraints_for_claim(
     *,
     scoped_manifest_id: str,
@@ -192,8 +217,9 @@ def _cache_key(
     active_constraints: list[dict[str, Any]],
     judge_model: str,
     prompt_version: str,
+    retrieval_scope: str | None = None,
 ) -> str:
-    payload = {
+    payload: dict[str, Any] = {
         "claim_text_hash": _hash_text(claim_text),
         "ref_slug": ref_slug,
         "anchor_kind": anchor_kind,
@@ -209,6 +235,11 @@ def _cache_key(
         # axes of judge behavior).
         "prompt_version": prompt_version,
     }
+    if retrieval_scope is not None:
+        # #1233: keep abstract_only and full_text cache entries partitioned
+        # when retrieval_scope is explicitly supplied; preserve legacy keys
+        # unchanged when retrieval_scope is omitted.
+        payload["retrieval_scope"] = retrieval_scope
     return hashlib.sha256(_stable_json(payload).encode("utf-8")).hexdigest()
 
 
@@ -276,6 +307,7 @@ def _validate_judge_dict(
     allowed_judgments: frozenset[str],
     active_constraint_ids: frozenset[str],
     source: str = "judge_fn",
+    retrieval_scope: str | None = None,
 ) -> dict[str, Any]:
     """Validate a judge-output dict (fresh or cache-hit).
 
@@ -350,6 +382,32 @@ def _validate_judge_dict(
                 f"(>=2 schema-shaped items, >=1 SUPPORTED AND >=1 non-SUPPORTED, each with a "
                 f"non-empty sub_claim_text); got {result.get('sub_claim_breakdown')!r}",
             )
+    if judgment == "SUPPORTED":
+        # #1233: sanitize optional source-role centrality fields on SUPPORTED
+        # rows (fresh and cached alike). Any problem in the centrality fields
+        # drops/clears the invalid centrality fields rather than failing a
+        # valid SUPPORTED judgment and its rationale. A second_hand label blocks
+        # the output, so a missing advisory is filled in, not a reason to drop it.
+        # Non-SUPPORTED verdicts ignore any extraneous centrality fields.
+        effective = extract_effective_centrality(result, retrieval_scope=retrieval_scope)
+        if effective is None:
+            drop = ("claim_centrality", "centrality_advisory")
+        elif effective not in CLAIM_CENTRALITY_ADVISORY_LABELS:
+            drop = ("centrality_advisory",)
+        else:
+            drop = ()
+        if any(field in result for field in drop):
+            result = {k: v for k, v in result.items() if k not in drop}
+        if effective == "undetermined":
+            # Under abstract_only every valid label becomes undetermined.
+            result = {**result, "claim_centrality": effective}
+        if effective == "second_hand":
+            result = {
+                **result,
+                "centrality_advisory": _fill_second_hand_advisory(
+                    result.get("centrality_advisory")
+                ),
+            }
     return result
 
 
@@ -382,6 +440,9 @@ def _invoke_judge(
 
     Does NOT swallow `SystemExit` / `KeyboardInterrupt`.
     """
+    retrieval_scope = call_kwargs.get("retrieval_scope")
+    if "retrieval_scope" in call_kwargs and not judge_accepts_kwarg(judge_fn, "retrieval_scope"):
+        call_kwargs.pop("retrieval_scope")
     try:
         result = judge_fn(**call_kwargs)
     except TimeoutError as exc:
@@ -396,6 +457,7 @@ def _invoke_judge(
         allowed_judgments=allowed_judgments,
         active_constraint_ids=active_constraint_ids,
         source="judge_fn",
+        retrieval_scope=retrieval_scope,
     )
 
 
@@ -474,6 +536,12 @@ def _invoke_retrieve(
                 "retrieval_api_error",
                 f"retrieve_fn returned ref_retrieval_method={method!r} with empty/missing retrieved_excerpt; successful retrievals must carry source text",
             )
+        # #1233: `retrieval_scope` is optional and only affects claim centrality,
+        # so an unknown value must not skip the main audit. The excerpt cannot be
+        # assumed to be full text, so handle it as abstract_only.
+        scope = result.get("retrieval_scope")
+        if scope is not None and (not isinstance(scope, str) or scope not in RETRIEVAL_SCOPES):
+            result = {**result, "retrieval_scope": "abstract_only"}
     return result
 
 
@@ -653,6 +721,17 @@ def _judge_result_entry(
             for item in judge_result["sub_claim_breakdown"]
             if isinstance(item, dict)
         ]
+    if verdict == "SUPPORTED" and judge_result.get("claim_centrality") is not None:
+        centrality = judge_result["claim_centrality"]
+        entry["claim_centrality"] = centrality
+        advisory = judge_result.get("centrality_advisory")
+        if centrality in CLAIM_CENTRALITY_ADVISORY_LABELS and is_well_formed_centrality_advisory(
+            advisory, max_len=None
+        ):
+            entry["centrality_advisory"] = {
+                "located_passage": _bounded_centrality_text(advisory["located_passage"]),
+                "suggested_rewording": _bounded_centrality_text(advisory["suggested_rewording"]),
+            }
     return entry
 
 
@@ -1241,6 +1320,7 @@ def run_audit_pipeline(
             continue
         method = retrieval["ref_retrieval_method"]
         excerpt = retrieval.get("retrieved_excerpt")
+        retrieval_scope = retrieval.get("retrieval_scope")
 
         if method in {"failed", "not_found", "audit_tool_failure"}:
             entry = _retrieval_failure_entry(
@@ -1274,6 +1354,7 @@ def run_audit_pipeline(
             active_constraints=active_constraints,
             judge_model=cache_judge_model,
             prompt_version=prompt_version,
+            retrieval_scope=retrieval_scope,
         )
         # In-scope constraint ids for this call. Both fresh judge invocations
         # AND cache hits validate VIOLATED ids against this set so a
@@ -1296,22 +1377,28 @@ def run_audit_pipeline(
                     allowed_judgments=_CITED_PATH_JUDGMENTS,
                     active_constraint_ids=active_ids,
                     source="cache",
+                    retrieval_scope=retrieval_scope,
                 )
             else:
                 # Step 4-5 — passage location is implicit (excerpt is the
                 # located passage); invoke judge. Wrap in `_invoke_judge` so
                 # transient failures surface as INV-14 `audit_tool_failure`
                 # rows instead of aborting the audit (Step 13 R1 codex).
+                judge_kwargs: dict[str, Any] = {
+                    "claim_text": citation["claim_text"],
+                    "retrieved_excerpt": excerpt,
+                    "anchor_kind": anchor_kind,
+                    "anchor_value": citation.get("anchor_value", ""),
+                    "active_constraints": active_constraints,
+                    "judge_model": judge_model,
+                }
+                if retrieval_scope is not None:
+                    judge_kwargs["retrieval_scope"] = retrieval_scope
                 judge_result = _invoke_judge(
                     judge_fn,
                     allowed_judgments=_CITED_PATH_JUDGMENTS,
                     active_constraint_ids=active_ids,
-                    claim_text=citation["claim_text"],
-                    retrieved_excerpt=excerpt,
-                    anchor_kind=anchor_kind,
-                    anchor_value=citation.get("anchor_value", ""),
-                    active_constraints=active_constraints,
-                    judge_model=judge_model,
+                    **judge_kwargs,
                 )
                 cache[key] = judge_result
         except JudgeInvocationError as judge_err:

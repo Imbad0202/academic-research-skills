@@ -1,6 +1,6 @@
 """ARS v3.8 §3.6 + §5 — annotation literal sync lint.
 
-The 8-row finalizer matrix in `scripts/claim_audit_finalizer.py` emits five
+The finalizer matrix in `scripts/claim_audit_finalizer.py` emits six
 HIGH-WARN annotation classes that the formatter's terminal hard gate
 (`academic-paper/agents/formatter_agent.md`) MUST refuse on. The annotation
 literals appear in two places:
@@ -17,7 +17,7 @@ finalizer is renamed from `[HIGH-WARN-CLAIM-NOT-SUPPORTED]` to
 `[HIGH-WARN-CLAIM-UNSUPPORTED]` and the formatter rule 6 is not updated,
 the formatter will pass output that the orchestrator marked HIGH-WARN.
 
-This lint extracts the five `ANNOTATION_HIGH_WARN_*` constant values from
+This lint extracts the six `ANNOTATION_HIGH_WARN_*` constant values from
 the finalizer module and asserts each one's bracket prefix appears in the
 formatter agent prompt's REFUSE list. The check uses bracket-prefix
 matching (NOT byte-equivalence on the full annotation) because the
@@ -29,7 +29,7 @@ including the interpolation hole is the contract.
 Spec: docs/design/2026-05-15-issue-103-claim-alignment-audit-spec.md §5.
 
 Lint exit codes:
-  0 = pass (all five HIGH-WARN annotation prefixes present in formatter).
+  0 = pass (all six HIGH-WARN annotation prefixes present in formatter).
   1 = at least one annotation prefix missing from formatter REFUSE list.
 """
 from __future__ import annotations
@@ -116,9 +116,10 @@ def _extract_finalizer_high_warn_constants(source: str) -> dict[str, str]:
     sees the exact string Python sees at import time, including any future
     derived/templated values.
 
-    Filters to `ANNOTATION_HIGH_WARN_*` names only. The five canonical
+    Filters to `ANNOTATION_HIGH_WARN_*` names only. The six canonical
     HIGH-WARN classes are:
       - ANNOTATION_HIGH_WARN_CLAIM_NOT_SUPPORTED
+      - ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND
       - ANNOTATION_HIGH_WARN_NEGATIVE_CONSTRAINT_VIOLATION
       - ANNOTATION_HIGH_WARN_FABRICATED_REFERENCE
       - ANNOTATION_HIGH_WARN_ANCHORLESS
@@ -149,11 +150,18 @@ def main() -> int:
         return 1
 
     constants = _extract_finalizer_high_warn_constants(FINALIZER_MODULE.read_text())
-    if len(constants) != 5:
+    if len(constants) != 6:
         print(
-            f"[v3.8 annotation-sync] FAIL: expected exactly 5 ANNOTATION_HIGH_WARN_* "
+            f"[v3.8 annotation-sync] FAIL: expected exactly 6 ANNOTATION_HIGH_WARN_* "
             f"constants in claim_audit_finalizer.py; found {len(constants)}: "
             f"{sorted(constants)}"
+        )
+        return 1
+
+    if len(set(constants.values())) != len(constants):
+        print(
+            f"[v3.8 annotation-sync] FAIL: two ANNOTATION_HIGH_WARN_* constants share "
+            f"one literal: {sorted(constants.items())}"
         )
         return 1
 

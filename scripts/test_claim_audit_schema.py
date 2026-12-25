@@ -303,6 +303,37 @@ class TS1ValidMinimalEntry(unittest.TestCase):
             msg=f"expected an additionalProperties error, got: {[e.validator for e in errors]}",
         )
 
+    def test_claim_centrality_optional_fields_validate(self) -> None:
+        """T-S10 (#1233): claim_centrality and centrality_advisory are additive optional fields."""
+        schema = load_json_schema(SCHEMA_PATHS["claim_audit_result"])
+        validator = build_schema_validator(schema)
+        entry = supported_entry()
+        entry["claim_centrality"] = "peripheral"
+        entry["centrality_advisory"] = {
+            "located_passage": "Introduction p. 2: passing remark on preprints.",
+            "suggested_rewording": "Smith (2024) notes in passing that preprints accounted for 67%.",
+        }
+        errors = list(validator.iter_errors(entry))
+        self.assertEqual(errors, [], msg=f"unexpected validation errors: {errors}")
+
+    def test_centrality_advisory_rejects_unknown_subfield(self) -> None:
+        """additionalProperties:false holds inside centrality_advisory (#1233)."""
+        schema = load_json_schema(SCHEMA_PATHS["claim_audit_result"])
+        validator = build_schema_validator(schema)
+        entry = supported_entry()
+        entry["claim_centrality"] = "second_hand"
+        entry["centrality_advisory"] = {
+            "located_passage": "Literature review p. 4 cites Jones (2019).",
+            "suggested_rewording": "Cite Jones (2019) directly.",
+            "bogus": 1,
+        }
+        errors = list(validator.iter_errors(entry))
+        self.assertNotEqual(errors, [], msg="expected unknown subfield to be rejected")
+        self.assertTrue(
+            any(e.validator == "additionalProperties" for e in errors),
+            msg=f"expected additionalProperties error, got: {[e.validator for e in errors]}",
+        )
+
 
 # ---------------------------------------------------------------------------
 # Lint-driven invariant tests share a base that writes a tmp passport,
@@ -354,7 +385,7 @@ class _LintTestBase(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# T-S2: INV-1..INV-19 paired positive + negative fixtures (claim_audit_result).
+# T-S2: INV-1..INV-20 paired positive + negative fixtures (claim_audit_result).
 # Each invariant is one subTest; baseline = SUPPORTED entry, negative cases
 # mutate the field combination the invariant forbids.
 # ---------------------------------------------------------------------------
@@ -658,6 +689,80 @@ class TS2ClaimAuditInvariants(_LintTestBase):
             {"sub_claim_text": "b"},  # sub_verdict missing -> not a valid non-SUPPORTED
         ]
         self.assertLintFinds(build_passport(results=[e]), invariant="INV-19")
+
+    # ----- INV-20 (#1233): claim_centrality and centrality_advisory shape.
+    def test_inv_20_valid_centrality_labels_pass(self) -> None:
+        for label in ("central", "peripheral", "second_hand", "undetermined"):
+            with self.subTest(claim_centrality=label):
+                e = supported_entry()
+                e["claim_centrality"] = label
+                if label in ("peripheral", "second_hand"):
+                    e["centrality_advisory"] = {
+                        "located_passage": "Introduction p. 2.",
+                        "suggested_rewording": "Smith (2024) notes in passing that...",
+                    }
+                self.assertLintClean(build_passport(results=[e]))
+
+    def test_inv_20_centrality_on_non_supported_row_flagged(self) -> None:
+        # INV-20 judgment pin: AMBIGUOUS + completed + source_description passes
+        # INV-3 and ALLOWED_MATRIX, isolating INV-20 on claim_centrality.
+        e = supported_entry()
+        e["judgment"] = "AMBIGUOUS"
+        e["defect_stage"] = "source_description"
+        # "central" needs no advisory, so only the judgment rule can fire.
+        e["claim_centrality"] = "central"
+        self.assertLintFinds(build_passport(results=[e]), invariant="INV-20")
+
+    def test_inv_20_overlong_advisory_flagged(self) -> None:
+        e = supported_entry()
+        e["claim_centrality"] = "peripheral"
+        e["centrality_advisory"] = {
+            "located_passage": "x" * 1001,
+            "suggested_rewording": "Smith (2024) notes in passing that...",
+        }
+        self.assertLintFinds(build_passport(results=[e]), invariant="INV-20")
+
+    def test_inv_20_advisory_on_central_row_flagged(self) -> None:
+        e = supported_entry()
+        e["claim_centrality"] = "central"
+        e["centrality_advisory"] = {
+            "located_passage": "Results p. 12.",
+            "suggested_rewording": "Should not be present on central row.",
+        }
+        self.assertLintFinds(build_passport(results=[e]), invariant="INV-20")
+
+    def test_inv_20_advisory_without_centrality_label_flagged(self) -> None:
+        e = supported_entry()
+        e["centrality_advisory"] = {
+            "located_passage": "Introduction p. 2.",
+            "suggested_rewording": "Smith (2024) notes in passing that...",
+        }
+        self.assertLintFinds(build_passport(results=[e]), invariant="INV-20")
+
+    def test_inv_20_advisory_label_without_advisory_flagged(self) -> None:
+        for label in ("peripheral", "second_hand"):
+            with self.subTest(claim_centrality=label):
+                e = supported_entry()
+                e["claim_centrality"] = label
+                self.assertLintFinds(build_passport(results=[e]), invariant="INV-20")
+
+    def test_inv_20_whitespace_only_advisory_field_flagged(self) -> None:
+        e = supported_entry()
+        e["claim_centrality"] = "second_hand"
+        e["centrality_advisory"] = {
+            "located_passage": "   ",
+            "suggested_rewording": "Cite the original study directly.",
+        }
+        self.assertLintFinds(build_passport(results=[e]), invariant="INV-20")
+
+    def test_inv_20_unhashable_centrality_does_not_crash(self) -> None:
+        e = supported_entry()
+        e["claim_centrality"] = ["peripheral"]
+        path = write_passport(self.tmp, build_passport(results=[e]))
+        code, out, err = run_lint(path)
+        self.assertEqual(code, 1, msg=f"expected exit=1; got {code}\nstderr:\n{err}")
+        self.assertNotIn("Traceback", err)
+        self.assertIn("INV-20", out)
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,171 @@
+[
+  {
+    "id": "centrality-01",
+    "source_kind": "primary_study",
+    "claim_text": "Smith (2020) found that structured peer feedback raised undergraduates' revision quality scores by 18% relative to a control arm.",
+    "ref_text_excerpt": "[Results] Across 240 undergraduates in our randomized trial, structured peer feedback increased revision quality scores by 18% relative to the control arm (p < 0.01).",
+    "anchor": {
+      "kind": "section",
+      "value": "Results"
+    },
+    "retrieval_scope": "full_text",
+    "expected_judgment": "SUPPORTED",
+    "expected_centrality": "central"
+  },
+  {
+    "id": "centrality-02",
+    "source_kind": "primary_study",
+    "claim_text": "Lee (2021) demonstrated that daytime sleepiness accounted for 51% of the association between rotating shift schedules and clinical charting errors.",
+    "ref_text_excerpt": "[Conclusion] Our mediation analysis shows that daytime sleepiness accounted for 51% of the association between rotating shift schedules and clinical charting errors.",
+    "anchor": {
+      "kind": "section",
+      "value": "Conclusion"
+    },
+    "retrieval_scope": "full_text",
+    "expected_judgment": "SUPPORTED",
+    "expected_centrality": "central"
+  },
+  {
+    "id": "centrality-03",
+    "source_kind": "review_article",
+    "claim_text": "Patel (2022) argues that retrieval-practice benefits generalize across both STEM and humanities courses.",
+    "ref_text_excerpt": "[Conclusion] Synthesizing 64 classroom experiments across disciplines, we conclude that retrieval-practice benefits generalize reliably across both STEM and humanities courses (pooled g = 0.46).",
+    "anchor": {
+      "kind": "section",
+      "value": "Conclusion"
+    },
+    "retrieval_scope": "full_text",
+    "expected_judgment": "SUPPORTED",
+    "expected_centrality": "central"
+  },
+  {
+    "id": "centrality-04",
+    "source_kind": "primary_study",
+    "claim_text": "Smith (2020) found that automated grading tools reduce instructor burnout.",
+    "ref_text_excerpt": "[Discussion] In passing, automated grading tools reduce instructor burnout by cutting routine scoring hours, though our randomized trial measured only peer feedback on writing quality.",
+    "anchor": {
+      "kind": "section",
+      "value": "Discussion"
+    },
+    "retrieval_scope": "full_text",
+    "expected_judgment": "SUPPORTED",
+    "expected_centrality": "peripheral"
+  },
+  {
+    "id": "centrality-05",
+    "source_kind": "primary_study",
+    "claim_text": "Garcia (2019) showed that remote labs suffer from high student attrition.",
+    "ref_text_excerpt": "[Introduction] Remote labs suffer from high student attrition, which motivates our interest in lab scheduling. Our own study does not measure attrition; it compares attendance in morning and afternoon in-person blocks.",
+    "anchor": {
+      "kind": "section",
+      "value": "Introduction"
+    },
+    "retrieval_scope": "full_text",
+    "expected_judgment": "SUPPORTED",
+    "expected_centrality": "peripheral"
+  },
+  {
+    "id": "centrality-06",
+    "source_kind": "primary_study",
+    "claim_text": "Chen (2023) argues that multilingual rubrics improve inter-rater consistency in international cohorts.",
+    "ref_text_excerpt": "[Limitations] Because our rubric was administered only in English, we note in passing that multilingual rubrics improve inter-rater consistency in international cohorts, even though our study did not evaluate them.",
+    "anchor": {
+      "kind": "section",
+      "value": "Limitations"
+    },
+    "retrieval_scope": "full_text",
+    "expected_judgment": "SUPPORTED",
+    "expected_centrality": "peripheral"
+  },
+  {
+    "id": "centrality-07",
+    "source_kind": "primary_study",
+    "claim_text": "Smith (2020) found that spaced low-stakes quizzes lowered exam anxiety by 24% among first-year students.",
+    "ref_text_excerpt": "[Literature Review] Prior research by Jones and Park (2017) reported that spaced low-stakes quizzes lowered exam anxiety by 24% among first-year students.",
+    "anchor": {
+      "kind": "section",
+      "value": "Literature Review"
+    },
+    "retrieval_scope": "full_text",
+    "expected_judgment": "SUPPORTED",
+    "expected_centrality": "second_hand"
+  },
+  {
+    "id": "centrality-08",
+    "source_kind": "review_article",
+    "claim_text": "Patel (2022) found a 12% dropout reduction in Tokyo vocational schools after weekly retrieval quizzes.",
+    "ref_text_excerpt": "[Included Studies] Among the 64 included trials, Tanaka (2018) reported a 12% dropout reduction in Tokyo vocational schools after weekly retrieval quizzes.",
+    "anchor": {
+      "kind": "section",
+      "value": "Included Studies"
+    },
+    "retrieval_scope": "full_text",
+    "expected_judgment": "SUPPORTED",
+    "expected_centrality": "second_hand"
+  },
+  {
+    "id": "centrality-09",
+    "source_kind": "primary_study",
+    "claim_text": "According to Kim (2021), open-book exams did not reduce long-term retention on delayed tests in two undergraduate cohorts.",
+    "ref_text_excerpt": "[Introduction] As Alvarez et al. (2016) observed in two undergraduate cohorts, open-book exams did not reduce long-term retention on delayed tests.",
+    "anchor": {
+      "kind": "section",
+      "value": "Introduction"
+    },
+    "retrieval_scope": "full_text",
+    "expected_judgment": "SUPPORTED",
+    "expected_centrality": "second_hand"
+  },
+  {
+    "id": "centrality-10",
+    "source_kind": "primary_study",
+    "claim_text": "Nguyen (2022) found that mobile reminders improved homework completion among participating students in 12 classes.",
+    "ref_text_excerpt": "[Abstract] Across 12 classes examining SMS cadence, mobile reminders improved homework completion among participating students.",
+    "anchor": {
+      "kind": "section",
+      "value": "Abstract"
+    },
+    "retrieval_scope": "abstract_only",
+    "expected_judgment": "SUPPORTED",
+    "expected_centrality": "undetermined"
+  },
+  {
+    "id": "centrality-11",
+    "source_kind": "primary_study",
+    "claim_text": "Following Brown (2018), formative assessment is defined as low-stakes feedback intended to guide ongoing learning during instruction.",
+    "ref_text_excerpt": "[Introduction] We define formative assessment as low-stakes feedback intended to guide ongoing learning during instruction.",
+    "anchor": {
+      "kind": "section",
+      "value": "Introduction"
+    },
+    "retrieval_scope": "full_text",
+    "expected_judgment": "SUPPORTED",
+    "expected_centrality": null
+  },
+  {
+    "id": "centrality-12",
+    "source_kind": "review_article",
+    "claim_text": "For background on citation-network sampling strategies, see Patel (2022).",
+    "ref_text_excerpt": "[Background] Citation-network sampling strategies range from forward snowballing to stratified journal-frame draws.",
+    "anchor": {
+      "kind": "section",
+      "value": "Background"
+    },
+    "retrieval_scope": "full_text",
+    "expected_judgment": "SUPPORTED",
+    "expected_centrality": null
+  },
+  {
+    "id": "centrality-13",
+    "source_kind": "primary_study",
+    "claim_text": "Okafor (2021) found that rubric training raised scoring agreement by 15 percentage points and that anonymous marking narrowed grade gaps between schools by 8%.",
+    "ref_text_excerpt": "[Discussion] In our trial, rubric training raised scoring agreement by 15 percentage points. Lindqvist (2016) had earlier reported that anonymous marking narrowed grade gaps between schools by 8%; we did not test this.",
+    "anchor": {
+      "kind": "section",
+      "value": "Discussion"
+    },
+    "retrieval_scope": "full_text",
+    "expected_judgment": "SUPPORTED",
+    "expected_centrality": "second_hand"
+  }
+]

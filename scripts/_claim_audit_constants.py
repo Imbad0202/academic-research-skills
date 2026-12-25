@@ -13,7 +13,9 @@ definitions.
 """
 from __future__ import annotations
 
+import inspect
 import re
+from typing import Any
 
 # Canonical sentinel for the MANIFEST-MISSING fallback path (spec §3.1 INV-15).
 SENTINEL_MANIFEST_ID = "M-0000-00-00T00:00:00Z-0000"
@@ -41,6 +43,101 @@ SAMPLING_STRATEGY = "stratified_buckets_v1"
 # breakdown `[SUPPORTED, <missing>]` would masquerade as true-partial.
 SUBCLAIM_VERDICTS: frozenset[str] = frozenset({"SUPPORTED", "UNSUPPORTED", "AMBIGUOUS"})
 SUBCLAIM_NON_SUPPORTED: frozenset[str] = frozenset({"UNSUPPORTED", "AMBIGUOUS"})
+
+# Claim centrality labels and retrieval scope enum (claim_audit_result.schema.json #1233).
+CLAIM_CENTRALITY_LABELS: frozenset[str] = frozenset(
+    {"central", "peripheral", "second_hand", "undetermined"}
+)
+CLAIM_CENTRALITY_ADVISORY_LABELS: frozenset[str] = frozenset({"peripheral", "second_hand"})
+RETRIEVAL_SCOPES: frozenset[str] = frozenset({"full_text", "abstract_only"})
+CENTRALITY_ADVISORY_MAX_LEN = 1000
+# Stands in for advisory text that the judge left out of a second_hand result.
+SECOND_HAND_ADVISORY_FALLBACK: dict[str, str] = {
+    "located_passage": "The judge did not report the passage.",
+    "suggested_rewording": (
+        "Cite the original work, or say that this source reports a result from another work."
+    ),
+}
+
+
+def is_well_formed_centrality_advisory(
+    advisory: object, *, max_len: int | None = CENTRALITY_ADVISORY_MAX_LEN
+) -> bool:
+    """True iff `advisory` carries non-empty located_passage and suggested_rewording (#1233).
+
+    When `max_len` is None, checks type and non-empty stripped strings only
+    (used by the pipeline before success-path length clamping). When `max_len`
+    is set (default 1000, matching claim_audit_result.schema.json), also
+    enforces the upper length bound (used by the consistency lint).
+    """
+    if not isinstance(advisory, dict):
+        return False
+    for field in ("located_passage", "suggested_rewording"):
+        value = advisory.get(field)
+        if not isinstance(value, str) or not value.strip():
+            return False
+        if max_len is not None and len(value) > max_len:
+            return False
+    return True
+
+
+def is_usable_supported_result(result: Any) -> bool:
+    """True iff `result` is a SUPPORTED verdict that the pipeline can emit (#1233).
+
+    The pipeline rejects a judge result without `rationale` as judge_parse_error.
+    """
+    return (
+        isinstance(result, dict)
+        and result.get("judgment") == "SUPPORTED"
+        and "rationale" in result
+    )
+
+
+def extract_effective_centrality(
+    result: Any, *, retrieval_scope: str | None = None
+) -> str | None:
+    """Return the `claim_centrality` label that the pipeline emits, or None (#1233).
+
+    Only usable SUPPORTED results can carry `claim_centrality`. Under
+    `abstract_only`, every valid label becomes `undetermined`. Otherwise
+    `peripheral` requires a well-formed `centrality_advisory`. `second_hand` does
+    not: it blocks the output, so the pipeline keeps it and fills the advisory.
+    Used by both the pipeline validator (to drop invalid centrality fields
+    without failing a valid SUPPORTED verdict) and calibration scoring.
+    """
+    if not is_usable_supported_result(result):
+        return None
+    centrality = result.get("claim_centrality")
+    if not isinstance(centrality, str) or centrality not in CLAIM_CENTRALITY_LABELS:
+        return None
+    if retrieval_scope == "abstract_only":
+        return "undetermined"
+    if centrality == "peripheral" and not is_well_formed_centrality_advisory(
+        result.get("centrality_advisory"), max_len=None
+    ):
+        return None
+    return centrality
+
+
+def judge_accepts_kwarg(judge_fn: Any, kwarg_name: str) -> bool:
+    """Return True if `judge_fn` accepts `kwarg_name` as a keyword argument (#1233).
+
+    Inspects the callable signature before invocation so legacy 6-arg judges
+    omit `retrieval_scope` without catching genuine internal `TypeError`s. A
+    callable whose signature cannot be read is treated as a legacy judge.
+    """
+    try:
+        sig = inspect.signature(judge_fn)
+    except Exception:  # noqa: BLE001 — a broken signature must not abort the audit
+        return False
+    for param in sig.parameters.values():
+        if param.kind == inspect.Parameter.VAR_KEYWORD:
+            return True
+    target = sig.parameters.get(kwarg_name)
+    return target is not None and target.kind in (
+        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        inspect.Parameter.KEYWORD_ONLY,
+    )
 
 
 def is_true_partial_breakdown(breakdown: object) -> bool:
@@ -131,7 +228,7 @@ UAF_RULE_VERSION = "D4-c-v1-uaf-v1"
 # the cache key tracks JUDGE_PROMPT_SHA256 below (the prompt fingerprint), which
 # the lint keeps in lockstep with the prompt text. Decoupling the two means a
 # forgotten label bump can never leave stale cache entries valid.
-JUDGE_PROMPT_VERSION = "step0-decomp-v2-data-boundary"
+JUDGE_PROMPT_VERSION = "step0-decomp-v3-claim-centrality"
 
 # #361 backstop: SHA-256 of the canonical judge-prompt section (the text between
 # the JUDGE-PROMPT-CANONICAL-START/END markers in
@@ -143,7 +240,7 @@ JUDGE_PROMPT_VERSION = "step0-decomp-v2-data-boundary"
 # prompt_version to this value, so because the lint pins the hash to the prompt
 # text, any prompt edit automatically changes the cache key and invalidates stale
 # entries — no reliance on a separate human-readable label bump.
-JUDGE_PROMPT_SHA256 = "bb67174bb664bc7a668de790012562cdc4f1410fbc35847531732699792d0ed2"
+JUDGE_PROMPT_SHA256 = "82d44732ad2900a2a7703d7b25f5156ceae1ed5534b7e584e9ae992dd317efca"
 
 # Constraint id parse rules (spec §3.2 + INV-17 canonical form).
 RE_NC_CONSTRAINT = re.compile(r"^NC-C([0-9]{3,})-([0-9]+)$")
