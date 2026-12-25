@@ -2550,33 +2550,43 @@ class TP25ClaimCentrality(_PipelineTestBase):
     def test_abstract_only_second_hand_is_undetermined_in_result_and_cache(self) -> None:
         from scripts.claim_audit_finalizer import apply_finalizer
 
-        payload = {
+        bare = {
             "judgment": "SUPPORTED",
             "rationale": "Abstract cites another work.",
             "claim_centrality": "second_hand",
         }
-        cache: dict[str, Any] = {}
-        for replay in (False, True):
-            if replay:
-                (key,) = cache.keys()
-                self.assertEqual(cache[key]["claim_centrality"], "undetermined")
-                cache[key] = dict(payload)
-            with self.subTest(replay=replay):
-                out = self.run_pipeline(
-                    citations=[_citation()],
-                    retrieve_fn=lambda c: {
-                        "ref_retrieval_method": "api",
-                        "retrieved_excerpt": "Abstract text.",
-                        "retrieval_scope": "abstract_only",
-                    },
-                    judge_fn=lambda **kw: dict(payload),
-                    cache=cache,
-                )
-                e = out["claim_audit_results"][0]
-                self.assertEqual(e["claim_centrality"], "undetermined")
-                self.assertNotIn("centrality_advisory", e)
-                self.assertFalse(apply_finalizer(out)["gate_refuse"])
-                self.assertEqual(self._validate_passport(out), [])
+        advisory = {"located_passage": "Abstract.", "suggested_rewording": "Cite Jones (2018)."}
+        for payload in (bare, {**bare, "centrality_advisory": advisory}):
+            calls: list[str] = []
+
+            def judge_fn(**kwargs: Any) -> dict[str, Any]:
+                calls.append(kwargs["claim_text"])
+                return dict(payload)
+
+            cache: dict[str, Any] = {}
+            for replay in (False, True):
+                if replay:
+                    (key,) = cache.keys()
+                    self.assertEqual(cache[key]["claim_centrality"], "undetermined")
+                    self.assertNotIn("centrality_advisory", cache[key])
+                    cache[key] = dict(payload)
+                with self.subTest(payload=payload, replay=replay):
+                    out = self.run_pipeline(
+                        citations=[_citation()],
+                        retrieve_fn=lambda c: {
+                            "ref_retrieval_method": "api",
+                            "retrieved_excerpt": "Abstract text.",
+                            "retrieval_scope": "abstract_only",
+                        },
+                        judge_fn=judge_fn,
+                        cache=cache,
+                    )
+                    self.assertEqual(len(calls), 1)  # the replay is a cache hit
+                    e = out["claim_audit_results"][0]
+                    self.assertEqual(e["claim_centrality"], "undetermined")
+                    self.assertNotIn("centrality_advisory", e)
+                    self.assertFalse(apply_finalizer(out)["gate_refuse"])
+                    self.assertEqual(self._validate_passport(out), [])
 
     def test_abstract_only_peripheral_without_advisory_coerces_without_parse_error(self) -> None:
         def retrieve_abstract(citation: dict[str, Any]) -> dict[str, Any]:

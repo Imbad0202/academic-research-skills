@@ -264,7 +264,9 @@ class LintScriptTest(unittest.TestCase):
 
         from scripts import check_v3_8_annotation_literal_sync as lint
 
-        real = lint._extract_finalizer_high_warn_constants(lint.FINALIZER_MODULE.read_text())
+        real = lint._extract_finalizer_high_warn_constants(
+            lint.FINALIZER_MODULE.read_text(encoding="utf-8")
+        )
         shared = {
             **real,
             "ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND": "[HIGH-WARN-CLAIM-NOT-SUPPORTED]",

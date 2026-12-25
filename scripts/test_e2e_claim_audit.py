@@ -629,8 +629,11 @@ class E2EClaimCentrality(_E2ETestBase):
             [ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL, ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND],
         )
         self.assertEqual(
-            out["annotations"][1]["entry"]["centrality_advisory"]["suggested_rewording"],
-            "Cite Patel (2021) directly for the 22% variance reduction.",
+            out["annotations"][1]["entry"]["centrality_advisory"],
+            {
+                "located_passage": "Literature review p. 4 cites Patel (2021) for the 22% variance drop.",
+                "suggested_rewording": "Cite Patel (2021) directly for the 22% variance reduction.",
+            },
         )
 
 
