@@ -55,6 +55,11 @@ TIER_HIGH_WARN = "high_warn"
 PDF_READ_INTEGRITY_TAG = "[pdf_read_integrity_unverified]"
 ANNOTATION_LOW_WARN_PDF_READ_INTEGRITY = "[LOW-WARN-PDF-READ-INTEGRITY-UNVERIFIED]"
 
+# #1233 Claim centrality on SUPPORTED rows. A side point is advisory. A result that
+# the source reports from another work is a misattribution, so it gate-refuses.
+ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL = "[LOW-WARN-CLAIM-PERIPHERAL]"
+ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND = "[HIGH-WARN-CLAIM-SECOND-HAND]"
+
 ANNOTATION_CLAIM_AUDIT_AMBIGUOUS = "[CLAIM-AUDIT-AMBIGUOUS]"
 ANNOTATION_HIGH_WARN_CLAIM_NOT_SUPPORTED = "[HIGH-WARN-CLAIM-NOT-SUPPORTED]"
 ANNOTATION_HIGH_WARN_NEGATIVE_CONSTRAINT_VIOLATION = (
@@ -91,6 +96,7 @@ ANNOTATION_MANIFEST_MISSING = (
 # states. Mirrors v3.7.3 R-L3-1-A asymmetry (locator is structural).
 _UNCLEARABLE_HIGH_WARN_PREFIXES: tuple[str, ...] = (
     "[HIGH-WARN-CLAIM-NOT-SUPPORTED]",
+    "[HIGH-WARN-CLAIM-SECOND-HAND]",
     "[HIGH-WARN-NEGATIVE-CONSTRAINT-VIOLATION",
     "[HIGH-WARN-FABRICATED-REFERENCE]",
     "[HIGH-WARN-CLAIM-AUDIT-ANCHORLESS",
@@ -173,6 +179,21 @@ def classify_claim_audit_result(entry: dict[str, Any]) -> dict[str, Any]:
     rationale = entry.get("rationale", "")
 
     if judgment == "SUPPORTED":
+        # #1233: a peripheral claim goes on the human-check list; a second_hand
+        # claim credits the source with another work's result and gate-refuses.
+        centrality = entry.get("claim_centrality")
+        if centrality == "peripheral":
+            return {
+                "annotation": ANNOTATION_LOW_WARN_CLAIM_PERIPHERAL,
+                "tier": TIER_LOW_WARN,
+                "gate_refuse": False,
+            }
+        if centrality == "second_hand":
+            return {
+                "annotation": ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND,
+                "tier": TIER_HIGH_WARN,
+                "gate_refuse": True,
+            }
         # #512: a SUPPORTED row that reached support through an unverified local-PDF
         # page anchor still surfaces an advisory — without this branch the pipeline's
         # rationale tag would be invisible at the formatter for the expected common
@@ -343,6 +364,22 @@ def apply_finalizer(passport: dict[str, list[dict[str, Any]]]) -> dict[str, Any]
                     "tier": result["tier"],
                 }
             )
+            if (
+                aggregate_key == "claim_audit_results"
+                and entry.get("judgment") == "SUPPORTED"
+                and entry.get("claim_centrality") in ("peripheral", "second_hand")
+                and PDF_READ_INTEGRITY_TAG in (entry.get("rationale") or "")
+            ):
+                # Preserve the orthogonal #512 PDF read-integrity advisory when
+                # the same SUPPORTED row also carries a #1233 centrality annotation.
+                annotations.append(
+                    {
+                        "aggregate": aggregate_key,
+                        "entry": entry,
+                        "annotation": ANNOTATION_LOW_WARN_PDF_READ_INTEGRITY,
+                        "tier": TIER_LOW_WARN,
+                    }
+                )
             if result["gate_refuse"]:
                 gate_refuse_reasons.append(result["annotation"])
 

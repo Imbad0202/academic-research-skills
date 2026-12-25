@@ -17,17 +17,27 @@ Spec: docs/design/2026-05-15-issue-103-claim-alignment-audit-spec.md
 """
 from __future__ import annotations
 
+from collections import Counter
+from itertools import combinations
 import os
 import re
 import sys
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 # Share the true-partial content gate with the lint + runtime (single source of
 # truth in _claim_audit_constants). Mirror the bare-import form the other two
 # call sites use; ensure scripts/ is importable when this module is loaded as
 # `scripts.claim_audit_calibration` (test path) as well as bare.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _claim_audit_constants import is_true_partial_breakdown  # noqa: E402
+from _claim_audit_constants import (  # noqa: E402
+    CLAIM_CENTRALITY_ADVISORY_LABELS,
+    CLAIM_CENTRALITY_LABELS,
+    RETRIEVAL_SCOPES,
+    extract_effective_centrality,
+    is_true_partial_breakdown,
+    is_usable_supported_result,
+    judge_accepts_kwarg,
+)
 
 # Constraint id shape per spec §3.2 canonical parse rule (RE_NC_CONSTRAINT
 # + RE_MNC_CONSTRAINT in scripts/_claim_audit_constants.py).
@@ -58,6 +68,8 @@ TUPLE_KINDS = frozenset({"alignment", "constraint"})
 # a single `violated_constraint` axis because the binary positive class
 # for a constraint test is "VIOLATED".
 PER_CLASS_KEYS = ("SUPPORTED", "UNSUPPORTED", "AMBIGUOUS", "violated_constraint")
+CENTRALITY_LABEL_ORDER = ("central", "peripheral", "second_hand", "undetermined")
+_UNLABELLED_SENTINEL = "<unlabelled>"
 
 # Constraint-tuple required fields per spec §7.7 rule (c). Either rule
 # text inline OR a manifest-fixture path resolving to a manifest carrying
@@ -79,6 +91,34 @@ class GoldSetValidationError(ValueError):
     authoring bugs surface loudly. Catching this exception in production
     is a contract violation — fix the gold set, do not swallow the error.
     """
+
+
+def _validate_centrality_fields(idx: int, tup: dict[str, Any], *, rule: str = "") -> None:
+    """Reject centrality answers that the pipeline can never emit (#1233)."""
+    exp_cent = tup.get("expected_centrality")
+    if exp_cent is not None:
+        if not isinstance(exp_cent, str) or exp_cent not in CLAIM_CENTRALITY_LABELS:
+            raise GoldSetValidationError(
+                f"tuple {idx}: invalid expected_centrality {exp_cent!r}; "
+                f"must be null or one of {sorted(CLAIM_CENTRALITY_LABELS)}{rule}"
+            )
+        expected = tup.get("expected_judgment", "SUPPORTED")
+        if expected != "SUPPORTED":
+            raise GoldSetValidationError(
+                f"tuple {idx}: expected_centrality requires expected_judgment='SUPPORTED', "
+                f"got {expected!r}{rule}"
+            )
+    scope = tup.get("retrieval_scope")
+    if scope is not None and (not isinstance(scope, str) or scope not in RETRIEVAL_SCOPES):
+        raise GoldSetValidationError(
+            f"tuple {idx}: invalid retrieval_scope {scope!r}; "
+            f"must be one of {sorted(RETRIEVAL_SCOPES)}{rule}"
+        )
+    if scope == "abstract_only" and exp_cent not in (None, "undetermined"):
+        raise GoldSetValidationError(
+            f"tuple {idx}: abstract_only requires expected_centrality null or "
+            f"'undetermined', got {exp_cent!r}{rule}"
+        )
 
 
 def validate_gold_set(tuples: list[dict[str, Any]]) -> None:
@@ -119,6 +159,8 @@ def validate_gold_set(tuples: list[dict[str, Any]]) -> None:
                     f"expected_sub_claims (rule (e); else the atomic-decomposition "
                     f"subset metric is silently skipped)"
                 )
+            # Rule (f) (#1233): optional expected_centrality / retrieval_scope shape.
+            _validate_centrality_fields(idx, tup, rule=" (rule (f))")
         else:  # constraint
             if expected not in CONSTRAINT_JUDGMENTS:
                 raise GoldSetValidationError(
@@ -366,20 +408,41 @@ def run_calibration(
     n_partial = 0
     partial_misses = 0
 
+    centrality_expected: list[str] = []
+    centrality_predicted: list[str] = []
+    centrality_untriggered_preds: list[tuple[str | None, bool]] = []
+
     for tup in gold_set:
         kind = tup["tuple_kind"]
         expected = tup["expected_judgment"]
         if kind == "alignment":
             n_alignment += 1
-            response = judge_fn(
-                claim_text=tup["claim_text"],
-                retrieved_excerpt=tup.get("ref_text_excerpt"),
-                anchor_kind=tup.get("anchor", {}).get("kind"),
-                anchor_value=tup.get("anchor", {}).get("value"),
-                active_constraints=[],
-                judge_model="calibration-stub",
-            )
+            judge_kwargs: dict[str, Any] = {
+                "claim_text": tup["claim_text"],
+                "retrieved_excerpt": tup.get("ref_text_excerpt"),
+                "anchor_kind": tup.get("anchor", {}).get("kind"),
+                "anchor_value": tup.get("anchor", {}).get("value"),
+                "active_constraints": [],
+                "judge_model": "calibration-stub",
+            }
+            if tup.get("retrieval_scope") is not None and judge_accepts_kwarg(judge_fn, "retrieval_scope"):
+                judge_kwargs["retrieval_scope"] = tup["retrieval_scope"]
+            response = judge_fn(**judge_kwargs)
             actual = response["judgment"]
+            if "expected_centrality" in tup:
+                exp_cent = tup["expected_centrality"]
+                pred_cent = extract_effective_centrality(
+                    response, retrieval_scope=tup.get("retrieval_scope")
+                )
+                if exp_cent is None:
+                    centrality_untriggered_preds.append(
+                        (pred_cent, _verdict_matches(response, expected))
+                    )
+                else:
+                    centrality_expected.append(exp_cent)
+                    centrality_predicted.append(
+                        pred_cent if pred_cent is not None else _UNLABELLED_SENTINEL
+                    )
             if tup.get("expected_prompt_verdict") == "PARTIAL":
                 n_partial += 1
                 breakdown = response.get("sub_claim_breakdown")
@@ -469,6 +532,13 @@ def run_calibration(
             "miss_rate": _zero_division_safe(partial_misses, n_partial),
             "n_partial": n_partial,
         },
+        # Claim centrality subset (#1233). Additive block; absent centrality
+        # labels yield n_labeled=0 and cohen_kappa=None.
+        "claim_centrality": _summarize_centrality(
+            centrality_expected,
+            centrality_predicted,
+            centrality_untriggered_preds,
+        ),
         "thresholds": thresholds,
         "n_total": len(gold_set),
         "n_alignment": n_alignment,
@@ -508,10 +578,244 @@ def _accumulate_one_vs_rest(
             stats["FP"] += 1
 
 
+def compute_cohens_kappa(
+    labels_a: Sequence[str], labels_b: Sequence[str]
+) -> float | None:
+    """Compute unweighted Cohen's kappa between two equal-length label sequences (#1233).
+
+    Used both to measure the human inter-annotator agreement ceiling and to
+    score judge agreement against human/gold centrality labels. Returns None
+    for empty inputs or when chance agreement p_e == 1.0 (both raters assign
+    one identical constant class to every item, making kappa uncomputable).
+    """
+    if len(labels_a) != len(labels_b):
+        raise ValueError(
+            f"compute_cohens_kappa requires equal-length label sequences; "
+            f"got {len(labels_a)} vs {len(labels_b)}"
+        )
+    n = len(labels_a)
+    if n == 0:
+        return None
+    observed = sum(1 for a, b in zip(labels_a, labels_b) if a == b) / n
+    counts_a = Counter(labels_a)
+    counts_b = Counter(labels_b)
+    categories = set(counts_a) | set(counts_b)
+    expected = sum((counts_a[c] / n) * (counts_b[c] / n) for c in categories)
+    if abs(1.0 - expected) < 1e-12:
+        return None
+    return (observed - expected) / (1.0 - expected)
+
+
+def _verdict_matches(response: Any, expected: str) -> bool:
+    """True iff the pipeline would accept `response` with the expected verdict (#1233)."""
+    return (
+        isinstance(response, dict)
+        and response.get("judgment") == expected
+        and "rationale" in response
+    )
+
+
+def _summarize_centrality(
+    expected_labels: list[str],
+    predicted_labels: list[str],
+    untriggered_predictions: list[tuple[str | None, bool]],
+) -> dict[str, Any]:
+    """Summarize per-label agreement, central FPR, untriggered FPR, and Cohen's kappa (#1233).
+
+    Each `untriggered_predictions` item is (label, verdict matches the gold verdict).
+    """
+    per_label_stats: dict[str, dict[str, int]] = {
+        label: {"FN": 0, "FP": 0, "n_positive": 0, "n_negative": 0, "n_matched": 0}
+        for label in CENTRALITY_LABEL_ORDER
+    }
+    n_central = 0
+    n_central_false_flagged = 0
+    exact_matches = 0
+
+    for exp, pred in zip(expected_labels, predicted_labels):
+        if exp == pred:
+            exact_matches += 1
+        if exp == "central":
+            n_central += 1
+            if pred in CLAIM_CENTRALITY_ADVISORY_LABELS:
+                n_central_false_flagged += 1
+        for label in CENTRALITY_LABEL_ORDER:
+            bucket = per_label_stats[label]
+            _accumulate_one_vs_rest(
+                bucket,
+                positive_class=label,
+                expected_label=exp,
+                actual_label=pred,
+            )
+            if exp == label and pred == label:
+                bucket["n_matched"] += 1
+
+    per_label_report: dict[str, dict[str, float | int]] = {}
+    for label, stats in per_label_stats.items():
+        per_label_report[label] = {
+            "agreement": _zero_division_safe(stats["n_matched"], stats["n_positive"]),
+            "FNR": _zero_division_safe(stats["FN"], stats["n_positive"]),
+            "FPR": _zero_division_safe(stats["FP"], stats["n_negative"]),
+            "n_positive": stats["n_positive"],
+            "n_negative": stats["n_negative"],
+            "n_matched": stats["n_matched"],
+        }
+
+    n_untriggered = len(untriggered_predictions)
+    n_untriggered_false_flagged = sum(
+        1 for pred, _ in untriggered_predictions if pred in CLAIM_CENTRALITY_ADVISORY_LABELS
+    )
+    n_untriggered_labeled = sum(1 for pred, _ in untriggered_predictions if pred is not None)
+    n_untriggered_verdict_errors = sum(1 for _, verdict_ok in untriggered_predictions if not verdict_ok)
+
+    return {
+        "n_labeled": len(expected_labels),
+        "exact_agreement": _zero_division_safe(exact_matches, len(expected_labels)),
+        "cohen_kappa": compute_cohens_kappa(expected_labels, predicted_labels),
+        "central_false_positive_rate": _zero_division_safe(n_central_false_flagged, n_central),
+        "n_central": n_central,
+        "n_central_false_flagged": n_central_false_flagged,
+        "untriggered_false_flag_rate": _zero_division_safe(
+            n_untriggered_false_flagged, n_untriggered
+        ),
+        "untriggered_labeled_rate": _zero_division_safe(n_untriggered_labeled, n_untriggered),
+        "untriggered_verdict_error_rate": _zero_division_safe(
+            n_untriggered_verdict_errors, n_untriggered
+        ),
+        "n_untriggered": n_untriggered,
+        "n_untriggered_false_flagged": n_untriggered_false_flagged,
+        "n_untriggered_labeled": n_untriggered_labeled,
+        "n_untriggered_verdict_errors": n_untriggered_verdict_errors,
+        "per_label": per_label_report,
+    }
+
+
+def validate_centrality_gold_set(tuples: list[dict[str, Any]]) -> None:
+    """Validate a standalone claim-centrality evaluation gold set (#1233)."""
+    if not isinstance(tuples, list) or not tuples:
+        raise GoldSetValidationError("centrality gold set must be a non-empty list")
+    seen_labels: set[str] = set()
+    for idx, tup in enumerate(tuples):
+        if not isinstance(tup, dict):
+            raise GoldSetValidationError(f"tuple {idx}: expected dict, got {type(tup).__name__}")
+        claim_text = tup.get("claim_text")
+        if not isinstance(claim_text, str) or not claim_text.strip():
+            raise GoldSetValidationError(f"tuple {idx}: missing non-empty claim_text")
+        excerpt = tup.get("ref_text_excerpt")
+        if not isinstance(excerpt, str) or not excerpt.strip():
+            raise GoldSetValidationError(f"tuple {idx}: missing non-empty ref_text_excerpt")
+        if "expected_centrality" not in tup:
+            raise GoldSetValidationError(
+                f"tuple {idx}: missing expected_centrality key (use null for untriggered background/definition controls)"
+            )
+        _validate_centrality_fields(idx, tup)
+        if tup["expected_centrality"] is not None:
+            seen_labels.add(tup["expected_centrality"])
+    required_labels = {"central", "peripheral", "second_hand"}
+    missing = sorted(required_labels - seen_labels)
+    if missing:
+        raise GoldSetValidationError(
+            f"centrality gold set missing required seeded class(es): {missing}"
+        )
+
+
+def run_centrality_calibration(
+    gold_set: list[dict[str, Any]],
+    *,
+    judge_fn: Callable[..., dict[str, Any]],
+    repeats: int = 1,
+) -> dict[str, Any]:
+    """Evaluate claim-centrality agreement, central FPR, kappa, and repeat stability (#1233).
+
+    Scores the label that the pipeline would emit. Every count outside
+    `stability` is a count of runs (items x repeats). Stability compares only
+    runs with a usable SUPPORTED result, and is None when no item has two.
+    """
+    validate_centrality_gold_set(gold_set)
+    if not isinstance(repeats, int) or isinstance(repeats, bool) or repeats < 1:
+        raise ValueError(f"repeats must be an integer >= 1; got {repeats!r}")
+
+    accepts_scope = judge_accepts_kwarg(judge_fn, "retrieval_scope")
+    per_item_runs: list[list[str | None]] = [[] for _ in gold_set]
+    per_item_usable: list[list[bool]] = [[] for _ in gold_set]
+    per_item_verdict_ok: list[list[bool]] = [[] for _ in gold_set]
+    for _ in range(repeats):
+        for idx, tup in enumerate(gold_set):
+            anchor = tup.get("anchor") or {}
+            judge_kwargs: dict[str, Any] = {
+                "claim_text": tup["claim_text"],
+                "retrieved_excerpt": tup["ref_text_excerpt"],
+                "anchor_kind": anchor.get("kind"),
+                "anchor_value": anchor.get("value"),
+                "active_constraints": [],
+                "judge_model": "calibration-stub",
+            }
+            if tup.get("retrieval_scope") is not None and accepts_scope:
+                judge_kwargs["retrieval_scope"] = tup["retrieval_scope"]
+            response = judge_fn(**judge_kwargs)
+            per_item_runs[idx].append(
+                extract_effective_centrality(response, retrieval_scope=tup.get("retrieval_scope"))
+            )
+            per_item_usable[idx].append(is_usable_supported_result(response))
+            per_item_verdict_ok[idx].append(
+                _verdict_matches(response, tup.get("expected_judgment", "SUPPORTED"))
+            )
+
+    expected_labels: list[str] = []
+    predicted_labels: list[str] = []
+    untriggered_predictions: list[tuple[str | None, bool]] = []
+    for tup, runs, verdict_ok in zip(gold_set, per_item_runs, per_item_verdict_ok):
+        exp_cent = tup["expected_centrality"]
+        for pred, ok in zip(runs, verdict_ok):
+            if exp_cent is None:
+                untriggered_predictions.append((pred, ok))
+            else:
+                expected_labels.append(exp_cent)
+                predicted_labels.append(
+                    pred if pred is not None else _UNLABELLED_SENTINEL
+                )
+
+    summary = _summarize_centrality(
+        expected_labels,
+        predicted_labels,
+        untriggered_predictions,
+    )
+
+    # Compare only runs with a usable SUPPORTED result: repeated failures have the
+    # same None label, but that is not agreement.
+    comparable = [
+        labels
+        for runs, usable in zip(per_item_runs, per_item_usable)
+        if len(labels := [label for label, ok in zip(runs, usable) if ok]) >= 2
+    ]
+    pairs = [pair for labels in comparable for pair in combinations(labels, 2)]
+    unanimous_rate: float | None = None
+    pairwise_rate: float | None = None
+    if comparable:
+        unanimous_rate = sum(len(set(labels)) == 1 for labels in comparable) / len(comparable)
+        pairwise_rate = sum(a == b for a, b in pairs) / len(pairs)
+
+    summary["n_total"] = len(expected_labels) + len(untriggered_predictions)
+    summary["stability"] = {
+        "repeats": repeats,
+        "n_items": len(per_item_runs),
+        "n_items_compared": len(comparable),
+        "n_unusable_runs": sum(not ok for usable in per_item_usable for ok in usable),
+        "unanimous_rate": unanimous_rate,
+        "pairwise_agreement_rate": pairwise_rate,
+        "per_item_labels": per_item_runs,
+    }
+    return summary
+
+
 __all__ = [
+    "CENTRALITY_LABEL_ORDER",
     "DEFAULT_FNR_THRESHOLD",
     "DEFAULT_FPR_THRESHOLD",
     "GoldSetValidationError",
+    "compute_cohens_kappa",
     "run_calibration",
+    "run_centrality_calibration",
+    "validate_centrality_gold_set",
     "validate_gold_set",
 ]

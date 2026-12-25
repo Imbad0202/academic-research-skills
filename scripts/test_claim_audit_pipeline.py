@@ -2446,5 +2446,607 @@ class T512PdfReadIntegrityTag(_PipelineTestBase):
         self.assertEqual(self._validate_passport(out), [])
 
 
+# ---------------------------------------------------------------------------
+# T-P25 (#1233): Claim centrality labeling, abstract_only guard, and bounds.
+# ---------------------------------------------------------------------------
+
+
+class TP25ClaimCentrality(_PipelineTestBase):
+    """#1233: source-role centrality on SUPPORTED claims (central/peripheral/second_hand/undetermined)."""
+
+    def test_central_label_passes_schema_and_lint_without_advisory(self) -> None:
+        def judge_fn(**kwargs: Any) -> dict[str, Any]:
+            return {
+                "judgment": "SUPPORTED",
+                "rationale": "Main results confirm the 67% figure.",
+                "claim_centrality": "central",
+            }
+
+        out = self.run_pipeline(citations=[_citation()], judge_fn=judge_fn)
+        e = out["claim_audit_results"][0]
+        self.assertEqual(e["judgment"], "SUPPORTED")
+        self.assertEqual(e["claim_centrality"], "central")
+        self.assertNotIn("centrality_advisory", e)
+        self.assertEqual(sorted(_CAR_VALIDATOR.iter_errors(e), key=str), [])
+        self.assertEqual(self._validate_passport(out), [])
+
+    def test_peripheral_and_second_hand_emit_advisory_and_pass_lint(self) -> None:
+        for label in ("peripheral", "second_hand"):
+            with self.subTest(label=label):
+                def judge_fn(**kwargs: Any) -> dict[str, Any]:
+                    return {
+                        "judgment": "SUPPORTED",
+                        "rationale": "Claim appears in the source but not as its main finding.",
+                        "claim_centrality": label,
+                        "centrality_advisory": {
+                            "located_passage": "Introduction p. 2: passing remark quoting another work.",
+                            "suggested_rewording": "Smith (2024) notes in passing that preprints were 67%.",
+                            "extra_ignored": "stripped",
+                        },
+                    }
+
+                out = self.run_pipeline(citations=[_citation()], judge_fn=judge_fn)
+                e = out["claim_audit_results"][0]
+                self.assertEqual(e["judgment"], "SUPPORTED")
+                self.assertEqual(e["claim_centrality"], label)
+                self.assertEqual(
+                    set(e["centrality_advisory"]),
+                    {"located_passage", "suggested_rewording"},
+                )
+                self.assertEqual(sorted(_CAR_VALIDATOR.iter_errors(e), key=str), [])
+                self.assertEqual(self._validate_passport(out), [])
+
+    def test_untriggered_background_citation_omits_centrality(self) -> None:
+        out = self.run_pipeline(citations=[_citation()], judge_fn=_judge_supported())
+        e = out["claim_audit_results"][0]
+        self.assertEqual(e["judgment"], "SUPPORTED")
+        self.assertNotIn("claim_centrality", e)
+        self.assertNotIn("centrality_advisory", e)
+        self.assertEqual(self._validate_passport(out), [])
+
+    def test_abstract_only_coerces_centrality_to_undetermined_and_drops_advisory(self) -> None:
+        seen_scopes: list[Any] = []
+
+        def retrieve_abstract(citation: dict[str, Any]) -> dict[str, Any]:
+            return {
+                "ref_retrieval_method": "api",
+                "retrieved_excerpt": "Abstract: Sample preprints accounted for 67% of corpus.",
+                "retrieval_scope": "abstract_only",
+            }
+
+        def judge_fn(**kwargs: Any) -> dict[str, Any]:
+            seen_scopes.append(kwargs.get("retrieval_scope"))
+            return {
+                "judgment": "SUPPORTED",
+                "rationale": "Abstract mentions 67%.",
+                "claim_centrality": "peripheral",
+                "centrality_advisory": {
+                    "located_passage": "Abstract sentence 1.",
+                    "suggested_rewording": "Smith (2024) notes in passing...",
+                },
+            }
+
+        cache: dict[str, Any] = {}
+        first = self.run_pipeline(
+            citations=[_citation()],
+            retrieve_fn=retrieve_abstract,
+            judge_fn=judge_fn,
+            cache=cache,
+        )
+        second = self.run_pipeline(
+            citations=[_citation()],
+            retrieve_fn=retrieve_abstract,
+            judge_fn=judge_fn,
+            cache=cache,
+        )
+        self.assertEqual(seen_scopes, ["abstract_only"])
+        for out in (first, second):
+            e = out["claim_audit_results"][0]
+            self.assertEqual(e["claim_centrality"], "undetermined")
+            self.assertNotIn("centrality_advisory", e)
+            self.assertEqual(sorted(_CAR_VALIDATOR.iter_errors(e), key=str), [])
+            self.assertEqual(self._validate_passport(out), [])
+
+    def test_abstract_only_second_hand_is_undetermined_in_result_and_cache(self) -> None:
+        from scripts.claim_audit_finalizer import apply_finalizer
+
+        bare = {
+            "judgment": "SUPPORTED",
+            "rationale": "Abstract cites another work.",
+            "claim_centrality": "second_hand",
+        }
+        advisory = {"located_passage": "Abstract.", "suggested_rewording": "Cite Jones (2018)."}
+        for payload in (bare, {**bare, "centrality_advisory": advisory}):
+            calls: list[str] = []
+
+            def judge_fn(**kwargs: Any) -> dict[str, Any]:
+                calls.append(kwargs["claim_text"])
+                return dict(payload)
+
+            cache: dict[str, Any] = {}
+            for replay in (False, True):
+                if replay:
+                    (key,) = cache.keys()
+                    self.assertEqual(cache[key]["claim_centrality"], "undetermined")
+                    self.assertNotIn("centrality_advisory", cache[key])
+                    cache[key] = dict(payload)
+                with self.subTest(payload=payload, replay=replay):
+                    out = self.run_pipeline(
+                        citations=[_citation()],
+                        retrieve_fn=lambda c: {
+                            "ref_retrieval_method": "api",
+                            "retrieved_excerpt": "Abstract text.",
+                            "retrieval_scope": "abstract_only",
+                        },
+                        judge_fn=judge_fn,
+                        cache=cache,
+                    )
+                    self.assertEqual(len(calls), 1)  # the replay is a cache hit
+                    e = out["claim_audit_results"][0]
+                    self.assertEqual(e["claim_centrality"], "undetermined")
+                    self.assertNotIn("centrality_advisory", e)
+                    self.assertFalse(apply_finalizer(out)["gate_refuse"])
+                    self.assertEqual(self._validate_passport(out), [])
+
+    def test_abstract_only_peripheral_without_advisory_coerces_without_parse_error(self) -> None:
+        def retrieve_abstract(citation: dict[str, Any]) -> dict[str, Any]:
+            return {
+                "ref_retrieval_method": "api",
+                "retrieved_excerpt": "Abstract: Sample preprints accounted for 67% of corpus.",
+                "retrieval_scope": "abstract_only",
+            }
+
+        calls: list[str] = []
+
+        def judge_fn(**kwargs: Any) -> dict[str, Any]:
+            calls.append(kwargs["claim_text"])
+            return {
+                "judgment": "SUPPORTED",
+                "rationale": "Abstract mentions 67%.",
+                "claim_centrality": "peripheral",
+            }
+
+        cache: dict[str, Any] = {}
+        first = self.run_pipeline(
+            citations=[_citation()],
+            retrieve_fn=retrieve_abstract,
+            judge_fn=judge_fn,
+            cache=cache,
+        )
+        second = self.run_pipeline(
+            citations=[_citation()],
+            retrieve_fn=retrieve_abstract,
+            judge_fn=judge_fn,
+            cache=cache,
+        )
+        self.assertEqual(len(calls), 1)
+        for out in (first, second):
+            e = out["claim_audit_results"][0]
+            self.assertEqual(e["judgment"], "SUPPORTED")
+            self.assertEqual(e["audit_status"], "completed")
+            self.assertEqual(e["claim_centrality"], "undetermined")
+            self.assertNotIn("centrality_advisory", e)
+            self.assertEqual(sorted(_CAR_VALIDATOR.iter_errors(e), key=str), [])
+            self.assertEqual(self._validate_passport(out), [])
+
+    def test_retrieval_scope_partitions_cache_between_abstract_and_full_text(self) -> None:
+        calls = [0]
+
+        def judge_fn(**kwargs: Any) -> dict[str, Any]:
+            calls[0] += 1
+            return {
+                "judgment": "SUPPORTED",
+                "rationale": "ok",
+                "claim_centrality": "central",
+            }
+
+        cache: dict[str, Any] = {}
+        out_abs = self.run_pipeline(
+            citations=[_citation()],
+            retrieve_fn=lambda c: {
+                "ref_retrieval_method": "api",
+                "retrieved_excerpt": "Identical text.",
+                "retrieval_scope": "abstract_only",
+            },
+            judge_fn=judge_fn,
+            cache=cache,
+        )
+        out_full = self.run_pipeline(
+            citations=[_citation()],
+            retrieve_fn=lambda c: {
+                "ref_retrieval_method": "api",
+                "retrieved_excerpt": "Identical text.",
+                "retrieval_scope": "full_text",
+            },
+            judge_fn=judge_fn,
+            cache=cache,
+        )
+        self.assertEqual(calls[0], 2, "abstract_only and full_text must not collide in cache")
+        self.assertEqual(out_abs["claim_audit_results"][0]["claim_centrality"], "undetermined")
+        self.assertEqual(out_full["claim_audit_results"][0]["claim_centrality"], "central")
+
+    def test_overlong_centrality_advisory_fields_clamp_to_schema_limit(self) -> None:
+        long_text = "Introduction p. 2: " + ("x" * 1400)
+
+        def judge_fn(**kwargs: Any) -> dict[str, Any]:
+            return {
+                "judgment": "SUPPORTED",
+                "rationale": "Side point in intro.",
+                "claim_centrality": "peripheral",
+                "centrality_advisory": {
+                    "located_passage": long_text,
+                    "suggested_rewording": long_text,
+                },
+            }
+
+        out = self.run_pipeline(citations=[_citation()], judge_fn=judge_fn)
+        e = out["claim_audit_results"][0]
+        adv = e["centrality_advisory"]
+        self.assertLessEqual(len(adv["located_passage"]), 1000)
+        self.assertLessEqual(len(adv["suggested_rewording"]), 1000)
+        self.assertTrue(adv["located_passage"].startswith("Introduction p. 2:"))
+        self.assertEqual(sorted(_CAR_VALIDATOR.iter_errors(e), key=str), [])
+        self.assertEqual(self._validate_passport(out), [])
+
+    def test_malformed_centrality_or_advisory_drops_centrality_and_preserves_supported(self) -> None:
+        bad_payloads: list[tuple[dict[str, Any], str | None]] = [
+            ({"judgment": "SUPPORTED", "rationale": "ok", "claim_centrality": "minor"}, None),
+            ({"judgment": "SUPPORTED", "rationale": "ok", "claim_centrality": ["central"]}, None),
+            ({"judgment": "SUPPORTED", "rationale": "ok", "claim_centrality": "minor"}, "abstract_only"),
+            (
+                {
+                    "judgment": "SUPPORTED",
+                    "rationale": "ok",
+                    "claim_centrality": "central",
+                    "centrality_advisory": {
+                        "located_passage": "Results p. 4.",
+                        "suggested_rewording": "Should not be here.",
+                    },
+                },
+                None,
+            ),
+            (
+                {
+                    "judgment": "SUPPORTED",
+                    "rationale": "ok",
+                    "claim_centrality": "peripheral",
+                },
+                None,
+            ),
+            (
+                {
+                    "judgment": "SUPPORTED",
+                    "rationale": "ok",
+                    "claim_centrality": "peripheral",
+                    "centrality_advisory": {"located_passage": "   ", "suggested_rewording": "Fix."},
+                },
+                None,
+            ),
+            (
+                {
+                    "judgment": "SUPPORTED",
+                    "rationale": "ok",
+                    "claim_centrality": "peripheral",
+                    "centrality_advisory": "not a dict",
+                },
+                None,
+            ),
+        ]
+        for payload, scope in bad_payloads:
+            with self.subTest(payload=payload, scope=scope):
+                def _ret(c: dict[str, Any], _s: str | None = scope) -> dict[str, Any]:
+                    r: dict[str, Any] = {"ref_retrieval_method": "api", "retrieved_excerpt": "Text."}
+                    if _s is not None:
+                        r["retrieval_scope"] = _s
+                    return r
+
+                out = self.run_pipeline(
+                    citations=[_citation()],
+                    retrieve_fn=_ret,
+                    judge_fn=lambda _p=payload, **kw: dict(_p),
+                )
+                e = out["claim_audit_results"][0]
+                self.assertEqual(e["judgment"], "SUPPORTED")
+                self.assertEqual(e["audit_status"], "completed")
+                self.assertEqual(e["rationale"], "ok")
+                self.assertNotIn("centrality_advisory", e)
+                if payload.get("claim_centrality") == "central":
+                    self.assertEqual(e["claim_centrality"], "central")
+                else:
+                    self.assertNotIn("claim_centrality", e)
+                self.assertEqual(self._validate_passport(out), [])
+
+    def test_second_hand_without_advisory_stays_and_gets_standard_text(self) -> None:
+        from scripts._claim_audit_constants import SECOND_HAND_ADVISORY_FALLBACK
+        from scripts.claim_audit_finalizer import apply_finalizer
+
+        fallback = dict(SECOND_HAND_ADVISORY_FALLBACK)
+        for advisory, expected in (
+            (None, fallback),
+            ("not a dict", fallback),
+            (
+                {"located_passage": "p. 4 cites Jones (2018).", "suggested_rewording": "  "},
+                {**fallback, "located_passage": "p. 4 cites Jones (2018)."},
+            ),
+        ):
+            payload: dict[str, Any] = {
+                "judgment": "SUPPORTED",
+                "rationale": "ok",
+                "claim_centrality": "second_hand",
+            }
+            if advisory is not None:
+                payload["centrality_advisory"] = advisory
+            for cached in (False, True):
+                with self.subTest(advisory=advisory, cached=cached):
+                    cache: dict[str, Any] = {}
+                    if cached:
+                        self.run_pipeline(
+                            citations=[_citation()], judge_fn=_judge_supported(), cache=cache
+                        )
+                        (key,) = cache.keys()
+                        cache[key] = dict(payload)
+                    calls: list[str] = []
+
+                    def judge_fn(**kwargs: Any) -> dict[str, Any]:
+                        calls.append(kwargs["claim_text"])
+                        return dict(payload)
+
+                    out = self.run_pipeline(citations=[_citation()], judge_fn=judge_fn, cache=cache)
+                    self.assertEqual(len(calls), 0 if cached else 1)
+                    e = out["claim_audit_results"][0]
+                    self.assertEqual(e["claim_centrality"], "second_hand")
+                    self.assertEqual(e["centrality_advisory"], expected)
+                    self.assertEqual(self._validate_passport(out), [])
+                    self.assertTrue(apply_finalizer(out)["gate_refuse"])
+
+    def test_corrupted_cached_centrality_drops_centrality_and_preserves_supported(self) -> None:
+        for bad_cached in (
+            {"judgment": "SUPPORTED", "rationale": "ok", "claim_centrality": "invalid_label"},
+            {"judgment": "SUPPORTED", "rationale": "ok", "claim_centrality": "peripheral"},
+            {
+                "judgment": "SUPPORTED",
+                "rationale": "ok",
+                "claim_centrality": "peripheral",
+                "centrality_advisory": {"located_passage": "   ", "suggested_rewording": "x"},
+            },
+            {
+                "judgment": "SUPPORTED",
+                "rationale": "ok",
+                "centrality_advisory": {"located_passage": "p. 2", "suggested_rewording": "x"},
+            },
+        ):
+            with self.subTest(bad_cached=bad_cached):
+                cache: dict[str, Any] = {}
+                self.run_pipeline(citations=[_citation()], judge_fn=_judge_supported(), cache=cache)
+                (key,) = cache.keys()
+                cache[key] = dict(bad_cached)
+
+                def must_not_run(**kwargs: Any) -> dict[str, Any]:
+                    raise AssertionError("expected a cache hit")
+
+                out = self.run_pipeline(citations=[_citation()], judge_fn=must_not_run, cache=cache)
+                e = out["claim_audit_results"][0]
+                self.assertEqual(e["judgment"], "SUPPORTED")
+                self.assertEqual(e["audit_status"], "completed")
+                self.assertEqual(e["rationale"], "ok")
+                self.assertNotIn("claim_centrality", e)
+                self.assertNotIn("centrality_advisory", e)
+                self.assertEqual(self._validate_passport(out), [])
+
+    def test_extraneous_centrality_on_unsupported_preserves_high_warn(self) -> None:
+        def judge_fn(**kwargs: Any) -> dict[str, Any]:
+            return {
+                "judgment": "UNSUPPORTED",
+                "defect_stage_hint": "source_description",
+                "rationale": "Source contradicts claim.",
+                "claim_centrality": "peripheral",
+                "centrality_advisory": {
+                    "located_passage": "p. 2",
+                    "suggested_rewording": "ignored",
+                },
+            }
+
+        out = self.run_pipeline(citations=[_citation()], judge_fn=judge_fn)
+        e = out["claim_audit_results"][0]
+        self.assertEqual(e["judgment"], "UNSUPPORTED")
+        self.assertEqual(e["defect_stage"], "source_description")
+        self.assertNotIn("claim_centrality", e)
+        self.assertNotIn("centrality_advisory", e)
+        self.assertEqual(self._validate_passport(out), [])
+
+    def test_extraneous_centrality_on_uncited_violated_preserves_high_warn(self) -> None:
+        manifests = [
+            _manifest(
+                mncs=[{"constraint_id": "MNC-1", "rule": "No unqualified causal claims."}]
+            )
+        ]
+
+        def judge_fn(**kwargs: Any) -> dict[str, Any]:
+            if kwargs.get("retrieved_excerpt") is None:
+                return {
+                    "judgment": "VIOLATED",
+                    "violated_constraint_id": "MNC-1",
+                    "rationale": "Uncited sentence asserts causation.",
+                    "claim_centrality": "central",
+                    "centrality_advisory": {
+                        "located_passage": "ignored",
+                        "suggested_rewording": "ignored",
+                    },
+                }
+            return {
+                "judgment": "SUPPORTED",
+                "rationale": "Main results confirm 67%.",
+                "claim_centrality": "central",
+            }
+
+        out = self.run_pipeline(
+            citations=[_citation()],
+            manifests=manifests,
+            all_uncited_sentences=[
+                {
+                    "sentence_text": "The intervention caused universal improvement.",
+                    "section_path": "4. Discussion",
+                }
+            ],
+            judge_fn=judge_fn,
+        )
+        self.assertEqual(out["uncited_audit_failures"], [])
+        self.assertEqual(len(out["constraint_violations"]), 1)
+        cv = out["constraint_violations"][0]
+        self.assertEqual(cv["violated_constraint_id"], "MNC-1")
+        self.assertNotIn("claim_centrality", cv)
+        self.assertNotIn("centrality_advisory", cv)
+        self.assertEqual(self._validate_passport(out, manifests=manifests), [])
+
+    def test_invalid_retrieval_scope_keeps_main_audit_and_acts_as_abstract_only(self) -> None:
+        for scope in ("snippet_only", ["full_text"]):
+            for judgment in ("UNSUPPORTED", "SUPPORTED"):
+                with self.subTest(scope=scope, judgment=judgment):
+                    seen: list[Any] = []
+
+                    def judge_fn(**kwargs: Any) -> dict[str, Any]:
+                        seen.append(kwargs["retrieval_scope"])
+                        return {
+                            "judgment": judgment,
+                            "rationale": "Verdict on the source text.",
+                            "claim_centrality": "central",
+                        }
+
+                    out = self.run_pipeline(
+                        citations=[_citation()],
+                        retrieve_fn=lambda c: {
+                            "ref_retrieval_method": "api",
+                            "retrieved_excerpt": "Some text.",
+                            "retrieval_scope": scope,
+                        },
+                        judge_fn=judge_fn,
+                    )
+                    e = out["claim_audit_results"][0]
+                    self.assertEqual(seen, ["abstract_only"])
+                    self.assertEqual(e["judgment"], judgment)
+                    self.assertEqual(e["audit_status"], "completed")
+                    self.assertEqual(
+                        e.get("claim_centrality"),
+                        "undetermined" if judgment == "SUPPORTED" else None,
+                    )
+                    self.assertEqual(self._validate_passport(out), [])
+
+    def test_null_retrieval_scope_is_the_same_as_omitting_it(self) -> None:
+        cache: dict[str, Any] = {}
+        seen: list[Any] = []
+
+        def judge_fn(**kwargs: Any) -> dict[str, Any]:
+            seen.append(kwargs.get("retrieval_scope"))
+            return {
+                "judgment": "SUPPORTED",
+                "rationale": "Verdict on the source text.",
+                "claim_centrality": "central",
+            }
+
+        for extra in ({}, {"retrieval_scope": None}):
+            out = self.run_pipeline(
+                citations=[_citation()],
+                retrieve_fn=lambda c, _e=extra: {
+                    "ref_retrieval_method": "api",
+                    "retrieved_excerpt": "Some text.",
+                    **_e,
+                },
+                judge_fn=judge_fn,
+                cache=cache,
+            )
+            self.assertEqual(out["claim_audit_results"][0]["claim_centrality"], "central")
+        self.assertEqual(seen, [None])  # the second run is a cache hit
+
+    def test_not_found_with_invalid_retrieval_scope_preserves_not_found(self) -> None:
+        out = self.run_pipeline(
+            citations=[_citation()],
+            retrieve_fn=lambda c: {
+                "ref_retrieval_method": "not_found",
+                "retrieved_excerpt": None,
+                "retrieval_scope": "snippet_only",
+            },
+        )
+        e = out["claim_audit_results"][0]
+        self.assertEqual(e["judgment"], "RETRIEVAL_FAILED")
+        self.assertEqual(e["defect_stage"], "retrieval_existence")
+        self.assertEqual(e["ref_retrieval_method"], "not_found")
+        self.assertEqual(self._validate_passport(out), [])
+
+    def test_legacy_six_arg_judge_fn_works_with_retrieval_scope(self) -> None:
+        def legacy_judge(
+            claim_text: str,
+            retrieved_excerpt: str,
+            anchor_kind: str,
+            anchor_value: str,
+            active_constraints: list[dict[str, Any]],
+            judge_model: str,
+        ) -> dict[str, Any]:
+            return {
+                "judgment": "SUPPORTED",
+                "rationale": f"Supported for {claim_text}.",
+                "claim_centrality": "central",
+            }
+
+        for scope in ("full_text", "abstract_only"):
+            with self.subTest(scope=scope):
+                out = self.run_pipeline(
+                    citations=[_citation()],
+                    retrieve_fn=lambda c, _s=scope: {
+                        "ref_retrieval_method": "api",
+                        "retrieved_excerpt": "Main results confirm 67%.",
+                        "retrieval_scope": _s,
+                    },
+                    judge_fn=legacy_judge,
+                )
+                e = out["claim_audit_results"][0]
+                self.assertEqual(e["judgment"], "SUPPORTED")
+                self.assertEqual(
+                    e["claim_centrality"],
+                    "undetermined" if scope == "abstract_only" else "central",
+                )
+                self.assertEqual(self._validate_passport(out), [])
+
+    def test_internal_type_error_in_judge_fn_is_not_swallowed_or_retried(self) -> None:
+        calls: list[str] = []
+
+        def six_arg_judge(
+            claim_text: str,
+            retrieved_excerpt: str,
+            anchor_kind: str,
+            anchor_value: str,
+            active_constraints: list[dict[str, Any]],
+            judge_model: str,
+        ) -> dict[str, Any]:
+            calls.append("six")
+            raise TypeError("internal bug inside judge")
+
+        def scope_judge(*, retrieval_scope: str | None = None, **kwargs: Any) -> dict[str, Any]:
+            calls.append("scope")
+            if retrieval_scope is not None:
+                raise TypeError("internal bug inside judge")
+            return {"judgment": "SUPPORTED", "rationale": "A retry would hide the bug."}
+
+        for name, judge_fn in (("six", six_arg_judge), ("scope", scope_judge)):
+            with self.subTest(judge=name):
+                calls.clear()
+                out = self.run_pipeline(
+                    citations=[_citation()],
+                    retrieve_fn=lambda c: {
+                        "ref_retrieval_method": "api",
+                        "retrieved_excerpt": "Some text.",
+                        "retrieval_scope": "full_text",
+                    },
+                    judge_fn=judge_fn,
+                )
+                e = out["claim_audit_results"][0]
+                self.assertEqual(calls, [name])
+                self.assertEqual(e["judgment"], "RETRIEVAL_FAILED")
+                self.assertEqual(e["ref_retrieval_method"], "audit_tool_failure")
+                self.assertEqual(
+                    e["rationale"], "judge_api_error: TypeError: internal bug inside judge"
+                )
+                self.assertEqual(self._validate_passport(out), [])
+
+
 if __name__ == "__main__":
     unittest.main()

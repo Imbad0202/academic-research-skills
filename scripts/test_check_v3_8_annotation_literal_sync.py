@@ -221,7 +221,7 @@ class LintScriptTest(unittest.TestCase):
         # existing HIGH-WARN constant's literal (e.g. CLAIM-NOT-SUPPORTED →
         # CLAIM-UNSUPPORTED) without coordinating with the formatter prose.
         # The lint MUST exit 1 and surface the renamed prefix as missing.
-        # Renaming (not adding) keeps the count at 5 so the constant-count
+        # Renaming (not adding) keeps the count at 6 so the constant-count
         # gate doesn't fire first — the real failure mode is the literal-
         # match gate, which is what we want this test to pin.
         import tempfile
@@ -256,6 +256,27 @@ class LintScriptTest(unittest.TestCase):
                 f"expected lint to fail on mutated finalizer; stdout={result.stdout!r}",
             )
             self.assertIn("HIGH-WARN-CLAIM-UNSUPPORTED-RENAMED", result.stdout)
+
+    def test_lint_detects_two_constants_with_one_literal(self) -> None:
+        import contextlib
+        import io
+        from unittest import mock
+
+        from scripts import check_v3_8_annotation_literal_sync as lint
+
+        real = lint._extract_finalizer_high_warn_constants(
+            lint.FINALIZER_MODULE.read_text(encoding="utf-8")
+        )
+        shared = {
+            **real,
+            "ANNOTATION_HIGH_WARN_CLAIM_SECOND_HAND": "[HIGH-WARN-CLAIM-NOT-SUPPORTED]",
+        }
+        out = io.StringIO()
+        with mock.patch.object(
+            lint, "_extract_finalizer_high_warn_constants", return_value=shared
+        ), contextlib.redirect_stdout(out):
+            self.assertEqual(lint.main(), 1)
+        self.assertIn("share", out.getvalue())
 
 
 if __name__ == "__main__":  # pragma: no cover

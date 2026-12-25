@@ -598,10 +598,12 @@ The cost is multiplicative: a 10-stage pipeline with cross-model enabled produce
 
 - Per-stage `defect_stage` histogram appendix (renders when ≥5 completed entries via `scripts/claim_audit_finalizer.py:render_stage6_histogram`) — added to the existing Stage 6 AI Self-Reflection Report after gate pass.
 
-**Finalizer matrix (8-row + one #512 conditional).** The matrix discriminates the previously-conflated paywall vs anchorless cases by reading `ref_retrieval_method` alongside `(judgment, defect_stage)`. Rows are evaluated top-to-bottom, first match wins. Spec source-of-truth: §5 (+ the #512 spec for the tagged-SUPPORTED row). Implementation: `scripts/claim_audit_finalizer.py:classify_claim_audit_result`.
+**Finalizer matrix (8-row + #512/#1233 conditionals).** The matrix discriminates the previously-conflated paywall vs anchorless cases by reading `ref_retrieval_method` alongside `(judgment, defect_stage)`. Rows are evaluated top-to-bottom, first match wins (when a `SUPPORTED` row triggers both a `#1233` centrality row and `#512` `[pdf_read_integrity_unverified]`, `apply_finalizer` emits both annotations). Spec source-of-truth: §5 (+ the #512 spec and #1233 centrality rows). Implementation: `scripts/claim_audit_finalizer.py:classify_claim_audit_result`.
 
 | `judgment` | `defect_stage` | `ref_retrieval_method` | Annotation | Severity Tier | Gate behavior |
 |---|---|---|---|---|---|
+| SUPPORTED, `claim_centrality` = `second_hand` (#1233) | `null` | (any) | `[HIGH-WARN-CLAIM-SECOND-HAND]` | HIGH-WARN | gate-refuse (show located passage + suggested rewording) |
+| SUPPORTED, `claim_centrality` = `peripheral` (#1233) | `null` | (any) | `[LOW-WARN-CLAIM-PERIPHERAL]` | LOW-WARN | pass (human-check list with located passage + suggested rewording) |
 | SUPPORTED, rationale contains `[pdf_read_integrity_unverified]` (#512) | `null` | (any) | `[LOW-WARN-PDF-READ-INTEGRITY-UNVERIFIED]` | LOW-WARN | pass |
 | SUPPORTED | `null` | (any) | (no annotation) | — | pass |
 | AMBIGUOUS | source_description / citation_anchor / synthesis_overclaim / null | (any) | `[CLAIM-AUDIT-AMBIGUOUS]` | LOW-WARN | pass |
@@ -614,15 +616,14 @@ The cost is multiplicative: a 10-stage pipeline with cross-model enabled produce
 
 **Why three rows for `(RETRIEVAL_FAILED, not_applicable)`:** anchor=none (INV-6/INV-11), paywall (INV-10), and audit-tool failure (INV-14) all emit this `(judgment, defect_stage)` pair but mean three different things. Anchorless is a contract violation that v3.7.3 should have already gate-refused upstream — defense-in-depth row HIGH-WARN gate-refuse. Paywall is a stable access restriction — legitimate tool/access failure, LOW-WARN advisory pass. Audit-tool failure is a transient infrastructure outage (judge timeout, retrieval 5xx, network error) — MED-WARN advisory pass with retry-next-pass remediation. The `ref_retrieval_method` field discriminates them; INV-10 / INV-11 / INV-14 jointly enforce that these three are the only `(not_applicable)` paths AND they're mutually exclusive on `ref_retrieval_method`.
 
-**`/ars-mark-read` asymmetry.** Does NOT acknowledge HIGH-WARN-CLAIM-NOT-SUPPORTED, HIGH-WARN-NEGATIVE-CONSTRAINT-VIOLATION, HIGH-WARN-FABRICATED-REFERENCE, HIGH-WARN-CLAIM-AUDIT-ANCHORLESS, or HIGH-WARN-CONSTRAINT-VIOLATION-UNCITED. Remediation: user fixes the prose (re-cites, drops claim, revises). Mirrors v3.7.3 R-L3-1-A asymmetry (locator and faithfulness-verdict are structural, not evidence-state). Implementation: `claim_audit_finalizer.py:ars_mark_read_clears`.
+**`/ars-mark-read` asymmetry.** Does NOT acknowledge HIGH-WARN-CLAIM-NOT-SUPPORTED, HIGH-WARN-CLAIM-SECOND-HAND, HIGH-WARN-NEGATIVE-CONSTRAINT-VIOLATION, HIGH-WARN-FABRICATED-REFERENCE, HIGH-WARN-CLAIM-AUDIT-ANCHORLESS, or HIGH-WARN-CONSTRAINT-VIOLATION-UNCITED. Remediation: user fixes the prose (re-cites, drops claim, revises). Mirrors v3.7.3 R-L3-1-A asymmetry (locator and faithfulness-verdict are structural, not evidence-state). Implementation: `claim_audit_finalizer.py:ars_mark_read_clears`.
 
 **Cross-references.**
 
 - Spec: `docs/design/2026-05-15-issue-103-claim-alignment-audit-spec.md` §5 (matrix), §3 (schemas), §4 (agent prompt structure), §6 (lint)
 - Agent prompt: `academic-pipeline/agents/claim_ref_alignment_audit_agent.md`
 - Schemas: `shared/contracts/passport/claim_audit_result.schema.json`, `claim_intent_manifest.schema.json`, `uncited_assertion.schema.json`, `claim_drift.schema.json`, `constraint_violation.schema.json`
-- Finalizer module: `scripts/claim_audit_finalizer.py` (8-row matrix + Stage 6 histogram)
-- Pipeline module: `scripts/claim_audit_pipeline.py` (§4 step 1-6)
+- Modules: `scripts/claim_audit_finalizer.py` (8-row matrix + Stage 6 histogram), `scripts/claim_audit_pipeline.py` (§4 step 1-6)
 - Lint: `scripts/check_claim_audit_consistency.py`
 
 ### 4. Transition Management
