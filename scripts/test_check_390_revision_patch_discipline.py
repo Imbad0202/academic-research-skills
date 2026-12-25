@@ -277,3 +277,32 @@ def test_spec_example_invalidated_fails(spec_text, patch_schema):
                     + "\n```" + after_block)
     errs = check_spec_example(mutated_spec, patch_schema)
     assert errs and "no longer validates" in errs[0]
+
+
+# --- #1267: roadmap-free author-initiated revision path -----------------------
+
+@pytest.mark.parametrize("literal", [
+    "Author-initiated revision without a roadmap (#1267)",
+    "do NOT fabricate a roadmap, adjudication, or `revision_patch_round<N>.json`",
+    "without re-emitting untouched sections",
+])
+def test_writer_missing_no_roadmap_literal_fails(writer_text, literal):
+    assert check_writer(_mutate(writer_text, literal))
+
+
+@pytest.mark.parametrize("literal", [
+    "### Author-initiated revision without a roadmap (#1267)",
+    "Do NOT fabricate a `revision-roadmap/1.1`",
+    "`revision-evidence-bundle/1.0` records nothing",
+])
+def test_paper_skill_missing_no_roadmap_literal_fails(skill_text, literal):
+    assert check_paper_skill(_mutate(skill_text, literal))
+
+
+@pytest.mark.parametrize("literal", [
+    "## Author-initiated revision without a roadmap (#1267)",
+    "Do not fabricate a `revision-roadmap/1.1`",
+    "`revision-evidence-bundle/1.0` records nothing",
+])
+def test_protocol_doc_missing_no_roadmap_literal_fails(protocol_text, literal):
+    assert check_protocol_doc(_mutate(protocol_text, literal))

@@ -81,6 +81,9 @@ def check_writer(text: str) -> list[str]:
         "block-marker prohibition": "MUST NOT contain `<!--block:` markers",
         "retry-once": "Do not patch the patch",
         "role boundary": "emit **provisional** Schema 8 response items",
+        "no-roadmap author edit": "Author-initiated revision without a roadmap (#1267)",
+        "no fabricated roadmap": "do NOT fabricate a roadmap, adjudication, or `revision_patch_round<N>.json`",
+        "no full re-emission": "without re-emitting untouched sections",
     })
 
 
@@ -131,6 +134,9 @@ def check_paper_skill(text: str) -> list[str]:
         "bundle boundary": "revision-evidence-bundle/1.0",
         "honest boundary": "unregistered semantic drift still requires E6 review",
         "legacy boundary": "legacy full re-emission cannot claim current authorization PASS",
+        "no-roadmap heading": "### Author-initiated revision without a roadmap (#1267)",
+        "no fabricated roadmap": "Do NOT fabricate a `revision-roadmap/1.1`",
+        "no bundle record": "`revision-evidence-bundle/1.0` records nothing",
     })
     row = next(
         (line for line in text.splitlines()
@@ -168,6 +174,9 @@ def check_protocol_doc(text: str | None) -> list[str]:
         "threshold value": "0.6",
         "marker lifecycle": "## Marker lifecycle",
         "honest claim": "cannot be silently distorted",
+        "no-roadmap heading": "## Author-initiated revision without a roadmap (#1267)",
+        "no fabricated roadmap": "Do not fabricate a `revision-roadmap/1.1`",
+        "no bundle record": "`revision-evidence-bundle/1.0` records nothing",
     }
     return [
         f"invariant 5: protocol doc lost the {name} literal ({lit!r})"

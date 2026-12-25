@@ -170,6 +170,34 @@ python scripts/revision_roadmap.py validate-bundle \
     revision-evidence-bundle.json --root revision-authority/
 ```
 
+## Author-initiated revision without a roadmap (#1267)
+
+When an author runs standalone `revision` mode directly with no reviewer
+comments and no `integrity-correction-list/1.0` (for example, a one-line edit
+like "change 24 to 22 in Methods" or "feel certain sections need improvement"):
+
+- **Scope authority:** The author's explicit request stands in for the roadmap.
+  Do not fabricate a `revision-roadmap/1.1`, `author-adjudication/1.0`,
+  `claim-surface-manifest/1.0`, or `revision_patch_round<N>.json`, and do not
+  invoke `ars_apply_revision_patch.py`. If the request does not name target
+  sections or specific changes, confirm them with the author before editing.
+- **Artifacts produced:** Only the changed passage(s) as exact before/after pairs
+  (or, when editing a file, targeted substitution of only those passages plus
+  the exact diff) and a concise change summary (`Source: Author`,
+  `Exact target`, `Action Taken`). Do not re-emit untouched sections, and do not
+  emit `<output>.apply-report.json`.
+- **Evidence bundle:** `revision-evidence-bundle/1.0` records nothing for
+  roadmap-free author edits. They sit outside `#670` patch rounds and never
+  claim a `#670` authorization witness or `PASS` bundle status. If the paper
+  later enters a `#670` review or pipeline round, run `ars_anchorize_draft.py`
+  on the current draft at round entry.
+- **Blast-radius and post-edit rules:** Change only the requested passage(s) or
+  block(s), do not add unrequested sections or analyses (Anti-Pattern 7), do not
+  strengthen claims or drop protected hedges unless the author explicitly
+  requests it, apply the `#936` abstract contradiction check, and run
+  `citation_compliance_agent` (#1068) when citations or references change (or
+  when requested).
+
 ## Marker lifecycle (one rule for all marker kinds)
 
 `<!--block:-->` markers live in **working drafts only**, exactly like `<!--ref:-->` / `<!--anchor:-->`. Two authoritative rules govern them — this doc indexes them rather than re-owning the wording, so the rule cannot drift out of sync with the surfaces the #390 lint guards:
