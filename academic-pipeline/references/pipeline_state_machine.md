@@ -160,7 +160,7 @@ This document defines all legal states, transition conditions, transition action
 | checkpoint | Stage 2.5 | User confirms | Pass Paper Draft to integrity agent |
 | Stage 2.5 | **checkpoint** | PASS, or recorded Integrity Check FAIL Loop resolution (§ below) | Wait for user confirmation |
 | Stage 2.5 | Stage 2.5 (retry) | FAIL | Fix issues, re-verify (max 3 rounds) |
-| checkpoint | Stage 3 | User confirms after Stage 2.5 PASS or makes an explicit, recorded decision to continue after three correction rounds without a PASS (see Integrity Check FAIL Loop below) | Pass the paper and Integrity Report to the reviewer. For FAIL-loop continuation, include the "partially unverified" warning. |
+| checkpoint | Stage 3 | User confirms after Stage 2.5 PASS or makes a recorded continuation decision per § Integrity Check FAIL Loop below | Pass the paper and Integrity Report to the reviewer (applying § Integrity Check FAIL Loop below when continuing without a PASS). |
 | Stage 3 | **checkpoint** | Decision produced | Wait for user confirmation (MANDATORY — review decision) |
 | checkpoint | Stage 4 | Decision = Minor/Major, user confirms | Pass Revision Roadmap |
 | checkpoint | Stage 4.5 | Decision = Accept, user confirms | Skip revision, go directly to final verification |
@@ -300,7 +300,7 @@ clock, directory scan, or glob. Producer details are single-homed in
 | `preregistration-artifact/1.0` sidecar + provided named companion | Stage 1 shell-capable dispatch | Academic-paper intake, every handoff, Stage 4.5/#672 checkpoint | **Receipt required** (content may be unavailable); validate and carry exact bytes, never infer/rebuild/template-substitute |
 | Paper Draft | Stage 2 | Stage 2.5 (input) | **Required** |
 | **Integrity Report (Pre)** | **Stage 2.5** | **Stage 3 (prerequisite)** | **Required** |
-| **Stage 2.5 Paper Draft** (verified, or carrying the recorded FAIL-loop continuation decision and "partially unverified" warning after three unsuccessful correction rounds) | **Stage 2.5** | **Stage 3 (Phase 0) + Stage 3' (re-review mode — the original pre-revision manuscript, #576 1.1 §3.1 Phase 2A comparison base)** | **Required, including Stage 3' consumption; current manifest and bundle fail closed if absent** |
+| **Stage 2.5 Paper Draft** (verified, or carrying a recorded continuation decision per § Integrity Check FAIL Loop below) | **Stage 2.5** | **Stage 3 (Phase 0) + Stage 3' (re-review mode — the original pre-revision manuscript, #576 1.1 §3.1 Phase 2A comparison base)** | **Required, including Stage 3' consumption; current manifest and bundle fail closed if absent** |
 | Review Reports (x5) | Stage 3 | Stage 4 (input) + Stage 3' (re-review mode — the #576 §4 level-3 driving-finding criterion layer; absent → transported Schema 7 fields alone, `[ROUND1-FINDINGS-ABSENT]`) | Required (Stage 3' consumption Recommended — §11 presence policy) |
 | Editorial Decision | Stage 3 | Stage 4 (input) | Required |
 | Revision Roadmap | Stage 3 | Stage 4 (input) + Stage 3' (re-review mode — verification checklist basis; the fresh-full-review branch consumes none) | Required (Stage 3' consumption re-review-mode-only) |
@@ -339,12 +339,12 @@ If materials are found missing during transition (gap types per `../agents/state
 
 ### Integrity Check FAIL Loop
 
-After an initial Stage 2.5 or 4.5 FAIL, run up to three correction rounds. Each round corrects issues and re-verifies the draft. After three correction rounds without a PASS:
+After an initial Stage 2.5 or 4.5 FAIL, run up to three correction rounds. Each round corrects issues and re-verifies the draft. After the first FAIL and three correction rounds without a PASS:
 1. List all unverifiable items
 2. User decides:
    - Manually handle unverifiable items
    - Remove unverifiable citations
-   - Continue to next stage (with "partially unverified" warning), except for an item the Stage 5 formatter would refuse (`../agents/pipeline_orchestrator_agent.md` § Final-Output Pre-Check at Stage 4.5 (#929)), which is handled or removed
+   - Continue to next stage via an explicit, recorded user decision (carrying the "partially unverified" warning), except for an item the Stage 5 formatter would refuse (`../agents/pipeline_orchestrator_agent.md` § Final-Output Pre-Check at Stage 4.5 (#929)), which is handled or removed
 
 ### Session Interruption
 

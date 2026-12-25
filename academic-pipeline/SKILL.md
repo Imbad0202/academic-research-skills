@@ -170,12 +170,12 @@ This mirrors PaperOrchestra's parallel execution of Plot Generation (Step 2) and
 
 1. **Stage 1 RESEARCH** -> user confirmation -> Stage 2
 2. **Stage 2 WRITE** -> user confirmation -> Stage 2.5
-3. **Stage 2.5 INTEGRITY** -> PASS -> Stage 3 (FAIL -> fix and re-verify, max 3 rounds; then Integrity Check FAIL Loop -> recorded user decision)
+3. **Stage 2.5 INTEGRITY** -> PASS -> Stage 3 (on FAIL, follow `references/pipeline_state_machine.md` § Integrity Check FAIL Loop)
 4. **Stage 3 REVIEW** -> Accept -> Stage 4.5 / Minor|Major -> Stage 4 / Reject -> Stage 2 or end
 5. **Stage 4 REVISE** -> user confirmation -> Stage 3'
 6. **Stage 3' RE-REVIEW** -> Accept|Minor -> Stage 4.5 / Major -> Stage 4'
 7. **Stage 4' RE-REVISE** -> user confirmation -> Stage 4.5 (no return to review)
-8. **Stage 4.5 FINAL INTEGRITY** -> PASS (zero issues) -> Stage 5 (FAIL -> fix and re-verify; after 3 unresolved rounds -> Integrity Check FAIL Loop -> recorded user decision)
+8. **Stage 4.5 FINAL INTEGRITY** -> PASS (zero issues) -> Stage 5 (on FAIL, follow `references/pipeline_state_machine.md` § Integrity Check FAIL Loop)
 9. **Stage 5 FINALIZE** -> MD -> ask which files (DOCX / PDF / .tex) -> DOCX via Pandoc when available (otherwise instructions) -> confirm -> PDF through LaTeX when wanted -> completion checkpoint (FULL) -> Stage 6 (user may decline Stage 6: marked `skipped`, pipeline goes directly to `completed`)
 10. **Stage 6 PROCESS SUMMARY** -> ask language version and whether to add a PDF -> generate process record MD -> PDF through LaTeX when wanted -> terminal acknowledgement (`finish` / `end` / `done` / `confirm`, or an unambiguous natural-language equivalent) -> pipeline global state `completed`
 

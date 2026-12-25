@@ -96,9 +96,18 @@ def test_legal_transitions_require_stage_2_5_at_intake() -> None:
     [stage_3] = [row for row in rows if row[:2] == ["checkpoint", "Stage 3"]]
     assert "User confirms" in stage_3[2]
     assert "PASS" in stage_3[2]
-    correction_limit = "after three correction rounds without a PASS"
-    assert f"recorded decision to continue {correction_limit}" in stage_3[2]
-    assert '"partially unverified" warning' in stage_3[3]
+    assert "Integrity Check FAIL Loop" in stage_3[2]
+    assert "Integrity Check FAIL Loop" in stage_3[3]
+
+    fail_loop = _section(
+        PIPELINE / "references/pipeline_state_machine.md",
+        "### Integrity Check FAIL Loop",
+        "### Session Interruption",
+    )
+    assert "After the first FAIL and three correction rounds without a PASS" in fail_loop
+    assert "explicit, recorded user decision" in fail_loop
+    assert '"partially unverified" warning' in fail_loop
+    assert "#929" in fail_loop
 
     reviewer = (ROOT / "academic-paper-reviewer/SKILL.md").read_text(encoding="utf-8")
     [handoff] = [
@@ -106,7 +115,7 @@ def test_legal_transitions_require_stage_2_5_at_intake() -> None:
         for row in _table_rows(reviewer)
         if "Upstream: integrity check -> reviewer" in row[0]
     ]
-    assert f"recorded user decision to continue {correction_limit}" in handoff[1]
+    assert "Integrity Check FAIL Loop" in handoff[1]
 
 
 def test_stage_1_cannot_bypass_stage_2_5() -> None:
@@ -181,14 +190,21 @@ def test_mid_entry_example_waits_for_card_acceptance_before_dispatch() -> None:
 
 def test_review_round3_consistency_fixes() -> None:
     orchestrator = (PIPELINE / "agents/pipeline_orchestrator_agent.md").read_text(encoding="utf-8")
-    assert "three correction rounds without a PASS" in orchestrator
+    assert "apply only inside `academic-pipeline`" in orchestrator
+    assert "| Integrity check FAIL loop |" in orchestrator
+    assert "§ Integrity Check FAIL Loop" in orchestrator
 
     state_machine = (PIPELINE / "references/pipeline_state_machine.md").read_text(encoding="utf-8")
-    assert "recorded FAIL-loop continuation decision" in state_machine
+    assert "§ Integrity Check FAIL Loop" in state_machine
+
+    deep_skill = (ROOT / "deep-research/SKILL.md").read_text(encoding="utf-8")
+    assert "explicitly requesting deep-research review mode" not in deep_skill
+    assert "Evaluating whether a source can be relied on?" in deep_skill
 
     guide = (ROOT / "deep-research/references/mode_selection_guide.md").read_text(encoding="utf-8")
+    assert "explicitly requesting deep-research review mode" not in guide
     flow = guide.split("## Decision Flowchart", 1)[1].split("---", 1)[0]
-    assert flow.index("Evaluating a source or explicitly requesting deep-research review mode?") < flow.index("Have a clear research question?")
+    assert flow.index("Evaluating whether a source can be relied on?") < flow.index("Have a clear research question?")
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert '"Review this paper\'s research quality"' not in readme

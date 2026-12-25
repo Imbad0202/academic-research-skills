@@ -11,8 +11,8 @@ deep-research provides 8 modes suited to different research stages and needs. Th
 ```
 User Input
     │
-    ├── Evaluating a source or explicitly requesting deep-research review mode?
-    │   └── Yes ──→ review mode
+    ├── Evaluating whether a source can be relied on?
+    │   └── Yes ──→ review mode (manuscript review routes to academic-paper-reviewer, even if review mode is named)
     │
     ├── Have a clear research question?
     │   ├── Yes ──→ Need PRISMA-compliant systematic review / meta-analysis?
@@ -86,10 +86,10 @@ User Input
 
 | Item | Description |
 |------|------|
-| **Applicable Scenario** | Evaluate a source for research use, or explicitly request deep-research review mode for a text |
-| **Not Applicable** | No text to review yet; need to write research from scratch; need literature search |
-| **Typical Users** | Researchers evaluating sources or requesting feedback on a research or policy report |
-| **Expected Output** | Review report with Editorial Verdict (Accept/Revise/Reject), specific revision suggestions, ethics review |
+| **Applicable Scenario** | Evaluate whether a source can be relied on before citing or using it in research |
+| **Not Applicable** | Manuscript review (even when the user names `deep-research` `review` mode — route to `academic-paper-reviewer`); no source to evaluate yet; need to write research from scratch; need literature search |
+| **Typical Users** | Researchers judging whether a source can be relied on before citing or using it |
+| **Expected Output** | Source reliability assessment (editorial rigor verdict, methodological/logical critique, and ethics check) |
 | **Expected Dialogue Rounds** | 0-1 round |
 | **Agents Activated** | 3 (Editor + Devil's Advocate + Ethics) |
 | **Time Required** | Medium, depends on text length |
@@ -261,9 +261,9 @@ systematic-review → academic-paper  Write up systematic review as a paper
 | deep-research `review` mode | academic-paper-reviewer |
 |------------------------------|------------------------|
 | 3 agents (Editor + DA + Ethics) | Dedicated paper review skill |
-| Suitable for quality review of any text | Designed specifically for academic paper review process |
-| Produces Editorial Verdict | Produces structured review comments |
-| Recommended for: source assessment or explicit deep-research text review | Recommended for: standalone manuscript review |
+| Suitable for judging whether a source can be relied on | Designed specifically for academic paper review process |
+| Produces source reliability assessment | Produces structured review comments |
+| Recommended for: judging whether a source can be relied on | Recommended for: manuscript review (including when the user names `deep-research` `review` mode) |
 
 ---
 
