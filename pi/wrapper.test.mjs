@@ -178,7 +178,8 @@ test("command arguments are not rewritten as script paths", () => {
 
   assert.match(result.text, /python scripts\/user-provided\.py/);
   assert.equal(result.text.includes(`${repoRoot}/scripts/user-provided.py`), false);
-  assert.equal(result.text.includes(`${repoRoot}/scripts/ars_cache_invalidate.py`), true);
+  assert.equal(result.text.includes(`\n${repoRoot}\nARS_ROOT\n`), true);
+  assert.equal(result.text.includes('"$ars_root/scripts/ars_cache_invalidate.py"'), true);
 });
 
 test("shipped commands name plugin files by checkout path", () => {

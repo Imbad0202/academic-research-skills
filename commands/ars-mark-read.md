@@ -12,7 +12,10 @@ Read scope is required for every new mark (#738; declaration-only — pass throu
 
 Implementation:
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ars_mark_read.py" $ARGUMENTS --passport-path "<path>"
+IFS= read -r ars_root <<'ARS_ROOT'
+${CLAUDE_PLUGIN_ROOT}
+ARS_ROOT
+python3 "$ars_root/scripts/ars_mark_read.py" $ARGUMENTS --passport-path "<path>"
 ```
 
 Mode reference: `${CLAUDE_PLUGIN_ROOT}/docs/design/2026-04-30-ars-v3.6.8-trust-provenance-and-drift-transparency-spec.md` §3.6 + Step 7.

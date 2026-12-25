@@ -49,6 +49,9 @@ def test_utility_commands_run_from_a_paper_folder(tmp_path):
     passport = tmp_path / "my passport.yaml"
     passport.write_text(yaml.safe_dump({"literature_corpus": [{"citation_key": "smith2024"}]}))
     env = {**os.environ, "ARS_VERIFICATION_CACHE_PATH": str(tmp_path / "cache.db")}
+    # An install path holding characters the shell would act on.
+    root = tmp_path / "o'brien $1 `x`"
+    root.symlink_to(REPO)
     for name, arguments in (
         ("ars-mark-read", "smith2024 --scope full_text"),
         ("ars-unmark-read", "smith2024"),
@@ -57,7 +60,7 @@ def test_utility_commands_run_from_a_paper_folder(tmp_path):
         text = (REPO / "commands" / f"{name}.md").read_text()
         block = re.search(r"```bash\n(.*?)```", text, re.S).group(1)
         command = (
-            block.replace("${CLAUDE_PLUGIN_ROOT}", str(REPO))
+            block.replace("${CLAUDE_PLUGIN_ROOT}", str(root))
             .replace("$ARGUMENTS", arguments)
             .replace("<path>", str(passport))
         )
