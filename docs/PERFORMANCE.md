@@ -22,13 +22,13 @@
 | `academic-paper-reviewer` full | ~50K | ~30K | ~$1.10 |
 | `academic-paper-reviewer` quick | ~15K | ~8K | ~$0.30 |
 | **Full pipeline (10 stages)** | **~200K+** | **~100K+** | **~$4-6** |
-| + Cross-model verification | +~10K (external) | +~5K (external) | +~$0.60-1.10 |
+| + Cross-model verification | billed by the second provider | billed by the second provider | [+~$3.20-7.00](../shared/cross_model_verification.md#cost-considerations) |
 
 *Estimates based on a ~15,000-word paper with ~60 references. Actual usage varies with paper length, revision rounds, and dialogue depth. Costs measured on Opus 4.x at Anthropic API pricing as of April 2026 — treat as order-of-magnitude anchors under newer models rather than exact quotes.*
 
 > **2026-12 list-price re-derivation.** At 2026-12 list prices, the full-pipeline token figures above (~200K in + ~100K out) come to roughly **~$2.80** per run on Claude Opus 5.6 (US$4 / US$20 per million input / output tokens; Opus 5.5 has the same price), **~$5.60** on Claude Fable 5.2 (US$8 / US$40), and **~$7** on Claude Fable 5.1 (US$10 / US$50), before any cache discount ([model prices](https://platform.claude.com/docs/en/about-claude/models/overview)). This is arithmetic on the token columns, not a re-measurement: no pipeline run has been re-timed on any of these models. All of them always reason (thinking cannot be disabled), so dialogue-heavy modes may spend more output tokens than the Opus 4.x rows recorded, and a higher effort level can add more.
 
-> **v3.11 citation verification (#182).** The deterministic citation-existence gate calls external bibliographic APIs (Semantic Scholar / OpenAlex / Crossref / arXiv), not the LLM, so it adds **no Claude token cost** to the figures above — only network latency on first lookup. The persistent SQLite cache (`~/.cache/ars/verification.db`, 90-day TTL) means each paper is verified once and reused across drafts; a re-run over an already-cached bibliography does no network work. See [SETUP](SETUP.md#citation-verification-cache-v3.11-182).
+> **v3.11 citation verification (#182).** The deterministic citation-existence gate calls external bibliographic APIs (Semantic Scholar / OpenAlex / Crossref / arXiv, plus doi.org for DOIs, and DataCite or JaLC for the DOIs they register), not the LLM, so it adds **no Claude token cost** to the figures above — only network latency when it looks a reference up online. The persistent SQLite cache (`~/.cache/ars/verification.db`, 90-day TTL) lets a verified paper be reused across drafts. With `ARS_CACHE_REVALIDATE=1`, old entries are checked online again. See [SETUP](SETUP.md#citation-verification-cache-v311-182).
 
 ## Recommended Claude Code settings
 
@@ -38,11 +38,11 @@
 | **Auto mode** (recommended) | Auto-accepts most tool actions so long pipeline runs keep moving, while a server-side classifier still blocks actions that escalate beyond what you asked for (e.g. production deploys, force-pushes or direct pushes to main, data exfiltration). Explicit ask rules and classifier blocks can still prompt. The middle ground between manual approval and zero checks. | Launch with `claude --permission-mode auto` (when available), or set `"permissions": { "defaultMode": "auto" }` in `~/.claude/settings.json`; verify the active mode after startup (research preview) | [Permission modes](https://code.claude.com/docs/en/permission-modes) |
 | **Skip Permissions** | Skips routine tool-use confirmations with no safety checks. Faster than auto mode but removes all guardrails. Intended for ephemeral isolated sandboxes without internet access, not real development machines. | Launch with `claude --dangerously-skip-permissions` (equivalent to `--permission-mode bypassPermissions`) | [Permission modes](https://code.claude.com/docs/en/permission-modes) |
 
-> **⚠️ Choosing a mode**: For most unattended pipeline runs, auto mode is the recommended setting. It keeps most long runs moving while a classifier gates dangerous escalations, though ask rules and classifier blocks can still prompt. Auto mode is a research preview: it does not guarantee safety and is not a replacement for human review on sensitive operations, and its behavior may change. Skip Permissions removes that safety net entirely and should only be used in an isolated sandbox without internet access, where you are comfortable with Claude executing file reads, writes, and shell commands with no checks.
+> **⚠️ Choosing a mode**: For long pipeline runs with fewer permission prompts, auto mode is the recommended setting. The pipeline still stops at each checkpoint for your answer. Auto mode keeps most long runs moving while a classifier gates dangerous escalations, though ask rules and classifier blocks can still prompt. Auto mode is a research preview: it does not guarantee safety and is not a replacement for human review on sensitive operations, and its behavior may change. Skip Permissions removes that safety net entirely and should only be used in an isolated sandbox without internet access, where you are comfortable with Claude executing file reads, writes, and shell commands with no checks.
 
 ### v3.7.0 Plugin agents and model routing
 
-When ARS is installed as a Claude Code plugin (`/plugin install academic-research-skills`), three downstream worker agents are exposed as plugin-shipped subagents: `synthesis-agent`, `research-architect-agent`, and `report-compiler-agent` (underscore names before #1037). Each declares `model: inherit` in its frontmatter, which means they run under the **dispatching session's model** rather than a pinned floor:
+When ARS is installed as a Claude Code plugin (`/plugin install academic-research-skills`), four agents are exposed as plugin-shipped subagents. `screening-reviewer-agent` reads only (`Read, Grep`) and takes its model from `sr-screener`'s `screening_config.json`. The other three are downstream workers: `synthesis-agent`, `research-architect-agent`, and `report-compiler-agent` (underscore names before #1037). Each of the three declares `model: inherit` in its frontmatter, which means they run under the **dispatching session's model** rather than a pinned floor:
 
 - An Opus session running the full pipeline gets Opus agents, preserving the integrative depth those agents were designed for.
 - A Sonnet session gets Sonnet agents, matching the cost/latency profile of the parent run.
@@ -50,9 +50,9 @@ When ARS is installed as a Claude Code plugin (`/plugin install academic-researc
 
 Since #514 (shipped in #521), each of the three also carries a pinned tools allowlist in the same frontmatter — `tools: Read, Write, Edit, Grep, Glob`, no shell and no network fetch — so dispatch-time capability is least-privilege; the exact value is CI-locked by `scripts/check_tools_allowlist.py` (#524).
 
-This means **plugin-agent token costs track the per-mode estimates above unchanged** (with `ARS_MODEL_TIERING` unset); there is no separate plugin agent surcharge or discount, because dispatched agents inherit the same model the parent run already pays for. Under `ARS_MODEL_TIERING=economy`, plugin-exposed execution-type agents (e.g. `report_compiler_agent`) follow the tiering rule instead — one tier below the session model, floor Opus-class (see `shared/model_tiering.md`). If you change the main session model mid-pipeline (e.g., downshift to Sonnet for a long revision pass), the next agent dispatch picks up the new floor automatically.
+This means **plugin-agent token costs track the per-mode estimates above unchanged** (with `ARS_MODEL_TIERING` unset); there is no separate plugin agent surcharge or discount, because dispatched agents inherit the same model the parent run already pays for. Under `ARS_MODEL_TIERING=economy`, plugin-exposed execution-type agents (e.g. `report-compiler-agent`) follow the tiering rule instead — one tier below the session model, floor Opus-class (see `shared/model_tiering.md`). If you change the main session model mid-pipeline (e.g., downshift to Sonnet for a long revision pass), the next agent dispatch picks up the new floor automatically.
 
-Other ARS agents (`bibliography_agent`, `literature_strategist_agent`, etc.) are not plugin-exposed in v3.7.0; they remain in-skill prompt templates that the main session executes inline, with no separate model routing layer **by default**. The opt-in `ARS_MODEL_TIERING` switch (#517) adds a dispatch-time routing rule on top: when a tiering direction applies to a role, the session dispatches it as a subagent pinned to the target tier (inline roles included — dispatch-as-subagent is the mechanism); with the flag unset, this paragraph describes behavior unchanged. See `shared/model_tiering.md`. Wider plugin-agent coverage is deferred to a future release.
+Other ARS agents (`bibliography_agent`, `literature_strategist_agent`, etc.) are not plugin-exposed in v3.7.0; they remain in-skill prompt templates that the main session executes inline, with no separate model routing layer **by default**. The opt-in `ARS_MODEL_TIERING` switch (#517) adds a dispatch-time routing rule on top: when a tiering direction applies to a role, the session dispatches it as a subagent pinned to the target tier (inline roles included — dispatch-as-subagent is the mechanism); with the flag unset, this paragraph describes behavior unchanged. See `shared/model_tiering.md`.
 
 **Tiering with Opus 5.6 and the Fable models (2026-12).** The tier ladder puts the Fable models above Opus 5.6 because that is the vendor's lineup order, not because a Fable model scores higher on every task (see the model note at the top of this page). On an Opus 5.6 session, `quality-boost` sends the checkpoint calls to the frontier tier. Where the runtime resolves that tier to Fable 5.2, the calls cost 2 times the Opus 5.6 per-token list price, for a benefit ARS has not measured; you can try a higher session effort first. ARS has not measured which of the two costs less: `quality-boost` raises the price of the checkpoint calls only, while a higher effort level can add tokens to every call in the session. On a Fable session, `economy` sends execution-type agents to the Opus class. The `opus` alias means Opus 5.6 on the Anthropic API and most cloud providers, though some setups give an older Opus ([aliases](https://code.claude.com/docs/en/model-config#model-aliases)); the quality cost of that trade is also unmeasured on ARS. In both directions, a subagent dispatched on another model does not carry the effort level you chose for the session ([effort of subagents](https://code.claude.com/docs/en/model-config#effort-level-of-subagents-and-teammates)).
 
@@ -61,11 +61,11 @@ Other ARS agents (`bibliography_agent`, `literature_strategist_agent`, etc.) are
 The full academic pipeline is designed for human-in-the-loop execution, with mandatory user confirmation at every stage. In practice, a full run often spans hours to days — longer than Anthropic's prompt cache TTL (5 minutes). Two consequences:
 
 1. **Cache misses between checkpoints are normal.** When a stage checkpoint pauses longer than 5 minutes, the next stage reads its context uncached. This is an unavoidable cost of human-paced pipelines.
-2. **Cross-session resume relies on Material Passport.** ARS does not maintain its own orchestrator state between sessions. To resume in a new session, paste your Material Passport YAML back; the orchestrator reads `compliance_history[]` and stage completion markers to locate your breakpoint.
+2. **Cross-session resume relies on Material Passport.** To resume in a new session, give ARS your Material Passport and the run ledger file beside it (`<passport-stem>_run_ledger.yaml`), which holds your earlier answers; the orchestrator reads `compliance_history[]` and stage completion markers to locate your breakpoint.
 
 ### v3.6.2 Sprint Contract reviewer cost (always-on for `full` / `methodology-focus`)
 
-The Schema 13 sprint contract gate splits each reviewer agent's run into Phase 1 (paper-content-blind, commits scoring plan) + Phase 2 (paper-visible review). For modes that ship templates (`full` panel 5 + `methodology-focus` panel 2), each reviewer therefore costs roughly two LLM turns instead of one. Reserved modes (`re-review` / `calibration` / `guided` / `quick`) keep pre-v3.6.2 behaviour.
+The Schema 13 sprint contract gate splits each reviewer agent's run into Phase 1 (paper-content-blind, commits scoring plan) + Phase 2 (paper-visible review). For modes that ship templates (`full` panel 5 + `methodology-focus` panel 2), each reviewer therefore costs roughly two LLM turns instead of one. `calibration`, `guided` and `quick` do not use this contract. `re-review` has its own contract with three calls (`shared/contracts/re_review/`).
 
 | Skill / Mode | Effect on tokens | Notes |
 |---|---|---|
@@ -81,11 +81,11 @@ Adding the mode-aware `compliance_agent` to Stage 2.5 and Stage 4.5 increases fu
 
 | Skill / Mode | Input Tokens | Output Tokens | Estimated Cost |
 |---|---|---|---|
-| `deep-research systematic-review` (2.5 only) | +~5–8K | +~3–5K | +~$0.15 |
+| Stage 2.5 check alone | +~5–8K | +~3–5K | +~$0.15 |
 | Full pipeline SR (2.5 + 4.5) | +~10–15K | +~5–8K | +~$0.30 |
 | `academic-paper full` (pre-finalize) | +~3–5K | +~2–3K | +~$0.08 |
 
-These are on top of the existing per-skill costs in the table above (same 15,000-word / 60-reference basis; see footnote on line 23). Cross-model verification costs (if enabled) are unchanged.
+These are on top of the existing per-skill costs in the table above (same 15,000-word / 60-reference basis; see the footnote below that table). Cross-model verification costs (if enabled) are unchanged.
 
 ### v3.6.3 Passport reset boundary (opt-in)
 
@@ -94,7 +94,7 @@ When `ARS_PASSPORT_RESET=1` is set, every FULL and MANDATORY checkpoint becomes 
 1. Run a stage to FULL checkpoint in session A.
 2. Copy the `[PASSPORT-RESET: hash=<hash>, stage=<completed>, next=<next>]` tag from the checkpoint notification.
 3. Start a fresh Claude Code session (session B) and paste `resume_from_passport=<hash>`. Optional overrides: `resume_from_passport=<hash> stage=<n> mode=<m>`.
-4. Session B loads only the passport ledger; no replay of session A's turns. The orchestrator locates the matching `kind: boundary` entry, appends a `kind: resume` entry to consume it, and continues. The resumed stage is determined by: a `stage=` CLI override if supplied, else the matched option's `next_stage` when the boundary carries a `pending_decision` (the orchestrator re-prompts the user first), else the recorded `next` field. `next` MAY be `null` when all decision branches terminate.
+4. Session B loads only the passport ledger; no replay of session A's turns. The orchestrator locates the matching `kind: boundary` entry, appends a `kind: resume` entry to consume it, and continues. If the boundary carries a `pending_decision`, the orchestrator always asks you that question first, even when you supply `stage=`. The resumed stage is then determined by: a `stage=` override if supplied, else the chosen option's `next_stage`, else the recorded `next` field. `next` MAY be `null` when all decision branches terminate.
 
 **When reset beats continuation:**
 
@@ -124,7 +124,7 @@ There is no path syntax on the resume command itself. Custom passport locations 
 
 ## Literature corpus ingestion (v3.6.4+)
 
-The Material Passport `literature_corpus[]` field is populated by user-written adapters, not ARS itself. Three reference adapters ship with v3.6.4: `scripts/adapters/folder_scan.py`, `scripts/adapters/zotero.py`, `scripts/adapters/obsidian.py`. See [`scripts/adapters/README.md`](../scripts/adapters/README.md) for how to run them and how to write your own.
+The Material Passport `literature_corpus[]` field is populated by adapters that you run, or by the `report` mode of `sr-screener`. Three reference adapters ship with v3.6.4: `scripts/adapters/folder_scan.py`, `scripts/adapters/zotero.py`, `scripts/adapters/obsidian.py`. See [`scripts/adapters/README.md`](../scripts/adapters/README.md) for how to run them and how to write your own.
 
 ### Performance posture
 
@@ -143,13 +143,13 @@ These boundaries are deliberate and reflect the ARS data-layer decision: ARS is 
 
 ### Consumer-side integration
 
-As of v3.6.5, two Phase 1 literature agents read `literature_corpus[]` via the **corpus-first, search-fills-gap** flow: `deep-research/agents/bibliography_agent.md` and `academic-paper/agents/literature_strategist_agent.md`. Both consumers follow the same five-step shared flow and four Iron Rules (Same criteria / No silent skip / No corpus mutation / Graceful fallback on parse failure). Search Strategy reports gain a PRE-SCREENED reproducibility block that enumerates included / excluded / skipped corpus entries with F3 zero-hit and F4 provenance reporting. Consumer integration is presence-based — auto-engages when the passport carries a non-empty `literature_corpus[]` and parses cleanly; parse failures fall back to external-DB-only flow with a `[CORPUS PARSE FAILURE]` surface.
+As of v3.6.5, two literature agents read `literature_corpus[]` via the **corpus-first, search-fills-gap** flow: `deep-research/agents/bibliography_agent.md` (Phase 2) and `academic-paper/agents/literature_strategist_agent.md` (Phase 1). Both consumers follow the same five-step shared flow and four Iron Rules (Same criteria / No silent skip / No corpus mutation / Graceful fallback on parse failure). Search Strategy reports gain a PRE-SCREENED reproducibility block that enumerates included / excluded / skipped corpus entries with F3 zero-hit and F4 provenance reporting. Consumer integration is presence-based — auto-engages when the passport carries a non-empty `literature_corpus[]` and parses cleanly; parse failures fall back to external-DB-only flow with a `[CORPUS PARSE FAILURE]` surface.
 
 See [`academic-pipeline/references/literature_corpus_consumers.md`](../academic-pipeline/references/literature_corpus_consumers.md) for the full consumer protocol. `citation_compliance_agent` corpus integration is deferred (target version TBD post-v3.8).
 
 ### v3.6.5 corpus consumer cost (presence-gated)
 
-When the Material Passport carries a non-empty `literature_corpus[]`, Phase 1 reads scale with corpus size. The PRE-SCREENED block emit itself is prompt-layer (effectively free); the LLM cost is Step 1 pre-screening — applying the current Inclusion / Exclusion criteria to each corpus entry's `title` (always present) and any populated optional fields (`abstract` / `tags`).
+When the Material Passport carries a non-empty `literature_corpus[]`, the reads of these two agents scale with corpus size. The PRE-SCREENED block emit itself is prompt-layer (effectively free); the LLM cost is Step 1 pre-screening — applying the current Inclusion / Exclusion criteria to each corpus entry's `title` (always present) and any populated optional fields (`abstract` / `tags`).
 
 | Corpus size | Step 1 pre-screening (per consumer) | Notes |
 |---|---|---|

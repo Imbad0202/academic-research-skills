@@ -1,7 +1,7 @@
 ---
 title: Academic Research Skills
 description: AI-augmented academic research pipeline with integrity verification
-version: 3.14.0
+version: 3.24.7
 license: CC BY-NC 4.0
 ---
 
@@ -19,7 +19,7 @@ Try `/ars-plan` — describe your paper, get Socratic structure guidance.
 
 ## Setup & Installation
 
-→ **[SETUP.md](../docs/SETUP.md)** for plugin, local symlink, API keys, and optional tools
+→ **[SETUP.md](../docs/SETUP.md)** for plugin, copied skill folders, API keys, and optional tools
 
 ## Architecture & Components
 
@@ -27,6 +27,7 @@ Try `/ars-plan` — describe your paper, get Socratic structure guidance.
 - **Paper Writing** — 12-agent pipeline, style calibration, citation verification
 - **Peer Review** — 7-agent multi-perspective review, quality rubrics
 - **Pipeline** — 10-stage orchestration, claim verification, material passports
+- **Study Screening** (`sr-screener`) — 4-agent team, including two blinded AI reviewers and an adjudicator
 
 → **[ARCHITECTURE.md](../docs/ARCHITECTURE.md)** for full flow diagrams and dependency graph
 
@@ -38,7 +39,7 @@ Addresses AI research failure modes (Kong et al. 2026, arXiv:2605.18661):
 - Trust-chain frontmatter for provenance
 - FNR/FPR calibration on custom measures
 
-⚠️ **Permission modes:** for unattended pipeline runs, Auto mode is the recommended setting (a server-side classifier still gates dangerous escalations). `--dangerously-skip-permissions` removes all safety checks and is only appropriate for isolated, no-internet sandboxes. See [PERFORMANCE.md](../docs/PERFORMANCE.md#recommended-claude-code-settings) for full context before changing modes.
+⚠️ **Permission modes:** for long pipeline runs with fewer permission prompts, Auto mode is the recommended setting (the pipeline still stops at each checkpoint for your answer, and a server-side classifier still gates dangerous escalations). `--dangerously-skip-permissions` removes Claude Code's permission checks and is only appropriate for isolated, no-internet sandboxes. See [PERFORMANCE.md](../docs/PERFORMANCE.md#recommended-claude-code-settings) for full context before changing modes.
 
 ## Contributing
 

@@ -357,6 +357,10 @@ id = "735-socratic-rq-non-generation"
 path = "scripts/test_socratic_rq_non_generation_contract.py"
 
 [[pytest]]
+id = "1362-socratic-mentor-mode-contract"
+path = "scripts/test_socratic_mentor_mode_contract.py"
+
+[[pytest]]
 id = "736-claim-strength-drift-disposition"
 path = "scripts/test_claim_strength_drift_disposition.py"
 
