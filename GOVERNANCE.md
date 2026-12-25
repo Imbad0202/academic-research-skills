@@ -37,8 +37,8 @@ first model family misses. The suite makes no measured effectiveness claim for
 this layer.
 
 They are **not organizational independence**. A second model is not a second person.
-In the user-facing verification layer, the researcher configures, consents to, and
-adjudicates every cross-model result in their own run; in this repository's pre-ship
+In the user-facing verification layer, the researcher configures and consents to
+the cross-model checks in their own run and makes the final decisions; in this repository's pre-ship
 reviews, the maintainer does. In neither case is any output of that layer an
 independent audit, an external review, or a sign-off by anyone other than the human
 operating it. Surfaces that report cross-model results (panel provenance blocks,
@@ -108,9 +108,9 @@ conformance claims:
 The check-act half of the loop is carried by the standing artifacts these issues
 leave behind: the capability matrix and the risk register (#759, PR #777) record
 what is unverified, the open issues the assessment §5 links (#746, #675, #676,
-#653 at the time of writing) are the improvement queue, and a scheduled monthly
-workflow opens a harness-retirement audit issue so prompt-debt review is scheduled
-rather than forgotten. That is the whole loop, sized to one maintainer.
+#653 at the time of writing) are the improvement queue, and a workflow that
+the maintainer starts when a new model ships opens a harness-retirement audit issue, so
+prompt-debt review is not forgotten. That is the whole loop, sized to one maintainer.
 
 ### Annex C objectives assessed as not applicable
 

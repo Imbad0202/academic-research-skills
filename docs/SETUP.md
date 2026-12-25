@@ -14,7 +14,7 @@ That is enough for Markdown output + DOCX conversion instructions. Everything el
 
 ## Python (optional)
 
-The core skills (research / write / review) need no Python — they are prompt-driven. A **real Python interpreter** is needed only for: the `PreToolUse` write-scope guard (optional subagent hardening — if no real Python is found it cleanly no-ops and the guard is simply inactive; core skills are unaffected), plus a few opt-in features that shell out to Python (revision-patch mode, the submission-package verifier, and the `/ars-cache-invalidate` / `/ars-mark-read` / `/ars-unmark-read` commands). On Windows, note that `python3` is often a non-functional Microsoft Store placeholder rather than real Python; install Python from python.org (or via `winget`) so the launcher can find a real interpreter. The guard launcher is a POSIX shell script and `hooks.json` invokes it through `bash`, so on Windows it needs **Git Bash** (bundled with Git for Windows). With Git Bash present, a missing real Python degrades cleanly (the guard no-ops, silently). Without Git Bash, Claude Code falls back to PowerShell, which cannot run the `.sh` launcher at all: the guard is inactive and the `PreToolUse` hook will log an error per call rather than no-op quietly (accepted degradation — the guard is optional and never blocks your writes, but the hook noise is the trade-off until Git Bash is installed).
+The core skills (research / write / review) start and run without Python, because they are prompt-driven, but some of their checks are scripts and do not run without it. A **real Python interpreter** is needed for the `PreToolUse` write-scope guard (optional subagent hardening — if no real Python is found it cleanly no-ops and the guard is simply inactive; core skills are unaffected), and for the features and checks that call a Python script, such as `sr-screener` beyond its `quick` mode, revision mode, which applies edits as patches, checks that accompany a review or a draft (suggested references, reviewer claims, acronyms, and the opt-in retraction check), and a few opt-in features (the submission-package verifier and the `/ars-cache-invalidate` / `/ars-mark-read` / `/ars-unmark-read` commands). On Windows, note that `python3` is often a non-functional Microsoft Store placeholder rather than real Python; install Python from python.org (or via `winget`) so the launcher can find a real interpreter. The guard launcher is a POSIX shell script and `hooks.json` invokes it through `bash`, so on Windows it needs **Git Bash** (bundled with Git for Windows). With Git Bash present, a missing real Python degrades cleanly (the guard no-ops, silently). Without Git Bash, Claude Code falls back to PowerShell, which cannot run the `.sh` launcher at all: the guard is inactive and the `PreToolUse` hook will log an error per call rather than no-op quietly (accepted degradation — the guard is optional and never blocks your writes, but the hook noise is the trade-off until Git Bash is installed).
 
 ---
 
@@ -79,7 +79,7 @@ sudo zypper install pandoc-cli
 
 ## LaTeX / PDF output (optional)
 
-PDF output requires [tectonic](https://tectonic-typesetting.github.io/) and specific fonts. **This is optional** — Markdown output and DOCX conversion instructions work without any of this.
+PDF output requires a LaTeX engine and specific fonts. ARS uses [tectonic](https://tectonic-typesetting.github.io/) when it is installed, and XeLaTeX otherwise. **This is optional** — Markdown output and DOCX conversion instructions work without any of this.
 
 For a biblatex file using the Biber backend, also install `biber` so tectonic can call it.
 
@@ -104,13 +104,13 @@ Only papers containing CJK text need an additional font. Use the main font for y
 - **Windows** — **DFKai-SB** ships with Windows. If needed, install the Traditional Chinese supplemental fonts in Optional features.
 - **Linux** — **Noto Serif CJK TC** is available in the Debian/Ubuntu package `fonts-noto-cjk` or from [Noto CJK](https://github.com/notofonts/noto-cjk).
 
-> If you only need Markdown output or DOCX conversion instructions, skip this entirely. Direct `.docx` generation requires Pandoc, and PDF generation requires `tectonic`.
+> If you only need Markdown output or DOCX conversion instructions, skip this entirely. Direct `.docx` generation requires Pandoc, and PDF generation requires `tectonic` or XeLaTeX.
 
 ---
 
 ## Material Passport `literature_corpus[]` adapters (v3.6.4+, optional)
 
-If you maintain a curated literature corpus (Zotero, Obsidian, a folder of PDFs, etc.), you can pre-load it into a Material Passport so Phase 1 ARS agents read your library *before* searching external databases. This is opt-in and presence-based — when no corpus is supplied, ARS runs the external-DB-only flow unchanged.
+If you maintain a curated literature corpus (Zotero, Obsidian, a folder of PDFs, etc.), you can pre-load it into a Material Passport so the ARS literature agents read your library *before* searching external databases. This is opt-in and presence-based — when no corpus is supplied, ARS runs the external-DB-only flow unchanged.
 
 Three reference Python adapters ship with v3.6.4 at `scripts/adapters/`. They need Python 3.10 or later, because PyYAML 6.0.5, which fixes CVE-2026-142207, does not install on older versions. If you installed the dependencies before, run step 1 again to update PyYAML.
 
@@ -130,20 +130,20 @@ python scripts/adapters/obsidian.py    --input ~/Obsidian/Lit\ Notes       --pas
 
 Each adapter emits two files: `passport.yaml` (Schema 9 with `literature_corpus[]` populated) and `rejection_log.yaml` (always emitted, empty when no rejections — closed enum of categorical reasons). Users with non-reference corpus sources are expected to write their own adapters following [`academic-pipeline/references/adapters/overview.md`](../academic-pipeline/references/adapters/overview.md).
 
-v3.6.5 wires `bibliography_agent` (deep-research, Phase 1) and `literature_strategist_agent` (academic-paper, Phase 1) as the consumers — both run the corpus-first / search-fills-gap flow when a non-empty corpus is present and parses cleanly. See [`academic-pipeline/references/literature_corpus_consumers.md`](../academic-pipeline/references/literature_corpus_consumers.md) for the consumer protocol.
+v3.6.5 wires `bibliography_agent` (deep-research, Phase 2) and `literature_strategist_agent` (academic-paper, Phase 1) as the consumers — both run the corpus-first / search-fills-gap flow when a non-empty corpus is present and parses cleanly. See [`academic-pipeline/references/literature_corpus_consumers.md`](../academic-pipeline/references/literature_corpus_consumers.md) for the consumer protocol.
 
 ## Optional environment flags (v3.5.1+)
 
-ARS exposes a few opt-in flags. All default to OFF; setting them changes behaviour for the current session only. These flags are behavior toggles; for standing *content* preferences (citation style, search inclusion), see [§"Standing preferences via CLAUDE.md"](#standing-preferences-via-claudemd) below.
+ARS exposes a few optional flags. The table says what each one does. A setting stays in effect for as long as the environment variable is set: one shell if you export it there, every session if you add it to your shell profile. These flags are behavior toggles; for standing *content* preferences (citation style, search inclusion), see [§"Standing preferences via CLAUDE.md"](#standing-preferences-via-claudemd) below.
 
 | Flag | Since | What it does | Reference |
 |---|---|---|---|
-| `ARS_CROSS_MODEL` | v3.0 | Enable cross-model verification (see next section) | [§"Cross-model verification"](#cross-model-verification-optional) |
+| `ARS_CROSS_MODEL` | v3.0 | Enable cross-model verification (see below) | [§"Cross-model verification"](#cross-model-verification-optional) |
 | `ARS_CROSS_MODEL_TRANSPORT=codex` | #630 | Use ChatGPT subscription transport for citation-integrity calls only; all DA/reviewer/judgment paths remain API-key based | `shared/cross_model_verification.md` |
 | `ARS_SOCRATIC_READING_PROBE=1` | v3.5.1 | Activate the Socratic reading-check probe layer in `socratic_mentor_agent`. Goal-oriented intent only; fires at most once per session when user has cited a specific paper; decline logged without penalty. | `deep-research/agents/socratic_mentor_agent.md` |
 | `ARS_PASSPORT_RESET=1` | v3.6.3 | Promote every FULL and MANDATORY checkpoint to a context-reset boundary. Required to *emit* boundary entries; **not** required to invoke `resume_from_passport=<hash>` in a fresh session. With the flag ON in `systematic-review` mode, reset is mandatory at every FULL and MANDATORY checkpoint. | `academic-pipeline/references/passport_as_reset_boundary.md` |
-| `ARS_AUDIT_ARTIFACT_GATE=1` | #925 | Turn on the v3.6.7 Audit Artifact Gate, which has you run `scripts/run_codex_audit.sh` outside the session at each transition after a `synthesis_agent` / `research_architect_agent` (survey-designer) / `report_compiler_agent` (abstract-only) deliverable; the wrapper sends the deliverable to an external model, and the gate blocks on its findings. The flag is configuration, not consent: the gate runs only after you agree for the run. Off by default; the Stage 2.5 / 4.5 integrity gates run either way. | `academic-pipeline/agents/pipeline_orchestrator_agent.md` § 3.5 |
-| `ARS_CROSS_MODEL_SAMPLE_INTERVAL` | v3.5.0 | With cross-model on, run the second-model collaboration-depth observer every N checkpoints instead of every one (default `1`; the Stage 6 whole-pipeline pass always runs). It does not change integrity-gate sampling. | `academic-pipeline/agents/pipeline_orchestrator_agent.md` § Collaboration Depth Observer |
+| `ARS_AUDIT_ARTIFACT_GATE=1` | #925 | Turn on the v3.6.7 Audit Artifact Gate, which has you run `scripts/run_codex_audit.sh` (Bash 4 or later) outside the session at each transition after a `synthesis_agent` / `research_architect_agent` (survey-designer) / `report_compiler_agent` (abstract-only) deliverable; the wrapper sends the deliverable to an external model, and the gate blocks on its findings. The flag is configuration, not consent: the gate runs only after you agree for the run. Off by default; the Stage 2.5 / 4.5 integrity gates run either way. | `academic-pipeline/agents/pipeline_orchestrator_agent.md` § 3.5 |
+| `ARS_CROSS_MODEL_SAMPLE_INTERVAL` | v3.5.0 | With cross-model on, run the second-model collaboration-depth observer every N FULL or SLIM checkpoints instead of every one (default `1`; the whole-pipeline pass in Stage 6 is not affected). It does not change integrity-gate sampling. | `academic-pipeline/agents/pipeline_orchestrator_agent.md` § Collaboration Depth Observer |
 | `ARS_CLAIM_AUDIT=1` | v3.8 | Turn on the claim-faithfulness audit: claims are judged against their cited sources, and unsupported ones block final output. In pipeline runs it first runs at Stage 4.5, so a finding can still be corrected. | `academic-pipeline/agents/pipeline_orchestrator_agent.md` § 3.6 |
 | `ARS_SOCRATIC_ADJACENT_PROBE=1` | v3.13.0 (#461) | Let the Socratic Mentor raise one adjacent framing at a time, as a question, at most twice per session. | `deep-research/agents/socratic_mentor_agent.md` |
 | `ARS_RE_REVIEW_LEGACY=1` | v3.20.0 (#576) | Run Stage 3' re-review with the archived pre-contract schemas and checker instead of the three-gate contract. | `academic-paper-reviewer/references/re_review_mode_protocol.md` § Legacy Mode |
@@ -151,7 +151,7 @@ ARS exposes a few opt-in flags. All default to OFF; setting them changes behavio
 | `ARS_VERIFICATION_CACHE_PATH` | v3.11 | Override the citation-verification cache location (see below). Not an on/off flag — the cache is on by default; this only relocates it. | `scripts/verification_cache.py` |
 | `ARS_CACHE_STALE_ADVISORY_DAYS` | v3.18.0 (#541) | Age threshold (days) for the cache-staleness advisory: cache-served verifications older than this surface as `ADV-CACHE` advisory rows at the integrity checkpoints (never gating). Default 30; `0` disables; malformed/negative values fall back to the default. | `scripts/verification_cache.py` |
 | `ARS_CACHE_REVALIDATE=1` | v3.18.0 (#541) | Opt-in live re-verification at the gate: cached rows past the staleness threshold are re-verified live (per-row bypass, then re-populated) instead of served. Cost scales with the stale-row count. Default off = advisory-only. | `scripts/verification_gate/__init__.py` + `integrity_verification_agent.md` § A0.5 |
-| `ARS_MODEL_TIERING` | v3.16.0 (#517) | Opt-in model tiering: `economy` (frontier session — execution-type agents step down one tier, floor Opus-class) or `quality-boost` (below-frontier session — judgment-type agents jump up to the frontier tier at the checkpoint surfaces: Stage 2.5/4.5 gates, the opt-in Stage 4→5 claim–ref audit, and final review). Unset = session model everywhere; unknown values warn once and behave as unset. | `shared/model_tiering.md` |
+| `ARS_MODEL_TIERING` | v3.16.0 (#517) | Opt-in model tiering: `economy` (frontier session — execution-type agents step down one tier, floor Opus-class) or `quality-boost` (below-frontier session — judgment-type agents jump up to the frontier tier at the checkpoint surfaces: Stage 2.5/4.5 gates, the opt-in Stage 4→5 claim–ref audit, and final review). Unset = session model everywhere except `sr-screener`, whose screening models come from `screening_config.json`; unknown values warn once and behave as unset. | `shared/model_tiering.md` |
 
 ---
 
@@ -185,7 +185,7 @@ Re-evaluation trigger (recorded in #634): an ARS-owned preferences surface gets 
 
 ## Citation verification cache (v3.11, #182)
 
-The deterministic citation-existence gate (#182) cross-checks each reference against Semantic Scholar, OpenAlex, Crossref, and arXiv. To avoid re-querying the same paper across drafts, results are cached in a local SQLite store.
+The deterministic citation-existence gate (#182) checks each reference against Semantic Scholar, OpenAlex, and Crossref, and against arXiv when the reference has an arXiv ID. To avoid re-querying the same paper across drafts, results are cached in a local SQLite store.
 
 - **No setup required.** The cache is created automatically at `~/.cache/ars/verification.db` on first use; entries expire after 90 days. The arXiv resolver needs no API key.
 - **Relocate it** by exporting `ARS_VERIFICATION_CACHE_PATH=/your/path.db` (e.g. to share one cache across projects, or to keep it on a faster disk).
@@ -204,6 +204,8 @@ calls, the update check) and every local store's lifetime and deletion path, see
 ARS works with the inherited Claude session model alone. For higher confidence, you can optionally enable a second AI model to independently verify integrity checks and challenge the devil's advocate.
 
 ### Quick setup
+
+The API route needs `curl` and `jq`.
 
 ```bash
 # Step 1: Set your API key (choose one or both)
@@ -224,7 +226,7 @@ export ARS_CROSS_MODEL="gpt-6.3-astra"          # Current OpenAI flagship — pr
 # GPT-6 Astra, GPT-6.2 Astra, and GPT-6.3 Astra API: low|medium|high|xhigh|max (the Codex citation transport rejects ultra)
 # export ARS_CROSS_MODEL_REASONING_EFFORT="medium"
 
-# Step 3: Run Claude Code as normal — cross-verification activates automatically
+# Step 3: Run Claude Code as normal, then approve cross-model checks when ARS asks
 claude
 ```
 
@@ -232,18 +234,18 @@ claude
 
 | Feature | Without cross-model | With cross-model |
 |---|---|---|
-| Integrity verification | Single-model 100% check | + risk-stratified verification by 2nd model: 100% of high-impact references (final gate adds 100% of new/changed-claim references) + a sampled remainder |
+| Integrity verification | Single-model check | + risk-stratified verification by 2nd model: 100% of high-impact references (final gate adds 100% of new/changed-claim references) + a sampled remainder |
 | Devil's Advocate | Single-model DA | + Cross-model generates a blind, separately executed critique; novel findings added |
-| Peer Review | 5 reviewers (same model) | Same 5 reviewers + cross-model DA critique/calibration support |
+| Peer Review | 5 reviewers (same model) | 5 reviewers, with Reviewer 2 run on the second model, which receives the full manuscript (`full` mode, after you agree) + cross-model DA critique |
 | Irreversible checkpoints | Single-model decision | + Blind cross-model decision at design freeze + final editorial decision; divergence escalated to you, never averaged |
 
 ### Cost
 
-Full pipeline adds ~$0.60-1.10 in cross-model API costs (order-of-magnitude; measured at GPT-5.4 Pro pricing). See [`shared/cross_model_verification.md`](../shared/cross_model_verification.md) for the current model lineup and detailed breakdown.
+A full pipeline run adds about $3.20-7.00 in cross-model API costs. This is a rough estimate for a paper with 60 references at GPT-5.5 prices, and there is no fixed ceiling. See [`shared/cross_model_verification.md`](../shared/cross_model_verification.md) for the current model lineup and detailed breakdown.
 
 ### No API key? No problem
 
-Without `ARS_CROSS_MODEL` set, everything works exactly as before. The cross-model features are invisible and add zero overhead.
+Without `ARS_CROSS_MODEL` set, ARS makes no cross-model calls and adds no cost. Only reviewer calibration, which uses a second model by default, tells you that none is available.
 
 ### ChatGPT subscription transport (citation integrity only)
 
@@ -313,7 +315,7 @@ The five skills (`deep-research`, `academic-paper`, `academic-paper-reviewer`, `
 
 **Strongly recommended: open auto-update.** Open the `/plugin` UI, find `academic-research-skills`, and toggle auto-update on. ARS releases roughly every 1–2 weeks; auto-update keeps you in sync without manual refreshes. To refresh manually: `/plugin update academic-research-skills`. (`/plugin marketplace update academic-research-skills` only refreshes the marketplace source list, not the installed plugin itself.)
 
-**Built-in update reminder.** The plugin also nudges you on its own: at session start it compares your installed version against `main` (at most one network request per day, 3-second ceiling, silent on any failure) and, when you are behind, prepends one line to the session-start announce pointing at `/plugin update academic-research-skills`. Set `ARS_UPDATE_CHECK=0` to disable the check entirely. Privacy: the check performs a single HTTPS GET of this repository's public `.claude-plugin/plugin.json` and transmits no user data.
+**Built-in update reminder.** The plugin also nudges you on its own: at session start it compares your installed version against `main` (a successful check is reused for 24 hours unless your installed version changes, 3-second ceiling, silent on any failure) and, when you are behind, prepends one line to the session-start announce pointing at `/plugin update academic-research-skills`. Set `ARS_UPDATE_CHECK=0` to disable the check entirely. Privacy: the check performs a single HTTPS GET of this repository's public `.claude-plugin/plugin.json` and transmits no user data.
 
 #### Install from claude.ai or Claude Desktop (account marketplace)
 
@@ -336,7 +338,7 @@ The marketplace syncs new commits from this repository: after two merges in Nove
 
 The account marketplace also syncs the plugin to Claude Code v2.1.273 or later when Claude Code is signed in with the same account. It does not sync when Claude Code uses an API key or a cloud provider such as Amazon Bedrock. In our check, with ARS also installed from the GitHub marketplace, `claude plugin list` showed the synced copy as not loaded, so the skills did not load twice.
 
-Use one install route in each place. If you uploaded the skill zips (Method 3 or 4a) or copied the skill folders into Claude Code (Methods 1-2), remove those copies when you move to the plugin, or the same skill can appear twice.
+Use one install route in each place. If you uploaded the skill zips (Method 3 or 4a) or copied the skill folders into Claude Code (Method 1), remove those copies when you move to the plugin, or the same skill can appear twice.
 
 **Plugin platform scope:**
 - ✅ Claude Code CLI / VS Code extension / JetBrains extension — full support
@@ -473,7 +475,7 @@ Type `/` in a Cowork Task to open the command palette and select a skill, or des
 
 #### One trade-off versus Claude Code
 
-Uploaded this way, each skill runs on its own as a standalone instruction set. This is a different experience from Claude Code. In Claude Code the skills work as a coordinated team: `academic-pipeline` chains them (research → write → review → revise) and each skill drives its own group of sub-agents. Uploaded skills do not register ARS's own agents, commands or hooks. In two checks on 2026-11-02 (Claude Desktop on macOS, chat merged with Cowork, the ARS plugin removed), one for each zip layout above, a conversation using the uploaded `ars-deep-research` skill dispatched a built-in `Explore` sub-agent, which read `agents/synthesis_agent.md` from the uploaded skill and returned its first heading. Each time, the first dispatch did not run and a retry did. Whether the skills' multi-agent stages, and the full end-to-end pipeline, run this way has not been tested. For the full orchestrated experience, install ARS in Claude Code through Method 0 (plugin) or Method 1 (project skills) above. On Claude Desktop, the account marketplace in Method 0 also brings the plugin agents to project and folder work; a full pipeline run there has not been tested.
+Uploaded this way, each skill runs on its own as a standalone instruction set. This is a different experience from Claude Code. In Claude Code the skills work as a coordinated team: `academic-pipeline` chains research, writing, review and revision, and some roles run as sub-agents. Uploaded skills do not register ARS's own agents, commands or hooks. In two checks on 2026-11-02 (Claude Desktop on macOS, chat merged with Cowork, the ARS plugin removed), one for each zip layout above, a conversation using the uploaded `ars-deep-research` skill dispatched a built-in `Explore` sub-agent, which read `agents/synthesis_agent.md` from the uploaded skill and returned its first heading. Each time, the first dispatch did not run and a retry did. Whether the skills' multi-agent stages, and the full end-to-end pipeline, run this way has not been tested. For the full orchestrated experience, install ARS in Claude Code through Method 0 (plugin) or Method 1 (project skills) above. On Claude Desktop, the account marketplace in Method 0 also brings the plugin agents to project and folder work; a full pipeline run there has not been tested.
 
 ### Method 4: Use with claude.ai (web)
 
@@ -526,7 +528,7 @@ Anthropic's current [Project file limits](https://support.claude.com/en/articles
 
 Method 4a is claude.ai's standard Custom Skill install path: zip each skill folder, upload through Customize → Skills, and Claude treats it as an installed Skill with auto-loading and routing. claude.ai's Custom Skills do support multi-file skill packages including `scripts/` (see Anthropic's [How to create custom Skills](https://support.claude.com/en/articles/12512198-how-to-create-custom-skills) on supporting files and code execution), so Method 4a is mechanically capable of hosting skills with executable assets. It is not recommended for this suite because the account marketplace in Method 0 installs the same skills together with their agents, commands and hooks. Two points about the upload route:
 
-1. **ARS was built around Claude Code's orchestration**. Each ARS skill drives 12-13 specialised agents and hands files across sessions through the Material Passport. Uploaded skills do not register ARS's agents, commands or hooks. Checks on 2026-11-02 found that an uploaded skill can dispatch a built-in sub-agent (see the [Method 3 trade-off](#one-trade-off-versus-claude-code)); whether the multi-agent stages and the cross-session handoffs work this way has not been tested.
+1. **ARS was built around Claude Code's orchestration**. Each ARS skill is a team of 4 to 13 specialised agents and hands files across sessions through the Material Passport. Uploaded skills do not register ARS's agents, commands or hooks. Checks on 2026-11-02 found that an uploaded skill can dispatch a built-in sub-agent (see the [Method 3 trade-off](#one-trade-off-versus-claude-code)); whether the multi-agent stages and the cross-session handoffs work this way has not been tested.
 2. **Description length**. Anthropic's [Create custom skills](https://claude.com/docs/skills/how-to) allows a `description` of up to 1,024 characters, the limit in the [Agent Skills specification](https://agentskills.io/specification), and on 2026-11-02 Claude Desktop accepted the 1,021-character `deep-research` description, uploaded under the name `ars-deep-research`. This page used to cite a 200-character cap; that cap no longer applies, and the ARS descriptions are not trimmed.
 
 **Recommended paths instead:**
@@ -542,11 +544,11 @@ If you still want to upload the skills, build and upload the zips as in [Method 
 
 - Method 4b is for content reading, not active Skill execution. For agentic skill execution, prefer Method 0 (Claude Code, or the account marketplace on claude.ai and Claude Desktop) or Methods 1-2.
 - claude.ai does not support local shell commands; results may be less comprehensive than Claude Code workflows that rely on local scripts.
-- Cross-model verification (`ARS_CROSS_MODEL`) requires Claude Code with API keys.
-- Direct `.docx` generation requires Pandoc, and LaTeX/PDF output requires Claude Code with `tectonic`; claude.ai can still produce Markdown and DOCX conversion instructions.
+- Cross-model verification (`ARS_CROSS_MODEL`) requires Claude Code with an API key, or a ChatGPT subscription through Codex CLI for the citation checks.
+- Direct `.docx` generation requires Pandoc, and PDF output requires Claude Code with `tectonic` or XeLaTeX; claude.ai can still produce Markdown and DOCX conversion instructions.
 ### Method 5: Claude Science import (v3.14.0+)
 
-> **The standalone Claude Science app is closing.** Anthropic ends access to it on December 16, 2026 (January 8, 2027 for Enterprise). Claude Science continues inside Claude, at [claude.ai/science](https://claude.ai/science). Do not start a new ARS install in the standalone app. This section is for people who already imported ARS there.
+> **The standalone Claude Science app has closed.** Anthropic ended access to it on December 16, 2026 (January 8, 2027 for Enterprise). Claude Science continues inside Claude, at [claude.ai/science](https://claude.ai/science). Do not start a new ARS install in the standalone app. This section is for people who already imported ARS there.
 
 **If you imported ARS into the app (optional move)**
 

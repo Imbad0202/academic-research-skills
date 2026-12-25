@@ -66,14 +66,15 @@ User: "Guide my research on [topic]"
          - "What negative impact could your research have?"
          At least 2 rounds of dialogue before entering Layer 5
      |
-=== Layer 5: SIGNIFICANCE & CONTRIBUTION (conclusion) ===
+=== Layer 5: SIGNIFICANCE & CONTRIBUTION ===
      |
      +-> [socratic_mentor_agent] -> Follow-up on "so what?"
          - "Why should readers care about your findings?"
          - "What aspects of our understanding of this issue does your research change?"
          At least 1 round of dialogue
      |
-     +-> Compile all [INSIGHT]s into Research Plan Summary
+     +-> Compile all [INSIGHT]s into Research Plan Summary when called for by
+         socratic_mentor_agent.md § Auto-End Conditions (Precise) or an explicit brief request
          Can directly hand off to academic-paper (plan mode)
 ```
 

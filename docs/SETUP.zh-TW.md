@@ -14,7 +14,7 @@ Academic Research Skills 的前置需求與選用設定。只需要 Markdown 輸
 
 ## Python（選用）
 
-核心 skill（研究、寫作、審查）不需要 Python，它們由 prompt 驅動。只有下列情況需要一個**真正的 Python 直譯器**：`PreToolUse` 寫入範圍 guard（選用的 subagent 強化；找不到真正的 Python 時它會安靜地不作用，核心 skill 不受影響），以及少數會呼叫 Python 的選用功能：revision-patch 模式、submission-package 驗證器、`/ars-cache-invalidate`、`/ars-mark-read`、`/ars-unmark-read` 三個指令。
+核心 skill（研究、寫作、審查）由 prompt 驅動，沒有 Python 也能啟動與執行，但其中部分檢查是腳本，沒有 Python 就不會執行。下列情況需要一個**真正的 Python 直譯器**：`PreToolUse` 寫入範圍 guard（選用的 subagent 強化；找不到真正的 Python 時它會安靜地不作用，核心 skill 不受影響），以及會呼叫 Python 腳本的功能與檢查，例如：`sr-screener` 除 `quick` 模式以外的模式、以修補檔套用修改的修訂模式、隨審查或草稿附上的檢查（推薦文獻、審查者主張、縮寫，以及選用的撤稿查核），還有少數選用功能：submission-package 驗證器、`/ars-cache-invalidate`、`/ars-mark-read`、`/ars-unmark-read` 三個指令。
 
 Windows 使用者請注意：`python3` 常常是 Microsoft Store 的無功能占位程式，不是真正的 Python。請從 python.org 或用 `winget` 安裝，啟動器才找得到可用的直譯器。guard 啟動器是 POSIX shell script，`hooks.json` 透過 `bash` 呼叫它，所以 Windows 需要 **Git Bash**（Git for Windows 內含）。有 Git Bash 而沒有真正的 Python 時，guard 會安靜地不作用。沒有 Git Bash 時，Claude Code 會退回 PowerShell，而 PowerShell 跑不了 `.sh` 啟動器：guard 不作用，且 `PreToolUse` hook 每次呼叫都會記一筆錯誤，不會安靜略過（這是接受的降級：guard 是選用的，永遠不會擋你的寫入，代價是裝好 Git Bash 之前 hook 會有雜訊）。
 
@@ -81,7 +81,9 @@ sudo zypper install pandoc-cli
 
 ## LaTeX / PDF 輸出（選用）
 
-PDF 輸出需要 [tectonic](https://tectonic-typesetting.github.io/) 和特定字型。**這是選用的**。Markdown 輸出與 DOCX 轉換說明不需要這些。
+PDF 輸出需要 LaTeX 編譯工具和特定字型。裝有 [tectonic](https://tectonic-typesetting.github.io/) 時，ARS 會使用它，否則使用 XeLaTeX。**這是選用的**。Markdown 輸出與 DOCX 轉換說明不需要這些。
+
+若 biblatex 檔案使用 Biber 後端，還要安裝 `biber`，tectonic 才能呼叫它。
 
 ```bash
 # macOS
@@ -104,13 +106,13 @@ curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net | sh
 - **Windows**：系統隨附 **DFKai-SB**（標楷體）；需要時可在「選用功能」中安裝繁體中文補充字型。
 - **Linux**：使用 **Noto Serif CJK TC**。Debian/Ubuntu 可安裝 `fonts-noto-cjk` 套件，也可從 [Noto CJK](https://github.com/notofonts/noto-cjk) 下載。
 
-> 如果只需要 Markdown 輸出或 DOCX 轉換說明，可完全跳過此步驟。直接產出 `.docx` 需要 Pandoc，PDF 需要 `tectonic`。
+> 如果只需要 Markdown 輸出或 DOCX 轉換說明，可完全跳過此步驟。直接產出 `.docx` 需要 Pandoc，PDF 需要 `tectonic` 或 XeLaTeX。
 
 ---
 
 ## Material Passport `literature_corpus[]` adapters（v3.6.4+，選用）
 
-如果你已經維護一個策展過的文獻語料（Zotero、Obsidian、PDF 資料夾等），可以先把它打包進 Material Passport，讓 Phase 1 ARS agent 在去外部資料庫搜尋之前先讀你的文獻庫。此功能採 opt-in 與 presence-based 設計。沒提供語料時，ARS 走 external-DB-only flow，行為不變。
+如果你已經維護一個策展過的文獻語料（Zotero、Obsidian、PDF 資料夾等），可以先把它打包進 Material Passport，讓 ARS 的文獻 agent 在去外部資料庫搜尋之前先讀你的文獻庫。此功能採 opt-in 與 presence-based 設計。沒提供語料時，ARS 走 external-DB-only flow，行為不變。
 
 v3.6.4 附三個 reference Python adapter，位於 `scripts/adapters/`。它們需要 Python 3.10 以上，因為修補 CVE-2026-142207 的 PyYAML 6.0.5 無法安裝在更舊的版本。如果之前裝過相依套件，請重跑步驟 1 來更新 PyYAML。
 
@@ -130,28 +132,28 @@ python scripts/adapters/obsidian.py    --input ~/Obsidian/Lit\ Notes       --pas
 
 每個 adapter 產兩個檔案：`passport.yaml`（Schema 9，已填 `literature_corpus[]`）與 `rejection_log.yaml`（永遠輸出，無 rejection 時為空，採 categorical reason 封閉 enum）。Reference 之外的語料來源預期由使用者自行撰寫 adapter，遵循 [`academic-pipeline/references/adapters/overview.md`](../academic-pipeline/references/adapters/overview.md)。
 
-v3.6.5 接上 `bibliography_agent`（deep-research, Phase 1）與 `literature_strategist_agent`（academic-paper, Phase 1）作為 consumer。兩者在 passport 帶非空 corpus 且解析成功時走 corpus-first / search-fills-gap flow。完整 consumer 協定見 [`academic-pipeline/references/literature_corpus_consumers.md`](../academic-pipeline/references/literature_corpus_consumers.md)。
+v3.6.5 接上 `bibliography_agent`（deep-research, Phase 2）與 `literature_strategist_agent`（academic-paper, Phase 1）作為 consumer。兩者在 passport 帶非空 corpus 且解析成功時走 corpus-first / search-fills-gap flow。完整 consumer 協定見 [`academic-pipeline/references/literature_corpus_consumers.md`](../academic-pipeline/references/literature_corpus_consumers.md)。
 
 ## 選用環境變數（v3.5.1+）
 
-ARS 暴露若干 opt-in flag，全部預設 OFF；設定後僅影響當前 session。這些 flag 是行為開關；「常設的內容偏好」（引用格式、檢索納入排除）見下方 [§「以 CLAUDE.md 設定常設偏好」](#以-claudemd-設定常設偏好)。
+ARS 提供若干選用的 flag，作用見下表。環境變數設定多久，flag 就生效多久：在某個 shell 匯出，只影響那個 shell；寫進 shell 設定檔，之後每個 session 都會生效。這些 flag 是行為開關；「常設的內容偏好」（引用格式、檢索納入排除）見下方 [§「以 CLAUDE.md 設定常設偏好」](#以-claudemd-設定常設偏好)。
 
 | Flag | 起始版本 | 作用 | 參考 |
 |---|---|---|---|
-| `ARS_CROSS_MODEL` | v3.0 | 啟用跨模型驗證（見下節） | [§「跨模型驗證」](#跨模型驗證選用) |
+| `ARS_CROSS_MODEL` | v3.0 | 啟用跨模型驗證（見下方） | [§「跨模型驗證」](#跨模型驗證選用) |
 | `ARS_CROSS_MODEL_TRANSPORT=codex` | #630 | 僅讓引用完整性查驗使用 ChatGPT 訂閱；DA／審稿／判斷路徑仍須 API key | `shared/cross_model_verification.md` |
-| `ARS_SOCRATIC_READING_PROBE=1` | v3.5.1 | 啟用 `socratic_mentor_agent` 的讀書檢查 probe layer。僅 goal-oriented intent；使用者引用過具體論文時最多觸發一次；婉拒不留紀錄懲罰。 | `deep-research/agents/socratic_mentor_agent.md` |
+| `ARS_SOCRATIC_READING_PROBE=1` | v3.5.1 | 啟用 `socratic_mentor_agent` 的讀書檢查 probe layer。僅 goal-oriented intent；使用者引用過具體論文時最多觸發一次；婉拒會留下紀錄，但不影響後續流程。 | `deep-research/agents/socratic_mentor_agent.md` |
 | `ARS_PASSPORT_RESET=1` | v3.6.3 | 把每個 FULL 與 MANDATORY checkpoint 提升為 context 重置邊界。**emit** boundary entry 必須設此 flag；新 session 用 `resume_from_passport=<hash>` 續跑**不需要** flag。`systematic-review` 模式下 flag ON 時，每個 FULL 與 MANDATORY checkpoint 一律強制重置。 | `academic-pipeline/references/passport_as_reset_boundary.md` |
-| `ARS_AUDIT_ARTIFACT_GATE=1` | #925 | 開啟 v3.6.7 Audit Artifact Gate：`synthesis_agent`／`research_architect_agent`（survey-designer）／`report_compiler_agent`（abstract-only）每次交出產出後，由你在 session 外執行 `scripts/run_codex_audit.sh`，把產出送給外部模型稽核，關卡再依稽核結果擋下。flag 只是設定、不是同意：要你對這次執行明確同意後才會開。預設關閉；Stage 2.5／4.5 完整性關卡不受影響、照常執行。 | `academic-pipeline/agents/pipeline_orchestrator_agent.md` § 3.5 |
-| `ARS_CROSS_MODEL_SAMPLE_INTERVAL` | v3.5.0 | 開啟跨模型時，第二模型的協作深度觀察者改為每 N 個檢查點跑一次，而不是每個都跑（預設 `1`；Stage 6 全程回顧照跑）。不影響完整性關卡的抽查。 | `academic-pipeline/agents/pipeline_orchestrator_agent.md` § Collaboration Depth Observer |
+| `ARS_AUDIT_ARTIFACT_GATE=1` | #925 | 開啟 v3.6.7 Audit Artifact Gate：`synthesis_agent`／`research_architect_agent`（survey-designer）／`report_compiler_agent`（abstract-only）每次交出產出後，由你在 session 外執行 `scripts/run_codex_audit.sh`（需要 Bash 4 以上），把產出送給外部模型稽核，關卡再依稽核結果擋下。flag 只是設定、不是同意：要你對這次執行明確同意後才會開。預設關閉；Stage 2.5／4.5 完整性關卡不受影響、照常執行。 | `academic-pipeline/agents/pipeline_orchestrator_agent.md` § 3.5 |
+| `ARS_CROSS_MODEL_SAMPLE_INTERVAL` | v3.5.0 | 開啟跨模型時，第二模型的協作深度觀察者改為每 N 個 FULL 或 SLIM 檢查點跑一次，而不是每個都跑（預設 `1`；Stage 6 的全程回顧不受影響）。不影響完整性關卡的抽查。 | `academic-pipeline/agents/pipeline_orchestrator_agent.md` § Collaboration Depth Observer |
 | `ARS_CLAIM_AUDIT=1` | v3.8 | 開啟主張忠實度稽核：逐一比對主張與引用來源，不被支持的主張會擋下最後輸出。pipeline 中先在 Stage 4.5 跑，讓問題還來得及修正。 | `academic-pipeline/agents/pipeline_orchestrator_agent.md` § 3.6 |
 | `ARS_SOCRATIC_ADJACENT_PROBE=1` | v3.13.0 (#461) | 讓蘇格拉底導師以提問方式提出一個相鄰的研究框架，一次一個，每個 session 最多兩次。 | `deep-research/agents/socratic_mentor_agent.md` |
 | `ARS_RE_REVIEW_LEGACY=1` | v3.20.0 (#576) | Stage 3′ 再審改用封存的舊版 schema 與檢查器，不走三道關卡契約。 | `academic-paper-reviewer/references/re_review_mode_protocol.md` § Legacy Mode |
 | `ARS_INQUIRY_LEDGER=1` | v3.21.1 (#743) | 探究分支帳本（alpha）。需要研究流程設定檔的綁定，而 pipeline 沒有任何步驟會建立它；沒有綁定時照線性流程跑，並說明一次。 | `academic-pipeline/agents/pipeline_orchestrator_agent.md` § Inquiry Branch Ledger |
-| `ARS_VERIFICATION_CACHE_PATH` | v3.11 | 覆寫引用查驗 cache 的位置（見下節）。不是 on/off flag：cache 預設開啟，此變數只改位置。 | `scripts/verification_cache.py` |
+| `ARS_VERIFICATION_CACHE_PATH` | v3.11 | 覆寫引用查驗 cache 的位置（見下方）。不是 on/off flag：cache 預設開啟，此變數只改位置。 | `scripts/verification_cache.py` |
 | `ARS_CACHE_STALE_ADVISORY_DAYS` | v3.18.0 (#541) | cache 時效 advisory 的天數門檻：由 cache 供應且超過此天數的查驗結果，會在誠信檢查點以 `ADV-CACHE` advisory 列呈現（永不擋關）。預設 30；`0` 停用；格式錯誤或負值回落預設。 | `scripts/verification_cache.py` |
 | `ARS_CACHE_REVALIDATE=1` | v3.18.0 (#541) | 選擇性即時重驗（gate 層）：超過時效門檻的快取列改為逐列繞過、即時查驗並回寫。成本隨過期列數量增加。預設關閉＝僅 advisory。 | `scripts/verification_gate/__init__.py` + `integrity_verification_agent.md` § A0.5 |
-| `ARS_MODEL_TIERING` | v3.16.0 (#517) | Opt-in 模型分層：`economy`（用於 frontier session：execution 型 agent 降一階，樓地板 Opus 級）或 `quality-boost`（用於低於 frontier 的 session：judgment 型 agent 在檢查點表面跳升到 frontier 級，包括 Stage 2.5/4.5 關卡、opt-in 的 Stage 4→5 claim–ref audit、最終審查）。未設定 = 全部用 session model；未知值警告一次後視同未設定。 | `shared/model_tiering.md` |
+| `ARS_MODEL_TIERING` | v3.16.0 (#517) | Opt-in 模型分層：`economy`（用於 frontier session：execution 型 agent 降一階，樓地板 Opus 級）或 `quality-boost`（用於低於 frontier 的 session：judgment 型 agent 在檢查點表面跳升到 frontier 級，包括 Stage 2.5/4.5 關卡、opt-in 的 Stage 4→5 claim–ref audit、最終審查）。未設定 = 全部用 session model，但 `sr-screener` 的篩選模型由 `screening_config.json` 決定；未知值警告一次後視同未設定。 | `shared/model_tiering.md` |
 
 ---
 
@@ -185,7 +187,7 @@ ARS 刻意不提供使用者層級的設定檔。要讓內容偏好「設一次�
 
 ## 引用查驗 cache（v3.11，#182）
 
-確定性引用存在性 gate（#182）會對每筆引用比對 Semantic Scholar、OpenAlex、Crossref、arXiv。為避免跨草稿重複查同一篇論文，結果存進本機 SQLite。
+確定性引用存在性 gate（#182）會對每筆引用比對 Semantic Scholar、OpenAlex、Crossref；有 arXiv ID 的引用另外比對 arXiv。為避免跨草稿重複查同一篇論文，結果存進本機 SQLite。
 
 - **無需設定。** Cache 首次使用時自動建在 `~/.cache/ars/verification.db`，條目 90 天後過期。arXiv resolver 不需 API key。
 - **改位置**：匯出 `ARS_VERIFICATION_CACHE_PATH=/your/path.db`（例如跨專案共用一份 cache，或放在較快的磁碟）。
@@ -200,6 +202,8 @@ Cache 為單一 process（SQLite WAL）；多使用者共用同一 cache 檔案�
 ARS 使用繼承的 Claude session 模型即可完整運作。想要更高信心，可選擇啟用第二 AI 模型來獨立驗證完整性檢查，並挑戰魔鬼代言人。
 
 ### 快速設定
+
+使用 API 時需要 `curl` 與 `jq`。
 
 ```bash
 # Step 1: Set your API key (choose one or both)
@@ -220,7 +224,7 @@ export ARS_CROSS_MODEL="gpt-6.3-astra"          # Current OpenAI flagship — pr
 # GPT-6 Astra, GPT-6.2 Astra, and GPT-6.3 Astra API: low|medium|high|xhigh|max (the Codex citation transport rejects ultra)
 # export ARS_CROSS_MODEL_REASONING_EFFORT="medium"
 
-# Step 3: Run Claude Code as normal — cross-verification activates automatically
+# Step 3: Run Claude Code as normal, then approve cross-model checks when ARS asks
 claude
 ```
 
@@ -228,18 +232,18 @@ claude
 
 | 功能 | 未啟用跨模型 | 啟用跨模型 |
 |---|---|---|
-| 完整性驗證 | 單模型 100% 檢查 | + 第二模型風險分層驗證：高影響引用 100%（最終關卡再加新增/變更主張的引用 100%）+ 其餘抽樣 |
+| 完整性驗證 | 單模型檢查 | + 第二模型風險分層驗證：高影響引用 100%（最終關卡再加新增/變更主張的引用 100%）+ 其餘抽樣 |
 | 魔鬼代言人 | 單模型 DA | + 跨模型產生獨立 critique，新發現自動加入 |
-| 同儕審查 | 5 位審稿人（同模型） | 同樣 5 位審稿人 + 跨模型 DA critique / calibration 支援 |
+| 同儕審查 | 5 位審稿人（同模型） | 5 位審稿人，其中 Reviewer 2 改由第二模型執行，並會收到完整稿件（`full` 模式，經你同意後）+ 跨模型 DA critique |
 | 不可逆檢查點 | 單模型決策 | + 設計凍結與最終編輯決定各加一次盲判跨模型決策；分歧上報給你，絕不平均 |
 
 ### 費用
 
-完整 pipeline 會增加約 $0.60-1.10 的跨模型 API 費用（數量級估計；以 GPT-5.4 Pro 定價量測）。現行模型陣容與詳細拆解見 [`shared/cross_model_verification.md`](../shared/cross_model_verification.md)。
+完整 pipeline 約增加 3.20 至 7.00 美元的跨模型 API 費用。這是以 60 筆參考文獻的論文、GPT-5.5 定價粗估，沒有固定上限。現行模型陣容與詳細拆解見 [`shared/cross_model_verification.md`](../shared/cross_model_verification.md)。
 
 ### 沒有 API key？沒問題
 
-沒有設定 `ARS_CROSS_MODEL` 時，一切照舊運作。跨模型功能不會出現，也不會增加任何額外開銷。
+沒有設定 `ARS_CROSS_MODEL` 時，ARS 不會呼叫第二模型，也不會增加費用。只有審查者校準預設使用第二模型，會告訴你目前沒有可用的第二模型。
 
 ### ChatGPT 訂閱傳輸（僅限引用完整性）
 
@@ -294,7 +298,7 @@ Claude 會在 `<install-root>/<skill-name>/SKILL.md` 尋找 skills。這個 repo
 
 ### 方法零：Claude Code Plugin（v3.7.0+，Claude Code CLI / IDE 用戶推薦）
 
-如果你用的是 Claude Code CLI、VS Code extension 或 JetBrains extension，可以一行指令安裝 ARS：
+如果你用的是 Claude Code CLI、VS Code extension 或 JetBrains extension，可以用以下兩行指令安裝 ARS：
 
 ```text
 /plugin marketplace add Imbad0202/academic-research-skills
@@ -307,7 +311,7 @@ Claude 會在 `<install-root>/<skill-name>/SKILL.md` 尋找 skills。這個 repo
 
 **強烈建議開啟 auto-update。** 進 `/plugin` UI 找到 `academic-research-skills`，把 auto-update 開起來。ARS 大約 1–2 週發新版，開了之後會自動同步。手動更新已安裝的 plugin：`/plugin update academic-research-skills`。（`/plugin marketplace update academic-research-skills` 只重新拉 marketplace 來源，不會更新已裝 plugin。）
 
-**內建更新提醒。** Plugin 也會自己提醒你：session 啟動時比對已安裝版本與 `main` 上的最新版本（每天最多查一次網路、3 秒上限、任何失敗都靜默），落後時在開場訊息前加一行提醒，指向 `/plugin update academic-research-skills`。設 `ARS_UPDATE_CHECK=0` 可完全關閉。隱私：檢查只對本 repo 公開的 `.claude-plugin/plugin.json` 發一次 HTTPS GET，不傳送任何使用者資料。
+**內建更新提醒。** Plugin 也會自己提醒你：session 啟動時比對已安裝版本與 `main` 上的最新版本（查詢成功後 24 小時內沿用結果，除非安裝版本改變；3 秒上限、任何失敗都靜默），落後時在開場訊息前加一行提醒，指向 `/plugin update academic-research-skills`。設 `ARS_UPDATE_CHECK=0` 可完全關閉。隱私：檢查只對本 repo 公開的 `.claude-plugin/plugin.json` 發一次 HTTPS GET，不傳送任何使用者資料。
 
 #### 從 claude.ai 或 Claude Desktop 安裝（帳號市集）
 
@@ -330,7 +334,7 @@ Claude 會在 `<install-root>/<skill-name>/SKILL.md` 尋找 skills。這個 repo
 
 Claude Code 以同一個帳號登入時，帳號市集也會把 plugin 同步到 Claude Code（需 v2.1.273 以上）。Claude Code 使用 API key 或 Amazon Bedrock 等雲端服務時，不會同步。我們實測時，Claude Code 另外從 GitHub 市集裝了 ARS，`claude plugin list` 顯示同步副本沒有載入，所以 skill 沒有重複載入。
 
-每個地方只用一種安裝方式。如果你上傳過 skill zip（方法三或方法 4a），或把 skill 資料夾複製進 Claude Code（方法一、方法二），改用 plugin 時請移除這些副本，否則同一個 skill 可能出現兩次。
+每個地方只用一種安裝方式。如果你上傳過 skill zip（方法三或方法 4a），或把 skill 資料夾複製進 Claude Code（方法一），改用 plugin 時請移除這些副本，否則同一個 skill 可能出現兩次。
 
 **Plugin 平台支援範圍：**
 - ✅ Claude Code CLI / VS Code extension / JetBrains extension — 完整支援
@@ -467,7 +471,7 @@ rm -rf ars-deep-research
 
 #### 與 Claude Code 的一個取捨
 
-用此方式上傳的每個 skill 各自獨立運作，是一份 standalone 的指令集，體驗與 Claude Code 不同。在 Claude Code 中，這些 skill 是協作團隊：`academic-pipeline` 會把它們串起來（research → write → review → revise），每個 skill 各自驅動自己那組 sub-agent。上傳的 skill 不會註冊 ARS 自己的代理程式、指令與 hook。2026-11-02 檢查過兩次（Claude Desktop macOS 版，一般對話已與 Cowork 合併，ARS plugin 已移除），上方兩種 zip 打包方式各一次：使用上傳的 `ars-deep-research` skill 的對話派出內建的 `Explore` 子代理，子代理讀了上傳 skill 裡的 `agents/synthesis_agent.md`，並回報它的第一個標題。兩次都是第一次派工沒有執行，重送後成功。skill 的多代理階段與完整的 end-to-end pipeline 能否這樣運作，還沒測過。想要完整的協作體驗，請在 Claude Code 用上方的方法零（plugin）或方法一（project skills）安裝 ARS。在 Claude Desktop，方法零的帳號市集也會把 plugin 代理程式帶進專案與資料夾工作；完整 pipeline 在那裡還沒測過。
+用此方式上傳的每個 skill 各自獨立運作，是一份 standalone 的指令集，體驗與 Claude Code 不同。在 Claude Code 中，這些 skill 是協作團隊：`academic-pipeline` 會把研究、寫作、審查與修訂串起來，部分角色以 sub-agent 執行。上傳的 skill 不會註冊 ARS 自己的代理程式、指令與 hook。2026-11-02 檢查過兩次（Claude Desktop macOS 版，一般對話已與 Cowork 合併，ARS plugin 已移除），上方兩種 zip 打包方式各一次：使用上傳的 `ars-deep-research` skill 的對話派出內建的 `Explore` 子代理，子代理讀了上傳 skill 裡的 `agents/synthesis_agent.md`，並回報它的第一個標題。兩次都是第一次派工沒有執行，重送後成功。skill 的多代理階段與完整的 end-to-end pipeline 能否這樣運作，還沒測過。想要完整的協作體驗，請在 Claude Code 用上方的方法零（plugin）或方法一（project skills）安裝 ARS。在 Claude Desktop，方法零的帳號市集也會把 plugin 代理程式帶進專案與資料夾工作；完整 pipeline 在那裡還沒測過。
 
 ### 方法四：使用 claude.ai（網頁版）
 
@@ -520,7 +524,7 @@ Anthropic 目前的 [Project file limits](https://support.claude.com/en/articles
 
 方法 4a 是 claude.ai 標準的 Custom Skill 安裝路徑：把每個 skill 資料夾壓成 zip、透過 Customize → Skills 上傳，Claude 會把它當成已安裝的 Skill，提供自動載入與 routing。claude.ai Custom Skills 確實支援多檔 skill 套件，包含 `scripts/`（請見 Anthropic 的 [How to create custom Skills](https://support.claude.com/en/articles/12512198-how-to-create-custom-skills) 對 supporting files 與 code execution 的說明），所以方法 4a 在機制上是可以 host 帶可執行檔的 skill 的。**不推薦給本 suite 使用**，因為方法零的帳號市集會安裝同樣的 skill，並一起裝好代理程式、指令與 hook。關於上傳方式，有兩點說明：
 
-1. **ARS 是圍繞 Claude Code 的編排功能設計的**。每個 ARS skill 驅動 12-13 個專責 agent，並透過 Material Passport 在跨 session 之間交接檔案。上傳的 skill 不會註冊 ARS 的代理程式、指令與 hook。2026-11-02 的檢查發現，上傳的 skill 可以派出內建的子代理（見[方法三的取捨](#與-claude-code-的一個取捨)）；多代理階段與跨 session 交接能否這樣運作，還沒測過。
+1. **ARS 是圍繞 Claude Code 的編排功能設計的**。每個 ARS skill 由 4 到 13 個專責 agent 組成，並透過 Material Passport 在跨 session 之間交接檔案。上傳的 skill 不會註冊 ARS 的代理程式、指令與 hook。2026-11-02 的檢查發現，上傳的 skill 可以派出內建的子代理（見[方法三的取捨](#與-claude-code-的一個取捨)）；多代理階段與跨 session 交接能否這樣運作，還沒測過。
 2. **Description 長度**。Anthropic 的 [Create custom skills](https://claude.com/docs/skills/how-to) 允許 `description` 最長 1,024 字元，與 [Agent Skills specification](https://agentskills.io/specification) 的上限相同；2026-11-02 Claude Desktop 也接受了 1,021 字元的 `deep-research` description（以 `ars-deep-research` 的名稱上傳）。本頁過去引用的 200 字元上限已不適用，ARS 的 description 不會刪短。
 
 **建議的替代路徑：**
@@ -536,11 +540,11 @@ Anthropic 目前的 [Project file limits](https://support.claude.com/en/articles
 
 - 方法 4b 用於內容閱讀，不是主動 Skill execution。若需要 agentic skill execution，請優先使用方法零（Claude Code，或 claude.ai 與 Claude Desktop 的帳號市集）或方法一、方法二。
 - claude.ai 不支援本機 shell commands；結果可能不如依賴本機 scripts 的 Claude Code workflows 完整。
-- 跨模型驗證（`ARS_CROSS_MODEL`）需要 Claude Code 與 API keys。
-- 直接產出 `.docx` 需要 Pandoc，LaTeX/PDF 輸出需要 Claude Code 搭配 `tectonic`；claude.ai 仍可產出 Markdown 與 DOCX 轉換說明。
+- 跨模型驗證（`ARS_CROSS_MODEL`）需要 Claude Code 與 API key；引用查驗也可以透過 Codex CLI 使用 ChatGPT 訂閱。
+- 直接產出 `.docx` 需要 Pandoc，PDF 輸出需要 Claude Code 搭配 `tectonic` 或 XeLaTeX；claude.ai 仍可產出 Markdown 與 DOCX 轉換說明。
 ### 方法五：Claude Science 匯入（v3.14.0+）
 
-> **獨立版 Claude Science 應用程式即將停止。** Anthropic 於 2026 年 12 月 16 日（Enterprise 為 2027 年 1 月 8 日）結束它的存取。Claude Science 會在 Claude 裡繼續提供，網址是 [claude.ai/science](https://claude.ai/science)。不要再透過獨立版應用程式新裝 ARS。本節寫給已經在那裡匯入 ARS 的人。
+> **獨立版 Claude Science 應用程式已停止服務。** Anthropic 已於 2026 年 12 月 16 日結束它的存取（Enterprise 為 2027 年 1 月 8 日）。Claude Science 在 Claude 裡繼續提供，網址是 [claude.ai/science](https://claude.ai/science)。不要再透過獨立版應用程式新裝 ARS。本節寫給已經在那裡匯入 ARS 的人。
 
 **已在應用程式匯入 ARS（可選擇搬移）**
 

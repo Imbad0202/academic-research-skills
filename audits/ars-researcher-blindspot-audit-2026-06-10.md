@@ -109,9 +109,9 @@ Dual-track 補了第四條：本盤點初稿自己也犯了「AI 對自寫物 an
 
 結構性後果：一篇文獻完備、引用全驗證、統計無誤、論證結構完整、回應了所有模擬審稿意見的論文，可以全閘綠燈通過——而它可能是 AACSB p.13 受訪者批評的 "micro extensions of what we already know"。reviewer panel 忠實模擬現行 journal review 體制，等於把該體制推向保守增量的力場也內建了。25 modes 的 spectrum 分布（14 Fidelity / 7 Balanced / 4 Originality）顯示系統重心本來就在 fidelity。
 
-### 與 S0 洞見的鏡像關係
+### 與評審端經驗的鏡像關係
 
-HEEACT 評鑑工具加 S0 的原因是「AI 把報告寫到無懈可擊 = 品質訊號失效」。ARS 站在生產端，正是那台把論文寫到無懈可擊的機器。評鑑端已知 compliance ≠ perfection；生產端還沒有對應自覺。解法不是讓 ARS 學會判斷論文價值（LLM 判 novelty 不可靠，v3.0 自承 DA "attacks arguments, never premises"），是讓**平庸這個屬性變得可見**，判斷留給 scholar。
+評審端早就知道，AI 能把報告寫到無懈可擊之後，寫得完美就不再代表品質好。ARS 站在生產端，正是那台把論文寫到無懈可擊的機器。評審端已知 compliance ≠ perfection；生產端還沒有對應自覺。解法不是讓 ARS 學會判斷論文價值（LLM 判 novelty 不可靠，v3.0 自承 DA "attacks arguments, never premises"），是讓**平庸這個屬性變得可見**，判斷留給 scholar。
 
 ### 修補形狀（dual-track 後修訂）
 
@@ -215,7 +215,7 @@ HEEACT 評鑑工具加 S0 的原因是「AI 把報告寫到無懈可擊 = 品質
 |---|---|---|
 | 實驗執行/autonomous coding | Kong §3.3 rejected；scholar 跑、ARS 驗 provenance | 已拍板，維持 |
 | Idea generation（RQ 提案/排序/改寫） | Kong L2，cognitive ownership 論證堅實。本盤點所有 RQ 期提案都設計成問不給；F-1 經 codex 收緊為三條件 | 已拍板，維持 |
-| Paper2X auto-generation（含 plain-language summary 自動轉製） | POSITIONING rejected。**評估後不提案鬆動**：scholar-led 變體理論上可分，但它是 impact-washing 高危文類（S0 鏡像），dissemination design 已劃給 repo 外。不為它鬆動乾淨的紅線 | 維持 |
+| Paper2X auto-generation（含 plain-language summary 自動轉製） | POSITIONING rejected。**評估後不提案鬆動**：scholar-led 變體理論上可分，但它是 impact-washing 高危文類（寫得漂亮不代表有影響力），dissemination design 已劃給 repo 外。不為它鬆動乾淨的紅線 | 維持 |
 | Authenticated crawl / paywall bypass | 2026-04-22 拍板，集體風險論證 | 維持 |
 | Data layer（外部 corpus 整合） | Passport 是唯一 input port。F-1 的 ledger 是 ARS 自產 artifacts 承接，我判斷不在射程內，邊界送裁 | 維持（F-1 邊界送裁） |
 | Primary data 統計分析 | experiment-agent 領地 | 維持 |
@@ -231,7 +231,7 @@ HEEACT 評鑑工具加 S0 的原因是「AI 把報告寫到無懈可擊 = 品質
 
 **挑戰報告本身的**：①它是學校層級 advocacy 文件，分析單位是 institution（p.10 明說 impact 不該落在個別 faculty 肩上），直接搬到單人 copilot 是 category error，本盤點只取「個人研究線」中間層；②它引了 Campbell's Law（p.19 n.15）卻對自家 Assessment Tool 毫無防 gaming 設計——一張自填 narrative worksheet，正是「把 impact 敘事寫到無懈可擊」的邀請函。
 
-**挑戰使用者的（真反駁，不是迂迴同意）**：你同意 "research that reaches"，但你的機構角色和 S0 洞見都在告訴你 reach 的敘事面有多容易造假。這份報告若被工具化，最自然的產品化路徑就是「impact statement writer」——而那正是你在評鑑端要抓的東西。本盤點刻意把 reach 的接入點全部放在源頭（RQ 期，已存在）與事實層（citation-context audit、scholar-supplied 對照集），一個都不放在敘事層；F-13 的 grant 預期成果段同理排除。gemini 對這個 refusal 的評語是 "exceptionally well-argued" 但提醒「彙整 verifiable 既成 metrics 供機構表單」是正當用途——我接受這個區分：**回顧既成事實可以，前瞻承諾不行**。如果你不同意這個切法，分歧值得開 issue 吵。
+**挑戰使用者的（真反駁，不是迂迴同意）**：你同意 "research that reaches"，但評審端的經驗顯示，reach 的敘事面很容易造假。這份報告若被工具化，最自然的產品化路徑就是「impact statement writer」——而那正是評審端要抓的東西。本盤點刻意把 reach 的接入點全部放在源頭（RQ 期，已存在）與事實層（citation-context audit、scholar-supplied 對照集），一個都不放在敘事層；F-13 的 grant 預期成果段同理排除。gemini 對這個 refusal 的評語是 "exceptionally well-argued" 但提醒「彙整 verifiable 既成 metrics 供機構表單」是正當用途——我接受這個區分：**回顧既成事實可以，前瞻承諾不行**。如果你不同意這個切法，分歧值得開 issue 吵。
 
 ---
 

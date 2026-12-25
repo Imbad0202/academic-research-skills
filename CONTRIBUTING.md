@@ -61,7 +61,7 @@ Either shape is accepted under the same maintainer-facing conditions:
 
 ARS ships one default locale: English plus Traditional Chinese (zh-TW), the pairing the bilingual abstract, the Chinese citation guide, the worked examples, and the PDF fonts assume. Support for another output locale is delivered as a **locale pack**, and every non-default pack is community-maintained, whether it lives under `locales/<locale>/` in this repository or in a sibling distribution. The maintainer owns the extension interface and the default behaviour; the maintainer does not translate, review, or support a pack's language content.
 
-Until the locale mechanism lands (Phase 1 tracked in #862, design in #850), activation-layer contributions are still accepted on their own: a translated README under the existing README drift lints, and conservative, intent-specific trigger phrases under the #509 rules (no broad standalone words, routing smoke evidence, boundary fixtures under `tests/fixtures/issue_133_routing/`, and all four `description` fields kept under the Agent Skills 1,024-character limit).
+Until the locale mechanism lands (Phase 1 tracked in #862, design in #850), activation-layer contributions are still accepted on their own: a translated README under the existing README drift lints, and conservative, intent-specific trigger phrases under the #509 rules (no broad standalone words, routing smoke evidence, boundary fixtures under `tests/fixtures/issue_133_routing/`, and all five `description` fields kept under the Agent Skills 1,024-character limit).
 
 A pack is accepted and stays listed as supported under these conditions:
 
@@ -80,7 +80,7 @@ Third-party directory listings in `THIRD_PARTY.md` remain a separate, non-endors
 
 - **One concern per PR** — don't mix unrelated changes
 - **Describe what and why** — explain the motivation, not just the change
-- **Reference issues** — if your PR addresses an open issue, link it
+- **Reference issues** — write `Closes #N`, `Fixes #N`, or `Resolves #N` in the PR body. CI fails without it. If no issue applies, write `[skip-closes-check]` and the reason
 - **Test your changes** — if you're modifying agent definitions, try running the skill to confirm it works as expected
 - **Keep READMEs in sync** — if your change affects user-facing documentation, update `README.md`, `README.zh-CN.md`, `README.zh-TW.md`, `README.ja-JP.md`, `README.ko-KR.md`, `README.es-ES.md`, `README.pt-BR.md`, and `README.id-ID.md` when applicable
 
@@ -90,7 +90,7 @@ Third-party directory listings in `THIRD_PARTY.md` remain a separate, non-endors
 
 ### Maintainer
 
-The repo is maintained by [Cheng-I Wu](https://github.com/Imbad0202) (HEEACT). The maintainer has final say on all merges.
+The repo is maintained by [Cheng-I Wu](https://github.com/Imbad0202). The maintainer has final say on all merges.
 
 ### Decision principles
 
@@ -105,7 +105,7 @@ The repo is maintained by [Cheng-I Wu](https://github.com/Imbad0202) (HEEACT). T
 
 Most release mechanics are CI-enforced (`check_version_consistency.py` keeps CLAUDE.md / SKILL.md / CHANGELOG / plugin manifests / README badge in lockstep; the release-cooldown workflow paces tags; the `changelog-covers-merges` workflow gates release-prep PRs). Not every workflow enforces at the same strength — the per-workflow classification (blocking / advisory / administrative / post-push detection, with bypass tokens) lives in [docs/ARCHITECTURE.md §7.1](docs/ARCHITECTURE.md#71-ci-workflow-enforcement-classes-755). One step still has a manual form for tag flows that skip a release branch:
 
-The six READMEs (`README.md` and the five translations) summarize only the three most recent releases; `README_CHANGELOG_KEEP` in `scripts/check_spec_consistency.py` pins that list and fails on any extra `### v` heading. At release time, prepend the new release's paragraph to each README, drop the oldest, and put the English paragraph as the blockquote under the new `CHANGELOG.md` entry (the full history lives there; the translated summaries up to v3.21.2 are frozen under `docs/changelog-archive/`).
+The eight READMEs (`README.md` and the seven translations) summarize only the three most recent releases; `README_CHANGELOG_KEEP` in `scripts/check_spec_consistency.py` pins that list and fails on any extra `### v` heading. At release time, prepend the new release's paragraph to each README, drop the oldest, and put the English paragraph as the blockquote under the new `CHANGELOG.md` entry (the full history lives there; the translated summaries up to v3.21.2 are frozen under `docs/changelog-archive/`).
 
 ### Before tagging: CHANGELOG covers every merge
 
@@ -127,7 +127,7 @@ This repo is designed to be **assistive, not deceptive**. See [POSITIONING.md](P
 
 ## Credit
 
-Contributors are credited in commit messages, CHANGELOG entries, and the Contributors section of the README. For significant contributions (new features, major reference files), we also add a mention in the relevant release notes.
+Contributors are credited in commit messages, CHANGELOG entries, and [CONTRIBUTORS.md](CONTRIBUTORS.md). For significant contributions (new features, major reference files), we also add a mention in the relevant release notes.
 
 ## License
 

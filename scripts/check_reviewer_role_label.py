@@ -17,43 +17,33 @@ SERIALIZED_ROLE = "EIC"
 REQUIRED = {
     "README.md": (
         "(Journal-Fit Reviewer + 3 dynamic reviewers + Devil's Advocate)",
-        "full mode (Journal-Fit Reviewer + R1/R2/R3 + Devil's Advocate)",
-        "First-round review panel vs. contract-governed re-review dispatch boundary",
     ),
     "README.zh-TW.md": (
         "（Journal-Fit Reviewer + 3 位動態審查者 + 魔鬼代言人）",
-        "full mode（Journal-Fit Reviewer + R1/R2/R3 + 魔鬼代言人）",
-        "第一輪審查面板 vs. 契約治理再審派送的分界",
     ),
     "README.zh-CN.md": (
         "（Journal-Fit Reviewer + 3 位动态审查者 + 魔鬼代言人）",
-        "full mode（Journal-Fit Reviewer + R1/R2/R3 + 魔鬼代言人）",
-        "第一轮审查面板 vs. 契约治理再审调度的分界",
     ),
     "README.ja-JP.md": (
         "（Journal-Fit Reviewer + 3 動的レビュアー + Devil's Advocate）",
-        "full モード（Journal-Fit Reviewer + R1/R2/R3 + Devil's Advocate）",
-        "初回レビューパネル vs. 契約管理された再レビューディスパッチの境界",
     ),
     "README.ko-KR.md": (
         "(Journal-Fit Reviewer + 동적 리뷰어 3명 + Devil's Advocate)",
-        "full 모드 (Journal-Fit Reviewer + R1/R2/R3 + Devil's Advocate)",
-        "1차 심사 패널 대 계약 기반 re-review 디스패치 경계",
     ),
     "README.es-ES.md": (
         "(Journal-Fit Reviewer + 3 revisores din\u00e1micos + Devil's Advocate)",
-        "full mode (Journal-Fit Reviewer + R1/R2/R3 + Devil's Advocate)",
-        "La frontera entre el panel de la primera ronda y el despacho de re-review regido por contrato",
     ),
     "README.pt-BR.md": (
         "(Journal-Fit Reviewer + 3 revisores dinâmicos + Devil's Advocate)",
-        "full mode (Journal-Fit Reviewer + R1/R2/R3 + Devil's Advocate)",
-        "Fronteira entre o painel da primeira rodada e o acionamento da re-revisão regido por contrato",
     ),
     "README.id-ID.md": (
         "(Journal-Fit Reviewer + 3 penelaah dinamis + Devil's Advocate)",
+    ),
+    "docs/USAGE.md": (
         "full mode (Journal-Fit Reviewer + R1/R2/R3 + Devil's Advocate)",
-        "Batas antara panel tinjauan putaran pertama dan pengiriman re-review yang diatur kontrak",
+    ),
+    "docs/USAGE.zh-TW.md": (
+        "full mode（Journal-Fit Reviewer + R1/R2/R3 + 魔鬼代言人）",
     ),
     "MODE_REGISTRY.md": (
         "Journal-Fit Reviewer quick assessment + key issues list",
