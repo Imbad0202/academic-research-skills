@@ -32,11 +32,11 @@ REQUIRED_TOKENS = (
 # The script path starts at the plugin root because the session's working
 # directory is normally the paper project, not this repository. Claude Code
 # pastes that path into the block as text, so a quoted here-document keeps the
-# shell from expanding a `$` in it.
+# shell from expanding a `$` in it. `%?` drops the line break that ends it.
 REQUIRED_BLOCK = (
     "Implementation:\n```bash\n"
-    "IFS= read -r ars_root <<'ARS_ROOT'\n${CLAUDE_PLUGIN_ROOT}\nARS_ROOT\n"
-    'python3 "$ars_root/scripts/ars_mark_read.py" $ARGUMENTS'
+    "IFS= read -r -d '' ars_root <<'ARS_ROOT'\n${CLAUDE_PLUGIN_ROOT}\nARS_ROOT\n"
+    'python3 "${ars_root%?}/scripts/ars_mark_read.py" $ARGUMENTS'
 )
 
 

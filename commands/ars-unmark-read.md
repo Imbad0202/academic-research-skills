@@ -10,10 +10,10 @@ The dispatching agent substitutes `<path>` below with the active Material Passpo
 
 Implementation:
 ```bash
-IFS= read -r ars_root <<'ARS_ROOT'
+IFS= read -r -d '' ars_root <<'ARS_ROOT'
 ${CLAUDE_PLUGIN_ROOT}
 ARS_ROOT
-python3 "$ars_root/scripts/ars_mark_read.py" $ARGUMENTS --passport-path "<path>" --unmark
+python3 "${ars_root%?}/scripts/ars_mark_read.py" $ARGUMENTS --passport-path "<path>" --unmark
 ```
 
 Mode reference: `${CLAUDE_PLUGIN_ROOT}/docs/design/2026-04-30-ars-v3.6.8-trust-provenance-and-drift-transparency-spec.md` §3.6 + Step 7.
