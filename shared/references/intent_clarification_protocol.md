@@ -55,7 +55,7 @@ I see you've provided <summary of materials>. To route correctly, could you conf
 (c) **<phase-specific workflow 2>** — <one-line description>. Use `<skill>` (`/ars-<mode>`).
 (d) **Something else** — let me know what you're trying to do.
 
-Pick a-d, or describe the target deliverable. If you want me to dispatch a specific agent directly without this clarification, prefix your message with `[direct-mode]`.
+Pick a-d, or describe the target deliverable. If you want me to dispatch a specific agent directly without this clarification, start a new conversation and begin its first message with `[direct-mode]`.
 ```
 
 **Discipline rules:**
@@ -107,7 +107,7 @@ Pick a-d, or describe the target deliverable. If you want me to dispatch a speci
 > (c) **Quality-check the abstract against the literature** — verify abstract claims are supported by the cited sources. Use `academic-paper` (`/ars-citation-check`).
 > (d) **Something else** — let me know what you're trying to do.
 >
-> Pick a-d, or describe the target deliverable. If you want me to dispatch a specific agent directly without this clarification, prefix your message with `[direct-mode]`.
+> Pick a-d, or describe the target deliverable. If you want me to dispatch a specific agent directly without this clarification, start a new conversation and begin its first message with `[direct-mode]`.
 
 ### Example 2: single-phase material → proceed
 
@@ -133,7 +133,7 @@ Pick a-d, or describe the target deliverable. If you want me to dispatch a speci
 > (c) **I have research notes and need to write the paper** — drafting pipeline. Use `academic-paper`.
 > (d) **I have a draft and want feedback** — peer-review simulation. Use `academic-paper-reviewer` (`/ars-reviewer`).
 >
-> Pick a-d, or paste what you have so I can suggest a path.
+> Pick a-d, or paste what you have so I can suggest a path. If you want me to dispatch a specific agent directly without this clarification, start a new conversation and begin its first message with `[direct-mode]`.
 
 ### Example 4: `[direct-mode]` honored
 
@@ -156,4 +156,4 @@ Pick a-d, or describe the target deliverable. If you want me to dispatch a speci
 ## When this protocol does NOT apply
 
 - **Within a skill that has already been routed.** If `academic-pipeline` is already running and the orchestrator is dispatching Phase 3 → Phase 4 internally, this protocol does not fire on every internal dispatch. It governs the **entry point** of an ARS session, not in-pipeline transitions.
-- **In-conversation follow-up.** After clarification resolves and a workflow starts, subsequent user messages within that workflow are interpreted by the active skill, not re-classified at the routing level. To re-route, the user starts a new session or uses `[direct-mode]` at the start of a new message.
+- **In-conversation follow-up.** After clarification resolves and a workflow starts, subsequent user messages within that workflow are interpreted by the active skill, not re-classified at the routing level. To re-route, the user starts a new session.
