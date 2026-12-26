@@ -90,7 +90,6 @@ def _iclrfacts() -> dict[str, Fact]:
     return {
         "specific_assisted_tasks": known("checked source-to-claim alignment"),
         "author_accepts_full_responsibility": known(True),
-        "affected_content": known("reference list and linked claims"),
     }
 
 
@@ -333,7 +332,7 @@ def test_all_four_outcomes_are_exercised() -> None:
             categories=_categories(DRAFTING_ASSISTANCE="USED"),
         )
     )
-    not_required = evaluate(_base_case("ICLR"))
+    not_required = evaluate(_base_case("Science"))
     unknown_result = evaluate(_base_case("Unknown Venue"))
     cover_facts = _lancet_common() | {
         "artifact_class": known("COVER_ART"),
@@ -393,6 +392,71 @@ def test_multi_placement_blocks_are_distinct_and_purpose_specific() -> None:
     assert [block.placement for block in result.blocks] == ["COVER_LETTER", "SUBMITTED_WORK"]
     assert len({block.text for block in result.blocks}) == 2
     assert len({block.purpose for block in result.blocks}) == 2
+
+
+# ICLR and NeurIPS fixtures from #1377.
+
+NEURIPS_REMINDER = ("answer question 16 of the paper checklist",)
+
+
+def test_iclr_use_gets_a_paper_section_and_a_form_summary() -> None:
+    result = evaluate(_base_case("ICLR", (_record(facts=_iclrfacts()),)))
+    assert (result.outcome, result.execution_status) == ("REQUIRED", "READY")
+    assert [block.placement for block in result.blocks] == ["AI_USE_SECTION", "SUBMISSION_FORM"]
+    assert all("checked source-to-claim alignment" in block.text for block in result.blocks)
+
+
+def test_iclr_paper_without_ai_use_keeps_the_required_section() -> None:
+    result = evaluate(_base_case("ICLR"))
+    assert (result.outcome, result.execution_status, result.blocks) == ("ACTION_ONLY", "READY", ())
+    assert result.actions == (
+        "keep the AI-use section and state that no generative AI tools were used",
+        "answer the submission form in the same way",
+    )
+
+
+def test_neurips_describes_only_the_uses_that_need_it() -> None:
+    method = _record(
+        category="ANALYSIS_ASSISTANCE",
+        research_use=True,
+        facts={"neurips_use_must_be_described": known(True), "use_description": known("search heuristic")},
+    )
+    interpretation = _record(
+        "use-2",
+        targets=("DISCUSSION",),
+        facts={"neurips_use_must_be_described": known(True), "use_description": known("new interpretation of the results")},
+    )
+    spelling = _record(
+        "use-3",
+        category="EDITING_ASSISTANCE",
+        operations=("EDITED",),
+        facts={"neurips_use_must_be_described": known(False), "use_description": known("spelling")},
+    )
+    used = _categories(ANALYSIS_ASSISTANCE="USED", DRAFTING_ASSISTANCE="USED", EDITING_ASSISTANCE="USED")
+    result = evaluate(_base_case("NeurIPS", (method, interpretation, spelling), categories=used))
+    assert (result.outcome, result.execution_status) == ("REQUIRED", "READY")
+    assert [(block.placement, block.text) for block in result.blocks] == [
+        ("EXPERIMENTAL_SETUP_OR_EQUIVALENT", "ExampleAI: search heuristic"),
+        ("UNSPECIFIED_SECTION", "ExampleAI: new interpretation of the results"),
+    ]
+    assert set(result.ledger["use-3"]) == {"neurips_use_must_be_described"}
+    assert result.actions == NEURIPS_REMINDER
+
+
+@pytest.mark.parametrize("used", [False, True])
+def test_neurips_without_a_use_to_describe_still_gets_the_question_16_reminder(used: bool) -> None:
+    records = (_record(facts={"neurips_use_must_be_described": known(False)}),) if used else ()
+    result = evaluate(_base_case("NeurIPS", records))
+    assert (result.outcome, result.execution_status, result.blocks) == ("NOT_REQUIRED", "READY", ())
+    assert result.actions == NEURIPS_REMINDER
+
+
+def test_neurips_unresolved_use_halts_before_any_output() -> None:
+    result = evaluate(_base_case("NeurIPS", (_record(),)))
+    assert (result.outcome, result.execution_status, result.halt_reason) == (
+        "UNKNOWN", "HALTED", "UNRESOLVED_INPUT"
+    )
+    assert result.blocks == () and result.actions == ()
 
 
 # Record binding and venue-specific fixtures from the accepted #599 vocabulary.
