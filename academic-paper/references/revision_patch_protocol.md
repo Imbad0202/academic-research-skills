@@ -170,6 +170,19 @@ python scripts/revision_roadmap.py validate-bundle \
     revision-evidence-bundle.json --root revision-authority/
 ```
 
+## Author-initiated revision without a roadmap (#1267)
+
+An author's own edit that meets the entry condition in `academic-paper/SKILL.md`
+§ Author-initiated revision without a roadmap (#1267) follows that section, not the commands above.
+Do not fabricate a `revision-roadmap/1.1`, adjudication, manifest, or patch file for
+it, and do not run `ars_apply_revision_patch.py`. A patch round with a missing file
+does not qualify: stop and supply the file.
+
+`revision-evidence-bundle/1.0` records nothing for such an edit, and an earlier
+integrity PASS receipt or bundle no longer covers the edited draft. Before a later
+pipeline round, re-anchorize the current draft with `ars_anchorize_draft.py` and get a
+new integrity PASS.
+
 ## Marker lifecycle (one rule for all marker kinds)
 
 `<!--block:-->` markers live in **working drafts only**, exactly like `<!--ref:-->` / `<!--anchor:-->`. Two authoritative rules govern them — this doc indexes them rather than re-owning the wording, so the rule cannot drift out of sync with the surfaces the #390 lint guards:

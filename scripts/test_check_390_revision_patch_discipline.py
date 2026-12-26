@@ -15,16 +15,24 @@ import re
 import pytest
 
 from check_390_revision_patch_discipline import (
+    CITATION_AGENT,
     FORMATTER,
     APPLY_SCRIPT,
+    MODE_GUIDE,
+    MODE_REGISTRY,
     ORCHESTRATOR,
     PAPER_SKILL,
     PATCH_SCHEMA,
     PROTOCOL,
+    REVISION_COMMAND,
     SCHEMAS,
     SPEC,
     WORD_COUNT,
     WRITER,
+    check_author_edit_pointers,
+    check_author_edit_protocol,
+    check_author_edit_skill,
+    check_author_edit_writer,
     check_marker_rules,
     check_orchestrator,
     check_paper_skill,
@@ -277,3 +285,106 @@ def test_spec_example_invalidated_fails(spec_text, patch_schema):
                     + "\n```" + after_block)
     errs = check_spec_example(mutated_spec, patch_schema)
     assert errs and "no longer validates" in errs[0]
+
+
+# --- invariant 9: author-initiated revision path (#1267) ----------------------
+
+def _pointer_texts() -> list[str]:
+    return [p.read_text(encoding="utf-8") for p in (
+        MODE_GUIDE, CITATION_AGENT, MODE_REGISTRY, REVISION_COMMAND)]
+
+
+def test_author_edit_real_tree_passes(skill_text, writer_text, protocol_text):
+    assert check_author_edit_skill(skill_text) == []
+    assert check_author_edit_writer(writer_text) == []
+    assert check_author_edit_protocol(protocol_text) == []
+    assert check_author_edit_pointers(*_pointer_texts()) == []
+
+
+@pytest.mark.parametrize("name, literal", [
+    ("standalone run", "a standalone `revision` run"),
+    ("own request", "the edit is the author's own request"),
+    ("no reviewer comments", "no reviewer comments to work through"),
+    ("no roadmap", "no roadmap of any version (`revision-roadmap/1.1` or `1.0`)"),
+    ("no correction list", "no `integrity-correction-list/1.0`"),
+    ("reviewer-suggested change", "even if a reviewer suggested it"),
+    ("pipeline stop", "A pipeline round with a missing file MUST stop"),
+    ("no fallback", "it never falls back to this path"),
+    ("no fabricated roadmap", "Do NOT fabricate a `revision-roadmap/1.1`"),
+    ("apply-script ban", "do NOT run `ars_apply_revision_patch.py`"),
+    ("no full re-emission", "without re-emitting untouched sections"),
+    ("who applies", "the caller applies the edit to a file elsewhere"),
+    ("claim-strength confirmation", "edit only after the author confirms"),
+    ("same fact elsewhere", "quote every other place in the supplied text that states the same fact"),
+    ("abstract", "Never regenerate the abstract on this path"),
+    ("abstract statement", "The delivery always says that it was not regenerated"),
+    ("source markers", "each new citation carries `<!--ref:slug--><!--anchor:kind:value-->`"),
+    ("finalizer", "the finalizer step still runs on the edited draft"),
+    ("citation check", "Run `citation_compliance_agent` when citations or references change, or on request"),
+    ("citation report", "the Citation Audit Report when the citation check runs"),
+    ("no bundle record", "`revision-evidence-bundle/1.0` records nothing"),
+    ("old integrity results", "no longer covers the edited draft"),
+    ("new integrity PASS", "needs a new integrity PASS"),
+    ("other places unchanged", "leave those places unchanged for the author to decide"),
+    ("what the author sees", "show the author the current wording, the proposed wording, and the effect on the claim"),
+    ("abstract quotes", "quotes each abstract sentence that the edit now contradicts"),
+    ("unmarked manuscript", "A manuscript without markers stays without them"),
+])
+def test_author_edit_skill_lost_rule_fails(skill_text, name, literal):
+    mutated = _mutate(skill_text, literal)
+    assert any(f"the {name} literal" in e for e in check_author_edit_skill(mutated))
+    # The same words outside the #1267 section do not satisfy the check.
+    moved = mutated.replace(
+        "### Author-initiated revision without a roadmap (#1267)",
+        f"{literal}\n\n### Author-initiated revision without a roadmap (#1267)")
+    moved += f"\n## Elsewhere\n\n{literal}\n"
+    assert any(f"the {name} literal" in e for e in check_author_edit_skill(moved))
+
+
+@pytest.mark.parametrize("name, literal", [
+    ("entry condition pointer", "meets the entry condition in `academic-paper/SKILL.md`"),
+    ("no fabricated roadmap", "do NOT fabricate a roadmap, adjudication, or `revision_patch_round<N>.json`"),
+    ("apply-script ban", "do NOT invoke `ars_apply_revision_patch.py`"),
+    ("no full re-emission", "without re-emitting untouched sections"),
+    ("who applies", "the caller applies the edit to a file elsewhere"),
+    ("no fallback", "do not fall back to this path"),
+    ("author confirmation", "edit only after the author confirms"),
+    ("only exception", "Rule 5 is the only exception"),
+    ("exception", "On the #1267 path, every edit is within the author's request"),
+])
+def test_author_edit_writer_lost_rule_fails(writer_text, name, literal):
+    errs = check_author_edit_writer(_mutate(writer_text, literal))
+    assert any(f"the {name} literal" in e for e in errs)
+
+
+@pytest.mark.parametrize("name, literal", [
+    ("no fabricated roadmap", "Do not fabricate a `revision-roadmap/1.1`"),
+    ("apply-script ban", "do not run `ars_apply_revision_patch.py`"),
+    ("entry condition pointer", "meets the entry condition in `academic-paper/SKILL.md`"),
+    ("missing-file stop", "does not qualify: stop"),
+    ("no bundle record", "`revision-evidence-bundle/1.0` records nothing"),
+    ("old integrity results", "no longer covers the edited draft"),
+    ("new integrity PASS", "new integrity PASS"),
+])
+def test_author_edit_protocol_lost_rule_fails(protocol_text, name, literal):
+    errs = check_author_edit_protocol(_mutate(protocol_text, literal))
+    assert any(f"the {name} literal" in e for e in errs)
+
+
+def test_author_edit_section_removed_fails(skill_text, writer_text, protocol_text):
+    title = "Author-initiated revision without a roadmap (#1267)"
+    assert check_author_edit_skill(_mutate(skill_text, f"### {title}"))
+    assert check_author_edit_writer(_mutate(writer_text, f"**{title}:**"))
+    assert check_author_edit_protocol(_mutate(protocol_text, f"## {title}"))
+
+
+@pytest.mark.parametrize("index, literal", [
+    (0, "meets the entry condition in `SKILL.md`"),
+    (1, "a draft edited on the author-initiated path (#1267)"),
+    (2, "author's own edit without a roadmap (#1267)"),
+    (3, "author's own edit without a roadmap (#1267)"),
+])
+def test_author_edit_pointer_lost_fails(index, literal):
+    texts = _pointer_texts()
+    texts[index] = _mutate(texts[index], literal)
+    assert len(check_author_edit_pointers(*texts)) == 1

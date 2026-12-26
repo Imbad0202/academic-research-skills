@@ -34,6 +34,11 @@ Invariants:
      amendment records the same decisions the prose cites.
   8. The spec §3.2 example patch validates against
      revision_patch.schema.json (schema example validation, §8.5).
+  9. The author-initiated path (#1267): its SKILL.md section carries the
+     full rule (entry condition, apply-script ban, claim-strength
+     confirmation, post-edit checks, integrity results), each literal
+     checked inside that section only; the writer, protocol doc, mode guide,
+     citation agent, mode registry, and command agree with it or point to it.
 """
 from __future__ import annotations
 
@@ -48,7 +53,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from _skill_lint import check_section_literals, h2_section_body
+from _skill_lint import (
+    check_section_literals,
+    h2_section_body,
+    heading_section,
+    norm_ws,
+)
 from ars_apply_revision_patch import DEFAULT_TOUCHED_RATIO_THRESHOLD
 
 WRITER = REPO_ROOT / "academic-paper/agents/draft_writer_agent.md"
@@ -57,6 +67,10 @@ PAPER_SKILL = REPO_ROOT / "academic-paper/SKILL.md"
 SCHEMAS = REPO_ROOT / "shared/handoff_schemas.md"
 PROTOCOL = REPO_ROOT / "academic-paper/references/revision_patch_protocol.md"
 FORMATTER = REPO_ROOT / "academic-paper/agents/formatter_agent.md"
+MODE_GUIDE = REPO_ROOT / "academic-paper/references/mode_selection_guide.md"
+CITATION_AGENT = REPO_ROOT / "academic-paper/agents/citation_compliance_agent.md"
+MODE_REGISTRY = REPO_ROOT / "MODE_REGISTRY.md"
+REVISION_COMMAND = REPO_ROOT / "commands/ars-revision.md"
 WORD_COUNT = REPO_ROOT / "shared/references/word_count_conventions.md"
 SPEC = REPO_ROOT / "docs/design/2026-06-10-390-diff-patch-revision-mode-spec.md"
 PATCH_SCHEMA = REPO_ROOT / "shared/contracts/patch/revision_patch.schema.json"
@@ -68,6 +82,8 @@ SKILL_HEADING = "## Revision Mode Patch Protocol (#390)"
 FMT_HEADING = "## ARS Marker Stripping (#390)"
 AMENDMENT_HEADING = "## §0 Slice B amendment (2026-06-11, #424)"
 ESCALATION_TAG = "[PATCH-ESCALATION-REQUIRED:"
+AUTHOR_EDIT_TITLE = "Author-initiated revision without a roadmap (#1267)"
+LADDER_HEADING = "## Claim-Strength Ladder (#569)"
 
 
 def check_writer(text: str) -> list[str]:
@@ -82,6 +98,112 @@ def check_writer(text: str) -> list[str]:
         "retry-once": "Do not patch the patch",
         "role boundary": "emit **provisional** Schema 8 response items",
     })
+
+
+def _missing_literals(label: str, section: str | None,
+                      literals: dict[str, str]) -> list[str]:
+    """Invariant 9 helper: every literal must be inside this #1267 text.
+    Whitespace is folded, so line wrapping does not matter."""
+    if section is None:
+        return [f"invariant 9: {label} lost its #1267 text"]
+    folded = norm_ws(section)
+    return [
+        f"invariant 9: {label} #1267 text lost the {name} literal ({lit!r})"
+        for name, lit in literals.items() if lit not in folded
+    ]
+
+
+def _line_with(text: str, start: str) -> str | None:
+    return next(
+        (line for line in text.splitlines() if line.startswith(start)), None)
+
+
+def check_author_edit_skill(text: str) -> list[str]:
+    """Invariant 9: the full rule in SKILL.md."""
+    parent = h2_section_body(text, SKILL_HEADING)
+    section = (None if parent is None
+               else heading_section(parent, f"### {AUTHOR_EDIT_TITLE}"))
+    return _missing_literals("SKILL.md", section, {
+        "standalone run": "a standalone `revision` run",
+        "own request": "the edit is the author's own request",
+        "no reviewer comments": "no reviewer comments to work through",
+        "no roadmap": "no roadmap of any version (`revision-roadmap/1.1` or `1.0`)",
+        "no correction list": "no `integrity-correction-list/1.0`",
+        "reviewer-suggested change": "even if a reviewer suggested it",
+        "pipeline stop": "A pipeline round with a missing file MUST stop",
+        "no fallback": "it never falls back to this path",
+        "no fabricated roadmap": "Do NOT fabricate a `revision-roadmap/1.1`",
+        "apply-script ban": "do NOT run `ars_apply_revision_patch.py`",
+        "no full re-emission": "without re-emitting untouched sections",
+        "who applies": "the caller applies the edit to a file elsewhere",
+        "claim-strength confirmation": "edit only after the author confirms",
+        "same fact elsewhere": "quote every other place in the supplied text that states the same fact",
+        "abstract": "Never regenerate the abstract on this path",
+        "abstract statement": "The delivery always says that it was not regenerated",
+        "source markers": "each new citation carries `<!--ref:slug--><!--anchor:kind:value-->`",
+        "finalizer": "the finalizer step still runs on the edited draft",
+        "citation check": "Run `citation_compliance_agent` when citations or references change, or on request",
+        "citation report": "the Citation Audit Report when the citation check runs",
+        "no bundle record": "`revision-evidence-bundle/1.0` records nothing",
+        "old integrity results": "no longer covers the edited draft",
+        "new integrity PASS": "needs a new integrity PASS",
+        "other places unchanged": "leave those places unchanged for the author to decide",
+        "what the author sees": "show the author the current wording, the proposed wording, and the effect on the claim",
+        "abstract quotes": "quotes each abstract sentence that the edit now contradicts",
+        "unmarked manuscript": "A manuscript without markers stays without them",
+    })
+
+
+def check_author_edit_writer(text: str) -> list[str]:
+    """Invariant 9: the writer's exception and its claim-strength rule."""
+    section = h2_section_body(text, WRITER_HEADING)
+    fails = _missing_literals(
+        "writer", _line_with(section or "", f"**{AUTHOR_EDIT_TITLE}:**"), {
+            "entry condition pointer": "meets the entry condition in `academic-paper/SKILL.md`",
+            "no fabricated roadmap": "do NOT fabricate a roadmap, adjudication, or `revision_patch_round<N>.json`",
+            "apply-script ban": "do NOT invoke `ars_apply_revision_patch.py`",
+            "no full re-emission": "without re-emitting untouched sections",
+            "who applies": "the caller applies the edit to a file elsewhere",
+            "no fallback": "do not fall back to this path",
+        })
+    fails += _missing_literals(
+        "claim-strength ladder", h2_section_body(text, LADDER_HEADING), {
+            "author confirmation": "edit only after the author confirms",
+            "only exception": "Rule 5 is the only exception",
+        })
+    fails += _missing_literals(
+        "writer quality gate", _line_with(text, "| Revision authority"),
+        {"exception": "On the #1267 path"})
+    return fails
+
+
+def check_author_edit_protocol(text: str) -> list[str]:
+    """Invariant 9: the protocol doc points to the rule."""
+    return _missing_literals(
+        "protocol doc", h2_section_body(text, f"## {AUTHOR_EDIT_TITLE}"), {
+            "entry condition pointer": "meets the entry condition in `academic-paper/SKILL.md`",
+            "no fabricated roadmap": "Do not fabricate a `revision-roadmap/1.1`",
+            "apply-script ban": "do not run `ars_apply_revision_patch.py`",
+            "missing-file stop": "does not qualify: stop",
+            "no bundle record": "`revision-evidence-bundle/1.0` records nothing",
+            "old integrity results": "no longer covers the edited draft",
+            "new integrity PASS": "get a new integrity PASS",
+        })
+
+
+def check_author_edit_pointers(guide: str, citation: str, registry: str,
+                               command: str) -> list[str]:
+    """Invariant 9: the short descriptions of `revision` include the path."""
+    return (
+        _missing_literals("mode guide", guide, {
+            "entry condition pointer": f"meets the entry condition in `SKILL.md` § {AUTHOR_EDIT_TITLE}"})
+        + _missing_literals("citation agent", citation, {
+            "edited draft input": "a draft edited on the author-initiated path (#1267)"})
+        + _missing_literals(
+            "mode registry", _line_with(registry, "| `revision` |"),
+            {"author edit output": "author's own edit without a roadmap (#1267)"})
+        + _missing_literals("revision command", command, {
+            "author edit output": "author's own edit without a roadmap (#1267)"}))
 
 
 def check_orchestrator(text: str) -> list[str]:
@@ -282,13 +404,23 @@ def main() -> int:
         spec_text, APPLY_SCRIPT.read_text(encoding="utf-8"))
     failures += check_spec_example(
         spec_text, json.loads(PATCH_SCHEMA.read_text(encoding="utf-8")))
+    failures += check_author_edit_skill(PAPER_SKILL.read_text(encoding="utf-8"))
+    failures += check_author_edit_writer(WRITER.read_text(encoding="utf-8"))
+    if PROTOCOL.exists():  # a missing doc is already an invariant 5 failure
+        failures += check_author_edit_protocol(
+            PROTOCOL.read_text(encoding="utf-8"))
+    failures += check_author_edit_pointers(
+        MODE_GUIDE.read_text(encoding="utf-8"),
+        CITATION_AGENT.read_text(encoding="utf-8"),
+        MODE_REGISTRY.read_text(encoding="utf-8"),
+        REVISION_COMMAND.read_text(encoding="utf-8"))
 
     if failures:
         print("check_390_revision_patch_discipline: FAIL")
         for failure in failures:
             print(f"  - {failure}")
         return 1
-    print("check_390_revision_patch_discipline: OK (8 invariants)")
+    print("check_390_revision_patch_discipline: OK (9 invariants)")
     return 0
 
 

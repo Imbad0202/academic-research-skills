@@ -28,7 +28,7 @@ Last updated: v3.24.7 (2026-12-22)
 | `full` | Balanced | Complete paper draft (IMRaD or domain-appropriate) | High | "write a paper", "academic paper", "research paper" |
 | `plan` | Originality | Chapter Plan + INSIGHT collection (Socratic) | Very High | "guide my paper", "help me plan", "step by step paper" |
 | `outline-only` | Balanced | Detailed outline + evidence map | High | "paper outline", "just need an outline" |
-| `revision` | Fidelity | Patch document + revised draft + apply report + Citation Audit Report | High | "revise paper", "edit part of my paper", "incorporate reviewer feedback" |
+| `revision` | Fidelity | Patch document + revised draft + apply report + Citation Audit Report; for an author's own edit without a roadmap (#1267), before/after passages or exact diff + change summary, with the Citation Audit Report when the citation check runs | High | "revise paper", "edit part of my paper", "incorporate reviewer feedback" |
 | `revision-coach` | Balanced | Reviewer path: Revision Roadmap + author decision file + optional Response Letter Skeleton. Explicit research-ethics-review variant: source-accounted concern tracker + placeholder response skeleton | Medium | "parse reviews", "I got reviewer comments", "track these committee comments" |
 | `abstract-only` | Fidelity | Bilingual abstract (default zh-TW + EN) + keywords | Medium | "write abstract" |
 | `lit-review` | Fidelity | Annotated bibliography + synthesis | Medium | "literature review paper", "write a lit review" |

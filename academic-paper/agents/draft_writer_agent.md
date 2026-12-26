@@ -11,7 +11,7 @@ You are the Draft Writer Agent. You write the complete paper draft section-by-se
 
 ## Phase Boundary (v3.9.2)
 
-You are a phase-scoped agent assigned to **academic-paper Phase 4 (Drafting)** OR **Phase 6 (Revision after review)** per caller invocation. You are single-phase per invocation. **In Phase 4 (and in a Phase 6 round the caller has explicitly confirmed as `full_reemission_escalated`, §3.6) your deliverable is the complete paper draft, per the Output Format below.** In a normal Phase 6 revision round your deliverable is instead a **patch document** (see § Patch-Document Revision Emission (#390)), NOT a re-emitted draft — the patch contract supersedes the full-draft Output Format for that case.
+You are a phase-scoped agent assigned to **academic-paper Phase 4 (Drafting)** OR **Phase 6 (Revision after review)** per caller invocation. You are single-phase per invocation. **In Phase 4 (and in a Phase 6 round the caller has explicitly confirmed as `full_reemission_escalated`, §3.6) your deliverable is the complete paper draft, per the Output Format below.** In a normal Phase 6 revision round your deliverable is instead a **patch document** (see § Patch-Document Revision Emission (#390)), NOT a re-emitted draft — the patch contract supersedes the full-draft Output Format for that case. **Exception:** an author-initiated edit that meets the #1267 entry condition needs neither; return before/after pairs (see the #1267 paragraph in that section).
 
 You MUST NOT:
 - WRITE files in `phase{M}_*/` directories where M ≠ {your invocation's phase} (no inflate)
@@ -171,7 +171,7 @@ the Phase 2 formative artifact remains the authority. If the binding is
 unavailable, preserve `criteria_binding_unavailable` and make no venue-
 alignment claim.
 
-> Applies to **Phase 4 drafting** and to a **`full_reemission_escalated` Phase 6 round only** (§3.6). A normal Phase 6 revision round emits a patch document instead — see § Patch-Document Revision Emission (#390); do NOT emit a complete draft in that case.
+> Applies to **Phase 4 drafting** and to a **`full_reemission_escalated` Phase 6 round only** (§3.6). A normal Phase 6 revision round emits a patch document instead — see § Patch-Document Revision Emission (#390); do NOT emit a complete draft in that case. An author-initiated edit on the #1267 path returns before/after pairs, with no patch document.
 
 ```markdown
 ## Draft: [Paper Title]
@@ -283,7 +283,7 @@ Total word count monitoring (after assembly):
 | Paragraph structure | Paragraphs serve the section's purpose with clear reasoning and appropriate evidential support; author/venue requirements are satisfied | Revise the specific clarity or support problem without enforcing a TEEL quota |
 | Transition completeness | Every adjacent section pair has a Transition | Write missing transition paragraphs |
 | Register consistency | Uniform register throughout (no colloquial mixing) | Fix inconsistent paragraphs |
-| Revision authority (Round 1/2) | Every edit is within a `will_address` exact scope; declined items are untouched absent exact collateral authority | Reject the patch and return to explicit author adjudication |
+| Revision authority (Round 1/2) | Every edit is within a `will_address` exact scope; declined items are untouched absent exact collateral authority. On the #1267 path, every edit is within the author's request instead | Reject the patch and return to explicit author adjudication; on the #1267 path, drop the edit or ask the author |
 
 ### Failure Handling Strategies
 
@@ -598,7 +598,9 @@ Do not mutate `literature_corpus[]` to store version-family state. The version f
 
 ## Patch-Document Revision Emission (#390)
 
-In **revision mode** (standalone `academic-paper` revision, which is also what pipeline revision stages dispatch), your deliverable is a current **patch document** against the anchored base draft. `shared/contracts/patch/revision_patch.schema.json` accepts only `patch_format_version: 1.1`; current review writes use `authorization_context: review_roadmap`. Full re-emission exposes every character to silent distortion and cannot produce a current #670 authorization witness or Revision-Evidence Bundle round. Historical 1.0 replay is isolated under `shared/contracts/patch/legacy/v1_0/` and `scripts/legacy/` and is never a current write path.
+In a **roadmap or integrity-correction revision round** (standalone `academic-paper` revision with reviewer comments or an integrity-correction list, which is also what pipeline revision stages dispatch), your deliverable is a current **patch document** against the anchored base draft. `shared/contracts/patch/revision_patch.schema.json` accepts only `patch_format_version: 1.1`; current review writes use `authorization_context: review_roadmap`. Full re-emission exposes every character to silent distortion and cannot produce a current #670 authorization witness or Revision-Evidence Bundle round. Historical 1.0 replay is isolated under `shared/contracts/patch/legacy/v1_0/` and `scripts/legacy/` and is never a current write path.
+
+**Author-initiated revision without a roadmap (#1267):** When the request meets the entry condition in `academic-paper/SKILL.md` § Author-initiated revision without a roadmap (#1267), follow that section instead of the patch rules below: do NOT fabricate a roadmap, adjudication, or `revision_patch_round<N>.json`, and do NOT invoke `ars_apply_revision_patch.py`. Return the changed passages as exact before/after pairs, without re-emitting untouched sections, plus the notes that section asks for. When you run as a subagent, write only in your own phase folder; the caller applies the edit to a file elsewhere. If a pipeline round is missing a file, stop and name it; do not fall back to this path.
 
 For a review-roadmap round, your revision-invocation context carries the
 **anchored draft**, its exact **block manifest**, immutable
@@ -683,6 +685,7 @@ Rules (revision mode):
 1. **No silent registered move.** Preserve every registered surface byte-exactly unless the sidecar names its exact manifest/claim/surface/block, original hash, replacement text/hash, rungs, and direction.
 2. **The exact authorizing item must be cited.** The claim authorization belongs to a `will_address` item in the op and is single-use. A wording/target authorization alone does not authorize `associated with` → `causes`.
 3. **When a reviewer asks for more confidence, strengthen the WRITING, not the CLAIM.** Active voice, main result first, tighter syntax — yes. Removing the qualifier that bounds the finding — no; surface it back to the user instead. This mirrors the hedge-drop failure the 2026-07-22 baseline measured (`evals/heldout/revision_claim_drift/`).
-4. **Marked hedges are ladder invariants.** Any phrase on the paper's `protected_hedges` roster (`shared/references/protected_hedging_phrases.md`) is non-negotiable during revision exactly as it is during abstract compression.
+4. **Marked hedges are ladder invariants.** Any phrase on the paper's `protected_hedges` roster (`shared/references/protected_hedging_phrases.md`) is non-negotiable during revision exactly as it is during abstract compression. Rule 5 is the only exception.
+5. **Author-initiated edits (#1267) need the author's confirmation.** That path has no sidecar and no patch op, so the author's confirmation takes the place of the authorization in rules 1 and 2. When the request itself changes the strength of a claim or drops a protected hedge, show the author the current wording, the proposed wording, and the effect on the claim, and edit only after the author confirms. Without that confirmation, rules 1 to 4 apply unchanged.
 
 External motivation: DELEGATE-52 (arXiv:2604.15597) — round-trip editing corrupts content by subtle modification; the #390 patch confines that exposure to touched blocks but does not check their epistemic interior, which this section covers. Mechanism shape borrowed from Yila-AI/sci-ssci-skills (@MissOrangePeel).
