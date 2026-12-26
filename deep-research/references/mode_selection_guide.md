@@ -82,7 +82,7 @@ User Input
 
 ---
 
-### review mode (Text Review)
+### review mode (Source Evaluation)
 
 | Item | Description |
 |------|------|
@@ -252,7 +252,7 @@ systematic-review → academic-paper  Write up systematic review as a paper
 | `socratic` | Research Plan Summary | `plan` | Research direction determined, plan paper structure |
 | `lit-review` | Annotated bibliography + synthesis | `full` (literature-based) | Literature review complete, start writing paper |
 | `quick` | Research brief | `plan` (needs expansion) | Preliminary exploration complete, plan full paper |
-| `review` | Review report | Does not map | Review concluded, revise original paper |
+| `review` | Source reliability assessment | Does not map | Assessment concluded, decide whether to rely on the source |
 | `fact-check` | Verification report | Does not map | Fact-checking concluded |
 | `systematic-review` | PRISMA report + forest plots + GRADE table | `full` (systematic review paper) | Systematic review complete, write as a journal article |
 

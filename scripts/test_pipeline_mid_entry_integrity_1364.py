@@ -5,11 +5,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PIPELINE = ROOT / "academic-pipeline"
+FAIL_LOOP = "`../references/pipeline_state_machine.md` § Integrity Check FAIL Loop"
 
 
 def _section(path: Path, start: str, end: str) -> str:
-    markdown = path.read_text(encoding="utf-8")
-    return markdown.split(start + "\n", 1)[1].split("\n" + end, 1)[0]
+    _, found_start, rest = path.read_text(encoding="utf-8").partition(start + "\n")
+    body, found_end, _ = rest.partition("\n" + end)
+    assert found_start and found_end, f"{path.name}: {start!r} to {end!r} not found"
+    return body
 
 
 def _table_rows(section: str) -> list[list[str]]:
@@ -32,9 +35,11 @@ def test_review_only_routes_to_paper_reviewer() -> None:
     assert '"review this paper"' not in deep_review[-1].lower()
 
     guide = ROOT / "deep-research/references/mode_selection_guide.md"
-    deep_review_guide = _section(guide, "### review mode (Text Review)", "### lit-review")
+    deep_review_guide = _section(guide, "### review mode (Source Evaluation)", "### lit-review")
     assert '"review this paper"' not in deep_review_guide.lower()
     assert '"Evaluate this paper before citing it"' in deep_review_guide
+    assert "even when the user names `deep-research` `review` mode" in deep_review_guide
+    assert "revise original paper" not in guide.read_text(encoding="utf-8")
     routes = _table_rows(
         _section(guide, "## Common Misselection Scenarios", "## Mode Transitions")
     )
@@ -191,20 +196,26 @@ def test_mid_entry_example_waits_for_card_acceptance_before_dispatch() -> None:
 def test_review_round3_consistency_fixes() -> None:
     orchestrator = (PIPELINE / "agents/pipeline_orchestrator_agent.md").read_text(encoding="utf-8")
     assert "apply only inside `academic-pipeline`" in orchestrator
-    assert "| Integrity check FAIL loop |" in orchestrator
-    assert "§ Integrity Check FAIL Loop" in orchestrator
+    [fail_loop] = [row for row in _table_rows(orchestrator) if row[0] == "Integrity check FAIL loop"]
+    assert FAIL_LOOP in fail_loop[1]
 
     state_machine = (PIPELINE / "references/pipeline_state_machine.md").read_text(encoding="utf-8")
     assert "§ Integrity Check FAIL Loop" in state_machine
 
     deep_skill = (ROOT / "deep-research/SKILL.md").read_text(encoding="utf-8")
     assert "explicitly requesting deep-research review mode" not in deep_skill
-    assert "Evaluating whether a source can be relied on?" in deep_skill
+    [deep_review] = [row for row in _table_rows(deep_skill) if row[0] == "`review`"]
+    assert "Source reliability assessment" in deep_review
 
-    guide = (ROOT / "deep-research/references/mode_selection_guide.md").read_text(encoding="utf-8")
-    assert "explicitly requesting deep-research review mode" not in guide
-    flow = guide.split("## Decision Flowchart", 1)[1].split("---", 1)[0]
-    assert flow.index("Evaluating whether a source can be relied on?") < flow.index("Have a clear research question?")
+    guide_path = ROOT / "deep-research/references/mode_selection_guide.md"
+    assert "explicitly requesting deep-research review mode" not in guide_path.read_text(encoding="utf-8")
+    for flow, question in (
+        (_section(ROOT / "deep-research/SKILL.md", "## Mode Selection Guide", "## Operational Modes"),
+         "Already have a clear research question?"),
+        (_section(guide_path, "## Decision Flowchart", "---"), "Have a clear research question?"),
+    ):
+        assert flow.index("Evaluating whether a source can be relied on?") < flow.index(question)
+        assert "routes to academic-paper-reviewer, even if review mode is named" in flow
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert '"Review this paper\'s research quality"' not in readme
@@ -216,3 +227,28 @@ def test_review_round3_consistency_fixes() -> None:
     assert "Tortured-phrase advisory (#660)" in example
     assert "Cross-document consistency advisory (#672)" in example
     assert example.index("Cross-document consistency advisory (#672)") < example.index("Confirm proceeding to Stage 5")
+
+
+def test_failed_integrity_checks_point_to_the_one_fail_loop_rule() -> None:
+    skill = (PIPELINE / "SKILL.md").read_text(encoding="utf-8")
+    failures = {row[1]: row[2] for row in _table_rows(skill) if row[0] in ("Stage 2.5", "Stage 4.5") and "FAIL" in row[1]}
+    assert set(failures) == {"Still FAIL after 3 correction rounds", "Final verification FAIL"}
+    [iron_rule] = [line for line in skill.splitlines() if "Stage 4.5 must reach a recorded terminal resolution" in line]
+    for text in (*failures.values(), iron_rule):
+        assert "`references/pipeline_state_machine.md` § Integrity Check FAIL Loop" in text
+
+    agent = (PIPELINE / "agents/integrity_verification_agent.md").read_text(encoding="utf-8")
+    for stage in ("**Stage 3 (REVIEW) entry requires PASS", "**Stage 5 (FINALIZE) entry requires PASS"):
+        [entry] = [line for line in agent.splitlines() if stage in line]
+        assert FAIL_LOOP in entry
+    [last_step] = [line for line in agent.splitlines() if line.startswith("6. Still not passed after 3 rounds")]
+    assert "§ Integrity Check FAIL Loop" in last_step
+
+    protocol = (PIPELINE / "references/integrity_review_protocol.md").read_text(encoding="utf-8")
+    assert protocol.count("`pipeline_state_machine.md` § Integrity Check FAIL Loop") == 3
+
+    gate = _section(
+        PIPELINE / "examples/integrity_failure_recovery.md", "### 5. The Integrity Gate Cannot Be Skipped", "### 6."
+    )
+    assert FAIL_LOOP in gate
+    assert "until the integrity check returns PASS" not in gate

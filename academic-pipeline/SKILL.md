@@ -272,7 +272,7 @@ pipeline_orchestrator_agent analyzes the user's input:
 1. What materials does the user have?
    - No materials           --> Stage 1 (RESEARCH)
    - Has research data      --> Stage 2 (WRITE)
-   - Has paper draft for review, with or without a prior integrity report --> Stage 2.5 (INTEGRITY)
+   - Has paper draft for integrity verification or pipeline review, with or without a prior integrity report --> Stage 2.5 (INTEGRITY)
    - Has review comments    --> Stage 4 (REVISE)
    - Has revised draft      --> Stage 3' (RE-REVIEW)
    - Has final draft for formatting --> Stage 5 (FINALIZE)
@@ -410,7 +410,7 @@ checkpoint requirement. Full protocol and crash semantics:
 
 Stage 2.5 (pre-review) and Stage 4.5 (post-revision) verification. 5-phase protocol: references → citation context → statistical data → originality → claims.
 
-⚠️ **IRON RULE**: Stage 4.5 must reach a recorded terminal resolution before Stage 5: PASS, or — after the 3-round integrity FAIL loop is exhausted — an explicit, recorded user decision on the listed unresolved items (rationale requirements escalate on repeated overrides; see `shared/compliance_checkpoint_protocol.md`). Unresolved items are never silently dropped. Stage 4.5 performs a fresh from-scratch pass without relying on Stage 2.5 conclusions; this is not a claim of independent error processes.
+⚠️ **IRON RULE**: Stage 4.5 must reach a recorded terminal resolution before Stage 5: PASS, or a recorded resolution under `references/pipeline_state_machine.md` § Integrity Check FAIL Loop (rationale requirements escalate on repeated overrides; see `shared/compliance_checkpoint_protocol.md`). Unresolved items are never silently dropped. Stage 4.5 performs a fresh from-scratch pass without relying on Stage 2.5 conclusions; this is not a claim of independent error processes.
 
 ⚠️ **IRON RULE (v3.2)**: Both Stage 2.5 and Stage 4.5 must also run the **AI Research Failure Mode Checklist** — a 7-mode taxonomy extending the citation hallucination checks into implementation bugs, hallucinated results, shortcut reliance, bug-as-insight, methodology fabrication, and pipeline-level frame-lock. `integrity_verification_agent` runs it. If any of the 7 modes is `SUSPECTED`, or if Modes 1/3/5/6 are `INSUFFICIENT EVIDENCE`, the pipeline **blocks** (exceptions: Mode 4 at Stage 2.5, and Modes 1/3/5/6 after a no-experiments declaration, per the reference below) and the user must acknowledge (confirm / override with reasoning / revise) before the pipeline proceeds. No configuration flag silences this block; the only path past it is the recorded user acknowledgment above — a trust-based control with an audit trail. Stage 6 PROCESS SUMMARY then reports the full failure-mode audit log as part of the AI Self-Reflection Report.
 
@@ -636,12 +636,12 @@ Explicit prohibitions to prevent common failure modes:
 | Intake | Cannot determine entry point | Ask user what materials they have and their goal |
 | Stage 1 | deep-research not converging | Suggest mode switch (socratic -> full) or narrow scope |
 | Stage 2 | Missing research foundation | Suggest returning to Stage 1 to supplement research |
-| Stage 2.5 | Still FAIL after 3 correction rounds | List unverifiable items; user decides whether to continue |
+| Stage 2.5 | Still FAIL after 3 correction rounds | Follow `references/pipeline_state_machine.md` § Integrity Check FAIL Loop |
 | Stage 3 | Review result is Reject | Provide options: major restructuring (Stage 2) or abandon |
 | Stage 4 | Revision incomplete on all items | List unaddressed items; ask whether to continue |
 | Stage 3' | Verification still has major issues | Enter Stage 4' for final revision |
 | Stage 4' | Issues remain after revision | Mark as Acknowledged Limitations; proceed to Stage 4.5 |
-| Stage 4.5 | Final verification FAIL | Fix and re-verify (max 3 rounds) |
+| Stage 4.5 | Final verification FAIL | Fix and re-verify (max 3 rounds), then follow `references/pipeline_state_machine.md` § Integrity Check FAIL Loop |
 | Any | User leaves midway | Save pipeline state; can resume from breakpoint next time |
 | Any | Skill execution failure | Report error; suggest retry, pause, or mode switch. Do not skip mandatory integrity or failure-mode gates |
 

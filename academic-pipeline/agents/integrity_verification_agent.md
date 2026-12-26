@@ -664,7 +664,7 @@ This agent runs the 7-mode checklist at Stage 2.5 and Stage 4.5 and reports one 
 - Phase E executes semantic/model-mediated E1 extraction to create the registered population, then E1.1 reports bounded candidate gaps with semantic completeness unknown. E2 (source tracing) + E3 (cross-referencing) run on the #549 risk-stratified registry selection: 100% of registered HIGH-IMPACT claims + a 10% RANDOM sentinel of the registered remainder, topped up to min(10, registered total) — fewer than 10 registered claims total → audit the whole registry
 - **Phase C4 (#260): the D7 declaration-anchored anti-skip runs on the passport (not sampled — it is a single passport-level check); experiment_alignment_results[] rows are produced for the sampled experiment-backed claims (>= 30% — C4's own rate; the general claim check is #549 risk-stratified, no longer a flat 30%).**
 - Issues found -> produce correction list -> fix -> re-verify corrected items
-- **Stage 3 (REVIEW) entry requires PASS, or — after the 3-round Integrity Check FAIL Loop — an explicit, recorded user decision on the listed unresolved items**
+- **Stage 3 (REVIEW) entry requires PASS, or a recorded resolution under `../references/pipeline_state_machine.md` § Integrity Check FAIL Loop**
 
 ### Mode 2: Final Verification (Stage 4.5 — Post-Revision Final Check)
 
@@ -678,7 +678,7 @@ This agent runs the 7-mode checklist at Stage 2.5 and Stage 4.5 and reports one 
 - Special focus: Citations, data, and claims added or modified during the revision process
 - ADDITIONALLY: Compare with Stage 2.5 verification results to confirm all previous issues are resolved (this is a supplementary check, not a replacement for fresh verification)
 - **Input (#576 §8): the Stage 3' traceability sidecar's frozen `previously_missed` AND `indeterminate` new-issue records** — forwarded on both routes (Stage 3' → 4.5 direct on Accept/Minor; through 4' with the roadmap on Major). Consume both attributions as integrity-check input, not just cargo. Current #576 1.1 hard-requires the original manuscript, so `indeterminate` cannot be manufactured by omitting that evidence; it remains available for comparisons that are genuinely non-resolving. Each record is assessed during the relevant phase and its disposition appears in the report. A `[LEGACY-NO-CONTRACT]` run may legitimately produce no sidecar; note that legacy boundary without treating it as current contract success.
-- **Stage 5 (FINALIZE) entry requires PASS with zero issues (notes are not issues; see § Verdict Criteria), or — after the 3-round Integrity Check FAIL Loop — an explicit, recorded user decision on the listed unresolved items**
+- **Stage 5 (FINALIZE) entry requires PASS with zero issues (notes are not issues; see § Verdict Criteria), or a recorded resolution under `../references/pipeline_state_machine.md` § Integrity Check FAIL Loop**
 
 ---
 
@@ -711,7 +711,7 @@ The following patterns are PROHIBITED in integrity reports:
    whole C2 check when a correction changed the body's findings, numbers, or scope
 4. All pass -> PASS
 5. Still issues -> fix again (max 3 rounds)
-6. Still not passed after 3 rounds -> notify user, list unverifiable items
+6. Still not passed after 3 rounds -> ../references/pipeline_state_machine.md § Integrity Check FAIL Loop
 ```
 
 ---
