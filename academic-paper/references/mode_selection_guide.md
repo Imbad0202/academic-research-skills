@@ -113,7 +113,7 @@ User Input →
 
 **Expected Output**: Patch document + deterministically applied revised draft + apply report + revision log (#390) + Citation Audit Report with proposed citation fixes (#1068); for author-initiated edits without a roadmap (#1267), targeted before/after passage diff (or targeted substitution) + change summary, and the Citation Audit Report when the citation check runs
 **Expected Duration**: Medium
-**Agents Used**: peer_reviewer → draft_writer → citation_compliance (proposes citation fixes; does not edit the applied draft, #1068). For an author's own edit that meets the entry condition in `SKILL.md` § Author-initiated revision without a roadmap (#1267), peer_reviewer is skipped; draft_writer applies only the requested change, and citation_compliance runs only when citations/references change or on request.
+**Agents Used**: peer_reviewer → draft_writer → citation_compliance (proposes citation fixes; does not edit the applied draft, #1068). For an author's own edit that meets the entry condition in `SKILL.md` § Author-initiated revision without a roadmap (#1267), peer_reviewer is skipped; draft_writer returns before/after pairs for only the requested change, which the caller applies, and citation_compliance runs only when citations/references change or on request.
 
 **Prerequisite**: User must provide existing paper content
 

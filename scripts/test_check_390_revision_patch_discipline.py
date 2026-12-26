@@ -320,11 +320,15 @@ def test_author_edit_real_tree_passes(skill_text, writer_text, protocol_text):
     ("abstract statement", "The delivery always says that it was not regenerated"),
     ("source markers", "each new citation carries `<!--ref:slug--><!--anchor:kind:value-->`"),
     ("finalizer", "the finalizer step still runs on the edited draft"),
-    ("citation check", "Run `citation_compliance_agent` when citations or references change"),
+    ("citation check", "Run `citation_compliance_agent` when citations or references change, or on request"),
     ("citation report", "the Citation Audit Report when the citation check runs"),
     ("no bundle record", "`revision-evidence-bundle/1.0` records nothing"),
     ("old integrity results", "no longer covers the edited draft"),
     ("new integrity PASS", "needs a new integrity PASS"),
+    ("other places unchanged", "leave those places unchanged for the author to decide"),
+    ("what the author sees", "show the author the current wording, the proposed wording, and the effect on the claim"),
+    ("abstract quotes", "quotes each abstract sentence that the edit now contradicts"),
+    ("unmarked manuscript", "A manuscript without markers stays without them"),
 ])
 def test_author_edit_skill_lost_rule_fails(skill_text, name, literal):
     mutated = _mutate(skill_text, literal)
@@ -356,9 +360,11 @@ def test_author_edit_writer_lost_rule_fails(writer_text, name, literal):
 @pytest.mark.parametrize("name, literal", [
     ("no fabricated roadmap", "Do not fabricate a `revision-roadmap/1.1`"),
     ("apply-script ban", "do not run `ars_apply_revision_patch.py`"),
+    ("entry condition pointer", "meets the entry condition in `academic-paper/SKILL.md`"),
     ("missing-file stop", "does not qualify: stop"),
     ("no bundle record", "`revision-evidence-bundle/1.0` records nothing"),
     ("old integrity results", "no longer covers the edited draft"),
+    ("new integrity PASS", "new integrity PASS"),
 ])
 def test_author_edit_protocol_lost_rule_fails(protocol_text, name, literal):
     errs = check_author_edit_protocol(_mutate(protocol_text, literal))
