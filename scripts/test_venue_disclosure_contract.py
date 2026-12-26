@@ -14,6 +14,7 @@ from venue_disclosure_contract_harness import (
     ALL_OPERATIONS,
     ALL_OUTCOMES,
     ALL_TARGETS,
+    ContractResult,
     Fact,
     UseRecord,
     evaluate,
@@ -88,7 +89,7 @@ def _base_case(
 
 def _iclrfacts() -> dict[str, Fact]:
     return {
-        "specific_assisted_tasks": known("checked source-to-claim alignment"),
+        "specific_assisted_tasks": known((("checking claims against sources", "NEITHER"),)),
         "author_accepts_full_responsibility": known(True),
     }
 
@@ -399,11 +400,28 @@ def test_multi_placement_blocks_are_distinct_and_purpose_specific() -> None:
 NEURIPS_REMINDER = ("answer question 16 of the paper checklist",)
 
 
+def _blocks(result: ContractResult) -> list[tuple[str, str, str]]:
+    return [(block.placement, block.purpose, block.text) for block in result.blocks]
+
+
 def test_iclr_use_gets_a_paper_section_and_a_form_summary() -> None:
-    result = evaluate(_base_case("ICLR", (_record(facts=_iclrfacts()),)))
+    other = _record(facts=_iclrfacts())
+    listed = _record(
+        "use-2",
+        facts=_iclrfacts() | {
+            "specific_assisted_tasks": known(
+                (("formatting references", "RECOMMENDED"), ("assisting with translation", "REQUIRED"))
+            )
+        },
+    )
+    result = evaluate(_base_case("ICLR", (other, listed)))
     assert (result.outcome, result.execution_status) == ("REQUIRED", "READY")
-    assert [block.placement for block in result.blocks] == ["AI_USE_SECTION", "SUBMISSION_FORM"]
-    assert all("checked source-to-claim alignment" in block.text for block in result.blocks)
+    tasks = "assisting with translation; formatting references; checking claims against sources"
+    assert _blocks(result) == [
+        ("AI_USE_SECTION", "paper section", f"AI was used for: {tasks}."),
+        ("SUBMISSION_FORM", "form summary", f"Summary for the submission form: {tasks}."),
+    ]
+    assert result.actions == ()
 
 
 def test_iclr_paper_without_ai_use_keeps_the_required_section() -> None:
@@ -416,31 +434,45 @@ def test_iclr_paper_without_ai_use_keeps_the_required_section() -> None:
 
 
 def test_neurips_describes_only_the_uses_that_need_it() -> None:
-    method = _record(
-        category="ANALYSIS_ASSISTANCE",
-        research_use=True,
-        facts={"neurips_use_must_be_described": known(True), "use_description": known("search heuristic")},
+    def use(record_id: str, description: str, *, described: bool, research_use: bool) -> UseRecord:
+        return _record(
+            record_id,
+            tool=f"AI-{record_id}",
+            category="ANALYSIS_ASSISTANCE" if research_use else "DRAFTING_ASSISTANCE",
+            research_use=research_use,
+            facts={"neurips_use_must_be_described": known(described), "use_description": known(description)},
+        )
+
+    text_use = use("use-2", "new interpretation of the results", described=True, research_use=False)
+    records = (
+        use("use-1", "search heuristic", described=True, research_use=True),
+        text_use,
+        use("use-3", "ranking of candidates", described=True, research_use=True),
+        use("use-4", "spelling", described=False, research_use=False),
+        use("use-5", "basic code assistance", described=False, research_use=True),
     )
-    interpretation = _record(
-        "use-2",
-        targets=("DISCUSSION",),
-        facts={"neurips_use_must_be_described": known(True), "use_description": known("new interpretation of the results")},
-    )
-    spelling = _record(
-        "use-3",
-        category="EDITING_ASSISTANCE",
-        operations=("EDITED",),
-        facts={"neurips_use_must_be_described": known(False), "use_description": known("spelling")},
-    )
-    used = _categories(ANALYSIS_ASSISTANCE="USED", DRAFTING_ASSISTANCE="USED", EDITING_ASSISTANCE="USED")
-    result = evaluate(_base_case("NeurIPS", (method, interpretation, spelling), categories=used))
+    text_block = ("UNSPECIFIED_SECTION", "contribution to the text", "AI-use-2: new interpretation of the results")
+    used = _categories(ANALYSIS_ASSISTANCE="USED", DRAFTING_ASSISTANCE="USED")
+    result = evaluate(_base_case("NeurIPS", records, categories=used))
     assert (result.outcome, result.execution_status) == ("REQUIRED", "READY")
-    assert [(block.placement, block.text) for block in result.blocks] == [
-        ("EXPERIMENTAL_SETUP_OR_EQUIVALENT", "ExampleAI: search heuristic"),
-        ("UNSPECIFIED_SECTION", "ExampleAI: new interpretation of the results"),
+    assert _blocks(result) == [
+        (
+            "EXPERIMENTAL_SETUP_OR_EQUIVALENT",
+            "use in the method",
+            "AI-use-1: search heuristic; AI-use-3: ranking of candidates",
+        ),
+        text_block,
     ]
-    assert set(result.ledger["use-3"]) == {"neurips_use_must_be_described"}
+    asked = {"neurips_use_must_be_described", "use_description"}
+    assert {key: set(facts) for key, facts in result.ledger.items()} == {
+        "use-1": asked,
+        "use-2": asked,
+        "use-3": asked,
+        "use-4": {"neurips_use_must_be_described"},
+        "use-5": {"neurips_use_must_be_described"},
+    }
     assert result.actions == NEURIPS_REMINDER
+    assert _blocks(evaluate(_base_case("NeurIPS", (text_use,)))) == [text_block]
 
 
 @pytest.mark.parametrize("used", [False, True])

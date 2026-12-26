@@ -97,6 +97,8 @@ ALIASES = {
 for _venue in CANONICAL_VENUES:
     ALIASES[_venue.casefold()] = _venue
 
+# The ICLR section names its tasks in this order; each assisted task is a (task, list) pair.
+ICLR_TASK_LISTS = ("REQUIRED", "RECOMMENDED", "NEITHER")
 ICMJE_MEMBER_TARGETS = frozenset({"BMJ", "JAMA", "NEJM", "The Lancet"})
 AUTHORSHIP_TARGETS = frozenset(set(CANONICAL_VENUES) - {"PLOS"})
 SCOPE_TARGETS = frozenset(
@@ -700,18 +702,27 @@ class _Evaluator:
                 )
             )
         elif self.venue == "ICLR":
-            tasks = "; ".join(self.ledger[record.record_id]["specific_assisted_tasks"].value for record in self.records)
+            pairs = [pair for record in self.records for pair in self.ledger[record.record_id]["specific_assisted_tasks"].value]
+            pairs.sort(key=lambda pair: ICLR_TASK_LISTS.index(pair[1]))
+            tasks = "; ".join(task for task, _ in pairs)
             self.blocks.extend(
                 (
-                    Block("AI_USE_SECTION", "paper section", f"Name the tasks that used AI, required-disclosure tasks first: {tasks}."),
-                    Block("SUBMISSION_FORM", "form summary", f"Summarize the same tasks for the submission form: {tasks}."),
+                    Block("AI_USE_SECTION", "paper section", f"AI was used for: {tasks}."),
+                    Block("SUBMISSION_FORM", "form summary", f"Summary for the submission form: {tasks}."),
                 )
             )
         elif self.venue == "NeurIPS":
-            for record in self.disclosed:
-                placement = "EXPERIMENTAL_SETUP_OR_EQUIVALENT" if record.research_use else "UNSPECIFIED_SECTION"
-                description = self.ledger[record.record_id]["use_description"].value
-                self.blocks.append(Block(placement, f"use description for {record.record_id}", f"{record.tool}: {description}"))
+            for placement, purpose, research_use in (
+                ("EXPERIMENTAL_SETUP_OR_EQUIVALENT", "use in the method", True),
+                ("UNSPECIFIED_SECTION", "contribution to the text", False),
+            ):
+                uses = [
+                    f"{record.tool}: {self.ledger[record.record_id]['use_description'].value}"
+                    for record in self.disclosed
+                    if record.research_use is research_use
+                ]
+                if uses:
+                    self.blocks.append(Block(placement, purpose, "; ".join(uses)))
         elif self.venue == "ICMJE":
             self.blocks.extend(
                 (
