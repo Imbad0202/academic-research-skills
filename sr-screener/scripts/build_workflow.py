@@ -56,12 +56,13 @@ def codes_text(cfg, stage):
 def next_out(work, stage, jobs):
     d = os.path.join(work, "runs")
     os.makedirs(d, exist_ok=True)
-    # Not glob: it would read brackets in the --work folder name as a pattern and count nothing.
-    names = os.listdir(d)
-    n = len(fnmatch.filter(names, f"{stage}_*.workflow.js")) + 1
-    while f"{stage}_{jobs}_{n:02d}.workflow.js" in names:  # an earlier script was deleted
+    # Not glob: it would read brackets in the --work folder name as a pattern for other folders.
+    n = len(fnmatch.filter(os.listdir(d), f"{stage}_*.workflow.js")) + 1
+    while True:
+        out = os.path.join(d, f"{stage}_{jobs}_{n:02d}.workflow.js")
+        if not os.path.lexists(out):  # it can be there when an earlier script was deleted
+            return out
         n += 1
-    return os.path.join(d, f"{stage}_{jobs}_{n:02d}.workflow.js")
 
 
 def batch_job(entry, width):

@@ -1322,6 +1322,9 @@ def test_build_workflow_keeps_a_later_script_when_an_earlier_one_is_deleted(tmp_
     assert [build(), build()] == ["ta_pilot_01.workflow.js", "ta_pilot_02.workflow.js"]
     (work / "runs" / "ta_pilot_01.workflow.js").unlink()
     assert build() == "ta_pilot_03.workflow.js"
+    # On a disk that ignores case, this is ta_pilot_04 too.
+    (work / "runs" / "ta_PILOT_04.workflow.js").touch()
+    assert not Path(next_out(str(work), "ta", "pilot")).exists()
 
 
 def test_prepare_fulltext_follows_linked_folders_once(tmp_path: Path, load_script) -> None:
