@@ -28,6 +28,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Disclosure mode follows the current ICLR and NeurIPS pages (#1377).** ICLR requires a separate AI-use section in the paper and asks in the submission form as well; the old row put the statement in the Introduction or Acknowledgements and cited a page that no longer exists. NeurIPS asks authors to describe an LLM only when it is an important, original, or non-standard part of the method, and does not require a declaration for writing, editing, or formatting; the old row asked for every use to be disclosed. The evidence rows and the protocol change together. The contract test harness is unchanged: it still renders one ICLR location, and it does not model the NeurIPS exemption. Prompt change, not measured with a model.
+
 - **The box plot example uses the current argument name.** The Python template in `academic-paper/references/statistical_visualization_standards.md` passes the group names to `ax.boxplot()` as `tick_labels`, the name since Matplotlib 3.9. A comment names the required version.
 
 - **The clarification protocol gives one position for `[direct-mode]` (#1373).** Its last section said the token also works at the start of a later message; the routing core honors it in the first message only, and that clause is gone. Its message template and examples told the user to prefix "your message" with the token, which by then is at least their second message and is not honored; they now say to start a new conversation and begin its first message with it. Example 3 now ends by mentioning `[direct-mode]`, as the discipline rules require.
