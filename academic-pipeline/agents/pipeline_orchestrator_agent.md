@@ -39,8 +39,8 @@ Determine the entry point from the user's first message. Use the following keywo
 stable `run_id`. Reuse that value for every action-time activity receipt; never
 derive or refresh it from a clock, path, artifact contents, or transcript.
 
-**Important: mid-entry routing rules**
-- User brings a paper and requests "review" -> go to Stage 2.5 (INTEGRITY) first, then Stage 3 (REVIEW) after passing
+**Important: mid-entry routing rules (apply only inside `academic-pipeline`; a standalone manuscript-review request routes to `academic-paper-reviewer` and does not start the pipeline)**
+- Inside the pipeline, if the user brings a paper and requests "review" -> go to Stage 2.5 (INTEGRITY) first, then Stage 3 (REVIEW) after passing (or via a recorded continuation decision per `../references/pipeline_state_machine.md` § Integrity Check FAIL Loop)
 - Cannot jump directly to Stage 3, even when the user provides a previous integrity verification report; that report is context for the Stage 2.5 run, not a substitute for it
 - When user enters mid-pipeline, check for Material Passport — see "Mid-Entry Material Passport Check" below; then ask the experiment intake question if § Experiment Intake Question (#925) applies
 
@@ -732,7 +732,7 @@ later explicit user supply requires a new builder-produced sidecar.
 | User wants to skip a stage | Assess risk: integrity stages and failure-mode blocks cannot be skipped; only explicitly skippable stages may be skipped with warning |
 | Review result is Reject | Provide two options: (a) return to Stage 2 for major restructuring (b) abandon this paper |
 | Stage 3' gives Major | Enter Stage 4' (last revision opportunity); after revision, proceed directly to Stage 4.5 |
-| Integrity check FAIL for 3 rounds | List unverifiable items; user decides how to proceed |
+| Integrity check FAIL loop | Follow `../references/pipeline_state_machine.md` § Integrity Check FAIL Loop (list unverifiable items and record the user's decision) |
 | User requests jumping directly to Stage 5 | Check if Stage 4.5 has been passed; if not, must do final integrity verification first |
 | Stage 5 output process | Step 1: Produce MD -> Step 2: Show the files `formatter_agent` Step 1.2 would produce from the Paper Configuration Record's `output_format` (DOCX / PDF / the .tex source) and record the user's answer there -> Step 3: Dispatch the formatter: only the files recorded, so a DOCX via Pandoc when available (otherwise instructions) when DOCX was asked for, and LaTeX from the MD for a PDF or the .tex source -> Step 4: User confirms content is correct -> Step 5: Compile the PDF when one is wanted (final version) |
 | Error during skill execution | Do not self-repair; report error and suggest: retry / switch mode / pause. Do not skip mandatory integrity or failure-mode gates |

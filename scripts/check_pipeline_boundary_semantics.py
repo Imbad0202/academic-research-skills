@@ -70,10 +70,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # reviewed against the #528 resolutions.
 # ---------------------------------------------------------------------------
 CONTENT_LOCKS = {
-    "academic-pipeline/SKILL.md": "5e514f716152260714a2846e93141af9da14e61bee78eb4c9e0974175a29632a",
-    "academic-pipeline/agents/pipeline_orchestrator_agent.md": "8ea311e9efe07f1d188ecd92e8299a1e128ad803b3f00ce5a471c1c18a6c6e99",
-    "academic-pipeline/agents/state_tracker_agent.md": "787b994b727235451ca885f5be51ce3590dca9fd7134c66f38ba6ac4287eca26",
-    "academic-pipeline/references/pipeline_state_machine.md": "50135e9240aa34b0e26362e7744c421dad754491024e63acd099b28f33987ef2",
+    "academic-pipeline/SKILL.md": "950495cd9d211b04165e6b9ba19b8f9e8e4d1ad67a0d8b3fbd7e483d7083507b",
+    "academic-pipeline/agents/pipeline_orchestrator_agent.md": "9046e3a912a33a42280f6fe67beb6b527a3134918fccbcb6fbe805beeb18bdda",
+    "academic-pipeline/agents/state_tracker_agent.md": "b42ab34ca6872c4196039275e4daf46790d268d875ebd2b0b011b14e28ac22d2",
+    "academic-pipeline/references/pipeline_state_machine.md": "6e0021f3f32da9489fa7aa824c7cf5ec53277c11642631e1b6059dc13f940484",
     "academic-pipeline/references/process_summary_protocol.md": "7d08bb1af9d53cfff2b43546ee21df7f3b5131c4f4bf72259b83c1de10b114f4",
 }
 

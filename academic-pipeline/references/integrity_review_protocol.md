@@ -19,7 +19,7 @@ Execution steps:
    - PASS -> checkpoint -> Stage 3
    - FAIL -> produce correction list -> fix item by item -> re-verify corrected items
    - PASS after corrections -> checkpoint -> Stage 3
-   - Still FAIL after 3 rounds -> notify user, list unverifiable items
+   - FAIL after 3 correction rounds -> `pipeline_state_machine.md` § Integrity Check FAIL Loop
 ```
 
 ## Stage 4.5: Final Integrity Check (Post-Revision Final Check)
@@ -41,8 +41,8 @@ Execution steps:
 4. Result handling:
    - PASS (zero issues) -> checkpoint -> Stage 5
    - FAIL -> fix -> re-verify -> PASS -> Stage 5
-   - FAIL after 3 correction rounds -> Integrity Check FAIL Loop (`pipeline_state_machine.md`): unresolved items listed, user decision recorded
-5. ⚠️ **IRON RULE**: Stage 5 entry requires PASS with zero issues, or — only after the 3-round FAIL loop is exhausted — an explicit, recorded user decision on the listed unresolved items; unresolved items are never silently dropped
+   - FAIL after 3 correction rounds -> `pipeline_state_machine.md` § Integrity Check FAIL Loop: unresolved items listed, user decision recorded
+5. ⚠️ **IRON RULE**: Stage 5 entry requires PASS with zero issues, or a recorded resolution under `pipeline_state_machine.md` § Integrity Check FAIL Loop; unresolved items are never silently dropped
 ```
 
 ## Tortured-Phrase Advisory Boundary (#660)

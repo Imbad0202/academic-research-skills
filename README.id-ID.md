@@ -45,7 +45,7 @@ Anda dapat memakai satu skill saja atau menjalankan seluruh alur kerja. Sampaika
 
 | Skill | Fungsi | Contoh permintaan |
 |---|---|---|
-| **Deep Research** v2.12.1 | Mencari dan memeriksa sumber, serta membantu Anda merumuskan pertanyaan riset. 8 mode, termasuk tinjauan pustaka, tinjauan sistematis, dan pemeriksaan fakta. | "Bantu saya menyusun riset tentang X" |
+| **Deep Research** v2.12.1 | Mencari dan memeriksa sumber, serta membantu Anda merumuskan pertanyaan riset. 8 mode, termasuk tinjauan pustaka, tinjauan sistematis, dan pemeriksaan fakta. | "Bantu saya menyusun riset tentang X" atau "Evaluasi sumber ini sebelum dikutip" |
 | **Academic Paper** v3.3.1 | Merencanakan, menyusun draf, dan merevisi artikel, memeriksa sitasi, serta mengonversi format. 11 mode. | "Pandu saya menulis artikel" atau "Revisi draf saya berdasarkan komentar penelaah ini" |
 | **Academic Paper Reviewer** v1.11.1 | Menyimulasikan telaah sejawat (Journal-Fit Reviewer + 3 penelaah dinamis + Devil's Advocate). 6 mode. | "Telaah artikel ini" |
 | **SR-Screener** v1.0.0 | Menyaring hasil pencarian berdasarkan kriteria kelayakan Anda. Dalam penyaringan penuh, dua penelaah AI menilai setiap entri secara terpisah. Jika satu memilih mempertahankan dan yang lain mengeksklusi, penelaah ketiga mengambil keputusan secara default. Mode cepat memakai satu penelaah. 8 mode. | "Ubah proposal saya menjadi protokol penyaringan" |

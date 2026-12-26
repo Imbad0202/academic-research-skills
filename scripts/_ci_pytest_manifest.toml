@@ -465,6 +465,10 @@ id = "528-pipeline-boundary-semantics"
 path = "scripts/test_check_pipeline_boundary_semantics.py"
 
 [[pytest]]
+id = "1364-pipeline-mid-entry-integrity"
+path = "scripts/test_pipeline_mid_entry_integrity_1364.py"
+
+[[pytest]]
 id = "527-handoff-envelope-fixtures"
 path = "scripts/test_cross_model_handoff.py"
 

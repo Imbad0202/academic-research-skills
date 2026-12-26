@@ -14,7 +14,7 @@ Last updated: v3.24.7 (2026-12-22)
 |------|----------|--------|-----------|----------|
 | `full` | Balanced | APA 7.0 report, 3,000-8,000 words | High | "research [topic]", "deep research", "academic analysis" |
 | `quick` | Fidelity | Research brief, 500-1,500 words | Medium | "quick brief", "30 minute summary", "quick research" |
-| `review` | Balanced | Reviewer report on provided text | High | "evaluate this paper", "assess this source" |
+| `review` | Balanced | Source reliability assessment | High | "evaluate this paper before citing it", "assess this source" |
 | `lit-review` | Fidelity | Annotated bibliography + synthesis | Medium | "literature review", "annotated bibliography" |
 | `three-way-scan` | Fidelity | WHY/HOW/WHAT paper shortlist + cross-paper synthesis | Low | "WHY HOW WHAT papers", "3W literature scan", "compare these papers" |
 | `fact-check` | Fidelity | Claim-by-claim verification report | Medium | "verify claims", "fact-check", "evidence verification" |
@@ -28,7 +28,7 @@ Last updated: v3.24.7 (2026-12-22)
 | `full` | Balanced | Complete paper draft (IMRaD or domain-appropriate) | High | "write a paper", "academic paper", "research paper" |
 | `plan` | Originality | Chapter Plan + INSIGHT collection (Socratic) | Very High | "guide my paper", "help me plan", "step by step paper" |
 | `outline-only` | Balanced | Detailed outline + evidence map | High | "paper outline", "just need an outline" |
-| `revision` | Fidelity | Patch document + revised draft + apply report + Citation Audit Report | High | "revise paper", "edit part of my paper", "incorporate reviewer feedback" |
+| `revision` | Fidelity | Patch document + revised draft + apply report + Citation Audit Report; for an author's own edit without a roadmap (#1267), before/after passages or exact diff + change summary, with the Citation Audit Report when the citation check runs | High | "revise paper", "edit part of my paper", "incorporate reviewer feedback" |
 | `revision-coach` | Balanced | Reviewer path: Revision Roadmap + author decision file + optional Response Letter Skeleton. Explicit research-ethics-review variant: source-accounted concern tracker + placeholder response skeleton | Medium | "parse reviews", "I got reviewer comments", "track these committee comments" |
 | `abstract-only` | Fidelity | Bilingual abstract (default zh-TW + EN) + keywords | Medium | "write abstract" |
 | `lit-review` | Fidelity | Annotated bibliography + synthesis | Medium | "literature review paper", "write a lit review" |
@@ -41,7 +41,7 @@ Last updated: v3.24.7 (2026-12-22)
 
 | Mode | Spectrum | Output | Oversight | Triggers |
 |------|----------|--------|-----------|----------|
-| `full` | Balanced | 5 review reports + Editorial Decision + Revision Roadmap | High | "review paper", "peer review", "manuscript review" |
+| `full` | Balanced | 5 review reports + Editorial Decision + Revision Roadmap | High | "review this paper", "review paper", "peer review", "manuscript review" |
 | `re-review` | Fidelity | Traceability matrix + new issues + decision (or a question for you when it cannot decide) | Medium | "check revisions", "verification review" |
 | `quick` | Fidelity | Journal-Fit Reviewer quick assessment + key issues list | Low | "quick review", "quick look" |
 | `methodology-focus` | Fidelity | In-depth methodology review | Medium | "check methodology", "focus on methods" |

@@ -14,7 +14,8 @@
 ```
 I've already written an English paper titled "Machine Learning Approaches for
 Predicting University Attrition Risk in Taiwan," approximately 7,000 words.
-I'd like a simulated review before submitting.
+I'd like to start the academic pipeline with this draft for a simulated review
+before submitting, with the option to revise and format it afterward.
 ```
 
 ---
@@ -27,10 +28,10 @@ I'd like a simulated review before submitting.
 Detection results:
 - Materials: Complete English paper draft (7,000 words)
 - Goal: Simulated review + revision + submission preparation
-- Entry point: Stage 3 (REVIEW)
+- Entry point: Stage 2.5 (INTEGRITY)
 - User type: Experienced researcher
 
-Detected that you have a complete paper — you can proceed directly to Stage 3 (REVIEW).
+Your complete draft enters at Stage 2.5 (INTEGRITY) before Stage 3 (REVIEW).
 
 Before starting, let me confirm a few things:
 1. What's the paper structure? (IMRaD / other)
@@ -53,16 +54,38 @@ Got it. Pipeline configuration:
 
   Stage 1 RESEARCH    [--] Skipped (you already have a research foundation)
   Stage 2 WRITE       [--] Skipped (you already have a complete paper)
+  Stage 2.5 INTEGRITY [ ] Pre-review integrity verification
   Stage 3 REVIEW:     quick -- Journal-Fit Reviewer quick assessment first, checking the big picture
   Stage 4 REVISE:     TBD -- based on Stage 3 results
   Stage 5 FINALIZE:   TBD -- when needed
 
-Start Stage 3 (REVIEW) quick mode?
+Start Stage 2.5 (INTEGRITY)?
 
-Progress: [--]Research -> [--]Writing -> [..]Review -> [ ]Revision -> [ ]Finalization
+Progress: [--]Research -> [--]Writing -> [ ]Integrity -> [ ]Review -> [ ]Revision -> [ ]Finalization
 ```
 
 **User**: Start.
+
+**Orchestrator** asks the experiment intake question. The draft has no prior Material Passport.
+
+> Does this paper report experiments or data analyses that you ran yourself, for example a survey you administered, data you analyzed, or a model you trained? Please answer in your own words. If it does, you will be asked to record each one; ARS does not run experiments.
+
+**User**: Yes. I trained and evaluated the three models using institutional records and Ministry of Education open data.
+
+The orchestrator records the scholar's answer as `experiments_declared`. The scholar records their experiment provenance before dispatch. Their entries use `repro_lock: null` with a reason because the models were trained locally without LLM prompts or an ARS session.
+
+---
+
+### Stage 2.5: INTEGRITY
+
+```
+Dispatching integrity_verification_agent with the paper draft and recorded experiment intake.
+Integrity Report (Pre): PASS
+```
+
+**Orchestrator**: The pre-review integrity check passed for this draft. Proceed to Stage 3 quick review?
+
+**User**: Proceed with quick review.
 
 ---
 
@@ -72,9 +95,8 @@ Progress: [--]Research -> [--]Writing -> [..]Review -> [ ]Revision -> [ ]Finaliz
 Entering Stage 3 (REVIEW) -- using academic-paper-reviewer quick mode
 
 Loading academic-paper-reviewer SKILL.md...
-Receiving user-provided paper draft...
+Receiving the user-provided paper draft and its current-run Integrity Report (Pre)...
 field_analyst_agent analyzing paper domain...
-eic_agent executing quick assessment...
 ```
 
 **Field Analysis (quick version):**
@@ -86,6 +108,14 @@ Target journal: Computers & Education (SSCI Q1, IF: 12.0)
 Journal-Fit Reviewer Persona:
   Computers & Education Associate Editor
   Specialization: Learning Analytics, Educational AI
+```
+
+The orchestrator shows the Coverage and Stakeholder Coverage sections and all Reviewer Configuration Cards as written by the field analyst, then waits for the user's acceptance of the full set.
+
+**User**: I accept the cards as shown.
+
+```
+eic_agent executing quick assessment with the accepted configuration...
 ```
 
 **Journal-Fit Reviewer Quick Assessment:**
@@ -161,7 +191,7 @@ OK, updating pipeline:
 
 Start Stage 4 (REVISE)?
 
-Progress: [--]Research -> [--]Writing -> [v]Review -> [..]Revision -> [ ]Re-review -> [ ]Finalization
+Progress: [--]Research -> [--]Writing -> [v]Integrity -> [v]Review -> [..]Revision -> [ ]Re-review -> [ ]Finalization
 ```
 
 **User**: Start revision.
@@ -222,7 +252,7 @@ This is revision cycle 1 (max 2 cycles).
 
 Submit for full review?
 
-Progress: [--]Research -> [--]Writing -> [v]Review -> [v]Revision -> [..]Re-review -> [ ]Finalization
+Progress: [--]Research -> [--]Writing -> [v]Integrity -> [v]Review -> [v]Revision -> [..]Re-review -> [ ]Finalization
 ```
 
 **User**: Submit.
@@ -256,6 +286,10 @@ Reviewer 3: Research Ethics / Data Science ethicist
 Fixed seat: Devil's Advocate
             Core-argument stress test, strongest counter-explanations
 ```
+
+**Orchestrator (Phase 0 Coverage & Reviewer Card Approval)**: All 4 scoring seats plus the fixed Devil's Advocate cover the manuscript's ML modeling, higher education, ethics, and journal-fit dimensions. Please confirm this reviewer configuration before dispatching the review panel.
+
+**User**: Confirmed — go ahead with this panel.
 
 **5 Review Reports Compiled:**
 
@@ -301,7 +335,7 @@ S4: Add fairness metrics limitations paragraph
 
 ---
 
-### Orchestrator: Quick Revision + FINALIZE
+### Orchestrator: Re-review Checkpoint
 
 ```
 Stage 3' (RE-REVIEW) Complete!
@@ -312,19 +346,27 @@ Review result: Minor Revision (Accept direction)
   - 2 required items (Abstract update + Practical Implications)
   - 4 suggested modifications
 
-These are all minor changes that can be handled during Stage 5 (FINALIZE).
-Or would you prefer a formal Stage 4 revision before another review?
-
-My recommendation: Since all items are minor, proceed directly to Stage 5 and handle them together.
-
-What format do you need?
-  a) LaTeX (.tex + .bib) -- suitable for C&E submission
-  b) Other formats
-
-Progress: [--]Research -> [--]Writing -> [v]Review -> [v]Revision -> [v]Re-review -> [..]Finalization
+Confirm the final draft to verify at Stage 4.5 (FINAL INTEGRITY).
 ```
 
-**User**: Go straight to finalize, LaTeX format.
+**User**: I updated the abstract, added the practical implications and fairness limitations, supplied the confidence intervals for Table 3, discussed Tinto's model, and corrected Chen's citation year. Please run final integrity verification on this updated draft.
+
+---
+
+### Stage 4.5: FINAL INTEGRITY
+
+```
+Dispatching integrity_verification_agent with the author-updated final draft.
+Integrity Report (Final): PASS (zero issues, including the final-output pre-check)
+
+Stage-5 Entry Checkpoint Advisories (bound to accepted draft):
+- Tortured-phrase advisory (#660): not_checked (no phrase snapshot supplied)
+- Cross-document consistency advisory (#672): not_checked (no preregistration-artifact/1.0 companion supplied)
+```
+
+**Orchestrator**: Final integrity verification passed for this draft, and the mandatory #660 and #672 advisories are recorded above (both `not_checked` because no phrase snapshot or preregistration companion was supplied). Confirm proceeding to Stage 5, and let me know which citation style to use.
+
+**User**: Proceed to Stage 5 with APA 7.0 citations.
 
 ---
 
@@ -332,15 +374,14 @@ Progress: [--]Research -> [--]Writing -> [v]Review -> [v]Revision -> [v]Re-revie
 
 ```
 Entering Stage 5 (FINALIZE) -- format-convert mode
+Converting the Stage 4.5-verified draft.
+```
 
-Simultaneously handling minor revision items:
-R1: [v] Abstract updated
-R2: [v] Added Practical Implications section (200 words)
-S1: [v] Table 3 confidence intervals added
-S2: [v] Discussion Tinto's model paragraph added
-S3: [v] Chen citation year corrected
-S4: [v] Fairness metrics limitations paragraph added
+**Orchestrator**: Which output files do you need?
 
+**User**: LaTeX source and bibliography.
+
+```
 formatter_agent executing LaTeX conversion...
 - Using Elsevier article template (C&E format)
 - Producing .tex + .bib + figures/
@@ -352,6 +393,10 @@ formatter_agent executing LaTeX conversion...
 - `references.bib` (BibTeX file)
 - `figures/` (all figures and tables)
 - `cover_letter.tex` (submission cover letter draft)
+
+**Orchestrator**: Please confirm the final files and whether you want a Stage 6 process summary.
+
+**User**: I accept the files and will skip the process summary.
 
 ---
 
@@ -367,6 +412,8 @@ formatter_agent executing LaTeX conversion...
 
   Stage 1 RESEARCH    [--] Skipped
   Stage 2 WRITE       [--] Skipped
+  Stage 2.5 INTEGRITY [v] Completed
+    Verdict: PASS
   Stage 3 REVIEW      [v] Completed
     Mode: quick
     Decision: Major Revision (3 items)
@@ -375,6 +422,8 @@ formatter_agent executing LaTeX conversion...
   Stage 3' RE-REVIEW  [v] Completed
     Mode: full, Loop: 1/2
     Decision: Minor Revision (Accept)
+  Stage 4.5 INTEGRITY [v] Completed
+    Verdict: PASS
   Stage 5 FINALIZE    [v] Completed
     Format: LaTeX (Elsevier)
 
@@ -385,16 +434,18 @@ formatter_agent executing LaTeX conversion...
 |   [--] Bibliography (skipped)           |
 |   [--] Synthesis (skipped)              |
 |   [v] Paper Draft (user-provided)       |
+|   [v] Integrity Report (Pre): PASS      |
 |   [v] Review Reports (quick + full)     |
 |   [v] Revision Roadmap                  |
 |   [v] Revised Draft (9,500 words)       |
 |   [v] Response to Reviewers             |
+|   [v] Integrity Report (Final): PASS    |
 |   [v] Final Paper (LaTeX)              |
 +-----------------------------------------+
 | Revision History:                       |
 |   Round 1: Major -> 3/3 addressed       |
 |   RE-REVIEW: Minor (Accept direction)   |
-|   Final minor fixes in FINALIZE         |
+|   Author fixes verified at Stage 4.5    |
 +-----------------------------------------+
 | Pipeline Complete!                      |
 +=========================================+

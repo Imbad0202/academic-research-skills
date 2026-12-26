@@ -1,6 +1,6 @@
 ---
 name: deep-research
-description: "Universal deep research agent team. 13-agent pipeline for rigorous academic research on any topic. 8 modes: full research, quick brief, paper review, lit-review, fact-check, three-way literature scan, Socratic guided research dialogue, and systematic review with optional meta-analysis. Covers research question formulation, Socratic mentoring, methodology design, systematic literature search, source verification, cross-source synthesis, risk of bias assessment, meta-analysis, APA 7.0 report compilation, editorial review, devil's advocate challenges, ethics review, and post-research literature monitoring. Triggers on: research, deep research, literature review, systematic review, meta-analysis, PRISMA, evidence synthesis, fact-check, WHY HOW WHAT papers, 3W literature scan, guide my research, help me think through, 研究, 深度研究, 文獻回顧, 文獻探討, 系統性回顧, 後設分析, 事實查核, 三段式文獻掃描, 引導我的研究, 幫我釐清, 幫我想想, 我不確定要研究什麼, 研究方向, 研究主題, 심층 연구, 문헌 조사, 체계적 문헌고찰, 메타분석, 사실 확인, 연구 방향을 잡아줘, 연구 주제 정하는 것을 도와줘, revisión de literatura, metaanálisis"
+description: "Universal deep research agent team. 13-agent pipeline for rigorous academic research on any topic. 8 modes: full research, quick brief, source review, lit-review, fact-check, three-way literature scan, Socratic guided research dialogue, and systematic review with optional meta-analysis. Covers research question formulation, Socratic mentoring, methodology design, systematic literature search, source verification, cross-source synthesis, risk of bias assessment, meta-analysis, APA 7.0 report compilation, editorial review, devil's advocate challenges, ethics review, and post-research literature monitoring. Triggers on: research, deep research, literature review, systematic review, meta-analysis, PRISMA, evidence synthesis, fact-check, WHY HOW WHAT papers, 3W literature scan, guide my research, help me think through, 研究, 深度研究, 文獻回顧, 文獻探討, 系統性回顧, 後設分析, 事實查核, 三段式文獻掃描, 引導我的研究, 幫我釐清, 幫我想想, 我不確定要研究什麼, 研究方向, 研究主題, 심층 연구, 문헌 조사, 체계적 문헌고찰, 메타분석, 사실 확인, 연구 방향을 잡아줘, 연구 주제 정하는 것을 도와줘, revisión de literatura, metaanálisis"
 metadata:
   version: "2.12.1"
   last_updated: "2026-08-15"
@@ -129,7 +129,7 @@ Activate `socratic` mode when the user's **intent** matches any of the following
 | Vague idea, need guidance / 有模糊想法，需要引導 | `socratic` | originality |
 | Clear RQ, need comprehensive research / 有明確 RQ，需要完整研究 | `full` | balanced |
 | Need a quick brief (30 min) / 需要快速摘要 | `quick` | fidelity |
-| Have a paper to evaluate before citing / 有論文需要評估 | `review` | balanced |
+| Have a paper to evaluate before citing / 引用前需要評估一篇論文 | `review` | balanced |
 | Need literature review for a topic / 需要文獻回顧 | `lit-review` | fidelity |
 | Need a fast paper-comparison scan / 需要快速比較多篇論文 | `three-way-scan` | fidelity |
 | Need to verify specific claims / 需要查核特定事實 | `fact-check` | fidelity |
@@ -169,6 +169,8 @@ See `references/mode_selection_guide.md` for the detailed guide.
 ```
 User Input
     |
+    +-- Evaluating whether a source can be relied on? --> review mode (manuscript review routes to academic-paper-reviewer, even if review mode is named)
+    |
     +-- Already have a clear research question?
     |   +-- Yes --> Need PRISMA-compliant systematic review / meta-analysis?
     |   |           +-- Yes --> systematic-review mode
@@ -183,7 +185,6 @@ User Input
     |              +-- Yes --> socratic mode
     |              +-- No --> full mode (Phase 1 will be interactive)
     |
-    +-- Already have text to review? --> review mode
     +-- Only need fact-checking? --> fact-check mode
 ```
 
@@ -427,7 +428,7 @@ PRISMA 2020-compliant systematic review with optional meta-analysis. Follows 5-p
 |------|---------------|--------|------------|
 | `full` (default) | All 9 core (excluding socratic_mentor, RoB, meta-analysis) | Full APA 7.0 report | 3,000-8,000 |
 | `quick` | RQ + Biblio + Verification + Report | Research brief | 500-1,500 |
-| `review` | Editor + Devil's Advocate + Ethics | Reviewer report on provided text | N/A |
+| `review` | Editor + Devil's Advocate + Ethics | Source reliability assessment | N/A |
 | `lit-review` | Biblio + Verification + Synthesis | Annotated bibliography + synthesis | 1,500-4,000 |
 | `three-way-scan` | Biblio + Verification (retrieval + WHY/HOW/WHAT extract) | Paper shortlist compared by WHY/HOW/WHAT + cross-paper synthesis | 800-2,000 |
 | `fact-check` | Source Verification only | Verification report | 300-800 |

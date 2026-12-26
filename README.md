@@ -45,7 +45,7 @@ You can use one skill alone or run the whole pipeline. Say what you want in plai
 
 | Skill | What it does | Try saying |
 |---|---|---|
-| **Deep Research** v2.12.1 | Finds and checks sources, and helps you shape a question. 8 modes, including literature review, systematic review, and fact-check. | "Guide my research on X" |
+| **Deep Research** v2.12.1 | Finds and checks sources, and helps you shape a question. 8 modes, including literature review, systematic review, and fact-check. | "Guide my research on X" or "Evaluate this paper before citing it" |
 | **Academic Paper** v3.3.1 | Plans, drafts, and revises a paper, checks citations, and converts formats. 11 modes. | "Guide me through writing a paper" or "Revise my draft using these reviewer comments" |
 | **Academic Paper Reviewer** v1.11.1 | Simulates peer review (Journal-Fit Reviewer + 3 dynamic reviewers + Devil's Advocate). 6 modes. | "Review this paper" |
 | **SR-Screener** v1.0.0 | Screens your search results against your eligibility criteria. In a full screening, two AI reviewers judge each record separately. When one would keep a record and the other would exclude it, a third decides by default. Quick mode uses one reviewer. 8 modes. | "Turn my proposal into a screening protocol" |
