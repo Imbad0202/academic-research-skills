@@ -1308,6 +1308,22 @@ def test_build_workflow_numbers_scripts_in_a_bracketed_work_folder(tmp_path: Pat
     assert next_out(str(work), "ft", "all") == str(work / "runs" / "ft_all_01.workflow.js")
 
 
+@pytest.mark.parametrize("folder", ["work", "work [ta]"])
+def test_build_workflow_keeps_a_later_script_when_an_earlier_one_is_deleted(tmp_path: Path, load_script, folder) -> None:
+    """With 01 deleted, the count alone gives 02 again, and the new script would replace the old 02."""
+    next_out = load_script("build_workflow.py")["next_out"]
+    work = tmp_path / folder
+
+    def build() -> str:
+        script = Path(next_out(str(work), "ta", "pilot"))
+        script.write_text("// script\n", encoding="utf-8")
+        return script.name
+
+    assert [build(), build()] == ["ta_pilot_01.workflow.js", "ta_pilot_02.workflow.js"]
+    (work / "runs" / "ta_pilot_01.workflow.js").unlink()
+    assert build() == "ta_pilot_03.workflow.js"
+
+
 def test_prepare_fulltext_follows_linked_folders_once(tmp_path: Path, load_script) -> None:
     collect_pdfs = load_script("prepare_fulltext.py")["collect_pdfs"]
     pdfs, shelf = tmp_path / "pdfs", tmp_path / "shelf"

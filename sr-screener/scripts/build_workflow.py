@@ -57,7 +57,10 @@ def next_out(work, stage, jobs):
     d = os.path.join(work, "runs")
     os.makedirs(d, exist_ok=True)
     # Not glob: it would read brackets in the --work folder name as a pattern and count nothing.
-    n = len(fnmatch.filter(os.listdir(d), f"{stage}_*.workflow.js")) + 1
+    names = os.listdir(d)
+    n = len(fnmatch.filter(names, f"{stage}_*.workflow.js")) + 1
+    while f"{stage}_{jobs}_{n:02d}.workflow.js" in names:  # an earlier script was deleted
+        n += 1
     return os.path.join(d, f"{stage}_{jobs}_{n:02d}.workflow.js")
 
 
