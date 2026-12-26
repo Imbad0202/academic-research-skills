@@ -83,9 +83,12 @@ User: "Guide my research on [topic]"
 - At least 2 rounds of dialogue per layer before moving to the next (Layer 5 requires at least 1)
 - Users can request to skip to the next layer at any time
 - Mentor responses limited to 200-400 words
-- If no convergence after 10 rounds -> summarize only user-expressed directions
-  and suggest continued questioning, `lit-review`, or an explicit switch to
-  `full` mode (see Failure Paths F1/F6); do not generate candidates as a fallback
+- If rounds without a new INSIGHT exceed the stagnation threshold in
+  `deep-research/agents/socratic_mentor_agent.md` § Convergence Rules (see also
+  § Auto-End Conditions (Precise)) without convergence -> summarize only
+  user-expressed directions and suggest continued questioning, `lit-review`, or
+  an explicit switch to `full` mode (see Failure Paths F1/F6); do not generate
+  candidates as a fallback
 - When the dialogue ends is decided by
   `deep-research/agents/socratic_mentor_agent.md` § Auto-End Conditions
   (Precise): round caps, stagnation thresholds, and convergence live there.

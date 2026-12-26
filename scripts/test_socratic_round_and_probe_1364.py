@@ -1,0 +1,169 @@
+"""Regression tests for Socratic round-limit authority pointers and Reading Probe status (#1364 items 17-20)."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+MENTOR = REPO_ROOT / "deep-research" / "agents" / "socratic_mentor_agent.md"
+FRAMEWORK = REPO_ROOT / "deep-research" / "references" / "socratic_questioning_framework.md"
+PROTOCOL = REPO_ROOT / "deep-research" / "references" / "socratic_mode_protocol.md"
+FAILURE_PATHS = REPO_ROOT / "deep-research" / "references" / "failure_paths.md"
+SKILL = REPO_ROOT / "deep-research" / "SKILL.md"
+PROCESS_SUMMARY = REPO_ROOT / "academic-pipeline" / "references" / "process_summary_protocol.md"
+
+_TEN_ROUNDS = re.compile(r"\b10\s+rounds?\b", re.IGNORECASE)
+_ROUND_LIMIT = re.compile(r"\b\d+-round\s+limit\b", re.IGNORECASE)
+
+
+def _between(text: str, start: str, end: str) -> str:
+    start_at = text.index(start)
+    end_at = text.index(end, start_at + len(start))
+    return text[start_at:end_at]
+
+
+def _table_rows(section: str) -> list[list[str]]:
+    return [
+        [cell.strip() for cell in line.strip().strip("|").split("|")]
+        for line in section.splitlines()
+        if line.lstrip().startswith("|")
+    ]
+
+
+def _check_framework(text: str) -> list[str]:
+    errors: list[str] = []
+    section = _between(
+        text,
+        "## Design Alignment with AI Learning Guidance Engines",
+        "## SCR Overlay Protocol",
+    )
+    rows = [row for row in _table_rows(section) if row[0] == "Convergence mechanism"]
+    if len(rows) != 1:
+        return ["framework: missing Convergence mechanism row"]
+    _, mentor_cell, engine_cell = rows[0]
+    if _ROUND_LIMIT.search(mentor_cell):
+        errors.append("framework: Socratic Mentor row still states a hardcoded round limit")
+    if "socratic_mentor_agent.md" not in mentor_cell:
+        errors.append("framework: Socratic Mentor row missing authority pointer")
+    if "Auto-End Conditions (Precise)" not in mentor_cell or "Convergence Rules" not in mentor_cell:
+        errors.append("framework: Socratic Mentor row missing section pointers")
+    if engine_cell != "10-round limit":
+        errors.append("framework: ai-study-learn-engine column should keep its 10-round limit")
+    return errors
+
+
+def _check_protocol(text: str) -> list[str]:
+    errors: list[str] = []
+    section = _between(text, "## Dialogue Management Rules", "## Reading Probe")
+    if _TEN_ROUNDS.search(section):
+        errors.append("protocol: Dialogue Management Rules still hardcodes 10 rounds")
+    if "stagnation threshold" not in section:
+        errors.append("protocol: Dialogue Management Rules missing stagnation threshold trigger")
+    if "socratic_mentor_agent.md" not in section or "Convergence Rules" not in section:
+        errors.append("protocol: Dialogue Management Rules missing Convergence Rules pointer")
+    if "Auto-End Conditions" not in section:
+        errors.append("protocol: Dialogue Management Rules missing Auto-End Conditions pointer")
+    return errors
+
+
+def _check_failure_paths(text: str) -> list[str]:
+    errors: list[str] = []
+    f6 = _between(text, "### F6:", "### F7:")
+    triggers = _between(f6, "**Trigger Conditions**:", "**User Notification Message**:")
+    if _TEN_ROUNDS.search(triggers):
+        errors.append("failure_paths: F6 Trigger Conditions still hardcodes 10 rounds")
+    if "socratic_mentor_agent.md" not in triggers or "Convergence Rules" not in triggers:
+        errors.append("failure_paths: F6 Trigger Conditions missing Convergence Rules pointer")
+    return errors
+
+
+def _check_skill_failure_table(text: str) -> list[str]:
+    errors: list[str] = []
+    section = _between(text, "## Failure Paths", "## Literature Monitoring")
+    rows = [row for row in _table_rows(section) if row[0] == "Socratic non-convergence"]
+    if len(rows) != 1:
+        return ["skill: missing Socratic non-convergence row"]
+    _, trigger_cell, _ = rows[0]
+    if _TEN_ROUNDS.search(trigger_cell):
+        errors.append("skill: Socratic non-convergence row still hardcodes 10 rounds")
+    if "socratic_mentor_agent.md" not in trigger_cell:
+        errors.append("skill: Socratic non-convergence row missing authority pointer")
+    return errors
+
+
+def _check_reading_probe_statuses(mentor_text: str, summary_text: str) -> list[str]:
+    errors: list[str] = []
+    section = _between(
+        mentor_text,
+        "### Research Plan Summary Subsection",
+        "## Optional Adjacent-Framing Probe Layer",
+    )
+    match = re.search(r"^Probe status:\s*<([^>]+)>", section, re.MULTILINE)
+    if not match:
+        return ["mentor: Probe status template line missing"]
+    statuses = [part.strip() for part in match.group(1).split("|")]
+    expected = [
+        "fired",
+        "not_fired_no_citation",
+        "not_fired_exploratory_mode",
+        "not_fired_ended_early",
+    ]
+    if statuses != expected:
+        errors.append(f"mentor: unexpected Probe status values {statuses!r}, expected {expected!r}")
+    prose_after_block = section.split("```", 2)[-1]
+    if "not_fired_ended_early" not in prose_after_block:
+        errors.append("mentor: missing prose explanation for not_fired_ended_early")
+    if "not_fired_exploratory_mode" not in prose_after_block:
+        errors.append("mentor: missing exploratory precedence rule for not_fired_ended_early")
+    if "not_fired_*" not in summary_text:
+        errors.append("process_summary: missing wildcard not_fired_* pickup rule")
+    return errors
+
+
+def test_items_17_to_20_are_aligned() -> None:
+    assert _check_framework(FRAMEWORK.read_text(encoding="utf-8")) == []
+    assert _check_protocol(PROTOCOL.read_text(encoding="utf-8")) == []
+    assert _check_failure_paths(FAILURE_PATHS.read_text(encoding="utf-8")) == []
+    assert _check_skill_failure_table(SKILL.read_text(encoding="utf-8")) == []
+    assert (
+        _check_reading_probe_statuses(
+            MENTOR.read_text(encoding="utf-8"),
+            PROCESS_SUMMARY.read_text(encoding="utf-8"),
+        )
+        == []
+    )
+
+
+def test_mutations_are_detected() -> None:
+    bad_framework = FRAMEWORK.read_text(encoding="utf-8").replace(
+        "See `deep-research/agents/socratic_mentor_agent.md` § Auto-End Conditions (Precise) and § Convergence Rules",
+        "15-round limit",
+        1,
+    )
+    assert any("hardcoded round limit" in e for e in _check_framework(bad_framework))
+
+    bad_protocol = PROTOCOL.read_text(encoding="utf-8").replace(
+        "If rounds without a new INSIGHT exceed the stagnation threshold",
+        "If no convergence after 10 rounds",
+        1,
+    )
+    assert any("10 rounds" in e for e in _check_protocol(bad_protocol))
+
+    bad_f6 = FAILURE_PATHS.read_text(encoding="utf-8").replace(
+        "Rounds without a new INSIGHT exceed the stagnation threshold in `deep-research/agents/socratic_mentor_agent.md` § Convergence Rules (see also § Auto-End Conditions (Precise))",
+        "Dialogue exceeds 10 rounds",
+        1,
+    )
+    assert any("10 rounds" in e for e in _check_failure_paths(bad_f6))
+
+    bad_mentor = MENTOR.read_text(encoding="utf-8").replace(
+        " | not_fired_ended_early",
+        "",
+        1,
+    )
+    assert any(
+        "unexpected Probe status values" in e
+        for e in _check_reading_probe_statuses(bad_mentor, PROCESS_SUMMARY.read_text(encoding="utf-8"))
+    )
