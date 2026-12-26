@@ -97,7 +97,6 @@ This document is used by `field_analyst_agent` and `eic_agent` as a reference fo
 
 | Journal | Publisher | Impact Factor Range | Typical Review Preferences |
 |---------|----------|-------------------|---------------------------|
-| *Nature Engineering* | Springer Nature | — | Interdisciplinary engineering breakthroughs |
 | *Journal of Engineering Education* | ASEE/Wiley | 3-5 | Engineering education research |
 | *IEEE Transactions* (various branches) | IEEE | 5-15 | Technical contributions, experimental validation |
 | *International Journal of Engineering Education* | TEMPUS | 1-3 | International engineering education journal |
@@ -202,15 +201,15 @@ This document is used by `field_analyst_agent` and `eic_agent` as a reference fo
 | Asia Pacific Journal of Education | Education | Taylor & Francis | Q2; pan-Asian education research |
 | International Journal of Educational Development | Development Education | Elsevier | Q1; includes Asia extensively |
 | Compare: A Journal of Comparative and International Education | Comparative Ed | Taylor & Francis | Q1; strong Asian coverage |
-| Asian Journal of Social Science | Social Sciences | Brill | Multidisciplinary Asian studies |
+| Asian Journal of Social Science | Social Sciences | Elsevier | Multidisciplinary Asian studies |
 
 ### Open Access Options (by Field)
 
-| Field | OA Journal | Publisher | APC (USD) | Notes |
+| Field | OA Journal | Publisher | APC (USD unless stated) | Notes |
 |-------|-----------|-----------|-----------|-------|
 | Education | Frontiers in Education | Frontiers | ~$1,350 | Q2; fast review; broad scope |
-| Multidisciplinary | PLOS ONE | PLOS | ~$1,931 | Q1; accepts all fields; rigorous methodology focus |
-| Higher Education | Education Sciences | MDPI | ~$1,800 | Q2; HE section available |
+| Multidisciplinary | PLOS ONE | PLOS | $2,477 | Q1; accepts all fields; rigorous methodology focus |
+| Higher Education | Education Sciences | MDPI | CHF 2,000 | Q2; HE section available |
 | Educational Technology | International Journal of Educational Technology in Higher Education | Springer | Free (funded) | Q1; excellent for ed-tech research |
-| Social Sciences | Social Sciences | MDPI | ~$1,600 | Q2; broad social science scope |
+| Social Sciences | Social Sciences | MDPI | CHF 1,800 (CHF 2,000 from 1 January 2027) | Q2; broad social science scope |
 | Asian Studies | Asian Education and Development Studies | Emerald | ~$3,350 | Q2; specifically Asian education development |
