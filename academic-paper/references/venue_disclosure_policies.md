@@ -96,13 +96,14 @@ category-to-field mapping.
 
 | Field | Value |
 |---|---|
-| Source URL | https://iclr.cc/public/AuthorGuide |
-| Access date | 2026-04-09 |
-| Policy summary | Authors may use LLMs and AI assistants for writing and code. Authors must disclose AI use and are fully responsible for all content. AI cannot be listed as an author. |
-| Required phrasing elements | Must state specific tool(s) used and specific tasks assisted. Must include "the authors take full responsibility for the content." |
-| Preferred disclosure location | Paper body — a dedicated paragraph in the paper, typically at the end of the Introduction or in Acknowledgements |
-| Prohibited uses | None explicitly prohibited, but fabricated citations or results would violate general scientific integrity policies |
-| Authorship rule | AI tools cannot be listed as authors |
+| Source URL | https://iclr.cc/Conferences/2027/AIPolicyForAuthors (AI Policy for Authors, ICLR 2027); https://iclr.cc/Conferences/2027/AuthorGuidelines (lists the AI use statement as a required section); https://media.iclr.cc/Conferences/ICLR2027/iclr-2027-style-files.zip (official template, with an AI use statement) |
+| Access date | 2026-12-26 |
+| Policy summary | Authors are asked to "explicitly state how they used LLMs in their submission, both in the paper’s text as well as in the paper submission form", and must "disclose AI use in a mandatory section in their paper (this section will not be counted towards the page limit)". The page sorts research tasks into two lists. Disclosure in the manuscript is **required** for: generating synthetic data sets; helping develop theoretical models or conceptual frameworks; formulating mathematical claims; providing critical ingredients for proofs; assisting in writing proofs; proposing or refining hypotheses; designing or giving feedback on methodology or experiments; implementing methods; assisting with translation; cleaning and reformatting datasets; supporting qualitative and thematic data analysis; interpreting results. It is **recommended** for: formulating survey or interview questions; creating or modifying scientific figures or images; suggesting experimental parameters; creating or editing software code; creating artifacts; drafting parts of a paper; transcribing recordings; summarizing or analysing literature; discovering topics or gaps; brainstorming; searching for information; editing to improve readability; identifying relevant literature; formatting references; suggesting a structure; proposing a title or keywords. |
+| Required phrasing elements | State the specific tasks for which AI was used. The page gives an example section that authors "are not required to follow ... exactly". It names the required-disclosure tasks that used AI, those that did not, and those that do not apply; then the recommended-disclosure tasks that used AI; then how the authors reviewed the AI-assisted work; and it ends: "We take responsibility for the final content of this work, including text, claims or artifacts produced with the aid of generative AI." The page does not ask for tool names or versions. |
+| Preferred disclosure location | A **separate, mandatory AI-use section in the paper**, outside the page limit and at most one page (the template says "This statement should not be more than 1 page."), AND the **paper submission form**, which asks for some of the same information. |
+| Prohibited uses | None listed. "[A] substantial falsehood, instance of plagiarism, or misrepresentation produced by an LLM would be considered a Code of Ethics violation on the part of the paper’s authors, and might lead to desk rejection of the paper." |
+| Authorship rule | "LLMs are not eligible for authorship." (2026 edition, https://iclr.cc/Conferences/2026/AuthorGuide; the 2027 pages above do not repeat it) |
+| Notes | The policy page is specific to the 2027 edition. The earlier source, https://iclr.cc/public/AuthorGuide, returned 404 on 2026-12-26. The Author Guidelines and the template mark the section as required; no page says what a paper with no AI use should write there. For tasks without AI, the template has "We have not used generative AI tools for [other tasks with required disclosure]". |
 
 ---
 
@@ -189,13 +190,14 @@ category-to-field mapping.
 
 | Field | Value |
 |---|---|
-| Source URL | https://neurips.cc/public/EthicsGuidelines |
-| Access date | 2026-04-09 |
-| Policy summary | Authors must disclose any use of generative AI or LLMs during manuscript preparation, including writing, coding, and data analysis. Full responsibility lies with the human authors. |
-| Required phrasing elements | Must specify tool name, version if known, and specific tasks. Must state authors reviewed all AI-generated content. |
-| Preferred disclosure location | Acknowledgements section or a separate "Use of AI Tools" subsection before References |
-| Prohibited uses | Cannot use AI to fabricate or falsify data. Cannot list AI as author. |
-| Authorship rule | AI tools cannot be listed as authors |
+| Source URL | https://neurips.cc/Conferences/2026/MainTrackHandbook ("Author Use of Agents and Large Language Models (LLMs)"); https://neurips.cc/public/guides/PaperChecklist (question 16, "Declaration of LLM usage") |
+| Access date | 2026-12-26 |
+| Policy summary | "The use of agents and/or LLMs in implementing the method should be described in the experimental setup section (or equivalent) if it is an important, original, or non-standard component of the approach". "The use of spell checkers and grammar suggestions, aid for editing purposes, and basic code assistance does not need to be documented." Checklist question 16 adds that "if the LLM is used only for writing, editing, or formatting purposes and does not impact the core methodology, scientific rigorousness, or originality of the research, declaration is not required." Authors may use any tool to prepare the paper, are responsible for its entire content, and must ensure that it is correct and original. |
+| Required phrasing elements | For a use in the method that must be described: how the agent or LLM is used. The pages do not say what to write, or where, about a writing, editing, or formatting use that question 16 does not exempt. They do not ask for a set phrase, a tool version, or a statement of human review. |
+| Preferred disclosure location | For a use in the method: the **experimental setup section (or equivalent)**. Checklist question 16 is answered in every submission ("The papers not including the checklist will be desk rejected"); the answer NA means that the core method development "does not involve LLMs as any important, original, or non-standard components". |
+| Prohibited uses | Using AI to fabricate or falsify data (kept from the earlier version of this row; the handbook says that authors "must ensure that all content is correct and original"). Listing an agent or LLM as an author. "[A]ttempts at prompt injections as well as other attempts to manipulate reviewing is strictly prohibited." Hallucinated citations violate the NeurIPS Code of Conduct. |
+| Authorship rule | "[A]gents and LLMs cannot be authors" |
+| Notes | The handbook is specific to the 2026 main track; other tracks and later editions may differ. The earlier source, https://neurips.cc/public/EthicsGuidelines, does not cover authors' disclosure of LLM use. |
 
 ---
 

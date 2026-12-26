@@ -30,7 +30,7 @@ If neither selector is supplied and the pipeline orchestrator does not infer one
 
 ## Why this mode exists
 
-`academic-paper` already ships two generic AI disclosure examples in `journal_submission_guide.md` ("Minimal Disclosure" and "Detailed Disclosure"). They are venue-agnostic educational examples, not a fallback inside this mode: they don't know that Nature requires disclosure in the Methods section specifically, that ICLR requires it in the paper body with acknowledgement that "LLMs were used as general-purpose writing tools", or that ACL requires the disclosure in the Acknowledgements section. A venue-track lookup failure therefore halts rather than silently using either example.
+`academic-paper` already ships two generic AI disclosure examples in `journal_submission_guide.md` ("Minimal Disclosure" and "Detailed Disclosure"). They are venue-agnostic educational examples, not a fallback inside this mode: they don't know that Nature requires disclosure in the Methods section specifically, that ICLR requires a separate AI-use section in the paper and also asks in the submission form, or that ACL requires the disclosure in the Acknowledgements section. A venue-track lookup failure therefore halts rather than silently using either example.
 
 The v3.2 venue track closes the venue-specific gap. The #108 anchor track closes the policy-framework-specific gap that emerges when authors target a policy anchor (PRISMA-trAIce SLR guideline, ICMJE recommendations, Nature Portfolio editorial policy, IEEE author guidelines) rather than a specific journal venue.
 
@@ -186,13 +186,16 @@ classified `NOT_REQUIRED` before its venue-specific predicates are resolved.
 - `ACTION_ONLY`: no confirmed use requires manuscript disclosure text, but a
   recorded policy condition requires an author action or permission check. Emit
   the audit ledger and a labelled action checklist with zero disclosure blocks.
-  In this database, the defined case is Elsevier AI-assisted cover art after its
-  permissions/rights gate. If another use in the same invocation requires
-  disclosure, the aggregate result is `REQUIRED` and the cover-art checklist is
-  included alongside the relevant blocks.
-- `NOT_REQUIRED`: every category is confirmed and either no AI was used or every
-  use falls entirely within an explicit policy exemption. Emit the decision and
-  policy basis; do not generate a disclosure paragraph.
+  In this database, the defined cases are Elsevier AI-assisted cover art after its
+  permissions/rights gate, and an ICLR paper with every category confirmed
+  `NOT USED`, because ICLR requires the AI-use section in every paper. If another
+  use in the same invocation requires disclosure, the aggregate result is
+  `REQUIRED` and the cover-art checklist is included alongside the relevant
+  blocks.
+- `NOT_REQUIRED`: no `ACTION_ONLY` case applies, every category is confirmed, and
+  either no AI was used or every use falls entirely within an explicit policy
+  exemption. Emit the decision and policy basis; do not generate a disclosure
+  paragraph.
 - `UNKNOWN`: a category or an exemption predicate is unresolved. Halt and ask
   only for the fact needed to decide applicability.
 
@@ -203,10 +206,12 @@ Explicit exemption predicates relevant to this database include:
 | ACL / EMNLP | Language-only paraphrasing/polishing, predictive-keyboard input, or literature-search assistance covered by ACL's no-special-disclosure cases |
 | JAMA | Basic grammar or spelling checking only |
 | Nature | AI-assisted copyediting only, as defined by the canonical Nature policy: readability/style/error correction of human-generated text, excluding generative editorial work and autonomous content creation |
+| NeurIPS | Every use has `neurips_use_must_be_described` confirmed false. This covers the uses that the policy names: writing, editing, or formatting that does not affect the core methodology, scientific rigor, or originality; spell checkers and grammar suggestions; and basic code assistance |
 | The Lancet / Elsevier | Basic grammar, spelling, or punctuation checking only; or specialist assistive technology used solely for accessibility |
 
-For every other target, `NOT_REQUIRED` is available when all categories are
-confirmed `NOT USED`; never invent an exemption absent from the recorded policy.
+For every other target except ICLR, `NOT_REQUIRED` is available when all
+categories are confirmed `NOT USED`; for ICLR that inventory gives `ACTION_ONLY`.
+Never invent an exemption absent from the recorded policy.
 If a confirmed use is prohibited by the target, halt with the prohibited-use
 finding instead of rendering language that could make the use acceptable.
 
@@ -254,6 +259,7 @@ inventory proceeds through the target-specific children below.
 | Nature | A venue-only use record is `EDITED` or `FORMATTED_CITATIONS` and affects human-generated manuscript text or reference formatting | Confirm `nature_ai_assisted_copyediting_only` against the canonical definition in `shared/policy_data/nature_policy.md`. If true and this is the complete use, return `NOT_REQUIRED`; if false, continue as disclosable use; `UNKNOWN` halts. Generated editorial work or autonomous content creation cannot satisfy the predicate. |
 | Nature | A venue-only use record affects `RESEARCH_FIGURE_OR_MEDIA` or any submitted image/media | Return `UNKNOWN/HALTED/CONTRACT_GAP` before Phase 2b with diagnostic code `NATURE_VENUE_IMAGE_CONTAINMENT`. The stale venue summary is not executable for images; direct the author to the canonical Nature policy/anchor path (`--policy-anchor=nature`) rather than permitting or disclosing the image from the venue row. This containment does not rewrite the maintainer-owned Nature evidence row. |
 | NEJM | A use record affects `REFERENCE_OR_CITATION`, or the author reports citing AI-generated material | Confirm `ai_generated_material_used_as_primary_source`; `KNOWN(true)` is a prohibited-use halt. `UNKNOWN` or an unresolved `OTHER_CONFIRMED` reference target halts. |
+| NeurIPS | Any `USED` use record | For each record, confirm `neurips_use_must_be_described` with the author's basis. It is true when the agent or LLM is an important, original, or non-standard component of the method. ARS also treats it as true when a writing, editing, or formatting use affects the core methodology, scientific rigor, or originality of the research, because question 16 exempts only such uses that do not. Any `KNOWN(true)` gives `REQUIRED`; if every record is `KNOWN(false)`, return `NOT_REQUIRED`; `UNKNOWN` halts. Only the records confirmed true enter Phase 2b and the disclosure text; the other records stay in the audit ledger. Do not infer the value from the category: code assistance can be basic or part of the method. |
 | PLOS | A use record affects primary research data, results, or supporting data files | Confirm `ai_fabricated_or_misrepresented_primary_research_data`; `KNOWN(true)` is a prohibited-use halt and `UNKNOWN` halts. |
 | The Lancet / Elsevier | Any `USED` use record | Confirm `ai_replaced_authors_intellectual_contribution` with the author's basis for every operation/target combination, including `SUBSTANTIVELY_DRAFTED` use affecting `CORE_ARGUMENT`, `RESULT_INTERPRETATION`, `INNOVATION_CLAIM`, or `CONCLUSION`; operation and target alone do not prove replacement when genuine author contribution was retained. `KNOWN(true)` is a prohibited-use halt; `UNKNOWN` halts. If a use affects `REFERENCE_OR_CITATION` or the author reports citing an AI tool, separately confirm `ai_cited_as_author`; `KNOWN(true)` is prohibited and `UNKNOWN` halts. |
 | The Lancet / Elsevier | A use record affects research data, results, references, or figures | Confirm the applicable predicates `ai_fabricated_or_altered_results`, `ai_invented_or_altered_underlying_data`, `ai_fabricated_or_altered_references`, and `figure_not_faithfully_derived_from_underlying_data_and_methods`; mark children `NOT_APPLICABLE` only from explicit false target predicates. Any applicable `KNOWN(true)` is a prohibited-use halt; `UNKNOWN` halts. |
@@ -297,13 +303,13 @@ confirmed `true`.
 | Chinese Nursing Journals Publishing House (中华护理杂志社) | tool/service name; purpose; affected text/figure/code; human review/editing performed; author acceptance of full responsibility | Use affecting research methods: method-level description |
 | EMNLP | Same fact contract as ACL | Same conditional facts as ACL |
 | Frontiers | For each `GENAI_OR_AIGC` record: tool name; version; model; source/provider; whether content was AI-produced or AI-edited; affected written/visual content | Use that forms part of the research method: method-level description. The factual-accuracy, plagiarism-free, and figure accuracy-to-data checks are Phase-5 pre-submission actions, not fields required before render. Phase 2b receives only an all-`GENAI_OR_AIGC` inventory; any `OTHER_AI` record has already halted the run in Phase 2a.1. |
-| ICLR | tool name; specific assisted tasks; author acceptance of full responsibility | None |
+| ICLR | specific assisted tasks, matched to the policy's required and recommended task lists; author acceptance of full responsibility | None. A task on neither list is still disclosed. Exact tool name is ARS-recommended metadata, not an ICLR-only render blocker. |
 | ICMJE | description of the AI-assisted technology; how it was used | AI-generated quoted material: attribution and full-citation details. Exact tool name is ARS-recommended metadata, not an ICMJE-only render blocker. Human review/editing remains policy advice and responsibility practice, not a separate render-blocking condition. |
 | International Eye Science (国际眼科杂志) | tool name; version; purpose; scope; proportion of generated content | When `use_involves_data` is true: data types; verification status; `data_involves_clinical_or_case_data`. When the clinical/case predicate is true: de-identification measures. This covers data organization, chart annotation, and every other data-involving use. The applicable data-upload and fabricated-proof prohibitions must already be false in Phase 2a.1. |
 | JAMA | affected use class; author review/accuracy confirmation; author acceptance of responsibility for content integrity | AI-assisted content creation, revision, or formatting beyond basic grammar/spelling: platform/program/tool name; model/tool version; per-tool/use `extension_numbers_applicable`; extension number(s) only when that predicate is true; manufacturer; date(s) of use; what/how/affected portions. `ai_used_in_scientific_study` is the same author-confirmed per-use research-use field carried by the Phase-2 record: a research-use record forces it true, a manuscript-preparation-only record forces it false, and any contradiction is `INCOMPATIBLE`. When true: specific research use plus the three predicates `study_uses_llm`, `copyright_protected_content_entered`, and `ai_generated_content_included_in_submission`. Only when `study_uses_llm` is true: platform/program/tool name and version; manufacturer; date(s); prompt(s), prompt sequence, and prompt revisions. If `copyright_protected_content_entered` is true: (a) a copy/evidence pointer for the copyright-holder permission or license that must accompany the submission and (b) a separate description of that permission/license for Methods. If `ai_generated_content_included_in_submission` is true: affected item/content type plus the publication-rights or permission basis **as determined by the AI service or owner**, for Methods or the relevant legend. AI-created/manipulated clinical images within a confirmed formal research design: method and image-rights details. JAMA's broader study-design/reporting requirements remain outside this AI-disclosure renderer and must be surfaced as a separate scope note. |
 | Nature | tool name; how it was used; affected content; author acceptance of accountability | Venue-only image/media records are halted by `NATURE_VENUE_IMAGE_CONTAINMENT` and never reach Phase 2b. Non-image research elements: method details supported by the current executable row; any evidence/contract mismatch halts under ledger rule 9. |
 | NEJM | AI-assisted technology description; what the technology produced; human review/editing performed; author assertion that AI-produced text/images contain no plagiarism | AI-generated quoted material: attribution and full-citation details |
-| NeurIPS | tool name; version when known; specific tasks; human review of AI-generated content | None |
+| NeurIPS | For each record with `neurips_use_must_be_described` confirmed true: a description of the use. For a use that is part of the research, it says how the agent or LLM is used in the method; for manuscript preparation, it says what the agent or LLM contributed to the text | None. Exact model name and version are ARS-recommended metadata, not a NeurIPS-only render blocker. |
 | PLOS | tool name; how it was used; how outputs were validated; affected parts of the work; `article_has_methods_section` | If `article_has_methods_section` is true, placement is `METHODS`; if false, placement is `ACKNOWLEDGEMENTS_NO_METHODS`. The placement enum is closed and the false branch is not an unknown location. |
 | Science | tool name; affected manuscript parts; author verification of AI-generated content | None |
 | The Lancet | affected use class; actual tool identity for every USED task; author acceptance of full responsibility | All permitted submitted visuals first satisfy the global Phase-2a.1 accuracy, originality, protected-subject, rights, attribution, and data/result/reference integrity gates. Substantive manuscript-preparation use: tool/service name, purpose/reason, human oversight, and review/editing performed. AI used as part of research: reproducible method details. Explanatory image use: per-image tool, version, and how used. AI-generated data visualization: model/tool name, version, developer/manufacturer, and reproducible Methods details. Research-method image use: name, version, per-record `developer_or_manufacturer_applicable`, developer/manufacturer only when that predicate is true, and reproducible Methods details. If `graphical_abstract_used_ai_or_ai_assisted_illustration` is true and Phase 2a.1 confirms a dedicated scientific or professional illustration tool: tool name for the caption and publication-rights/license basis. Cover-art action facts are collected in Phase 2a.1 and preserved in the audit/action checklist, not rendered as manuscript text. Primary-research-image alteration or general-purpose GenAI graphical-abstract use: prohibited-use halt, not a disclosure field. |
@@ -330,8 +336,9 @@ Run Phase 3 and Phase 4 only for a `REQUIRED` result with
 directly to Phase 5 with its audit-backed action checklist. `NOT_REQUIRED`
 emits the applicability decision and policy basis with zero venue disclosure
 blocks. When `NOT_REQUIRED` rests on a confirmed venue exemption rather than an
-all-`NOT USED` inventory, continue to Phase 5 only for applicable advisories;
-an all-`NOT USED` result terminates after the decision and basis.
+all-`NOT USED` inventory, continue to Phase 5 only for applicable advisories and
+reminders; an all-`NOT USED` result terminates after the decision and basis,
+except that a NeurIPS result still gets its Phase 5 checklist reminder.
 
 The Phase-2a predicates and Phase-2b table are the venue track's executable category-to-field mapping. `venue_disclosure_policies.md` is the evidence layer: it supplies the policy summary, wording elements, prohibited uses, and placement channels. Do not claim that the seven-field policy row itself contains a machine-readable category mapping, and do not infer extra mandatory fields from free prose during rendering. If the evidence row appears to require a field absent from Phase 2b, halt and report a contract gap so the two coordinated surfaces can be updated together. If a category remains UNCERTAIN, a required fact is UNKNOWN, or a required value is INCOMPATIBLE, Phase 3 does not run.
 
@@ -342,6 +349,8 @@ Generate a disclosure bundle containing one tailored block per required placemen
 - The venue's required phrasing elements (many venues require the phrase "The authors take full responsibility for the content" or equivalent)
 - The confirmed tool/service, provider/developer, model, and version values from the ledger, including one identity per tool when more than one tool was used
 - The specific categories marked USED
+
+For NeurIPS, this list covers only the use records that Phase 2a.1 confirmed true.
 
 Never hard-code Claude, ChatGPT, or any other product as the current tool. Never
 emit square-bracket placeholders. When a version/provider field is policy-required,
@@ -388,6 +397,29 @@ precedence, or deduplication engine: do not overwrite the selected venue's
 channels, do not silently collapse two requirements, and surface any unresolved
 conflict for author/editor confirmation. Do not emit this advisory for an
 all-`NOT USED` inventory.
+
+For ICLR, generate two labelled blocks: the separate AI-use section in the paper,
+and a short summary for the submission form. In the section, name first the
+required-disclosure tasks that used AI, then the recommended-disclosure tasks
+that used AI. List required-disclosure tasks as not used or not applicable only
+when the author confirms them. Say that the section does not count towards the
+page limit and is at most one page. The form decides which details it asks for;
+do not invent its fields.
+
+For an ICLR `ACTION_ONLY` result (no AI use), emit zero disclosure blocks and a
+labelled pre-submission checklist: keep the AI-use section in the paper, state in
+it that no generative AI tools were used, and answer the submission form in the
+same way. The official template has words for tasks without AI ("We have not used
+generative AI tools for"), but no set text for a paper with no AI use. Say so, and
+leave the final wording to the author.
+
+For NeurIPS, a described method use goes in the experimental setup section (or
+equivalent). The policy names no section for a described manuscript-preparation
+use, so say that its section is unspecified. Append to every `READY` result a
+reminder to answer question 16 of the paper checklist ("Declaration of LLM
+usage"), including a `NOT_REQUIRED` result and a paper with no AI use. The answer
+is n/a when the core method does not use an LLM as an important, original, or
+non-standard component. The reminder is an author action, not a disclosure block.
 
 For Frontiers, append a clearly labelled **pre-submission action checklist**
 after the disclosure placement instructions. This checklist is a separate

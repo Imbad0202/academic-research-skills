@@ -97,6 +97,8 @@ ALIASES = {
 for _venue in CANONICAL_VENUES:
     ALIASES[_venue.casefold()] = _venue
 
+# The ICLR section names its tasks in this order; each assisted task is a (task, list) pair.
+ICLR_TASK_LISTS = ("REQUIRED", "RECOMMENDED", "NEITHER")
 ICMJE_MEMBER_TARGETS = frozenset({"BMJ", "JAMA", "NEJM", "The Lancet"})
 AUTHORSHIP_TARGETS = frozenset(set(CANONICAL_VENUES) - {"PLOS"})
 SCOPE_TARGETS = frozenset(
@@ -195,6 +197,7 @@ class _Evaluator:
         self.ledger: dict[str, dict[str, Fact]] = {}
         self.diagnostics: list[str] = []
         self.records: tuple[UseRecord, ...] = tuple(case.get("records", ()))  # type: ignore[arg-type]
+        self.disclosed: tuple[UseRecord, ...] = self.records
         self.global_facts: Mapping[str, Fact] = case.get("global_facts", {})  # type: ignore[assignment]
         self.venue: str | None = None
 
@@ -292,15 +295,9 @@ class _Evaluator:
                 return self.result()
             self._intake()
             self._phase2a()
-            if self.outcome == "ACTION_ONLY":
-                self._cover_actions()
-                self._member_advisory()
-                return self.result()
-            if self.outcome == "NOT_REQUIRED":
-                self._member_advisory()
-                return self.result()
-            self._phase2b()
-            self._render()
+            if self.outcome == "REQUIRED":
+                self._phase2b()
+                self._render()
             self._phase5_actions()
             self._member_advisory()
         except _ContractStop:
@@ -376,10 +373,13 @@ class _Evaluator:
     def _phase2a(self) -> None:
         assert self.venue is not None
         self.phases.extend(("Venue Phase 2", "Venue Phase 2a"))
+        # ICLR requires the AI-use section in every paper.
+        without_use = "ACTION_ONLY" if self.venue == "ICLR" else "NOT_REQUIRED"
+        applicability = "REQUIRED" if self.records else without_use
         if self.venue in AUTHORSHIP_TARGETS:
             author_fact = self.require_global("ai_listed_or_proposed_as_author")
             if author_fact.value is True:
-                self.halt("REQUIRED" if self.records else "NOT_REQUIRED", "INCOMPATIBLE_FACT", "AI cannot be listed as author")
+                self.halt(applicability, "INCOMPATIBLE_FACT", "AI cannot be listed as author")
             if author_fact.value is not False:
                 self.halt("UNKNOWN", "INCOMPATIBLE_FACT", "authorship fact is not boolean")
 
@@ -390,7 +390,7 @@ class _Evaluator:
             if any(scope != "GENAI_OR_AIGC" for scope in scopes):
                 self.halt("UNKNOWN", "INCOMPATIBLE_FACT", "invalid policy_tool_scope")
 
-        self.outcome = "REQUIRED" if self.records else "NOT_REQUIRED"
+        self.outcome = applicability
         if not self.records:
             return
         handler = {
@@ -400,6 +400,7 @@ class _Evaluator:
             "JAMA": self._phase2a_jama,
             "Nature": self._phase2a_nature,
             "NEJM": self._phase2a_nejm,
+            "NeurIPS": self._phase2a_neurips,
             "PLOS": self._phase2a_plos,
             "The Lancet": self._phase2a_lancet,
         }.get(self.venue)
@@ -501,6 +502,15 @@ class _Evaluator:
             if "REFERENCE_OR_CITATION" in record.targets:
                 self.prohibit_true(record, "ai_generated_material_used_as_primary_source")
 
+    def _phase2a_neurips(self) -> None:
+        self.outcome = "UNKNOWN"
+        name = "neurips_use_must_be_described"
+        values = [self.require_record(record, name).value for record in self.records]
+        if not all(isinstance(value, bool) for value in values):
+            self.halt("UNKNOWN", "INCOMPATIBLE_FACT", f"{name} is not boolean")
+        self.disclosed = tuple(record for record, value in zip(self.records, values) if value)
+        self.outcome = "REQUIRED" if self.disclosed else "NOT_REQUIRED"
+
     def _phase2a_plos(self) -> None:
         data_targets = {"ORIGINAL_RESEARCH_DATA", "RESULTS", "SUPPORTING_DATA_FILE"}
         for record in self.records:
@@ -566,11 +576,12 @@ class _Evaluator:
     def _phase2b(self) -> None:
         assert self.venue is not None
         self.phases.append("Venue Phase 2b")
-        for record in self.records:
+        for record in self.disclosed:
             if self.venue == "ICLR":
                 self.require_record(record, "specific_assisted_tasks")
                 self.require_record(record, "author_accepts_full_responsibility", required_value=True)
-                self.require_record(record, "affected_content")
+            elif self.venue == "NeurIPS":
+                self.require_record(record, "use_description")
             elif self.venue == "BMJ":
                 for name in ("technology_description", "why_used", "how_used"):
                     self.require_record(record, name)
@@ -690,6 +701,28 @@ class _Evaluator:
                     Block("SUBMITTED_WORK", "reader-facing disclosure", "Describe the reviewed AI-produced material and originality confirmation in the submitted work."),
                 )
             )
+        elif self.venue == "ICLR":
+            pairs = [pair for record in self.records for pair in self.ledger[record.record_id]["specific_assisted_tasks"].value]
+            pairs.sort(key=lambda pair: ICLR_TASK_LISTS.index(pair[1]))
+            tasks = "; ".join(task for task, _ in pairs)
+            self.blocks.extend(
+                (
+                    Block("AI_USE_SECTION", "paper section", f"AI was used for: {tasks}."),
+                    Block("SUBMISSION_FORM", "form summary", f"Summary for the submission form: {tasks}."),
+                )
+            )
+        elif self.venue == "NeurIPS":
+            for placement, purpose, research_use in (
+                ("EXPERIMENTAL_SETUP_OR_EQUIVALENT", "use in the method", True),
+                ("UNSPECIFIED_SECTION", "contribution to the text", False),
+            ):
+                uses = [
+                    f"{record.tool}: {self.ledger[record.record_id]['use_description'].value}"
+                    for record in self.disclosed
+                    if record.research_use is research_use
+                ]
+                if uses:
+                    self.blocks.append(Block(placement, purpose, "; ".join(uses)))
         elif self.venue == "ICMJE":
             self.blocks.extend(
                 (
@@ -725,7 +758,6 @@ class _Evaluator:
                 "Chinese Nursing Journals Publishing House": "END_OF_MAIN_TEXT",
                 "EMNLP": "ACKNOWLEDGEMENTS",
                 "Frontiers": "ACKNOWLEDGEMENTS_OR_METHODS",
-                "ICLR": "PAPER_BODY",
                 "International Eye Science": "END_OF_MAIN_TEXT",
                 "Nature": "METHODS_OR_ACKNOWLEDGEMENTS",
                 "PLOS": "METHODS",
@@ -748,6 +780,11 @@ class _Evaluator:
                         self.actions.append("resolve figure_represents_data")
                     elif represents.value is True:
                         self.actions.append(f"{record.record_id}: accuracy to data")
+        elif self.venue == "ICLR" and not self.records:
+            self.actions.append("keep the AI-use section and state that no generative AI tools were used")
+            self.actions.append("answer the submission form in the same way")
+        elif self.venue == "NeurIPS":
+            self.actions.append("answer question 16 of the paper checklist")
         self._cover_actions()
 
     def _cover_actions(self) -> None:
