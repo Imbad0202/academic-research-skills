@@ -1297,6 +1297,17 @@ def test_prepare_fulltext_reads_a_bracketed_folder_under_an_unlisted_parent(tmp_
         parent.chmod(0o700)
 
 
+def test_build_workflow_numbers_scripts_in_a_bracketed_work_folder(tmp_path: Path, load_script) -> None:
+    """#1184 item 53: a second build in a bracketed --work folder must not overwrite the first script."""
+    next_out = load_script("build_workflow.py")["next_out"]
+    work = tmp_path / "work [ta]"
+    first = next_out(str(work), "ta", "pilot")
+    assert first == str(work / "runs" / "ta_pilot_01.workflow.js")
+    Path(first).write_text("// first\n", encoding="utf-8")
+    assert next_out(str(work), "ta", "pilot") == str(work / "runs" / "ta_pilot_02.workflow.js")
+    assert next_out(str(work), "ft", "all") == str(work / "runs" / "ft_all_01.workflow.js")
+
+
 def test_prepare_fulltext_follows_linked_folders_once(tmp_path: Path, load_script) -> None:
     collect_pdfs = load_script("prepare_fulltext.py")["collect_pdfs"]
     pdfs, shelf = tmp_path / "pdfs", tmp_path / "shelf"

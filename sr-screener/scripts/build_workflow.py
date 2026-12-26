@@ -24,7 +24,7 @@ The protocol text is embedded verbatim; the reviewer wording comes from template
 Run the result with the Workflow tool: Workflow({scriptPath: "<printed path>"}).
 """
 import argparse
-import glob
+import fnmatch
 import json
 import os
 import re
@@ -56,7 +56,8 @@ def codes_text(cfg, stage):
 def next_out(work, stage, jobs):
     d = os.path.join(work, "runs")
     os.makedirs(d, exist_ok=True)
-    n = len(glob.glob(os.path.join(d, f"{stage}_*.workflow.js"))) + 1
+    # Not glob: it would read brackets in the --work folder name as a pattern and count nothing.
+    n = len(fnmatch.filter(os.listdir(d), f"{stage}_*.workflow.js")) + 1
     return os.path.join(d, f"{stage}_{jobs}_{n:02d}.workflow.js")
 
 
