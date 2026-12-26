@@ -45,7 +45,7 @@ Você pode usar uma skill isoladamente ou executar o pipeline completo. Diga o q
 
 | Skill | O que faz | Experimente dizer |
 |---|---|---|
-| **Deep Research** v2.12.1 | Encontra e verifica fontes e ajuda a formular uma pergunta de pesquisa. 8 modos, incluindo revisão de literatura, revisão sistemática e checagem de fatos. | "Guie minha pesquisa sobre X" |
+| **Deep Research** v2.12.1 | Encontra e verifica fontes e ajuda a formular uma pergunta de pesquisa. 8 modos, incluindo revisão de literatura, revisão sistemática e checagem de fatos. | "Guie minha pesquisa sobre X" ou "Avalie esta fonte antes de citá-la" |
 | **Academic Paper** v3.3.1 | Planeja, redige e revisa artigos, verifica citações e converte formatos. 11 modos. | "Me guie na escrita de um artigo" ou "Revise meu rascunho com base nestes pareceres" |
 | **Academic Paper Reviewer** v1.11.1 | Simula revisão por pares (Journal-Fit Reviewer + 3 revisores dinâmicos + Devil's Advocate). 6 modos. | "Avalie este artigo" |
 | **SR-Screener** v1.0.0 | Faz a triagem dos seus resultados de busca conforme seus critérios de elegibilidade. Na triagem completa, dois revisores de IA avaliam cada registro separadamente. Quando um decide incluir e o outro excluir um registro, um terceiro decide por padrão. O modo rápido usa um único revisor. 8 modos. | "Transforme minha proposta em um protocolo de triagem" |

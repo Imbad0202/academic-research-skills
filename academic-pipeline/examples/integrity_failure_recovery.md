@@ -380,9 +380,9 @@ Each correction includes a verification trail: DOI resolution, page numbers, tab
 
 Round 2 only re-checks the 9 corrected items, not the entire paper. The 41 references that passed in Round 1 are not re-verified. This keeps the re-verification efficient while ensuring that corrections actually resolve the original issues (and do not introduce new ones).
 
-### 5. The Integrity Gate Is Non-Negotiable
+### 5. The Integrity Gate Cannot Be Skipped
 
-The pipeline cannot proceed to Stage 3 (REVIEW) until the integrity check returns PASS. This is a MANDATORY checkpoint — the user cannot skip it, override it, or request an exception. The maximum retry is 3 rounds; after that, unverifiable items are listed and the user must make an explicit decision about whether to proceed with acknowledged limitations.
+The pipeline proceeds to Stage 3 (REVIEW) after the integrity check returns PASS. This is a MANDATORY checkpoint, and the user cannot skip it. After three correction rounds without a PASS, the unverifiable items are listed and the user decides under `../references/pipeline_state_machine.md` § Integrity Check FAIL Loop. A decision to continue is explicit and recorded, and the paper carries the "partially unverified" warning.
 
 ### 6. MINOR Issues Are Worth Fixing Too
 

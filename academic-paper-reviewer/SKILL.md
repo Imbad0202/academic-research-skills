@@ -413,7 +413,7 @@ deep-research --> academic-paper --> [integrity check] --> academic-paper-review
 | Integration Direction | Description |
 |----------------------|-------------|
 | **Upstream: academic-paper -> reviewer** | Receives the complete paper output from `academic-paper` full mode, directly enters Phase 0 |
-| **Upstream: integrity check -> reviewer** | In the Pipeline, the paper must pass integrity check before entering reviewer |
+| **Upstream: integrity check -> reviewer** | Pipeline Stage 3 requires a current-run Stage 2.5 PASS or a recorded continuation decision per `academic-pipeline/references/pipeline_state_machine.md` § Integrity Check FAIL Loop. |
 | **Downstream: reviewer -> academic-paper** | `revision-roadmap/1.1` (or a valid 1.0) remains immutable; revision mode additionally requires the exact claim-surface manifest and complete explicit `author-adjudication/1.0` sidecar |
 | **Downstream: reviewer (re-review) -> integrity** | After re-review completes, proceeds to final integrity verification |
 

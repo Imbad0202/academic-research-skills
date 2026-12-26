@@ -14,7 +14,7 @@ Last updated: v3.24.7 (2026-12-22)
 |------|----------|--------|-----------|----------|
 | `full` | Balanced | APA 7.0 report, 3,000-8,000 words | High | "research [topic]", "deep research", "academic analysis" |
 | `quick` | Fidelity | Research brief, 500-1,500 words | Medium | "quick brief", "30 minute summary", "quick research" |
-| `review` | Balanced | Reviewer report on provided text | High | "evaluate this paper", "assess this source" |
+| `review` | Balanced | Source reliability assessment | High | "evaluate this paper before citing it", "assess this source" |
 | `lit-review` | Fidelity | Annotated bibliography + synthesis | Medium | "literature review", "annotated bibliography" |
 | `three-way-scan` | Fidelity | WHY/HOW/WHAT paper shortlist + cross-paper synthesis | Low | "WHY HOW WHAT papers", "3W literature scan", "compare these papers" |
 | `fact-check` | Fidelity | Claim-by-claim verification report | Medium | "verify claims", "fact-check", "evidence verification" |
@@ -41,7 +41,7 @@ Last updated: v3.24.7 (2026-12-22)
 
 | Mode | Spectrum | Output | Oversight | Triggers |
 |------|----------|--------|-----------|----------|
-| `full` | Balanced | 5 review reports + Editorial Decision + Revision Roadmap | High | "review paper", "peer review", "manuscript review" |
+| `full` | Balanced | 5 review reports + Editorial Decision + Revision Roadmap | High | "review this paper", "review paper", "peer review", "manuscript review" |
 | `re-review` | Fidelity | Traceability matrix + new issues + decision (or a question for you when it cannot decide) | Medium | "check revisions", "verification review" |
 | `quick` | Fidelity | Journal-Fit Reviewer quick assessment + key issues list | Low | "quick review", "quick look" |
 | `methodology-focus` | Fidelity | In-depth methodology review | Medium | "check methodology", "focus on methods" |
