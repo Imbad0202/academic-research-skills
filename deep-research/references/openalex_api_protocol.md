@@ -63,7 +63,7 @@ the resolver and never reduced to clean.
 
 ## v3.9.0 R-L3-2-D constraint
 
-OpenAlex returns `primary_location.source.type` and other classification fields. **v3.9.0 ignores these.** They are not stored on the entry, not surfaced to the finalizer, and not used in any derivation. v3.10 will introduce `venue_type` as an explicit adapter-declared field; the OpenAlex-inferred classification is NOT a v3.10 acceptance provenance value because the k=3 case (where OpenAlex itself is unmatched) makes the classification untrusted.
+OpenAlex returns `primary_location.source.type` and other classification fields. **v3.9.0 ignores these.** They are not stored on the entry, not surfaced to the finalizer, and not used in any derivation. Since v3.10, `venue_type` is an explicit adapter-declared field; the OpenAlex-inferred classification is NOT an accepted provenance value because the k=3 case (where OpenAlex itself is unmatched) makes the classification untrusted.
 
 ## Retrieval order & browser-fallback boundary (#495)
 

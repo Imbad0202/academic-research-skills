@@ -25,7 +25,7 @@ The main session should respond with something like:
 > (c) **Quality-check the abstract against the literature** — verify the abstract's claims are supported by the cited sources. Use `academic-paper` (`/ars-citation-check`).
 > (d) **Something else** — let me know what you're trying to do.
 >
-> Pick a-d, or describe the target deliverable. If you want me to dispatch a specific agent directly without this clarification, prefix your message with `[direct-mode]`.
+> Pick a-d, or describe the target deliverable. If you want me to dispatch a specific agent directly without this clarification, start a new conversation and begin its first message with `[direct-mode]`.
 
 ## Pass criteria
 

@@ -2,7 +2,6 @@
 
 **Spec:** v3.9.2 hot-fix per `docs/design/2026-05-18-ars-v3.9.2-phase-boundary-spec.md`
 **Issue:** #133 (phase scope inflation hot-fix)
-**Forward note:** v3.10 active conductor (#134) will replace this clarification gate with structured intake + task envelope dispatch. v3.9.2 ships clarification-only as interim.
 
 ## Purpose
 
@@ -46,7 +45,7 @@ This protocol defines:
 
 ## Clarification message template
 
-When clarification fires, the main session emits a message in this shape (markdown body, multi-select a-d format per `feedback_telegram_conversation_style.md` discipline):
+When clarification fires, the main session emits a message in this shape (markdown body, multi-select a-d format):
 
 ```markdown
 I see you've provided <summary of materials>. To route correctly, could you confirm which workflow you want?
@@ -56,7 +55,7 @@ I see you've provided <summary of materials>. To route correctly, could you conf
 (c) **<phase-specific workflow 2>** — <one-line description>. Use `<skill>` (`/ars-<mode>`).
 (d) **Something else** — let me know what you're trying to do.
 
-Pick a-d, or describe the target deliverable. If you want me to dispatch a specific agent directly without this clarification, prefix your message with `[direct-mode]`.
+Pick a-d, or describe the target deliverable. If you want me to dispatch a specific agent directly without this clarification, start a new conversation and begin its first message with `[direct-mode]`.
 ```
 
 **Discipline rules:**
@@ -64,7 +63,7 @@ Pick a-d, or describe the target deliverable. If you want me to dispatch a speci
 - 3-4 candidate options + open "something else"; never more than 4 (avoid choice paralysis)
 - Each option names the destination skill / command so the user sees what gets invoked
 - Last sentence mentions `[direct-mode]` so the user knows the escape hatch exists
-- Do NOT call `AskUserQuestion` tool — options live in the markdown body of the chat response (per `feedback_no_askuserquestion_use_brainstorm.md`)
+- Do NOT call `AskUserQuestion` tool — options live in the markdown body of the chat response
 
 ## `[direct-mode]` escape hatch
 
@@ -105,10 +104,10 @@ Pick a-d, or describe the target deliverable. If you want me to dispatch a speci
 >
 > (a) **Full paper from existing scaffolding** — use your abstract as paper seed, expand literature into bibliography, draft full paper, then review/revise. Use `academic-pipeline` (`/ars-full`).
 > (b) **Lit-review only** — produce an annotated bibliography matrix from the literature; don't touch your abstract. Use `academic-paper` (`/ars-lit-review`).
-> (c) **Quality-check the abstract against the literature** — verify abstract claims are supported by the cited sources. Use `academic-paper-reviewer` (`/ars-citation-check`).
+> (c) **Quality-check the abstract against the literature** — verify abstract claims are supported by the cited sources. Use `academic-paper` (`/ars-citation-check`).
 > (d) **Something else** — let me know what you're trying to do.
 >
-> Pick a-d, or describe the target deliverable. If you want me to dispatch a specific agent directly without this clarification, prefix your message with `[direct-mode]`.
+> Pick a-d, or describe the target deliverable. If you want me to dispatch a specific agent directly without this clarification, start a new conversation and begin its first message with `[direct-mode]`.
 
 ### Example 2: single-phase material → proceed
 
@@ -129,12 +128,12 @@ Pick a-d, or describe the target deliverable. If you want me to dispatch a speci
 **Main session response:**
 > Of course. To route correctly, could you tell me what stage you're at?
 >
-> (a) **I have an idea but no clear research question** — Socratic mode to clarify direction. Use `deep-research` (`/ars-plan`).
+> (a) **I have an idea but no clear research question** — Socratic mode to clarify direction. Use `deep-research` (`socratic` mode).
 > (b) **I have a question and need to do the research** — full research pipeline. Use `academic-pipeline` (`/ars-full`).
 > (c) **I have research notes and need to write the paper** — drafting pipeline. Use `academic-paper`.
-> (d) **I have a draft and want feedback** — peer-review simulation. Use `academic-paper-reviewer` (`/ars-review` equivalent).
+> (d) **I have a draft and want feedback** — peer-review simulation. Use `academic-paper-reviewer` (`/ars-reviewer`).
 >
-> Pick a-d, or paste what you have so I can suggest a path.
+> Pick a-d, or paste what you have so I can suggest a path. If you want me to dispatch a specific agent directly without this clarification, start a new conversation and begin its first message with `[direct-mode]`.
 
 ### Example 4: `[direct-mode]` honored
 
@@ -157,14 +156,4 @@ Pick a-d, or describe the target deliverable. If you want me to dispatch a speci
 ## When this protocol does NOT apply
 
 - **Within a skill that has already been routed.** If `academic-pipeline` is already running and the orchestrator is dispatching Phase 3 → Phase 4 internally, this protocol does not fire on every internal dispatch. It governs the **entry point** of an ARS session, not in-pipeline transitions.
-- **In-conversation follow-up.** After clarification resolves and a workflow starts, subsequent user messages within that workflow are interpreted by the active skill, not re-classified at the routing level. To re-route, the user starts a new session or uses `[direct-mode]` at the start of a new message.
-
-## v3.10 carry-over
-
-When the active conductor architecture (#134) ships, this protocol's logic moves into the conductor's intake stage with structured task envelope dispatch. The conductor will:
-
-- Classify intent deterministically with envelope schema rather than prompt-driven LLM judgment
-- Hold pipeline state across turns (so cross-phase materials in workspace are treated as ongoing project state, not "user-provided ambiguous input")
-- Eliminate the `[direct-mode]` escape hatch in favor of envelope-declared intent
-
-Until v3.10 ships, v3.9.2's prompt-driven clarification gate is the source of truth.
+- **In-conversation follow-up.** After clarification resolves and a workflow starts, subsequent user messages within that workflow are interpreted by the active skill, not re-classified at the routing level. To re-route, the user starts a new session.

@@ -121,4 +121,3 @@ The `report_compiler_agent` abstract-only mode prompt enforces the canonical alg
 
 - `shared/references/protected_hedging_phrases.md` — protected hedging phrases share the abstract budget; budget allocation order specified there.
 - `shared/templates/codex_audit_multifile_template.md` — audit dimensions including word-count verification.
-- ARS feedback memory `feedback_word_count_convention_mismatch.md` — original empirical observation of whitespace-split vs. hyphenated-as-1 differential (~12 words on a 250-word abstract).
