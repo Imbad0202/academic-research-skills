@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -178,7 +178,18 @@ test("command arguments are not rewritten as script paths", () => {
 
   assert.match(result.text, /python scripts\/user-provided\.py/);
   assert.equal(result.text.includes(`${repoRoot}/scripts/user-provided.py`), false);
-  assert.equal(result.text.includes(`${repoRoot}/scripts/ars_cache_invalidate.py`), true);
+  assert.equal(result.text.includes(`\n${repoRoot}\nARS_ROOT\n`), true);
+  assert.equal(result.text.includes('"${ars_root%?}/scripts/ars_cache_invalidate.py"'), true);
+});
+
+test("shipped commands name plugin files by checkout path", () => {
+  const names = readdirSync(resolve(repoRoot, "commands")).filter((file) => file.endsWith(".md"));
+  assert.ok(names.length > 0);
+  for (const file of names) {
+    const result = createHarness().handlers.get("input")({ text: `/${file.slice(0, -3)} smith2024` });
+    assert.equal(result.text.includes("${CLAUDE_PLUGIN_ROOT}"), false, file);
+    assert.equal(result.text.includes(`${repoRoot}/`), true, file);
+  }
 });
 
 test("argument placeholders are substituted in one pass", () => {

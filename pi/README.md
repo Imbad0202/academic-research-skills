@@ -172,7 +172,7 @@ This verifies local prompt composition, including retained structured-option reb
 
 ## What the wrapper translates
 
-The wrapper reads `/ars-*` invocations from the original Claude command files, strips their frontmatter, appends trailing arguments when the command has no argument placeholder, converts executable `python scripts/...` paths to checkout-absolute paths, and, when the command names a skill, expands the original `SKILL.md` through Pi's native `/skill:*` mechanism (the cache and read-mark commands name none). While ARS is active in the session, it also adds a short compatibility note to Pi's system prompt:
+The wrapper reads `/ars-*` invocations from the original Claude command files, strips their frontmatter, appends trailing arguments when the command has no argument placeholder, replaces `${CLAUDE_PLUGIN_ROOT}` with the checkout path, and, when the command names a skill, expands the original `SKILL.md` through Pi's native `/skill:*` mechanism (the cache and read-mark commands name none). While ARS is active in the session, it also adds a short compatibility note to Pi's system prompt:
 
 - repository-root ARS paths resolve against this checkout
 - Claude tool names mean “use the equivalent available Pi capability”
