@@ -249,7 +249,7 @@ def test_failed_integrity_checks_point_to_the_one_fail_loop_rule() -> None:
         [entry] = [line for line in agent.splitlines() if stage in line]
         assert FAIL_LOOP in entry
     [last_step] = [line for line in agent.splitlines() if line.startswith("6. Still not passed after 3 rounds")]
-    assert last_step.endswith(FAIL_LOOP.replace("`", ""))  # Inside a code block, so without backticks.
+    assert last_step.partition(" -> ")[2] == FAIL_LOOP.replace("`", "")  # Inside a code block, so without backticks.
 
     protocol = PIPELINE / "references/integrity_review_protocol.md"
     first = _section(protocol, "## Stage 2.5: First Integrity Check (Pre-Review Integrity)", "## Stage 4.5")
