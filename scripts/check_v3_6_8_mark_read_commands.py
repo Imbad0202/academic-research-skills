@@ -29,7 +29,17 @@ REQUIRED_TOKENS = (
 # Prose instructions are fragile; using a literal bash block with $ARGUMENTS
 # ensures deterministic argument parsing and shell-safe token handling.
 # This is a repo-local policy introduced by #197, not a §3.6 Step 7 spec rule.
-REQUIRED_BLOCK = "Implementation:\n```bash\npython3 scripts/ars_mark_read.py $ARGUMENTS"
+# The script path starts at the plugin root because the session's working
+# directory is normally the paper project, not this repository. Claude Code
+# pastes that path into the block as text, so a quoted here-document keeps the
+# shell from expanding a `$` in it. `%?` drops the line break that ends it.
+# `read` returns 1 at the end of the text, so `|| true` keeps a shell that
+# stops at the first error from stopping there.
+REQUIRED_BLOCK = (
+    "Implementation:\n```bash\n"
+    "IFS= read -r -d '' ars_root <<'ARS_ROOT' || true\n${CLAUDE_PLUGIN_ROOT}\nARS_ROOT\n"
+    'python3 "${ars_root%?}/scripts/ars_mark_read.py" $ARGUMENTS'
+)
 
 
 def main(argv: list[str] | None = None) -> int:

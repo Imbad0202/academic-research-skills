@@ -117,11 +117,11 @@ export default function (pi) {
     const body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim();
     const args = match[2]?.trim() ?? "";
     const hasArgumentPlaceholder = body.includes("$ARGUMENTS") || body.includes("$@");
-    const executableBody = body.replace(
-      /\b(python3?|bash|sh) scripts\/([^\s`]+)/g,
-      (_match, command, script) => `${command} "${repoRoot}/scripts/${script}"`,
+    // One pass, so text filled in from the checkout path or the arguments is never rewritten.
+    const expanded = body.replace(
+      /\$\{CLAUDE_PLUGIN_ROOT\}|\$ARGUMENTS|\$@/g,
+      (placeholder) => (placeholder === "${CLAUDE_PLUGIN_ROOT}" ? repoRoot : args),
     );
-    const expanded = executableBody.replace(/\$ARGUMENTS|\$@/g, () => args);
     const commandText = args && !hasArgumentPlaceholder
       ? `${expanded}\n\nUser request / arguments:\n${args}`
       : expanded;

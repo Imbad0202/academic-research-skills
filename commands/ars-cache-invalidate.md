@@ -14,7 +14,10 @@ To invalidate the **entire** cache at once (e.g. after a systemic resolver bug c
 
 Implementation:
 ```bash
-python3 scripts/ars_cache_invalidate.py $ARGUMENTS
+IFS= read -r -d '' ars_root <<'ARS_ROOT' || true
+${CLAUDE_PLUGIN_ROOT}
+ARS_ROOT
+python3 "${ars_root%?}/scripts/ars_cache_invalidate.py" $ARGUMENTS
 ```
 
-Mode reference: `docs/design/2026-05-21-v3.10-182-promote-citation-gate-spec.md` §2 Delta 2.
+Mode reference: `${CLAUDE_PLUGIN_ROOT}/docs/design/2026-05-21-v3.10-182-promote-citation-gate-spec.md` §2 Delta 2.
