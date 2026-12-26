@@ -231,8 +231,15 @@ def test_review_round3_consistency_fixes() -> None:
 
 def test_failed_integrity_checks_point_to_the_one_fail_loop_rule() -> None:
     skill = (PIPELINE / "SKILL.md").read_text(encoding="utf-8")
-    failures = {row[1]: row[2] for row in _table_rows(skill) if row[0] in ("Stage 2.5", "Stage 4.5") and "FAIL" in row[1]}
-    assert set(failures) == {"Still FAIL after 3 correction rounds", "Final verification FAIL"}
+    failures = {
+        (row[0], row[1]): row[2]
+        for row in _table_rows(skill)
+        if row[0] in ("Stage 2.5", "Stage 4.5") and "FAIL" in row[1]
+    }
+    assert set(failures) == {
+        ("Stage 2.5", "Still FAIL after 3 correction rounds"),
+        ("Stage 4.5", "Final verification FAIL"),
+    }
     [iron_rule] = [line for line in skill.splitlines() if "Stage 4.5 must reach a recorded terminal resolution" in line]
     for text in (*failures.values(), iron_rule):
         assert "`references/pipeline_state_machine.md` § Integrity Check FAIL Loop" in text
@@ -242,10 +249,18 @@ def test_failed_integrity_checks_point_to_the_one_fail_loop_rule() -> None:
         [entry] = [line for line in agent.splitlines() if stage in line]
         assert FAIL_LOOP in entry
     [last_step] = [line for line in agent.splitlines() if line.startswith("6. Still not passed after 3 rounds")]
-    assert "§ Integrity Check FAIL Loop" in last_step
+    assert last_step.endswith(FAIL_LOOP.replace("`", ""))  # Inside a code block, so without backticks.
 
-    protocol = (PIPELINE / "references/integrity_review_protocol.md").read_text(encoding="utf-8")
-    assert protocol.count("`pipeline_state_machine.md` § Integrity Check FAIL Loop") == 3
+    protocol = PIPELINE / "references/integrity_review_protocol.md"
+    first = _section(protocol, "## Stage 2.5: First Integrity Check (Pre-Review Integrity)", "## Stage 4.5")
+    final = _section(protocol, "## Stage 4.5: Final Integrity Check (Post-Revision Final Check)", "## Tortured")
+    for section, rule in (
+        (first, "- FAIL after 3 correction rounds"),
+        (final, "- FAIL after 3 correction rounds"),
+        (final, "**IRON RULE**: Stage 5 entry requires"),
+    ):
+        [line] = [line for line in section.splitlines() if rule in line]
+        assert "`pipeline_state_machine.md` § Integrity Check FAIL Loop" in line
 
     gate = _section(
         PIPELINE / "examples/integrity_failure_recovery.md", "### 5. The Integrity Gate Cannot Be Skipped", "### 6."
