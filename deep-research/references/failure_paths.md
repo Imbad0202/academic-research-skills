@@ -190,7 +190,7 @@ This document lists all failure scenarios that may be encountered across all mod
 **Severity**: Medium
 
 **Trigger Conditions**:
-- Dialogue exceeds 10 rounds, user still vacillating between different directions
+- Rounds without a new INSIGHT exceed the stagnation threshold in `deep-research/agents/socratic_mentor_agent.md` § Convergence Rules (see also § Auto-End Conditions (Precise)), user still vacillating between different directions
 - Extracted INSIGHTs < 3
 
 **User Notification Message**:

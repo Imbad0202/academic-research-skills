@@ -191,7 +191,7 @@ The dialogue design principles of this framework are consistent with AI learning
 | Focused follow-up | 1-2 precise questions | 1 learning guidance question |
 | Response length limit | 200-400 words | 200-300 words |
 | Insight extraction | [INSIGHT: ...] | [LEARNING: ...] |
-| Convergence mechanism | 15-round limit | 10-round limit |
+| Convergence mechanism | See `deep-research/agents/socratic_mentor_agent.md` § Auto-End Conditions (Precise) and § Convergence Rules | 10-round limit |
 
 This consistency ensures a coherent experience when users switch between different tools.
 

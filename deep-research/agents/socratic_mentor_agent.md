@@ -402,7 +402,7 @@ When the Mentor compiles the Research Plan Summary at session end, if `ARS_SOCRA
 ```markdown
 ### Reading Probe Outcomes
 
-Probe status: <fired | not_fired_no_citation | not_fired_exploratory_mode>
+Probe status: <fired | not_fired_no_citation | not_fired_exploratory_mode | not_fired_ended_early>
 
 <If fired:>
 - Paper: <candidate_paper>
@@ -415,6 +415,8 @@ Probe status: <fired | not_fired_no_citation | not_fired_exploratory_mode>
 
 Note to reader: This section records whether the user chose to paraphrase a paper they cited. The Mentor did NOT verify factual accuracy of any paraphrase. Interpret at your own discretion.
 ```
+
+Use `not_fired_ended_early` when the session was goal-oriented and the user cited a qualifying paper (`candidate_paper` is set), but the dialogue ended before reaching the Layer 2 → Layer 3 transition (emit `paper="<candidate_paper>"`, `outcome=none`, `turn=0` on the `[READING-PROBE: ...]` line). If the intent was exploratory when the Layer 2 → Layer 3 transition would have occurred or when the session ended, use `not_fired_exploratory_mode` instead.
 
 The `[READING-PROBE: ...]` tag line is emitted once per session in the Research Plan Summary (in addition to any tags already emitted inline during dialogue per §"Response Handling"). This duplication is intentional: Stage 6 pickup can reliably grep one stable line even for `not_fired_*` sessions, and the human-readable bullets above remain the authoritative source for reading.
 

@@ -897,3 +897,7 @@ path = "scripts/adapters/tests/test_obsidian.py"
 [[pytest]]
 id = "1234-citation-existence-measurement"
 path = "scripts/test_measure_citation_existence.py"
+
+[[pytest]]
+id = "1364-socratic-round-and-probe"
+path = "scripts/test_socratic_round_and_probe_1364.py"
