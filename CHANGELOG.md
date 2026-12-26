@@ -24,7 +24,7 @@ All notable changes to this project will be documented in this file.
 
 - **Prompt files no longer name things that do not exist or promise changes that did not happen (#1371).** The clarification template offered `/ars-review`, which is not a command. It also gave `/ars-citation-check` to `academic-paper-reviewer` (it belongs to `academic-paper`) and `/ars-plan` for the research-question dialogue (that is the `socratic` mode of `deep-research`; `/ars-plan` plans a paper). Other files named four skills that ARS does not ship, maintainer notes and a roadmap that are not in this repository, and changes planned for releases that came out without them, such as the v3.10 conductor (#134). The facts stay where the files already stated them, and the plans stay in the design documents. The lists of references and examples in `academic-paper/SKILL.md` each gain a missing file and lose their counts. Prompt change, not measured with a model.
 
-- **`.claude/CHANGELOG.md` is gone (#1375).** It stopped at v3.1.1. This file covers the same releases.
+- **`.claude/CHANGELOG.md` is gone (#1375).** It stopped at v3.1.1 (2026-04-09). Its older per-skill notes stay in the git history.
 
 ### Fixed
 
