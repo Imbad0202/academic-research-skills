@@ -19,7 +19,9 @@ Screening is where a systematic review quietly loses studies: criteria drift, ti
 records that fall between two batches. This skill makes each screening decision explicit and
 traceable. The criteria are fixed before any record is read, every record gets two independent
 decisions, disagreements go to a third reviewer, nothing is ever decided by default, and every
-number in the PRISMA flow can be traced to a file. The AI reviewers support the review team;
+number in the PRISMA flow can be traced to a file. There are two exceptions to the dual review:
+`quick` mode is a single-reviewer triage, and with `conflict_policy: liberal` either reviewer's
+advance is enough, so no third reviewer is used. The AI reviewers support the review team;
 people sign off on the final screening.
 
 The skill sits between `deep-research` (question, protocol, search) and `academic-paper`

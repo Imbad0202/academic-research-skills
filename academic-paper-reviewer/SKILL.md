@@ -295,7 +295,7 @@ Without a resolved binding, every seat discloses
 
 ## Phase-by-phase Invocation Contract (v3.9.2)
 
-academic-paper-reviewer runs in 3 phases internally (Phase 0 field analysis → Phase 1 panel review → Phase 2 editorial synthesis). Within the full ARS pipeline, this skill sits at the orchestrator's Phase 5 (Review), but each agent inside the reviewer skill is single-phase relative to the skill's own phase numbering.
+academic-paper-reviewer runs in 3 phases internally (Phase 0 field analysis → Phase 1 panel review → Phase 2 editorial synthesis). Within the full ARS pipeline, this skill runs at Stage 3 (Review) and Stage 3' (Re-review), but each agent inside the reviewer skill is single-phase relative to the skill's own phase numbering.
 
 Two invocation modes:
 
