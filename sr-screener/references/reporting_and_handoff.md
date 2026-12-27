@@ -82,8 +82,9 @@ and `academic-paper` covers writing; this skill covers the screening in between.
 - **Methods and results**: give `academic-paper` (`full` or `lit-review` mode) the methods
   draft, the PRISMA counts and the excluded-with-reasons list for the Methods, Results and flow
   diagram.
-- **What stays here**: screening decisions. The receiving skills read the corpus; if they
-  re-apply criteria, it should be the same protocol, and any disagreement comes back here as an
-  override with a reason.
+- **What stays here**: screening decisions. The receiving skills include the corpus entries as
+  screened here, without applying the criteria again. A receiving skill that doubts an entry
+  keeps it as included and lists the doubt with a reason in its PRE-SCREENED block. The decision
+  changes only here, through an override with a reason.
 - The corpus file has no abstracts: abstracts can be publisher-copyrighted, and passports are
   often shared.

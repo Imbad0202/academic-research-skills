@@ -20,6 +20,8 @@ Step 3: Merge included + external_included for downstream
 Step 4: Emit Search Strategy Report with PRE-SCREENED block
 ```
 
+In Step 1, an entry with `adapter_name: sr-screener` is INCLUDE without the criteria being applied again; every other entry is screened against the current criteria (see Iron Rule 1 below).
+
 The full flow specification lives in spec §3.1. Each consumer agent's `agent.md` must include the full Step 0–4 description and all four Step 2 case markers (case A / case B / case B' / case C). The lint enforces presence (L6).
 
 ## PRE-SCREENED block template
@@ -41,6 +43,10 @@ PRE-SCREENED FROM USER CORPUS:
     citation_keys:
       - <k1>
       - <k2>
+    sr-screener entries kept with a doubt: <D> of the <K> included
+    citation_keys with reasons:
+      - <key>: <reason>
+    (omit this sub-block if 0; these entries count only as Included)
   - Excluded by inclusion / exclusion criteria: <E> entries
     citation_keys:
       - <e1>
@@ -55,14 +61,18 @@ PRE-SCREENED FROM USER CORPUS:
   shifted away from what the user originally curated, (c) adapter
   exported entries unrelated to this RQ.
 - Note: presence in corpus does not imply inclusion;
-  same criteria applied to corpus and external sources.
+  same criteria applied to corpus and external sources,
+  except entries with adapter_name: sr-screener, which are
+  included as screened there.
 ```
 
 ## The four Iron Rules
 
 ### Iron Rule 1 — Same criteria
 
-Apply the same Inclusion / Exclusion criteria to corpus entries and external database results. No exceptions. A corpus entry is not "pre-approved"; it must clear the same screening as a fresh database hit.
+Apply the same Inclusion / Exclusion criteria to corpus entries and external database results. A corpus entry is not "pre-approved"; it must clear the same screening as a fresh database hit.
+
+The one exception is an entry with `adapter_name: sr-screener`. `sr-screener` already screened it against the review protocol and owns that decision, so in Step 1 the consumer classifies it as INCLUDE without applying the criteria again. Other entries are screened as before, and the Step 0 checks still apply to every entry. A consumer that doubts such an entry keeps it as INCLUDE and lists the citation key with a reason under "sr-screener entries kept with a doubt" in the PRE-SCREENED block. The entry counts only as Included. The user can then change the decision in `sr-screener` with an override that has a reason.
 
 ### Iron Rule 2 — No silent skip
 
@@ -95,7 +105,9 @@ PRE-SCREENED block reports:
 - Skipped (criteria cannot be applied): 1 entry
   - smith2024foo: abstract empty after privacy clearing; criteria reference research method but only title is present
 - Note: presence in corpus does not imply inclusion;
-  same criteria applied to corpus and external sources.
+  same criteria applied to corpus and external sources,
+  except entries with adapter_name: sr-screener, which are
+  included as screened there.
 ```
 
 ### Iron Rule 3 — No corpus mutation
