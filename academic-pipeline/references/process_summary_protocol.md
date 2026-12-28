@@ -160,7 +160,8 @@ All metrics below are derived from existing agent logs (`[DA-DECISION]`, `[DA-RE
 |  (concessions / total rebuttals received)         |
 |                                                   |
 |  DA Consecutive Concessions   [list if any]       |
-|  (violations of no-consecutive rule)              |
+|  (a concession right after another one,           |
+|  on a rebuttal scored below 5)                    |
 |                                                   |
 |  SLIM checkpoints             X/Y                 |
 |  User-skipped stages          X/Y                 |
