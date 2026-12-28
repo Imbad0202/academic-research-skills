@@ -30,38 +30,46 @@ def guard(tool: str, tool_input: dict) -> int:
 
 @pytest.mark.parametrize("command", [
     "git push",
-    "git push origin work",
-    "git push -u origin HEAD",
-    'git push origin "HEAD:main"',
     "git push -uf origin work",
-    "git push origin v1.2.3",
+    'git push origin "HEAD:main"',
     "git -C . push origin main",
-    "git -c a.b=c push",
+    "git -c a.b=c --no-pager push",
+    "git --git-dir=.git push",
+    "git \\\n  push",
     "git commit -m x && git push",
     "git add .\ngit push",
-    "timeout 60 git push",
+    "timeout 60 /usr/bin/git push",
     "GIT_TRACE=1 git push",
-    "bash -c 'git push origin work'",
+    "bash -lc 'git push origin work'",
+    'OUT="$(git push origin HEAD 2>&1)"',
+    "OUT=`git push`",
+    "# Let's push\ngit push\n# That's done",
+    "cat <<EOF\nit's text\nEOF\ngit push",
     "gh pr merge 5 --squash",
-    "cd x && gh pr merge 5",
     "gh -R o/r pr merge 5",
-    "gh pr create --title x",
-    "gh pr comment 5 --body hi",
-    "gh pr review 5 --approve",
-    "gh issue close 5",
+    "gh pr -R o/r merge 5",
+    "gh issue --repo o/r comment 5 --body hi",
+    "gh issue --repo=o/r close 5",
+    'URL="$(gh pr create --title x --body y)"',
+    "gh pr edit 5 --title x",
+    "gh pr list && gh pr merge 5",
     "gh release create v1",
     "gh workflow run x.yml",
+    "gh label clone o/r",
     f"{API}/pulls/5/merge -X PUT",
     f"{API}/issues/5/comments -f body=hi",
     f"{API}/issues/5/comments -f body='Please use --method GET for this query.'",
     f"{API}/pulls/5/reviews --method=POST",
     f"{API}/issues/5/comments --input body.json",
+    f"{API}/issues/5/comments --raw-field body=hi",
     f"{API}/git/refs/heads/main -XPATCH -f sha=1",
-    f"{API}/issues --method GET -f state=open; {API}/issues/5/comments -f body=hi",
-    f"{API}/pulls/5 && curl -d x https://api.github.com/repos/o/r/issues/5/comments",
-    "curl -X POST https://api.github.com/repos/o/r/issues/5/comments",
-    "cat <<EOF\nit's text\nEOF\ngit push",
-    "echo it's && git push",
+    f"# It isn't in GraphQL\n{API}/issues/5/comments \\\n  -F body=@a.md",
+    "curl -sX DELETE https://api.github.com/repos/o/r/git/refs/heads/work",
+    "wget --post-data=x https://api.github.com/repos/o/r/issues/1/comments",
+    "python3 -c \"import requests; requests.post('https://api.github.com/repos/o/r/issues')\"",
+    # Blocked on purpose: they only mention a blocked command.
+    "git commit -m 'Block git push'",
+    "grep -n 'gh pr merge' a.md",
 ])
 def test_the_guard_blocks(command: str) -> None:
     assert guard("Bash", {"command": command}) == 2
@@ -71,22 +79,29 @@ def test_the_guard_blocks(command: str) -> None:
     "ls -la",
     "git status",
     "git stash push",
+    "git fetch origin main",
     "git commit -m 'push the button'",
-    "git commit -m 'Block gh pr merge and git push in cloud sessions'",
-    "git commit -m \"$(cat <<'EOF'\nBlock git push\n\ngit push is blocked\nEOF\n)\"",
-    "cat > notes.md <<'EOF'\ngit push\ngh pr merge 5\nEOF",
-    "grep -n 'gh pr merge' scripts/test_cloud_guard.py",
+    "git commit -F message.txt",
+    "git -C . log --grep push",
+    "git config push.default current",
     "gh pr view 5",
-    "gh -R o/r pr list",
+    "gh pr -R o/r list",
+    "gh pr --repo o/r list",
+    "gh -R o/r pr checks 5",
     "gh run list",
+    "gh run view 5 --log-failed",
     f"{API}/pulls/5",
-    f"{API}/issues/5/comments --jq '.[].body'",
-    f"{API}/issues --method GET -f state=open",
-    f"{API}/pulls/5\ngrep -f patterns.txt a.md",
-    "curl -s https://api.github.com/zen",
-    "curl -d x https://example.com",
-    "python3 scripts/cloud_publish.py --title 'Fix git push' --body-file body.md",
+    f"{API}/issues/5/comments --jq '.[].body' --paginate",
+    f"{API}/issues?state=open -H 'Accept: application/json' | python3 -m json.tool",
+    "gh auth status",
+    "gh search issues workflow broken",
+    "curl -X POST -d x https://example.com",
+    "grep -rn api.github.com scripts",
+    "python3 scripts/cloud_publish.py",
+    "python3 scripts/cloud_publish.py --title 'Fix the guide' --body-file body.md",
+    "python3 scripts/cloud_publish.py --comment 5 --body-file body.md",
     "pytest scripts/test_cloud_guard.py -q",
+    "rm -rf build",
 ])
 def test_the_guard_allows(command: str) -> None:
     assert guard("Bash", {"command": command}) == 0
@@ -97,8 +112,8 @@ def test_the_guard_allows(command: str) -> None:
     ("mcp__github__list_pull_requests", 0),
     ("mcp__github__pull_request_read", 0),
     ("mcp__github__create_pull_request", 2),
-    ("mcp__github__push_files", 2),
-    ("mcp__github__add_issue_comment", 2),
+    ("mcp__github__mark_all_notifications_read", 2),
+    ("mcp__github__add_to_list", 2),
     ("mcp__github__merge_pull_request", 2),
     ("mcp__GitHub__something_new", 2),
     ("mcp__calendar__create_event", 0),
@@ -217,6 +232,18 @@ def test_a_comment_with_a_private_term_or_without_a_text_is_not_posted(repo: Rep
     assert repo.sent_nothing("--comment", "5")
     assert repo.sent_nothing("--comment", "5", "--title", "x", "--body-file", "../good.md")
     assert repo.sent_nothing("--body-file", "../good.md")
+    assert repo.sent_nothing("--comment", "5", "--body-file", "../missing.md")
+
+
+@pytest.mark.parametrize("args", [["--comment", "0"], ["--comment", "x"], ["--title", ""], ["--comment", "5"], ["--title", " "]])
+@pytest.mark.parametrize("text", [None, " \n", "text"])
+def test_an_incomplete_request_never_falls_back_to_a_push(repo: Repo, args: list[str], text: str | None) -> None:
+    repo.commit("b.md", "clean\n")
+    if text is not None:
+        (repo.path.parent / "body.md").write_text(text, encoding="utf-8")
+        args = [*args, "--body-file", "../body.md"]
+    if (args[1], text) != ("5", "text"):
+        assert repo.sent_nothing(*args)
 
 
 @pytest.mark.parametrize("name, text, message, env", [
@@ -228,6 +255,9 @@ def test_a_comment_with_a_private_term_or_without_a_text_is_not_posted(repo: Rep
     ("b.md", "clean\n", "m", {"GIT_COMMITTER_NAME": "ZebraCorp"}),
     ("b.md", "clean\n", "m", {"GIT_AUTHOR_EMAIL": "x@zebracorp.example"}),
     ("b.bin", b"\0\1\2", "m", {}),
+    ("example_private-council.md", "clean\n", "m", {}),
+    ("b.md", "see example.org/example-private-council\n", "m", {}),
+    ("b.md", "紫斑馬\n".encode("big5"), "m", {}),
 ])
 def test_a_private_term_in_a_commit_stops_everything(repo: Repo, name: str, text: str | bytes, message: str, env: dict) -> None:
     repo.commit(name, text, message, **env)
@@ -253,6 +283,11 @@ def test_old_public_text_can_stay_move_within_the_file_or_go(repo: Repo) -> None
     repo.git("rm", "-q", "a.md")
     repo.git("commit", "-q", "-m", "remove")
     assert repo.publish().returncode == 0
+
+
+def test_an_old_term_does_not_make_room_for_another(repo: Repo) -> None:
+    repo.commit("a.md", "old Example Private Council example\n")
+    assert repo.sent_nothing()
 
 
 def test_a_merge_from_main_is_checked_only_for_what_it_adds(repo: Repo) -> None:
@@ -281,22 +316,39 @@ def test_a_term_in_the_branch_title_or_body_stops(repo: Repo) -> None:
     (repo.path.parent / "good.md").write_text("text", encoding="utf-8")
     assert repo.sent_nothing("--title", "ZebraCorp", "--body-file", "../good.md")
     assert repo.sent_nothing("--title", "x", "--body-file", "../bad.md")
-    repo.git("checkout", "-q", "-b", "ZebraCorp-docs")
+    repo.git("checkout", "-q", "-b", "fix/example-private-council")
     assert repo.sent_nothing()
 
 
-def test_main_a_detached_head_and_missing_setup_stop(repo: Repo) -> None:
+def test_main_a_detached_head_and_a_bad_setup_stop(repo: Repo) -> None:
     repo.commit("b.md", "clean\n")
     assert repo.sent_nothing(PRIVATE_TERMS=" | \n")
     assert repo.sent_nothing("--title", "x")
     repo.git("checkout", "-q", "--detach")
     assert repo.sent_nothing()
+    assert "work branch" in repo.publish().stderr
     repo.git("checkout", "-q", "main")
     repo.commit("b2.md", "clean\n")
     assert repo.sent_nothing()
     repo.git("checkout", "-q", "work")
-    repo.git("update-ref", "-d", "refs/remotes/origin/main")
+    repo.git("remote", "set-url", "origin", "../missing.git")
     assert repo.sent_nothing()
+
+
+def test_only_what_origin_still_has_counts_as_published(repo: Repo) -> None:
+    repo.git("update-ref", "-d", "refs/remotes/origin/main")
+    repo.commit("b.md", "clean\n")
+    assert repo.publish().returncode == 0
+    repo.commit("b.md", "zebracorp\n")
+    repo.git("update-ref", "refs/remotes/origin/retired", "HEAD")
+    assert repo.sent_nothing()
+
+
+def test_a_tag_with_the_name_of_the_branch_changes_nothing(repo: Repo) -> None:
+    repo.git("tag", "work")
+    repo.commit("b.md", "clean\n")
+    assert repo.publish().returncode == 0
+    assert set(repo.refs()) == {"refs/heads/main", "refs/heads/work"}
 
 
 def test_a_refused_push_opens_no_pull_request(repo: Repo) -> None:

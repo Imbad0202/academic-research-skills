@@ -34,19 +34,21 @@ def git(*args: str) -> bytes:
 
 
 def flat(text: str) -> str:
-    return " ".join(text.split()).casefold()
+    """Lower case, with one space for any separator, so that a branch or file name matches too."""
+    return re.sub(r"[\s_./-]+", " ", text).strip().casefold()
 
 
 def private_terms() -> list[str]:
-    terms = [flat(t) for t in re.split(r"[|\n]", os.environ.get("PRIVATE_TERMS", "")) if t.strip()]
+    terms = [t for part in re.split(r"[|\n]", os.environ.get("PRIVATE_TERMS", "")) if (t := flat(part))]
     if not terms:
         sys.exit("Nothing was sent: PRIVATE_TERMS is not set in this environment.")
     return terms
 
 
-def count(terms: list[str], text: str) -> int:
-    clean = flat(text)
-    return sum(clean.count(t) for t in terms)
+def has_term(terms: list[str], text: str, before: tuple[str, ...] = ()) -> bool:
+    """Whether a term occurs in text, more often than in every text of before."""
+    new, old = flat(text), [flat(b) for b in before]
+    return any(new.count(t) > max((o.count(t) for o in old), default=0) for t in terms)
 
 
 def file_at(commit: str, path: str) -> bytes | None:
@@ -59,11 +61,11 @@ def file_at(commit: str, path: str) -> bytes | None:
 
 def commit_problem(commit: str, terms: list[str]) -> str:
     """What stops this commit, without naming the term."""
-    if count(terms, git("show", "-s", "--format=%an %ae %cn %ce%n%B", commit).decode("utf-8", "replace")):
+    if has_term(terms, git("show", "-s", "--format=%an %ae %cn %ce%n%B", commit).decode()):
         return "its message, author or committer has a private term"
     parents = git("rev-parse", f"{commit}^@").decode().split() or [git("hash-object", "-t", "tree", "/dev/null").decode().strip()]
     # In a merge, only a file that differs from every parent holds text that the merge added.
-    changed = [set(git("diff", "--name-only", "--no-renames", "-z", p, commit).decode("utf-8", "replace").split("\0")) - {""} for p in parents]
+    changed = [set(git("diff", "--name-only", "--no-renames", "-z", p, commit).decode().split("\0")) - {""} for p in parents]
     for path in sorted(set.intersection(*changed)):
         new = file_at(commit, path)
         if new is None:
@@ -71,11 +73,10 @@ def commit_problem(commit: str, terms: list[str]) -> str:
         if b"\0" in new:
             return "it adds or changes a binary file, which cannot be checked"
         old = [o for p in parents if (o := file_at(p, path)) is not None]
-        if not old and count(terms, path):
+        if not old and has_term(terms, path):
             return "a file name has a private term"
-        # Compare counts, so that text which the public repository already has can stay.
-        before = max((count(terms, o.decode("utf-8", "replace")) for o in old), default=0)
-        if count(terms, new.decode("utf-8", "replace")) > before:
+        # Text that the public repository already has can stay.
+        if has_term(terms, new.decode(), tuple(o.decode("utf-8", "replace") for o in old)):
             return "a file has a new private term"
     return ""
 
@@ -85,34 +86,45 @@ def post(path: str, fields: dict[str, str]) -> None:
     subprocess.run(command, input=json.dumps(fields).encode(), check=True)
 
 
+def issue_number(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise ValueError
+    return number
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     what = parser.add_mutually_exclusive_group()
     what.add_argument("--title")
-    what.add_argument("--comment", type=int, metavar="NUMBER")
+    what.add_argument("--comment", type=issue_number, metavar="NUMBER")
     parser.add_argument("--body-file", type=Path)
     args = parser.parse_args()
-    if bool(args.title or args.comment) != bool(args.body_file):
+    if (args.title is None and args.comment is None) != (args.body_file is None):
         parser.error("--body-file goes with --title or --comment")
     terms = private_terms()
     body = args.body_file.read_text(encoding="utf-8") if args.body_file else ""
+    if args.body_file and not body.strip() or args.title is not None and not args.title.strip():
+        sys.exit("Nothing was sent: the title or the text is empty.")
     if args.comment:
-        if count(terms, body):
+        if has_term(terms, body):
             sys.exit("Nothing was sent: the comment has a private term.")
         post(f"issues/{args.comment}/comments", {"body": body})
         return 0
 
     head = git("rev-parse", "HEAD").decode().strip()
-    branch = git("rev-parse", "--abbrev-ref", "HEAD").decode().strip()
-    if branch in ("HEAD", "main"):
+    ref = git("rev-parse", "--symbolic-full-name", "HEAD").decode().strip()
+    if ref in ("HEAD", "refs/heads/main"):
         sys.exit("Nothing was sent: switch to a work branch first.")
-    if count(terms, f"{branch} | {args.title or ''} | {body}"):
+    branch = ref.removeprefix("refs/heads/")
+    if has_term(terms, f"{branch} | {args.title or ''} | {body}"):
         sys.exit("Nothing was sent: the branch name, title or body has a private term.")
+    git("fetch", "--quiet", "--prune", "origin")  # A commit is old only if origin still has it.
     for commit in git("rev-list", head, "--not", "--remotes=origin").decode().split():
         if problem := commit_problem(commit, terms):
             sys.exit(f"Nothing was sent: commit {commit[:12]}: {problem}. Rewrite the commit; a later fix would still publish it.")
 
-    git("push", "--no-follow-tags", "origin", f"{head}:refs/heads/{branch}")
+    git("push", "--no-follow-tags", "origin", f"{head}:{ref}")
     print(f"Pushed {head[:12]} to {branch}.")
     if args.title:
         post("pulls", {"title": args.title, "body": body, "head": branch, "base": "main"})
@@ -124,3 +136,5 @@ if __name__ == "__main__":
         sys.exit(main())
     except subprocess.CalledProcessError as error:
         sys.exit(f"Stopped: {error.cmd[0]} failed with exit code {error.returncode}. See its message above.")
+    except (OSError, UnicodeDecodeError) as error:
+        sys.exit(f"Stopped: a text could not be read or checked ({type(error).__name__}). Text must be UTF-8.")
