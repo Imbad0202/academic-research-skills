@@ -108,6 +108,13 @@ def _validate_centrality_fields(idx: int, tup: dict[str, Any], *, rule: str = ""
                 f"tuple {idx}: expected_centrality requires expected_judgment='SUPPORTED', "
                 f"got {expected!r}{rule}"
             )
+        # The pipeline skips the judge for anchor kind none, so no label exists.
+        anchor = tup.get("anchor")
+        if isinstance(anchor, dict) and anchor.get("kind") == "none":
+            raise GoldSetValidationError(
+                f"tuple {idx}: expected_centrality {exp_cent!r} requires an anchor "
+                f"kind other than 'none'{rule}"
+            )
     scope = tup.get("retrieval_scope")
     if scope is not None and (not isinstance(scope, str) or scope not in RETRIEVAL_SCOPES):
         raise GoldSetValidationError(
@@ -707,6 +714,12 @@ def validate_centrality_gold_set(tuples: list[dict[str, Any]]) -> None:
         if "expected_centrality" not in tup:
             raise GoldSetValidationError(
                 f"tuple {idx}: missing expected_centrality key (use null for untriggered background/definition controls)"
+            )
+        expected = tup.get("expected_judgment", "SUPPORTED")
+        if not isinstance(expected, str) or expected not in ALIGNMENT_JUDGMENTS:
+            raise GoldSetValidationError(
+                f"tuple {idx}: invalid expected_judgment {expected!r}; "
+                f"must be one of {sorted(ALIGNMENT_JUDGMENTS)}"
             )
         _validate_centrality_fields(idx, tup)
         if tup["expected_centrality"] is not None:
