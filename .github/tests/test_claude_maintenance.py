@@ -125,6 +125,7 @@ def test_preflight_is_local_to_github(execute):
     assert "No maintenance brief was requested" in summary and HEAD in summary
     assert "foo.md" not in summary
     assert "SHA-256 " + packet_sha256(DIFF) in summary
+    assert f"https://github.com/{REPO}/compare/{BASE}...{HEAD}\n" in summary
 
 
 def test_sends_only_what_the_preflight_measured(execute):
@@ -172,7 +173,7 @@ def test_quoted_binary_markers_inside_text_are_data(execute):
 
 @pytest.mark.parametrize("diff", [
     "", DIFF * 2, DIFF + "GIT binary patch\n", DIFF + "Binary files a/x and b/x differ\n",
-    DIFF + "字" * 14000, DIFF.encode() + b"+\xa4\xa4\n", DIFF + "+abc\0def\n",
+    DIFF + "字" * 14000, DIFF.encode() + b"+\xa4\xa4\n", DIFF + "+" + "a" * 9000 + "\0def\n",
     # Under 80,000 bytes, but too large once the Action encodes it again.
     DIFF + "\\" * 39000, DIFF + '"' * 39000,
 ])

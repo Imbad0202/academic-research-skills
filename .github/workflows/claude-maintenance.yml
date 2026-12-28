@@ -79,7 +79,7 @@ jobs:
 
           base, count = metadata()
           diff = subprocess.check_output(['gh', 'api', endpoint, '-H', 'Accept: application/vnd.github.diff'])
-          # Git marks a file as binary only if its first 8,000 bytes contain a NUL byte.
+          # Git's default check for binary files can miss a NUL byte after the first 8,000 bytes.
           require(b'\0' not in diff, 'binary diff')
           try:
               diff = diff.decode()
@@ -104,6 +104,8 @@ jobs:
               with open(env['GITHUB_STEP_SUMMARY'], 'a') as out:
                   print(f'### Preflight only · PR #{n}\n\nClaude was not called. No maintenance brief was requested.', file=out)
                   print(f'\nBase {base} · Head {head}\n\n{count} files · {len(packet)} bytes of JSON\n\nSHA-256 {digest}', file=out)
+                  # The PR page follows the newest head. This page stays on these two commits.
+                  print(f'\nDiff to read: https://github.com/{env["GITHUB_REPOSITORY"]}/compare/{base}...{head}', file=out)
 
       - name: Prepare the ARS maintenance handoff
         if: inputs.send_to_claude && steps.packet.outputs.data != ''

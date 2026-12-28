@@ -40,10 +40,11 @@ API. It never checks out or runs the pull request.
 1. Choose an open pull request that is not a draft. Open **Actions → Claude maintenance
    brief → Run workflow**. Select `main`, enter the pull request number and its full head
    commit, and leave **Send this public diff…** unchecked. This preflight checks the scope
-   and shows both commits, the file count, the size and a SHA-256 of the exact text. It makes
-   no model call.
-2. Read the diff after the preflight, even if you read it before. Nothing is redacted
-   automatically. Do not send a diff that contains credentials, personal data, manuscript text
+   and shows both commits, the file count, the size, a SHA-256 of the exact text and a link to
+   the diff. It makes no model call.
+2. Read the diff through that link, not on the pull request page. The link stays on the two
+   commits that the preflight checked, even if the author changes the pull request. Nothing
+   is redacted automatically. Do not send a diff that contains credentials, personal data, manuscript text
    or a private security report.
 3. To get the brief, run it again with the same inputs, check the box and enter that SHA-256.
    The run compares the diff and both commits with the preflight before it calls Claude. If
@@ -66,7 +67,7 @@ gh workflow run claude-maintenance.yml --repo "$repo" --ref main \
   -f pr="$pr" -f head="$head" -f send_to_claude=false
 ```
 
-After you read the diff, run the last command again with
+After you read the diff through the link in the preflight summary, run the last command again with
 `-f send_to_claude=true -f preflight_sha256=<the SHA-256 it shows>` and the same `head`. If the
 run stops because the pull request differs from the preflight, start again from step 1: the
 diff may contain text that you have not read.
