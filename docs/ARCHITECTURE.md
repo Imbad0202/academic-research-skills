@@ -216,7 +216,7 @@ flowchart LR
 
 **Four Iron Rules** govern every consumer:
 
-1. **Same criteria.** Apply the same Inclusion / Exclusion criteria to corpus entries and external database results. No exceptions.
+1. **Same criteria.** Apply the same Inclusion / Exclusion criteria to corpus entries and external database results. The one exception is an entry with `adapter_name: sr-screener`: `sr-screener` already screened it and owns that decision, so it is INCLUDE without the criteria being applied again (Step 1). The Step 0 checks still apply to every entry.
 2. **No silent skip.** Any skipped corpus entry is recorded in the PRE-SCREENED block's skipped sub-section with a reason. Silently dropping an entry is a prompt-layer violation.
 3. **No corpus mutation.** Consumer agents never modify, backfill, or derive new content into `literature_corpus[]`. Read only.
 4. **Graceful fallback on parse failure.** Consumer agents do NOT re-validate schema, do NOT parse JSON Schema at runtime, and do NOT dereference `source_pointer` URIs. When the corpus cannot be parsed, emit `[CORPUS PARSE FAILURE: <cause>]` and fall back to external-DB-only flow.
