@@ -205,9 +205,9 @@ If the passport lacks `literature_corpus` or it is empty, run the original exter
 For each entry:
 
 1. Read the five required fields and any optional fields present (`venue`, `doi`, `tags`, `abstract`, `user_notes`, `adapter_name`).
-2. If the entry has `adapter_name: sr-screener`, classify it as INCLUDE without applying the criteria again. If you doubt it, keep it as INCLUDE and list the citation key with a reason under "sr-screener entries kept with a doubt" in the PRE-SCREENED block; it counts only as Included. The user can change the decision in `sr-screener` with an override that has a reason.
+2. If the entry has `adapter_name: sr-screener`, classify it as INCLUDE without applying the criteria again. If you doubt it, keep it as INCLUDE and list the citation key with a reason under "sr-screener entries kept with a doubt" in the PRE-SCREENED block; it counts only as Included. An entry with `adapter_name: sr-screener` and the tag `TA-Unclear` also stays INCLUDE and is not screened again, but it is always listed under "sr-screener entries kept with a doubt", even if you have no doubt of your own; give the reason that title/abstract screening left its eligibility open and the full text is needed. The user can change the decision in `sr-screener` with an override that has a reason.
 3. For every other entry, apply the current Inclusion / Exclusion criteria to whatever fields are present. `title` is always available; `abstract` and `tags` participate only when populated. Field absence narrows the screening surface but never causes SKIP.
-4. Classify as INCLUDE / EXCLUDE / SKIP. SKIP fires only when criteria cannot be applied at all (see F1 in spec §4.1).
+4. For every entry that does not come from `sr-screener`, classify as INCLUDE / EXCLUDE / SKIP. SKIP fires only when criteria cannot be applied at all (see F1 in spec §4.1).
 
 ### Step 2: search-fills-gap (external DB)
 
@@ -277,7 +277,7 @@ PRE-SCREENED FROM USER CORPUS:
   included as screened there.
 ```
 
-Lists with more than 50 entries truncate to first 20 + last 5 alphabetically, with an appendix file at `pre_screened_citation_keys_<list>_<timestamp>.txt`. Skipped truncation preserves `<key>: <reason>` in both inline and appendix forms. See spec §3.2 for the full truncation rule.
+Lists with more than 50 entries truncate to first 20 + last 5 alphabetically, with an appendix file at `pre_screened_citation_keys_<list>_<timestamp>.txt`. Skipped truncation preserves `<key>: <reason>` in both inline and appendix forms, and so does truncation of the "sr-screener entries kept with a doubt" list. See spec §3.2 for the full truncation rule.
 
 ### Zero-hit and provenance reporting (F3 / F4)
 

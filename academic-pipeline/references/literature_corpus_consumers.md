@@ -4,6 +4,8 @@
 **Applies to**: any agent in this repo that reads `literature_corpus[]` from a Material Passport
 **Authoritative spec**: [`docs/design/2026-04-26-ars-v3.6.5-consumer-integration-design.md`](../../docs/design/2026-04-26-ars-v3.6.5-consumer-integration-design.md)
 
+The `sr-screener` rules in this file (Step 1, the PRE-SCREENED block and Iron Rule 1) take precedence over that design document, which is a dated record and still says "No exceptions."
+
 ## What this document covers
 
 This is the contract every literature-reading consumer agent must follow. The v3.6.4 input port (`shared/contracts/passport/literature_corpus_entry.schema.json`) defines what enters a Material Passport; this document defines how Phase 1 agents read it.
@@ -72,7 +74,7 @@ PRE-SCREENED FROM USER CORPUS:
 
 Apply the same Inclusion / Exclusion criteria to corpus entries and external database results. A corpus entry is not "pre-approved"; it must clear the same screening as a fresh database hit.
 
-The one exception is an entry with `adapter_name: sr-screener`. `sr-screener` already screened it against the review protocol and owns that decision, so in Step 1 the consumer classifies it as INCLUDE without applying the criteria again. Other entries are screened as before, and the Step 0 checks still apply to every entry. A consumer that doubts such an entry keeps it as INCLUDE and lists the citation key with a reason under "sr-screener entries kept with a doubt" in the PRE-SCREENED block. The entry counts only as Included. The user can then change the decision in `sr-screener` with an override that has a reason.
+The one exception is an entry with `adapter_name: sr-screener`. `sr-screener` already screened it against the review protocol and owns that decision, so in Step 1 the consumer classifies it as INCLUDE without applying the criteria again. Other entries are screened as before, and the Step 0 checks still apply to every entry. A consumer that doubts such an entry keeps it as INCLUDE and lists the citation key with a reason under "sr-screener entries kept with a doubt" in the PRE-SCREENED block. The entry counts only as Included. An entry with `adapter_name: sr-screener` and the tag `TA-Unclear` also stays INCLUDE and is not screened again, but it is always listed under "sr-screener entries kept with a doubt", even if the consumer has no doubt of its own; the reason to give is that title/abstract screening left its eligibility open and the full text is needed. All other `sr-screener` entries are listed there only when the consumer doubts them. The user can then change the decision in `sr-screener` with an override that has a reason.
 
 ### Iron Rule 2 — No silent skip
 
