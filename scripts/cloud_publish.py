@@ -24,6 +24,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
 REPOSITORY = "Imbad0202/academic-research-skills"
@@ -34,8 +35,8 @@ def git(*args: str) -> bytes:
 
 
 def flat(text: str) -> str:
-    """Lower case, with one space for any separator, so that a branch or file name matches too."""
-    return re.sub(r"[\s_./-]+", " ", text).strip().casefold()
+    """Lower case, with one form of each letter and one space for any separator, as in a file name."""
+    return re.sub(r"[\s_./-]+", " ", unicodedata.normalize("NFKC", text)).strip().casefold()
 
 
 def private_terms() -> list[str]:
@@ -117,7 +118,7 @@ def main() -> int:
         return 0
 
     head = git("rev-parse", "HEAD").decode().strip()
-    ref = git("rev-parse", "--symbolic-full-name", "HEAD").decode().strip()
+    ref = git("rev-parse", "--symbolic-full-name", "HEAD").decode().removesuffix("\n")
     if ref in ("HEAD", "refs/heads/main"):
         sys.exit("Nothing was sent: switch to a work branch first.")
     branch = ref.removeprefix("refs/heads/")

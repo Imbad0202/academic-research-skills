@@ -37,7 +37,8 @@ def guard(tool: str, tool_input: dict) -> int:
     "git --git-dir=.git push",
     'git -C "$(git rev-parse --show-toplevel)" push origin HEAD:main',
     'git -C "my project" "push"',
-    "git stash push && git push",
+    "git -C stash push origin HEAD:main",
+    'git -C "$(\n  git rev-parse --show-toplevel\n)" push',
     "git \\\n  push",
     "git commit -m x && git push",
     "git add .\ngit push",
@@ -49,6 +50,13 @@ def guard(tool: str, tool_input: dict) -> int:
     "# Let's push\ngit push\n# That's done",
     "cat <<EOF\nit's text\nEOF\ngit push",
     "gh pr merge 5 --squash",
+    "/usr/bin/gh pr merge 5",
+    'gh -R "$(cat repo.txt)" pr merge 5 --squash',
+    'gh pr -R "$(cat repo.txt)" merge 5',
+    "gh codespace create --repo o/r",
+    "gh some-new-group create",
+    "gh pr view-and-merge 5",
+    "echo 5 | xargs gh pr merge",
     "gh -R o/r pr merge 5",
     "gh pr -R o/r merge 5",
     "gh issue --repo o/r comment 5 --body hi",
@@ -76,6 +84,9 @@ def guard(tool: str, tool_input: dict) -> int:
     "http POST https://api.github.com/repos/o/r/issues/5/comments body=hi",
     # Blocked on purpose: they only have such words in them.
     "git commit -m 'push the button'",
+    "git stash push",
+    "gh pr -R o/r list",
+    "gh auth status",
     "grep -rn api.github.com scripts",
     "git commit -m 'Block git push'",
     "grep -n 'gh pr merge' a.md",
@@ -87,20 +98,21 @@ def test_the_guard_blocks(command: str) -> None:
 @pytest.mark.parametrize("command", [
     "ls -la",
     "git status",
-    "git stash push",
+    "git stash",
     "git fetch origin main",
     "git commit -F message.txt",
     "git config push.default current",
     "gh pr view 5",
-    "gh pr -R o/r list",
-    "gh pr --repo o/r list",
-    "gh -R o/r pr checks 5",
+    "gh pr list -R o/r --search 'review:none'",
+    "gh pr checks 5 --repo o/r",
+    "gh pr view 5 && gh run list",
+    "ls ~/.config/gh/ x/gh.md",
+    "cat notes.gh a.md",
     "gh run list",
     "gh run view 5 --log-failed",
     f"{API}/pulls/5",
     f"{API}/issues/5/comments --jq '.[].body' --paginate",
     f"{API}/issues?state=open -H 'Accept: application/json' | python3 -m json.tool",
-    "gh auth status",
     "gh search issues workflow broken",
     "curl -X POST -d x https://example.com",
     f"{API}/pulls/5 > pull-f.json",
@@ -178,12 +190,13 @@ class Repo:
 
     def publish(self, *args: str, **env: str) -> subprocess.CompletedProcess:
         done = subprocess.run([sys.executable, str(PUBLISH), *args], cwd=self.path, env=self.env | env, capture_output=True, text=True)
-        assert not any(term in (done.stdout + done.stderr).lower() for term in ("zebracorp", "private council", "private-council", "紫斑馬"))
+        output = "".join(c for c in (done.stdout + done.stderr).lower() if c.isalnum())
+        assert not any(term in output for term in ("zebracorp", "exampleprivatecouncil", "紫斑馬"))
         return done
 
     def refs(self) -> dict[str, str]:
-        lines = subprocess.run(["git", "for-each-ref", "--format=%(refname) %(objectname)"], cwd=self.remote, env=self.env, capture_output=True, text=True).stdout
-        return dict(line.split() for line in lines.splitlines())
+        lines = subprocess.run(["git", "for-each-ref", "--format=%(refname) %(objectname)"], cwd=self.remote, env=self.env, check=True, capture_output=True, text=True).stdout
+        return dict(line.rsplit(" ", 1) for line in lines.split("\n") if line)
 
     def sent_nothing(self, *args: str, **env: str) -> bool:
         before = self.refs()
@@ -217,7 +230,7 @@ def test_a_pull_request_is_opened_with_the_checked_text(repo: Repo) -> None:
     assert done.returncode == 0, done.stderr
     sent = json.loads((repo.bin / "sent").read_text())
     assert sent == {"title": "Fix it", "body": "It's \"text\" with gh pr merge and $(x)\n", "head": "work", "base": "main"}
-    assert "repos/Imbad0202/academic-research-skills/pulls --method POST" in (repo.bin / "args").read_text()
+    assert (repo.bin / "args").read_text() == "api repos/Imbad0202/academic-research-skills/pulls --method POST --input - --jq .html_url\n"
 
 
 def test_a_comment_is_posted_and_nothing_is_pushed(repo: Repo) -> None:
@@ -227,7 +240,7 @@ def test_a_comment_is_posted_and_nothing_is_pushed(repo: Repo) -> None:
     done = repo.publish("--comment", "5", "--body-file", "../good.md")
     assert done.returncode == 0, done.stderr
     assert json.loads((repo.bin / "sent").read_text()) == {"body": "Thanks, it's `git push`.\n"}
-    assert "repos/Imbad0202/academic-research-skills/issues/5/comments --method POST" in (repo.bin / "args").read_text()
+    assert (repo.bin / "args").read_text() == "api repos/Imbad0202/academic-research-skills/issues/5/comments --method POST --input - --jq .html_url\n"
     assert repo.refs() == before
 
 
@@ -269,6 +282,7 @@ def test_an_incomplete_request_never_falls_back_to_a_push(repo: Repo, args: list
     ("b.md", "see example.org/example-private-council\n", "m", {}),
     ("b.md", "紫斑馬\n".encode("big5"), "m", {}),
     (":b.md", "zebracorp\n", "m", {}),
+    ("b.md", "ＺｅｂｒａＣｏｒｐ\n", "m", {}),
     ("notes[1]*.md", "zebracorp\n", "m", {}),
 ])
 def test_a_private_term_in_a_commit_stops_everything(repo: Repo, name: str, text: str | bytes, message: str, env: dict) -> None:
@@ -355,6 +369,13 @@ def test_only_what_origin_still_has_counts_as_published(repo: Repo) -> None:
     repo.git("update-ref", "refs/remotes/origin/retired", "HEAD")
     repo.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
     assert repo.sent_nothing()
+
+
+def test_the_branch_name_is_sent_unchanged(repo: Repo) -> None:
+    repo.git("checkout", "-q", "-b", "work\u3000")
+    repo.commit("b.md", "clean\n")
+    assert repo.publish().returncode == 0
+    assert set(repo.refs()) == {"refs/heads/main", "refs/heads/work\u3000"}
 
 
 def test_a_text_that_cannot_be_read_gives_a_plain_message(repo: Repo) -> None:
