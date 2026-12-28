@@ -21,7 +21,11 @@ ISO/IEC 42001), not the standard's own principle list and not a certification cl
   maintainer's review is the only human review gate. The CI gates
   ([docs/ARCHITECTURE.md §7.1](docs/ARCHITECTURE.md#71-ci-workflow-enforcement-classes-755))
   are deterministic checks enforcing at the strengths classified there — some
-  blocking, some advisory or post-push only; none is a second reviewer.
+  blocking, some advisory or post-push only; none is a second reviewer. The one
+  exception to "deterministic" is `claude-maintenance.yml`, which the maintainer can
+  start by hand to get Claude's maintenance notes on a public PR diff. The notes are not
+  a review, do not stand in for the Codex and Gemini reviews, and decide nothing
+  ([.github/claude-maintenance.md](.github/claude-maintenance.md)).
 - Community ports and sibling distributions follow the platform-ports policy in
   [CONTRIBUTING.md](CONTRIBUTING.md) (listings in [THIRD_PARTY.md](THIRD_PARTY.md));
   their ongoing maintenance, support, and platform-specific behavior are the port
