@@ -117,6 +117,8 @@ def _check_reading_probe_statuses(mentor_text: str, summary_text: str) -> list[s
         errors.append("mentor: missing prose explanation for not_fired_ended_early")
     if "not_fired_exploratory_mode" not in prose_after_block:
         errors.append("mentor: missing exploratory precedence rule for not_fired_ended_early")
+    if "Only if the session ended before that transition" not in prose_after_block:
+        errors.append("mentor: final intent must not override the transition status")
     if "not_fired_*" not in summary_text:
         errors.append("process_summary: missing wildcard not_fired_* pickup rule")
     return errors
@@ -166,4 +168,12 @@ def test_mutations_are_detected() -> None:
     assert any(
         "unexpected Probe status values" in e
         for e in _check_reading_probe_statuses(bad_mentor, PROCESS_SUMMARY.read_text(encoding="utf-8"))
+    )
+
+    late_switch = MENTOR.read_text(encoding="utf-8").replace(
+        "Only if the session ended before that transition", "Whenever the session ended", 1
+    )
+    assert any(
+        "final intent" in e
+        for e in _check_reading_probe_statuses(late_switch, PROCESS_SUMMARY.read_text(encoding="utf-8"))
     )
