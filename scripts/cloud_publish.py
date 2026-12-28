@@ -51,28 +51,32 @@ def has_term(terms: list[str], text: str, before: tuple[str, ...] = ()) -> bool:
     return any(new.count(t) > max((o.count(t) for o in old), default=0) for t in terms)
 
 
-def file_at(commit: str, path: str) -> bytes | None:
-    """The file in that commit, or None if the commit does not have it."""
-    entry = git("ls-tree", "-z", "--full-tree", commit, "--", path).split(None, 3)
-    if len(entry) < 3:
-        return None
-    return git("cat-file", "blob", entry[2].decode()) if entry[1] == b"blob" else b""
+def changes(parent: str, commit: str) -> dict[str, list[str]]:
+    """For every path that differs: old mode, new mode, old object, new object, status."""
+    raw = git("diff-tree", "-r", "-z", "--raw", parent, commit).decode()
+    fields = raw.split("\0")
+    return {path: entry[1:].split() for entry, path in zip(fields[::2], fields[1::2])}
+
+
+def content(mode: str, blob: str) -> bytes | None:
+    """The file, or None if there is none on this side of the change."""
+    return None if mode == "000000" else git("cat-file", "blob", blob)
 
 
 def commit_problem(commit: str, terms: list[str]) -> str:
     """What stops this commit, without naming the term."""
-    if has_term(terms, git("show", "-s", "--format=%an %ae %cn %ce%n%B", commit).decode()):
+    if has_term(terms, git("cat-file", "commit", commit).decode()):
         return "its message, author or committer has a private term"
     parents = git("rev-parse", f"{commit}^@").decode().split() or [git("hash-object", "-t", "tree", "/dev/null").decode().strip()]
+    changed = [changes(parent, commit) for parent in parents]
     # In a merge, only a file that differs from every parent holds text that the merge added.
-    changed = [set(git("diff", "--name-only", "--no-renames", "-z", p, commit).decode().split("\0")) - {""} for p in parents]
-    for path in sorted(set.intersection(*changed)):
-        new = file_at(commit, path)
+    for path in sorted(set.intersection(*map(set, changed))):
+        new = content(changed[0][path][1], changed[0][path][3])
         if new is None:
             continue
         if b"\0" in new:
             return "it adds or changes a binary file, which cannot be checked"
-        old = [o for p in parents if (o := file_at(p, path)) is not None]
+        old = [o for c in changed if (o := content(c[path][0], c[path][2])) is not None]
         if not old and has_term(terms, path):
             return "a file name has a private term"
         # Text that the public repository already has can stay.
@@ -119,7 +123,8 @@ def main() -> int:
     branch = ref.removeprefix("refs/heads/")
     if has_term(terms, f"{branch} | {args.title or ''} | {body}"):
         sys.exit("Nothing was sent: the branch name, title or body has a private term.")
-    git("fetch", "--quiet", "--prune", "origin")  # A commit is old only if origin still has it.
+    # A commit is old only if a branch of origin still has it.
+    git("fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*")
     for commit in git("rev-list", head, "--not", "--remotes=origin").decode().split():
         if problem := commit_problem(commit, terms):
             sys.exit(f"Nothing was sent: commit {commit[:12]}: {problem}. Rewrite the commit; a later fix would still publish it.")
@@ -136,5 +141,7 @@ if __name__ == "__main__":
         sys.exit(main())
     except subprocess.CalledProcessError as error:
         sys.exit(f"Stopped: {error.cmd[0]} failed with exit code {error.returncode}. See its message above.")
-    except (OSError, UnicodeDecodeError) as error:
-        sys.exit(f"Stopped: a text could not be read or checked ({type(error).__name__}). Text must be UTF-8.")
+    except UnicodeDecodeError:
+        sys.exit("Stopped: a text is not UTF-8, so it cannot be checked.")
+    except OSError as error:
+        sys.exit(f"Stopped: {error.strerror or type(error).__name__}.")

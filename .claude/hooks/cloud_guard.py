@@ -9,9 +9,10 @@ It blocks git push and every GitHub write. The session publishes a branch, a pul
 comment with scripts/cloud_publish.py, which checks exactly what it sends. The maintainer
 merges, closes and releases by hand.
 
-It looks at the plain text of a command and does not try to understand the shell. So a command
-that only mentions a blocked one is blocked too, for example in a commit message. That is on
-purpose: the text can go into a file, and nothing depends on how a command is quoted.
+It looks at the plain text of a command, without the quotation marks, and does not try to
+understand the shell. So it also blocks a command that has the words git and push in one line or
+that only mentions a blocked command, for example in a commit message. That is on purpose: the
+text can go into a file.
 
 It stops ordinary mistakes. It is not a sandbox: a session that sets out to get around it can.
 Exit code 0 allows the call and 2 blocks it.
@@ -28,31 +29,31 @@ HOW = """Blocked by .claude/hooks/cloud_guard.py: a cloud session does not push 
 - Comment: show the maintainer the exact text, and after they approve it run
   python3 scripts/cloud_publish.py --comment NUMBER --body-file FILE
 - Read from GitHub: gh api with the parameters in the URL (...?state=open) and no -X, -f or -F.
-- If the command only mentions a blocked command, write that text to a file with the Write tool
-  (git commit -F FILE), or search with the Grep tool. Run other commands in a separate call.
+- If the command only has such words in it (git and push in one line, or the API address), write
+  the text to a file with the Write tool (git commit -F FILE), or search with the Grep tool. Run
+  other commands in a separate call.
 The maintainer merges, closes and releases by hand."""
 
-OPTIONS = r"(?:\s+(?:-[CcR]|--repo|--git-dir|--work-tree)\s+\S+|\s+-\S+)*"
-GIT_PUSH = re.compile(rf"\bgit{OPTIONS}\s+push\b")
+GIT_PUSH = re.compile(r"\bgit\b.*(?<!stash)\spush(?![\w.-])")
+OPTIONS = r"(?:\s+(?:-R|--repo)\s+\S+|\s+-\S+)*"
 GH_GROUP = re.compile(
     rf"\bgh{OPTIONS}\s+(?:pr|issue|release|repo|label|workflow|run|secret|variable|gist|ruleset|cache|project|discussion)"
     rf"{OPTIONS}\s+([a-z][\w-]*)"
 )
 GH_READ = {"view", "list", "diff", "checks", "status", "download", "watch", "checkout"}
 GH_API = re.compile(rf"\bgh{OPTIONS}\s+api\b")
-API_WRITE = re.compile(r"\s(?:-i?[XfF]|--(?:method|field|raw-field|input)\b)")
-GITHUB_HOST = re.compile(r"\b(?:api|uploads)\.github\.com\b")
-HTTP_CLIENT = re.compile(r"\b(?:curl|wget|requests|urllib)\b")
+API_WRITE = re.compile(r"(?<![\w-])(?:-i?[XfF]|--(?:method|field|raw-field|input)\b)")
+API_ADDRESS = re.compile(r"\b(?:api|uploads)\.github\.com\b")
 READ_TOOL = re.compile(r"(?:get|list|search|read)(?:_\w+)?|(?:issue|pull_request)_read")
 
 
 def command_publishes(command: str) -> bool:
-    text = command.replace("\\\n", " ")
+    text = re.sub(r"[\"'\\]", "", command.replace("\\\n", " "))
     return bool(
         GIT_PUSH.search(text)
         or any(verb not in GH_READ for verb in GH_GROUP.findall(text))
         or (GH_API.search(text) and API_WRITE.search(text))
-        or (GITHUB_HOST.search(text) and HTTP_CLIENT.search(text))
+        or API_ADDRESS.search(text)
     )
 
 

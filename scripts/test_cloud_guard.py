@@ -35,6 +35,9 @@ def guard(tool: str, tool_input: dict) -> int:
     "git -C . push origin main",
     "git -c a.b=c --no-pager push",
     "git --git-dir=.git push",
+    'git -C "$(git rev-parse --show-toplevel)" push origin HEAD:main',
+    'git -C "my project" "push"',
+    "git stash push && git push",
     "git \\\n  push",
     "git commit -m x && git push",
     "git add .\ngit push",
@@ -62,12 +65,18 @@ def guard(tool: str, tool_input: dict) -> int:
     f"{API}/pulls/5/reviews --method=POST",
     f"{API}/issues/5/comments --input body.json",
     f"{API}/issues/5/comments --raw-field body=hi",
+    f'{API}/issues/5/comments "--raw-field=body=Thanks for the fix"',
+    f"{API}/issues/5/comments '-f' body=hi",
+    f'FIELDS=(-f body=hi); {API}/issues/5/comments "${{FIELDS[@]}}"',
     f"{API}/git/refs/heads/main -XPATCH -f sha=1",
     f"# It isn't in GraphQL\n{API}/issues/5/comments \\\n  -F body=@a.md",
     "curl -sX DELETE https://api.github.com/repos/o/r/git/refs/heads/work",
     "wget --post-data=x https://api.github.com/repos/o/r/issues/1/comments",
     "python3 -c \"import requests; requests.post('https://api.github.com/repos/o/r/issues')\"",
-    # Blocked on purpose: they only mention a blocked command.
+    "http POST https://api.github.com/repos/o/r/issues/5/comments body=hi",
+    # Blocked on purpose: they only have such words in them.
+    "git commit -m 'push the button'",
+    "grep -rn api.github.com scripts",
     "git commit -m 'Block git push'",
     "grep -n 'gh pr merge' a.md",
 ])
@@ -80,9 +89,7 @@ def test_the_guard_blocks(command: str) -> None:
     "git status",
     "git stash push",
     "git fetch origin main",
-    "git commit -m 'push the button'",
     "git commit -F message.txt",
-    "git -C . log --grep push",
     "git config push.default current",
     "gh pr view 5",
     "gh pr -R o/r list",
@@ -96,7 +103,7 @@ def test_the_guard_blocks(command: str) -> None:
     "gh auth status",
     "gh search issues workflow broken",
     "curl -X POST -d x https://example.com",
-    "grep -rn api.github.com scripts",
+    f"{API}/pulls/5 > pull-f.json",
     "python3 scripts/cloud_publish.py",
     "python3 scripts/cloud_publish.py --title 'Fix the guide' --body-file body.md",
     "python3 scripts/cloud_publish.py --comment 5 --body-file body.md",
@@ -171,7 +178,7 @@ class Repo:
 
     def publish(self, *args: str, **env: str) -> subprocess.CompletedProcess:
         done = subprocess.run([sys.executable, str(PUBLISH), *args], cwd=self.path, env=self.env | env, capture_output=True, text=True)
-        assert "zebracorp" not in (done.stdout + done.stderr).lower()
+        assert not any(term in (done.stdout + done.stderr).lower() for term in ("zebracorp", "private council", "private-council", "紫斑馬"))
         return done
 
     def refs(self) -> dict[str, str]:
@@ -242,7 +249,10 @@ def test_an_incomplete_request_never_falls_back_to_a_push(repo: Repo, args: list
     if text is not None:
         (repo.path.parent / "body.md").write_text(text, encoding="utf-8")
         args = [*args, "--body-file", "../body.md"]
-    if (args[1], text) != ("5", "text"):
+    if args[:2] == ["--comment", "5"] and text == "text":  # The one complete request here.
+        before = repo.refs()
+        assert repo.publish(*args).returncode == 0 and repo.refs() == before
+    else:
         assert repo.sent_nothing(*args)
 
 
@@ -258,6 +268,8 @@ def test_an_incomplete_request_never_falls_back_to_a_push(repo: Repo, args: list
     ("example_private-council.md", "clean\n", "m", {}),
     ("b.md", "see example.org/example-private-council\n", "m", {}),
     ("b.md", "紫斑馬\n".encode("big5"), "m", {}),
+    (":b.md", "zebracorp\n", "m", {}),
+    ("notes[1]*.md", "zebracorp\n", "m", {}),
 ])
 def test_a_private_term_in_a_commit_stops_everything(repo: Repo, name: str, text: str | bytes, message: str, env: dict) -> None:
     repo.commit(name, text, message, **env)
@@ -300,7 +312,7 @@ def test_a_merge_from_main_is_checked_only_for_what_it_adds(repo: Repo) -> None:
     repo.git("checkout", "-q", "work")
     repo.git("merge", "-q", "main", check=False)
     assert repo.git("rev-parse", "MERGE_HEAD")
-    repo.commit("a.md", "both versions\n", "merge")
+    repo.commit("a.md", "both versions of zebracorp example\n", "merge")  # The term is from main.
     assert len(repo.git("rev-parse", "HEAD^@").split()) == 2
     assert repo.publish().returncode == 0
     repo.git("checkout", "-q", "-b", "work2", "HEAD~1")
@@ -341,14 +353,34 @@ def test_only_what_origin_still_has_counts_as_published(repo: Repo) -> None:
     assert repo.publish().returncode == 0
     repo.commit("b.md", "zebracorp\n")
     repo.git("update-ref", "refs/remotes/origin/retired", "HEAD")
+    repo.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
     assert repo.sent_nothing()
+
+
+def test_a_text_that_cannot_be_read_gives_a_plain_message(repo: Repo) -> None:
+    repo.commit("b.md", "紫斑馬\n".encode("big5"))
+    assert "is not UTF-8" in repo.publish().stderr
+
+
+def test_a_setting_or_folder_that_changes_the_paths_hides_nothing(repo: Repo) -> None:
+    repo.git("config", "diff.relative", "true")
+    (repo.path / "sub").mkdir()
+    repo.commit("b.md", "zebracorp\n")
+    before = repo.refs()
+    done = subprocess.run([sys.executable, str(PUBLISH)], cwd=repo.path / "sub", env=repo.env, capture_output=True, text=True)
+    assert done.returncode != 0 and repo.refs() == before
 
 
 def test_a_tag_with_the_name_of_the_branch_changes_nothing(repo: Repo) -> None:
     repo.git("tag", "work")
+    repo.git("push", "-q", "origin", "refs/tags/work")
+    tag = repo.refs()["refs/tags/work"]
     repo.commit("b.md", "clean\n")
     assert repo.publish().returncode == 0
-    assert set(repo.refs()) == {"refs/heads/main", "refs/heads/work"}
+    assert repo.refs()["refs/heads/work"] == repo.git("rev-parse", "HEAD") != tag
+    assert repo.refs()["refs/tags/work"] == tag
+    repo.commit("b.md", "zebracorp\n")
+    assert repo.sent_nothing()
 
 
 def test_a_refused_push_opens_no_pull_request(repo: Repo) -> None:
