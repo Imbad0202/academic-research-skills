@@ -9,9 +9,10 @@ for sessions that use the skills. Contribution rules are in [`CONTRIBUTING.md`](
 ### Rule files must agree
 
 - Most of this repository is prompt text that a model follows literally. Flag a change that leaves
-  another active file with the old rule, or that makes two files give different instructions.
-  Safe path: update every active copy. Some copies must stay identical, for example the ones that
-  `scripts/check_routing_core_sync.py` compares, so do not suggest replacing those with a link.
+  another active file with the old rule, or that makes two active files contradict each other about
+  the same task under the same conditions. Safe path: update every active copy. Some copies must
+  stay identical, for example the ones that `scripts/check_routing_core_sync.py` compares, so do not
+  suggest replacing those with a link.
 
 ### Content locks
 
