@@ -120,7 +120,7 @@ def execute(tmp_path):
 
 
 def test_preflight_is_local_to_github(execute):
-    output, summary = execute(SEND="false", HAS_KEY="false")
+    output, summary = execute(SEND="false", HAS_KEY="false", CONFIRMED="")
     assert output == ""
     assert "No maintenance brief was requested" in summary and HEAD in summary
     assert "foo.md" not in summary
@@ -172,7 +172,7 @@ def test_quoted_binary_markers_inside_text_are_data(execute):
 
 @pytest.mark.parametrize("diff", [
     "", DIFF * 2, DIFF + "GIT binary patch\n", DIFF + "Binary files a/x and b/x differ\n",
-    DIFF + "字" * 14000, DIFF.encode() + b"+\xa4\xa4\n",
+    DIFF + "字" * 14000, DIFF.encode() + b"+\xa4\xa4\n", DIFF + "+abc\0def\n",
     # Under 80,000 bytes, but too large once the Action encodes it again.
     DIFF + "\\" * 39000, DIFF + '"' * 39000,
 ])

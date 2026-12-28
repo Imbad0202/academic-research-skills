@@ -79,6 +79,8 @@ jobs:
 
           base, count = metadata()
           diff = subprocess.check_output(['gh', 'api', endpoint, '-H', 'Accept: application/vnd.github.diff'])
+          # Git marks a file as binary only if its first 8,000 bytes contain a NUL byte.
+          require(b'\0' not in diff, 'binary diff')
           try:
               diff = diff.decode()
           except UnicodeDecodeError:
