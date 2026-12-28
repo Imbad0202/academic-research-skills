@@ -33,7 +33,10 @@ boundaries around that scope:
   own subscription token, which goes only into that call's environment). They send
   content through locally authenticated CLIs when a maintainer invokes them, are
   never triggered by any user-facing feature, and are deliberately excluded from
-  the touchpoint tables below.
+  the touchpoint tables below. One GitHub workflow in this repo also sends content to a
+  model: when the maintainer opts in on a manual run, `claude-maintenance.yml` sends the
+  public diff of one pull request to Anthropic
+  ([`.github/claude-maintenance.md`](../.github/claude-maintenance.md)).
 - **Nothing here publishes.** No ARS component is designed to submit, post, or upload
   your work anywhere autonomously — every network row below is a *lookup* (sending
   queries or citation metadata to read public indexes), an *update check*, or an
