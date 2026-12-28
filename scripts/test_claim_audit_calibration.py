@@ -1087,6 +1087,11 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
             {"expected_centrality": "peripheral", "expected_judgment": "UNSUPPORTED"},
             {"expected_centrality": "central", "retrieval_scope": "abstract_only"},
             {"retrieval_scope": "snippet_only"},
+            # #1184 item 60: the pipeline skips the judge when the anchor kind is none.
+            *(
+                {"expected_centrality": label, "anchor": {"kind": "none", "value": ""}}
+                for label in ("central", "peripheral", "second_hand", "undetermined")
+            ),
         )
         for change in bad_changes:
             with self.subTest(change=change):
@@ -1104,6 +1109,20 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
                 del bad[0][missing]
                 with self.assertRaises(GoldSetValidationError):
                     validate_centrality_gold_set(bad)
+
+    def test_centrality_validator_checks_the_verdict_of_a_control_item(self) -> None:
+        # #1184 item 60: a control item has no label, but its verdict is scored.
+        control = next(t for t in self.centrality_gold if t["expected_centrality"] is None)
+        for verdict in ("NOT_VIOLATED", "SUPORTED", None):
+            with self.subTest(verdict=verdict):
+                with self.assertRaises(GoldSetValidationError):
+                    validate_centrality_gold_set(
+                        self.centrality_gold + [{**control, "expected_judgment": verdict}]
+                    )
+        without_verdict = {k: v for k, v in control.items() if k != "expected_judgment"}
+        for valid in (without_verdict, {**control, "expected_judgment": "UNSUPPORTED"}):
+            with self.subTest(valid=valid.get("expected_judgment")):
+                self.assertIsNone(validate_centrality_gold_set(self.centrality_gold + [valid]))
 
     def test_null_anchor_does_not_crash(self) -> None:
         gold = [{**t, "anchor": None} for t in self.centrality_gold]
