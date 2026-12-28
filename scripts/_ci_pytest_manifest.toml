@@ -901,3 +901,8 @@ path = "scripts/test_measure_citation_existence.py"
 [[pytest]]
 id = "1364-socratic-round-and-probe"
 path = "scripts/test_socratic_round_and_probe_1364.py"
+
+# In a hidden directory, so `pytest scripts/ tests/` does not collect it.
+[[pytest]]
+id = "claude-maintenance-workflow"
+path = ".github/tests/test_claude_maintenance.py"

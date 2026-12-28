@@ -151,13 +151,14 @@ The table never accepts or rejects the claim.
 **Boundaries.** `devils_advocate_agent`'s Stress Test table stays
 argument-level and holistic (for example, "remove the strongest source"); this
 pass is the opposite by design, decontextualized and premise by premise. The
-Stage 2.5/4.5 claim audit (`claim_ref_alignment_audit_agent`) decomposes a
+opt-in claim audit (`claim_ref_alignment_audit_agent`, which first runs at
+Stage 4.5 in pipeline runs) decomposes a
 cited claim into sub-claims but checks each against one reference's excerpt;
 this pass runs only when the user explicitly asks to check the premises of a
 specific claim, checks those premises against the Reference Existence
 Verification's full verified source set once that verification is complete,
 and makes the needed/not-needed
-(fundamental/non-fundamental) judgment the Stage 2.5/4.5 audit does not.
+(fundamental/non-fundamental) judgment the claim audit does not.
 
 ### Reference Existence Verification
 

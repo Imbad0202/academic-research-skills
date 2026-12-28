@@ -730,6 +730,9 @@ def run_centrality_calibration(
     Scores the label that the pipeline would emit. Every count outside
     `stability` is a count of runs (items x repeats). Stability compares only
     runs with a usable SUPPORTED result, and is None when no item has two.
+    A judge call that raises counts as an unusable run with no label and a
+    wrong verdict, and `n_judge_errors` counts those runs, so one timeout does
+    not lose the results of the whole run.
     """
     validate_centrality_gold_set(gold_set)
     if not isinstance(repeats, int) or isinstance(repeats, bool) or repeats < 1:
@@ -739,6 +742,7 @@ def run_centrality_calibration(
     per_item_runs: list[list[str | None]] = [[] for _ in gold_set]
     per_item_usable: list[list[bool]] = [[] for _ in gold_set]
     per_item_verdict_ok: list[list[bool]] = [[] for _ in gold_set]
+    n_judge_errors = 0
     for _ in range(repeats):
         for idx, tup in enumerate(gold_set):
             anchor = tup.get("anchor") or {}
@@ -752,7 +756,11 @@ def run_centrality_calibration(
             }
             if tup.get("retrieval_scope") is not None and accepts_scope:
                 judge_kwargs["retrieval_scope"] = tup["retrieval_scope"]
-            response = judge_fn(**judge_kwargs)
+            try:
+                response = judge_fn(**judge_kwargs)
+            except Exception:  # noqa: BLE001 - one failed judge call must not stop the run
+                response = None
+                n_judge_errors += 1
             per_item_runs[idx].append(
                 extract_effective_centrality(response, retrieval_scope=tup.get("retrieval_scope"))
             )
@@ -796,6 +804,7 @@ def run_centrality_calibration(
         pairwise_rate = sum(a == b for a, b in pairs) / len(pairs)
 
     summary["n_total"] = len(expected_labels) + len(untriggered_predictions)
+    summary["n_judge_errors"] = n_judge_errors
     summary["stability"] = {
         "repeats": repeats,
         "n_items": len(per_item_runs),
