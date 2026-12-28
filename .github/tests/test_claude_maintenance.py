@@ -1,5 +1,6 @@
 """Run the workflow's Python steps against synthetic responses, without secrets or a model."""
 
+import hashlib
 import html
 import json
 import os
@@ -28,6 +29,7 @@ def test_dispatch_and_permissions():
     inputs = WF["on"]["workflow_dispatch"]["inputs"]
     assert inputs["send_to_claude"]["type"] == "boolean"
     assert inputs["send_to_claude"]["default"] == "false"
+    assert inputs["preflight_sha256"]["default"] == ""
     assert WF["permissions"] == {"pull-requests": "read"}
     assert "permissions" not in JOB
     assert JOB["environment"] == "ars-maintenance"
@@ -57,6 +59,10 @@ def test_action_boundary():
         assert flags[flags.index(flag) + 1] == value
     assert config["anthropic_api_key"] == "${{ secrets.ANTHROPIC_API_KEY }}"
     assert config["claude_code_oauth_token"] == "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"
+    assert JOB["env"] == {"PR_NUMBER": "${{ inputs.pr }}", "EXPECTED_HEAD": "${{ inputs.head }}"}
+    assert PREPARE["env"]["CONFIRMED"] == "${{ inputs.preflight_sha256 }}"
+    assert RENDER["env"]["BASE_SHA"] == "${{ steps.packet.outputs.base }}"
+    assert RENDER["env"]["CONCLUSION"] == "${{ steps.claude.outputs.conclusion }}"
     assert PREPARE["env"]["SEND"] == "${{ inputs.send_to_claude }}"
     assert PREPARE["env"]["HAS_KEY"] == "${{ secrets.ANTHROPIC_API_KEY != '' }}"
     assert PREPARE["env"]["HAS_OAUTH"] == "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}"
@@ -77,6 +83,11 @@ def metadata():
     }
 
 
+def packet_sha256(diff, base=BASE):
+    text = diff.decode("utf-8", "replace") if isinstance(diff, bytes) else diff
+    return hashlib.sha256(json.dumps({"base": base, "head": HEAD, "diff": text}).encode()).hexdigest()
+
+
 @pytest.fixture
 def execute(tmp_path):
     def run(step=PREPARE, *, diff=DIFF, snapshots=None, **overrides):
@@ -88,7 +99,8 @@ def execute(tmp_path):
             "PR_NUMBER": "7", "EXPECTED_HEAD": HEAD, "BASE_SHA": BASE,
             "GITHUB_REPOSITORY": REPO, "GITHUB_OUTPUT": str(output),
             "GITHUB_STEP_SUMMARY": str(summary), "SEND": "true",
-            "HAS_KEY": "true", "HAS_OAUTH": "false", "CONCLUSION": "success",
+            "HAS_KEY": "true", "HAS_OAUTH": "false",
+            "CONFIRMED": packet_sha256(diff), "CONCLUSION": "success",
             "RESULT": json.dumps({"maintenance_items": [], "limits": "diff only"}),
             **overrides,
         }
@@ -112,6 +124,14 @@ def test_preflight_is_local_to_github(execute):
     assert output == ""
     assert "No maintenance brief was requested" in summary and HEAD in summary
     assert "foo.md" not in summary
+    assert "SHA-256 " + packet_sha256(DIFF) in summary
+
+
+def test_sends_only_what_the_preflight_measured(execute):
+    moved_base = {**metadata(), "base": {**metadata()["base"], "sha": "c" * 40}}
+    for changed in ({"diff": DIFF + "+new\n"}, {"snapshots": [moved_base, moved_base]}):
+        with pytest.raises(SystemExit, match="differs from the preflight"):
+            execute(**{"CONFIRMED": packet_sha256(DIFF), **changed})
 
 
 @pytest.mark.parametrize("key,oauth", [("true", "false"), ("false", "true")])
@@ -126,7 +146,7 @@ def test_untrusted_diff_stays_one_output_value(execute, key, oauth):
 
 @pytest.mark.parametrize("overrides", [
     {"HAS_KEY": "false"}, {"HAS_OAUTH": "true"},
-    {"PR_NUMBER": "7/../8"}, {"EXPECTED_HEAD": "short"},
+    {"PR_NUMBER": "7/../8"}, {"EXPECTED_HEAD": "short"}, {"CONFIRMED": ""},
 ])
 def test_rejects_before_fetch(execute, overrides):
     with pytest.raises(SystemExit, match="NOT_RUN"):

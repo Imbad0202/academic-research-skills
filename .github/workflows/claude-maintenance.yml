@@ -17,6 +17,10 @@ on:
         description: Send this public diff to Anthropic and publish maintenance notes in the run summary
         type: boolean
         default: false
+      preflight_sha256:
+        description: Only when sending, the SHA-256 that the preflight summary shows
+        type: string
+        default: ''
 
 permissions:
   pull-requests: read
@@ -46,10 +50,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SEND: ${{ inputs.send_to_claude }}
+          CONFIRMED: ${{ inputs.preflight_sha256 }}
           HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
           HAS_OAUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
         run: |
-          import json, os, re, subprocess
+          import hashlib, json, os, re, subprocess
 
           def require(ok, reason):
               if not ok:
@@ -61,6 +66,7 @@ jobs:
           require(re.fullmatch('[0-9a-f]{40}', head), 'invalid head SHA')
           if env['SEND'] == 'true':
               require(env['HAS_KEY'] != env['HAS_OAUTH'], 'configure exactly one Claude credential')
+              require(re.fullmatch('[0-9a-f]{64}', env['CONFIRMED']), 'run a preflight first and enter its SHA-256')
           endpoint = 'repos/' + env['GITHUB_REPOSITORY'] + '/pulls/' + n
 
           def metadata():
@@ -68,7 +74,7 @@ jobs:
               require(pr['base']['ref'] == 'main' and pr['base']['repo']['private'] is False, 'public main only')
               require(pr['state'] == 'open' and not pr['draft'], 'closed or draft PR')
               require(pr['head']['sha'] == head, 'head changed')
-              require(0 < pr['changed_files'] <= 30, 'handle large changes separately')
+              require(0 < pr['changed_files'] <= 30, 'needs 1 to 30 changed files')
               return pr['base']['sha'], pr['changed_files']
 
           base, count = metadata()
@@ -85,14 +91,17 @@ jobs:
           # environment variable, which Linux limits to 131,072 bytes, so check that size too.
           packet = json.dumps({'base': base, 'head': head, 'diff': diff}, ensure_ascii=True)
           require(len(packet) <= 80000 and len(json.dumps(packet)) <= 120000, 'handle large changes separately')
+          # Covers base, head and diff, so only the text that the preflight measured can be sent.
+          digest = hashlib.sha256(packet.encode()).hexdigest()
           if env['SEND'] == 'true':
+              require(env['CONFIRMED'] == digest, 'the PR differs from the preflight')
               with open(env['GITHUB_OUTPUT'], 'a') as out:
                   print('base=' + base, file=out)
                   print('data=' + packet, file=out)
           else:
               with open(env['GITHUB_STEP_SUMMARY'], 'a') as out:
                   print(f'### Preflight only · PR #{n}\n\nClaude was not called. No maintenance brief was requested.', file=out)
-                  print(f'\nBase {base} · Head {head}\n\n{count} files · {len(packet)} bytes of JSON', file=out)
+                  print(f'\nBase {base} · Head {head}\n\n{count} files · {len(packet)} bytes of JSON\n\nSHA-256 {digest}', file=out)
 
       - name: Prepare the ARS maintenance handoff
         if: inputs.send_to_claude && steps.packet.outputs.data != ''
