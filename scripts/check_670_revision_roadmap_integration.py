@@ -95,7 +95,7 @@ RUNTIME_HASHES = {
 # for standard mode; sprint reviews follow the Phase 2 grammar).
 DETECTION_HASHES = {
     Path("academic-paper-reviewer/agents/eic_agent.md"):
-        "649f5766403aad8b659584bc1999aff8f9e1f2e85cc56e6c221d6d48aea22280",
+        "ff5a0771e5d062d0411aba066440e77a6d93356128c5404ceb06b40c8c236126",
     Path("academic-paper-reviewer/agents/methodology_reviewer_agent.md"):
         "571761bc68b4f75e7d6ff7a1a1baae6e0e5daaed9fc39785815ab369c01fa7e4",
     Path("academic-paper-reviewer/agents/domain_reviewer_agent.md"):

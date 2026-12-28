@@ -510,7 +510,7 @@ Key failure path summary:
 | Methodology mismatch | RQ type misaligned with method capability | Return to Phase 1, suggest 3 alternative methods |
 | Devil's Advocate CRITICAL | Fatal logical flaw discovered | STOP, explain the issue, require correction |
 | Ethics BLOCKED | Critical integrity issue (not subject matter) | Stop the user once to confirm; list issues + remediation path; overridable with recorded reasoning |
-| Socratic non-convergence | > 10 rounds without convergence | Suggest switching to full mode |
+| Socratic non-convergence | Rounds without a new INSIGHT exceed the stagnation threshold (see `agents/socratic_mentor_agent.md` § Convergence Rules) | Suggest switching to full mode |
 | User abandons mid-process | Explicitly states they don't want to continue | Save progress, provide re-entry path |
 | Only Chinese-language literature | English search returns empty | Switch to Chinese academic databases |
 

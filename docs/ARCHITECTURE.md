@@ -331,12 +331,13 @@ exactly like the three tag-only workflows.
 | `changelog-covers-merges.yml` | PR targeting main; the job runs only when the head branch is `release/**` | every release-worthy merge since the last tag is documented in CHANGELOG | Blocking (ordinary merges rely on the manual CONTRIBUTING fallback) | none |
 | `platform-port-reminder.yml` | PR targeting main | new top-level directory → platform-ports policy reminder | Advisory (one `::warning::`, always exits 0; the merge decision stays with the maintainer) | none |
 | `freshness-check.yml` | weekly schedule + push (two-file path filter for branch pushes; **also every tag push**) + manual dispatch | PRISMA-trAIce snapshot staleness | Advisory for staleness (warns on stderr, exits 0); malformed protocol metadata is a hard failure | none |
+| `claude-maintenance.yml` | owner manual dispatch on main | nothing by itself: checks that one public PR diff is in scope and, only when the owner opts in, asks Claude for maintenance notes on it | Advisory (the notes never fail a run or block a merge; a stale or out-of-scope request, or invalid model output, fails the run itself) | none |
 | `harness-retirement-monthly.yml` | manual dispatch only (run when a new model ships; the monthly schedule was removed 2026-12-01) | opens a prompt-debt audit issue | Administrative | none |
 | `defer-label-gate.yml` | tag push `v*` | open `defer:<tag>` issues must be closed or relabelled | Post-push detection | `[skip-defer-check]` in the tagged commit message |
 | `release-cooldown.yml` | tag push `v*` | paces consecutive release tags | Post-push detection | `[skip-cooldown]` in the commit/tag message |
 | `tag-version-match.yml` | tag push `v*` | re-runs the full version-consistency lint at the tag | Post-push detection | none |
 
-Count, honestly stated: **14 workflows — 8 blocking on at least one event class, 2
+Count, honestly stated: **15 workflows — 8 blocking on at least one event class, 3
 advisory, 1 administrative, 3 post-push detection.**
 
 Inventory sync, the count line, and the bypass tokens are pinned by

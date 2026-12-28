@@ -1026,6 +1026,50 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
                     report["stability"]["n_unusable_runs"], 3 * len(self.centrality_gold)
                 )
 
+    def test_judge_exception_is_scored_as_a_failed_run(self) -> None:
+        # #1184 item 62: one judge timeout must not stop the whole run.
+        failing = next(
+            t["claim_text"] for t in self.centrality_gold if t["expected_centrality"] == "central"
+        )
+        calls: dict[str, int] = {}
+        perfect = self._perfect_centrality_judge()
+
+        def flaky_judge(**kwargs: Any) -> dict[str, Any]:
+            claim = kwargs["claim_text"]
+            calls[claim] = calls.get(claim, 0) + 1
+            if claim == failing and calls[claim] == 2:
+                raise TimeoutError("judge timed out")
+            return perfect(**kwargs)
+
+        report = run_centrality_calibration(
+            self.centrality_gold, judge_fn=flaky_judge, repeats=3
+        )
+        idx = [t["claim_text"] for t in self.centrality_gold].index(failing)
+        self.assertEqual(report["n_judge_errors"], 1)
+        self.assertEqual(report["n_total"], 3 * len(self.centrality_gold))
+        self.assertEqual(report["stability"]["n_unusable_runs"], 1)
+        self.assertEqual(report["stability"]["per_item_labels"][idx], ["central", None, "central"])
+        self.assertEqual(report["stability"]["unanimous_rate"], 1.0)
+        self.assertLess(report["exact_agreement"], 1.0)
+
+        def always_fails(**kwargs: Any) -> dict[str, Any]:
+            raise RuntimeError("judge unavailable")
+
+        report = run_centrality_calibration(self.centrality_gold, judge_fn=always_fails)
+        self.assertEqual(report["n_judge_errors"], len(self.centrality_gold))
+        self.assertEqual(report["exact_agreement"], 0.0)
+        self.assertEqual(report["untriggered_verdict_error_rate"], 1.0)
+
+        report = run_centrality_calibration(self.centrality_gold, judge_fn=perfect)
+        self.assertEqual(report["n_judge_errors"], 0)
+
+    def test_judge_keyboard_interrupt_still_stops_the_run(self) -> None:
+        def interrupted(**kwargs: Any) -> dict[str, Any]:
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            run_centrality_calibration(self.centrality_gold, judge_fn=interrupted)
+
     def test_untriggered_controls_report_wrong_verdicts_and_any_label(self) -> None:
         cases = (
             (self._stub_response(None, judgment="UNSUPPORTED"), 1.0, 0.0),
@@ -1087,6 +1131,11 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
             {"expected_centrality": "peripheral", "expected_judgment": "UNSUPPORTED"},
             {"expected_centrality": "central", "retrieval_scope": "abstract_only"},
             {"retrieval_scope": "snippet_only"},
+            # #1184 item 60: the pipeline skips the judge when the anchor kind is none.
+            *(
+                {"expected_centrality": label, "anchor": {"kind": "none", "value": ""}}
+                for label in ("central", "peripheral", "second_hand", "undetermined")
+            ),
         )
         for change in bad_changes:
             with self.subTest(change=change):
@@ -1104,6 +1153,20 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
                 del bad[0][missing]
                 with self.assertRaises(GoldSetValidationError):
                     validate_centrality_gold_set(bad)
+
+    def test_centrality_validator_checks_the_verdict_of_a_control_item(self) -> None:
+        # #1184 item 60: a control item has no label, but its verdict is scored.
+        control = next(t for t in self.centrality_gold if t["expected_centrality"] is None)
+        for verdict in ("NOT_VIOLATED", "SUPORTED", None):
+            with self.subTest(verdict=verdict):
+                with self.assertRaises(GoldSetValidationError):
+                    validate_centrality_gold_set(
+                        self.centrality_gold + [{**control, "expected_judgment": verdict}]
+                    )
+        without_verdict = {k: v for k, v in control.items() if k != "expected_judgment"}
+        for valid in (without_verdict, {**control, "expected_judgment": "UNSUPPORTED"}):
+            with self.subTest(valid=valid.get("expected_judgment")):
+                self.assertIsNone(validate_centrality_gold_set(self.centrality_gold + [valid]))
 
     def test_null_anchor_does_not_crash(self) -> None:
         gold = [{**t, "anchor": None} for t in self.centrality_gold]

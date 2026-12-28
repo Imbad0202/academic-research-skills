@@ -74,7 +74,7 @@ CONTENT_LOCKS = {
     "academic-pipeline/agents/pipeline_orchestrator_agent.md": "9046e3a912a33a42280f6fe67beb6b527a3134918fccbcb6fbe805beeb18bdda",
     "academic-pipeline/agents/state_tracker_agent.md": "b42ab34ca6872c4196039275e4daf46790d268d875ebd2b0b011b14e28ac22d2",
     "academic-pipeline/references/pipeline_state_machine.md": "6e0021f3f32da9489fa7aa824c7cf5ec53277c11642631e1b6059dc13f940484",
-    "academic-pipeline/references/process_summary_protocol.md": "7d08bb1af9d53cfff2b43546ee21df7f3b5131c4f4bf72259b83c1de10b114f4",
+    "academic-pipeline/references/process_summary_protocol.md": "b85d74e129c851ca5e0a1fd8bcaf047f0dbfe589956a16823f09281d1fbb6fe4",
 }
 
 SKILL = "academic-pipeline/SKILL.md"
