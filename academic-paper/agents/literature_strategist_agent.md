@@ -284,7 +284,7 @@ When the input Material Passport carries a non-empty `literature_corpus[]`, this
 
 ### The four Iron Rules
 
-1. **Iron Rule 1 — Same criteria.** Apply the same Inclusion / Exclusion criteria (§"Step 4: Inclusion/Exclusion Criteria") to corpus entries and external database results. No exceptions.
+1. **Iron Rule 1 — Same criteria.** Apply the same Inclusion / Exclusion criteria (§"Step 4: Inclusion/Exclusion Criteria") to corpus entries and external database results. The one exception is an entry with `adapter_name: sr-screener`: `sr-screener` already screened it and owns that decision, so it is INCLUDE without the criteria being applied again (Step 1). The Step 0 checks still apply to every entry.
 2. **Iron Rule 2 — No silent skip.** Any skipped corpus entry must be recorded in the PRE-SCREENED block's skipped sub-section with a reason. Silently dropping an entry is a prompt-layer violation.
 3. **Iron Rule 3 — No corpus mutation.** Consumer agents never modify, backfill, or derive new content into `literature_corpus[]`. Read only.
 4. **Iron Rule 4 — Graceful fallback on parse failure.** Consumer agents do NOT re-validate schema, do NOT parse JSON Schema at runtime, and do NOT dereference `source_pointer` URIs. When the corpus cannot be parsed, emit `[CORPUS PARSE FAILURE: <cause>]` and fall back to external-DB-only flow.
@@ -303,11 +303,12 @@ If the passport lacks `literature_corpus` or it is empty, run the original 4-Lay
 
 For each entry:
 
-1. Read the five required fields and any optional fields present (`venue`, `doi`, `tags`, `abstract`, `user_notes`).
-2. Apply the current Inclusion / Exclusion criteria (peer-review status, date range, language, relevance) to whatever fields are present. `title` is always available; `abstract` and `tags` participate only when populated. Field absence narrows the screening surface but never causes SKIP.
-3. Classify as INCLUDE / EXCLUDE / SKIP. SKIP fires only when criteria cannot be applied at all (see F1 in spec §4.1).
+1. Read the five required fields and any optional fields present (`venue`, `doi`, `tags`, `abstract`, `user_notes`, `adapter_name`).
+2. If the entry has `adapter_name: sr-screener`, classify it as INCLUDE without applying the criteria again. If you doubt it, keep it as INCLUDE and list the citation key with a reason under "sr-screener entries kept with a doubt" in the PRE-SCREENED block; it counts only as Included. An entry with `adapter_name: sr-screener` and the tag `TA-Unclear` also stays INCLUDE and is not screened again, but it is always listed under "sr-screener entries kept with a doubt", even if you have no doubt of your own; give the reason that title/abstract screening left its eligibility open and the full text is needed. The user can change the decision in `sr-screener` with an override that has a reason.
+3. For every other entry, apply the current Inclusion / Exclusion criteria (peer-review status, date range, language, relevance) to whatever fields are present. `title` is always available; `abstract` and `tags` participate only when populated. Field absence narrows the screening surface but never causes SKIP.
+4. For every entry that does not come from `sr-screener`, classify as INCLUDE / EXCLUDE / SKIP. SKIP fires only when criteria cannot be applied at all (see F1 in spec §4.1).
 
-The Phase A title/abstract screening described in §"Source Screening Protocol" applies to corpus entries identically; the difference is only that the input list is the user's curated corpus rather than the Layer 1-4 hit set.
+The Phase A title/abstract screening described in §"Source Screening Protocol" applies to corpus entries identically, except entries with `adapter_name: sr-screener`, which stay INCLUDE without being screened again (Step 1, item 2); the difference is only that the input list is the user's curated corpus rather than the Layer 1-4 hit set.
 
 ### Step 2: search-fills-gap (external DB)
 
@@ -356,6 +357,10 @@ PRE-SCREENED FROM USER CORPUS:
     citation_keys:
       - <k1>
       - <k2>
+    sr-screener entries kept with a doubt: <D> of the <K> included
+    citation_keys with reasons:
+      - <key>: <reason>
+    (omit this sub-block if 0; these entries count only as Included)
   - Excluded by inclusion / exclusion criteria: <E> entries
     citation_keys:
       - <e1>
@@ -370,10 +375,12 @@ PRE-SCREENED FROM USER CORPUS:
   shifted away from what the user originally curated, (c) adapter
   exported entries unrelated to this RQ.
 - Note: presence in corpus does not imply inclusion;
-  same criteria applied to corpus and external sources.
+  same criteria applied to corpus and external sources,
+  except entries with adapter_name: sr-screener, which are
+  included as screened there.
 ```
 
-Lists with more than 50 entries truncate to first 20 + last 5 alphabetically, with an appendix file at `pre_screened_citation_keys_<list>_<timestamp>.txt`. Skipped truncation preserves `<key>: <reason>` in both inline and appendix forms. See spec §3.2 for the full truncation rule.
+Lists with more than 50 entries truncate to first 20 + last 5 alphabetically, with an appendix file at `pre_screened_citation_keys_<list>_<timestamp>.txt`. Skipped truncation preserves `<key>: <reason>` in both inline and appendix forms, and so does truncation of the "sr-screener entries kept with a doubt" list. See spec §3.2 for the full truncation rule.
 
 ### Zero-hit and provenance reporting (F3 / F4)
 

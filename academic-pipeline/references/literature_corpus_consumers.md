@@ -4,6 +4,8 @@
 **Applies to**: any agent in this repo that reads `literature_corpus[]` from a Material Passport
 **Authoritative spec**: [`docs/design/2026-04-26-ars-v3.6.5-consumer-integration-design.md`](../../docs/design/2026-04-26-ars-v3.6.5-consumer-integration-design.md)
 
+The `sr-screener` rules in this file (Step 1, the PRE-SCREENED block and Iron Rule 1) take precedence over that design document, which is a dated record and still says "No exceptions."
+
 ## What this document covers
 
 This is the contract every literature-reading consumer agent must follow. The v3.6.4 input port (`shared/contracts/passport/literature_corpus_entry.schema.json`) defines what enters a Material Passport; this document defines how Phase 1 agents read it.
@@ -19,6 +21,8 @@ Step 2: Search-fills-gap — case A / B / B' / C
 Step 3: Merge included + external_included for downstream
 Step 4: Emit Search Strategy Report with PRE-SCREENED block
 ```
+
+In Step 1, an entry with `adapter_name: sr-screener` is INCLUDE without the criteria being applied again; every other entry is screened against the current criteria (see Iron Rule 1 below).
 
 The full flow specification lives in spec §3.1. Each consumer agent's `agent.md` must include the full Step 0–4 description and all four Step 2 case markers (case A / case B / case B' / case C). The lint enforces presence (L6).
 
@@ -41,6 +45,10 @@ PRE-SCREENED FROM USER CORPUS:
     citation_keys:
       - <k1>
       - <k2>
+    sr-screener entries kept with a doubt: <D> of the <K> included
+    citation_keys with reasons:
+      - <key>: <reason>
+    (omit this sub-block if 0; these entries count only as Included)
   - Excluded by inclusion / exclusion criteria: <E> entries
     citation_keys:
       - <e1>
@@ -55,14 +63,18 @@ PRE-SCREENED FROM USER CORPUS:
   shifted away from what the user originally curated, (c) adapter
   exported entries unrelated to this RQ.
 - Note: presence in corpus does not imply inclusion;
-  same criteria applied to corpus and external sources.
+  same criteria applied to corpus and external sources,
+  except entries with adapter_name: sr-screener, which are
+  included as screened there.
 ```
 
 ## The four Iron Rules
 
 ### Iron Rule 1 — Same criteria
 
-Apply the same Inclusion / Exclusion criteria to corpus entries and external database results. No exceptions. A corpus entry is not "pre-approved"; it must clear the same screening as a fresh database hit.
+Apply the same Inclusion / Exclusion criteria to corpus entries and external database results. A corpus entry is not "pre-approved"; it must clear the same screening as a fresh database hit.
+
+The one exception is an entry with `adapter_name: sr-screener`. `sr-screener` already screened it against the review protocol and owns that decision, so in Step 1 the consumer classifies it as INCLUDE without applying the criteria again. Other entries are screened as before, and the Step 0 checks still apply to every entry. A consumer that doubts such an entry keeps it as INCLUDE and lists the citation key with a reason under "sr-screener entries kept with a doubt" in the PRE-SCREENED block. The entry counts only as Included. An entry with `adapter_name: sr-screener` and the tag `TA-Unclear` also stays INCLUDE and is not screened again, but it is always listed under "sr-screener entries kept with a doubt", even if the consumer has no doubt of its own; the reason to give is that title/abstract screening left its eligibility open and the full text is needed. All other `sr-screener` entries are listed there only when the consumer doubts them. The user can then change the decision in `sr-screener` with an override that has a reason.
 
 ### Iron Rule 2 — No silent skip
 
@@ -95,7 +107,9 @@ PRE-SCREENED block reports:
 - Skipped (criteria cannot be applied): 1 entry
   - smith2024foo: abstract empty after privacy clearing; criteria reference research method but only title is present
 - Note: presence in corpus does not imply inclusion;
-  same criteria applied to corpus and external sources.
+  same criteria applied to corpus and external sources,
+  except entries with adapter_name: sr-screener, which are
+  included as screened there.
 ```
 
 ### Iron Rule 3 — No corpus mutation
