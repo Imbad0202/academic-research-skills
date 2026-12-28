@@ -72,14 +72,19 @@ jobs:
               return pr['base']['sha'], pr['changed_files']
 
           base, count = metadata()
-          diff = subprocess.check_output(['gh', 'api', endpoint, '-H', 'Accept: application/vnd.github.diff']).decode()
+          diff = subprocess.check_output(['gh', 'api', endpoint, '-H', 'Accept: application/vnd.github.diff'])
+          try:
+              diff = diff.decode()
+          except UnicodeDecodeError:
+              raise SystemExit('NOT_RUN - diff is not UTF-8')
           require(metadata() == (base, count), 'PR changed while reading')
           require(len(re.findall('^diff --git ', diff, re.M)) == count, 'incomplete file list')
           # Hunk lines carry a prefix. Only reject Git's own binary markers.
           require(not re.search(r'^(?:Binary files .+ differ|GIT binary patch)$', diff, re.M), 'binary diff')
-          # Keep untrusted text on one output line and below the runner's per-variable size limit.
+          # Keep untrusted text on one output line. The Action encodes its inputs as JSON again in one
+          # environment variable, which Linux limits to 131,072 bytes, so check that size too.
           packet = json.dumps({'base': base, 'head': head, 'diff': diff}, ensure_ascii=True)
-          require(len(packet) <= 80000, 'handle large changes separately')
+          require(len(packet) <= 80000 and len(json.dumps(packet)) <= 120000, 'handle large changes separately')
           if env['SEND'] == 'true':
               with open(env['GITHUB_OUTPUT'], 'a') as out:
                   print('base=' + base, file=out)
@@ -152,6 +157,7 @@ jobs:
           if not isinstance(items, list) or len(items) > 3:
               raise SystemExit('INVALID - unexpected item count')
 
+          # The prompt asks for 400 characters. 600 is the publishing limit, so a small overrun passes.
           def clean(text):
               if not isinstance(text, str) or not text.strip() or len(text) > 600:
                   raise SystemExit('INVALID - empty or oversized text')

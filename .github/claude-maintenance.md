@@ -51,30 +51,36 @@ API. It never checks out or runs the pull request.
 5. Get the Codex and Gemini reviews of the same head commit separately. If the head or the
    base changes, the brief is out of date.
 
-The same preflight from the command line, with an open pull request number in place of `123`:
+The same preflight from the command line, with an open pull request number in place of `123`.
+Set `head` to the commit you read:
 
 ```sh
 repo=Imbad0202/academic-research-skills
 pr=123
-head=$(gh pr view "$pr" --repo "$repo" --json headRefOid --jq .headRefOid)
+head=0000000000000000000000000000000000000000
 gh workflow run claude-maintenance.yml --repo "$repo" --ref main \
   -f pr="$pr" -f head="$head" -f send_to_claude=false
 ```
 
-After you read the preflight summary, change only `send_to_claude=false` to
-`send_to_claude=true` to request the brief.
+After you read the preflight summary, run the last command again with
+`send_to_claude=true` and the same `head`. Do not look up the newest commit at this point:
+it may contain changes that you have not read. If the head changed, start again from step 1.
 
 ## Limits
 
-- At most 30 changed files and 80,000 bytes of encoded diff. Binary diffs are refused. Handle
+- At most 30 changed files and 80,000 bytes of JSON, the size that the preflight shows. A
+  Chinese character takes six bytes there. A diff with very many quotation marks or
+  backslashes can be refused below that size. Binary and non-UTF-8 diffs are refused. Handle
   larger pull requests outside this workflow.
-- Claude gets no tools, three turns and an eight-minute job limit. The USD 1 budget is
-  checked against an estimate, so the actual charge can be higher. See
+- Claude can only return its structured answer and has no other tools. It gets three turns,
+  and the job stops after eight minutes. The USD 1 budget is checked against an estimate, so
+  the actual charge can be higher. See
   [CLI limits](https://code.claude.com/docs/en/cli-reference).
 
 ## When a run fails
 
-- `NOT_RUN`: there is no brief. Check the commit, the credential and the scope.
+- `NOT_RUN`: there is no brief. The message names the check that failed. If the Claude step
+  failed, read its log. That attempt may still be charged.
 - `STALE`: the pull request changed before the brief was published. Look at the current
   version before you ask again.
 - `INVALID`, a failed job or a missing summary: there is no brief. Do not read it as "nothing

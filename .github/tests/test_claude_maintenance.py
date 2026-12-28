@@ -38,6 +38,7 @@ def test_dispatch_and_permissions():
         "github.triggering_actor == github.repository_owner",
     }
     assert JOB["runs-on"] == "ubuntu-24.04"
+    assert JOB["timeout-minutes"] == "8"
     assert all("uses" not in step for step in (PREPARE, RENDER))
     assert CLAUDE["if"] == "inputs.send_to_claude && steps.packet.outputs.data != ''"
     assert RENDER["if"] == "inputs.send_to_claude"
@@ -51,7 +52,14 @@ def test_action_boundary():
     assert config["prompt"].endswith("${{ steps.packet.outputs.data }}\n")
     assert "Codex and Gemini perform the two reviews separately" in config["prompt"]
     flags = shlex.split(config["claude_args"])
-    assert {"--tools=", "--strict-mcp-config"} <= set(flags)
+    assert {"--tools=", "--strict-mcp-config", "--disable-slash-commands"} <= set(flags)
+    for flag, value in {"--max-turns": "3", "--max-budget-usd": "1", "--setting-sources": "user"}.items():
+        assert flags[flags.index(flag) + 1] == value
+    assert config["anthropic_api_key"] == "${{ secrets.ANTHROPIC_API_KEY }}"
+    assert config["claude_code_oauth_token"] == "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"
+    assert PREPARE["env"]["SEND"] == "${{ inputs.send_to_claude }}"
+    assert PREPARE["env"]["HAS_KEY"] == "${{ secrets.ANTHROPIC_API_KEY != '' }}"
+    assert PREPARE["env"]["HAS_OAUTH"] == "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}"
     assert "mcp__*" in flags[flags.index("--disallowedTools") + 1]
     assert flags[flags.index("--permission-mode") + 1] == "dontAsk"
     schema = json.loads(flags[flags.index("--json-schema") + 1])
@@ -90,7 +98,7 @@ def execute(tmp_path):
             if len(args) == 3:
                 return json.dumps(next(responses)).encode()
             assert args[3:] == ["-H", "Accept: application/vnd.github.diff"]
-            return diff.encode()
+            return diff if isinstance(diff, bytes) else diff.encode()
 
         with patch.dict(os.environ, env, clear=True), patch.object(subprocess, "check_output", api):
             exec(compile(step["run"], str(WORKFLOW), "exec"), {})
@@ -144,7 +152,9 @@ def test_quoted_binary_markers_inside_text_are_data(execute):
 
 @pytest.mark.parametrize("diff", [
     "", DIFF * 2, DIFF + "GIT binary patch\n", DIFF + "Binary files a/x and b/x differ\n",
-    DIFF + "字" * 14000,
+    DIFF + "字" * 14000, DIFF.encode() + b"+\xa4\xa4\n",
+    # Under 80,000 bytes, but too large once the Action encodes it again.
+    DIFF + "\\" * 39000, DIFF + '"' * 39000,
 ])
 def test_rejects_incomplete_or_oversized_input(execute, diff):
     with pytest.raises(SystemExit, match="NOT_RUN"):
@@ -155,6 +165,15 @@ def test_rejects_incomplete_or_oversized_input(execute, diff):
 def test_stale_on_completion(execute, key):
     with pytest.raises(SystemExit, match="STALE"):
         execute(RENDER, **{key: "0" * 40})
+
+
+@pytest.mark.parametrize("change", [
+    {"draft": True}, {"state": "closed"}, {"base": {**metadata()["base"], "ref": "other"}},
+    {"base": {**metadata()["base"], "repo": {"private": True}}},
+])
+def test_ineligible_on_completion(execute, change):
+    with pytest.raises(SystemExit, match="STALE"):
+        execute(RENDER, snapshots=[{**metadata(), **change}])
 
 
 @pytest.mark.parametrize("overrides", [
