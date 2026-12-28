@@ -906,3 +906,8 @@ path = "scripts/test_socratic_round_and_probe_1364.py"
 [[pytest]]
 id = "claude-maintenance-workflow"
 path = ".github/tests/test_claude_maintenance.py"
+
+# pytest.yml does not start for a change under .claude/, so run it from here.
+[[pytest]]
+id = "cloud-guard"
+path = "scripts/test_cloud_guard.py"
