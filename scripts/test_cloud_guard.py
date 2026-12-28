@@ -1,4 +1,7 @@
-"""Tests for .claude/hooks/cloud_guard.py. They use a throwaway git repository and no network."""
+"""Tests for .claude/hooks/cloud_guard.py and scripts/cloud_publish.py.
+
+They use throwaway git repositories and a fake gh. Nothing reaches the network.
+"""
 from __future__ import annotations
 
 import json
@@ -11,213 +14,294 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 GUARD = ROOT / ".claude/hooks/cloud_guard.py"
+PUBLISH = ROOT / "scripts/cloud_publish.py"
 API = "gh api repos/Imbad0202/academic-research-skills"
-UPSTREAM = "http://proxy@127.0.0.1:1234/git/Imbad0202/academic-research-skills"
+CLEAN_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k not in ("ARS_CLOUD_GUARD", "PRIVATE_TERMS")}
 
 
-def git(repo: Path, *args: str) -> None:
-    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
-    subprocess.run(["git", *identity, *args], cwd=repo, check=True, capture_output=True)
+# --- The guard ---
 
-
-@pytest.fixture
-def repo(tmp_path: Path) -> Path:
-    git(tmp_path, "init", "-q", "-b", "main")
-    git(tmp_path, "config", "core.hooksPath", os.devnull)
-    git(tmp_path, "remote", "add", "origin", UPSTREAM)
-    commit(tmp_path, "old zebracorp example", "base")
-    git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
-    git(tmp_path, "checkout", "-q", "-b", "work")
-    return tmp_path
-
-
-def commit(repo: Path, text: str, message: str, name: str = "a.md") -> None:
-    (repo / name).write_text(text, encoding="utf-8")
-    git(repo, "add", "-A")
-    git(repo, "commit", "-q", "-m", message)
-
-
-def run(repo: Path, tool: str, tool_input: dict, **env: str) -> subprocess.CompletedProcess:
-    base = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CODE_REMOTE", "PRIVATE_TERMS")}
-    base |= {"CLAUDE_CODE_REMOTE": "true", "PRIVATE_TERMS": "ZebraCorp|Example Private Council", "CLAUDE_PROJECT_DIR": str(repo)}
+def guard(tool: str, tool_input: dict) -> int:
     call = json.dumps({"tool_name": tool, "tool_input": tool_input})
-    return subprocess.run([sys.executable, str(GUARD)], input=call, env=base | env, cwd=repo, capture_output=True, text=True)
-
-
-def bash(repo: Path, command: str, **env: str) -> int:
-    return run(repo, "Bash", {"command": command}, **env).returncode
+    done = subprocess.run([sys.executable, str(GUARD)], input=call, capture_output=True, text=True)
+    assert (done.returncode == 2) == ("cloud_publish.py" in done.stderr), done.stderr
+    return done.returncode
 
 
 @pytest.mark.parametrize("command", [
+    "git push",
+    "git push origin work",
+    "git push -u origin HEAD",
+    'git push origin "HEAD:main"',
+    "git push -uf origin work",
+    "git push origin v1.2.3",
+    "git -C . push origin main",
+    "git -c a.b=c push",
+    "git commit -m x && git push",
+    "git add .\ngit push",
+    "timeout 60 git push",
+    "GIT_TRACE=1 git push",
+    "bash -c 'git push origin work'",
     "gh pr merge 5 --squash",
     "cd x && gh pr merge 5",
+    "gh -R o/r pr merge 5",
+    "gh pr create --title x",
     "gh pr comment 5 --body hi",
     "gh pr review 5 --approve",
-    "gh issue comment 5 --body hi",
     "gh issue close 5",
     "gh release create v1",
     "gh workflow run x.yml",
     f"{API}/pulls/5/merge -X PUT",
     f"{API}/issues/5/comments -f body=hi",
-    f"{API}/pulls/5/reviews --method POST",
+    f"{API}/issues/5/comments -f body='Please use --method GET for this query.'",
+    f"{API}/pulls/5/reviews --method=POST",
     f"{API}/issues/5/comments --input body.json",
     f"{API}/git/refs/heads/main -XPATCH -f sha=1",
-    "curl -X POST https://api.github.com/repos/o/r/issues/5/comments -d x",
-    "git push origin main",
-    "git push origin HEAD:main",
-    "git push origin work:refs/heads/main",
-    "git push --force origin work",
-    "git push origin +work",
-    "git push origin --delete work",
-    "git push --tags",
-    "git -C . push origin main",
-    "git commit -m x && git push origin work",
     f"{API}/issues --method GET -f state=open; {API}/issues/5/comments -f body=hi",
+    f"{API}/pulls/5 && curl -d x https://api.github.com/repos/o/r/issues/5/comments",
+    "curl -X POST https://api.github.com/repos/o/r/issues/5/comments",
+    "cat <<EOF\nit's text\nEOF\ngit push",
+    "echo it's && git push",
 ])
-def test_blocked_commands(repo: Path, command: str) -> None:
-    assert bash(repo, command) == 2
+def test_the_guard_blocks(command: str) -> None:
+    assert guard("Bash", {"command": command}) == 2
 
 
 @pytest.mark.parametrize("command", [
     "ls -la",
     "git status",
+    "git stash push",
     "git commit -m 'push the button'",
+    "git commit -m 'Block gh pr merge and git push in cloud sessions'",
+    "git commit -m \"$(cat <<'EOF'\nBlock git push\n\ngit push is blocked\nEOF\n)\"",
+    "cat > notes.md <<'EOF'\ngit push\ngh pr merge 5\nEOF",
+    "grep -n 'gh pr merge' scripts/test_cloud_guard.py",
     "gh pr view 5",
+    "gh -R o/r pr list",
     "gh run list",
     f"{API}/pulls/5",
     f"{API}/issues/5/comments --jq '.[].body'",
     f"{API}/issues --method GET -f state=open",
-    f"{API}/pulls -f title=Fix -f head=work -f base=main -f body=Text",
-    "git push origin work",
-    "git push -u origin work",
-    "git push",
+    f"{API}/pulls/5\ngrep -f patterns.txt a.md",
+    "curl -s https://api.github.com/zen",
+    "curl -d x https://example.com",
+    "python3 scripts/cloud_publish.py --title 'Fix git push' --body-file body.md",
     "pytest scripts/test_cloud_guard.py -q",
 ])
-def test_allowed_commands(repo: Path, command: str) -> None:
-    commit(repo, "clean text", "clean message")
-    result = run(repo, "Bash", {"command": command})
-    assert result.returncode == 0, result.stderr
+def test_the_guard_allows(command: str) -> None:
+    assert guard("Bash", {"command": command}) == 0
 
 
-def test_push_from_main_is_blocked(repo: Path) -> None:
-    git(repo, "checkout", "-q", "main")
-    assert bash(repo, "git push") == 2
-
-
-@pytest.mark.parametrize("text, message, name", [
-    ("about ZEBRACORP", "m", "a.md"),
-    ("the example private\ncouncil", "m", "b.md"),
-    ("clean", "for zebracorp", "c.md"),
-    ("clean", "m", "zebracorp.md"),
-    ("", "m", "zebracorp-empty.md"),
+@pytest.mark.parametrize("tool, code", [
+    ("mcp__github__get_issue", 0),
+    ("mcp__github__list_pull_requests", 0),
+    ("mcp__github__pull_request_read", 0),
+    ("mcp__github__create_pull_request", 2),
+    ("mcp__github__push_files", 2),
+    ("mcp__github__add_issue_comment", 2),
+    ("mcp__github__merge_pull_request", 2),
+    ("mcp__GitHub__something_new", 2),
+    ("mcp__calendar__create_event", 0),
 ])
-def test_private_term_stops_a_push(repo: Path, text: str, message: str, name: str) -> None:
-    commit(repo, text, message, name)
-    result = run(repo, "Bash", {"command": "git push origin work"})
-    assert result.returncode == 2
-    assert "zebracorp" not in result.stderr.lower()
+def test_the_guard_and_github_tools(tool: str, code: int) -> None:
+    assert guard(tool, {}) == code
 
 
-def test_term_that_a_later_commit_removes_still_stops_the_push(repo: Path) -> None:
-    commit(repo, "zebracorp", "one", "b.md")
-    commit(repo, "clean", "two", "b.md")
-    assert bash(repo, "git push origin work") == 2
-
-
-def test_removing_a_private_term_can_be_pushed(repo: Path) -> None:
-    commit(repo, "clean", "clean")
-    (repo / "zebracorp.md").write_text("x", encoding="utf-8")
-    git(repo, "add", "-A")
-    git(repo, "commit", "-q", "-m", "add")
-    git(repo, "update-ref", "refs/remotes/origin/work", "HEAD")
-    git(repo, "rm", "-q", "zebracorp.md")
-    git(repo, "commit", "-q", "-m", "remove")
-    assert bash(repo, "git push origin work") == 0
-
-
-def test_merge_from_main_does_not_count_old_upstream_text(repo: Path) -> None:
-    commit(repo, "clean", "work", "b.md")
-    git(repo, "checkout", "-q", "main")
-    commit(repo, "zebracorp upstream", "upstream", "c.md")
-    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-    git(repo, "checkout", "-q", "work")
-    git(repo, "merge", "-q", "--no-edit", "main")
-    assert bash(repo, "git push origin work") == 0
-
-
-def test_text_added_inside_a_merge_commit_is_checked(repo: Path) -> None:
-    commit(repo, "work version", "work")
-    git(repo, "checkout", "-q", "main")
-    commit(repo, "main version", "upstream")
-    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-    git(repo, "checkout", "-q", "work")
-    subprocess.run(["git", "merge", "-q", "main"], cwd=repo, capture_output=True)
-    commit(repo, "zebracorp in the resolution", "merge")
-    assert bash(repo, "git push origin work") == 2
-
-
-def test_binary_file_is_not_pushed(repo: Path) -> None:
-    (repo / "x.bin").write_bytes(b"\0\1zebracorp")
-    git(repo, "add", "-A")
-    git(repo, "commit", "-q", "-m", "binary")
-    assert bash(repo, "git push origin work") == 2
-
-
-def test_private_term_in_a_pull_request(repo: Path) -> None:
-    assert bash(repo, f"{API}/pulls -f title=ZebraCorp -f head=work -f base=main") == 2
-    assert bash(repo, f"{API}/pulls -f title=x -f head=work -f base=main -F body=@pr.md") == 2
-
-
-def test_without_terms_nothing_is_published(repo: Path) -> None:
-    commit(repo, "clean", "clean")
-    assert bash(repo, "git push origin work", PRIVATE_TERMS=" | ") == 2
-    assert bash(repo, f"{API}/pulls -f title=x", PRIVATE_TERMS="") == 2
-    assert bash(repo, "git status", PRIVATE_TERMS="") == 0
-
-
-@pytest.mark.parametrize("tool, tool_input, code", [
-    ("mcp__github__get_issue", {}, 0),
-    ("mcp__github__list_pull_requests", {}, 0),
-    ("mcp__github__pull_request_read", {}, 0),
-    ("mcp__github__create_pull_request", {"title": "Fix", "body": "Text"}, 0),
-    ("mcp__github__create_pull_request", {"title": "Fix", "body": "ZebraCorp"}, 2),
-    ("mcp__github__push_files", {"branch": "work", "files": []}, 0),
-    ("mcp__github__push_files", {"branch": "main", "files": []}, 2),
-    ("mcp__github__create_or_update_file", {"content": "x"}, 2),
-    ("mcp__github__add_issue_comment", {"body": "x"}, 2),
-    ("mcp__github__merge_pull_request", {}, 2),
-    ("mcp__github__something_new", {}, 2),
-    ("mcp__calendar__create_event", {}, 0),
-])
-def test_github_tools(repo: Path, tool: str, tool_input: dict, code: int) -> None:
-    assert run(repo, tool, tool_input).returncode == code
-
-
-def test_inactive_outside_the_cloud_and_in_forks(repo: Path) -> None:
-    assert bash(repo, "gh pr merge 5", CLAUDE_CODE_REMOTE="") == 0
-    git(repo, "remote", "set-url", "origin", "https://github.com/someone/academic-research-skills")
-    assert bash(repo, "gh pr merge 5") == 0
-    git(repo, "remote", "remove", "origin")
-    assert bash(repo, "gh pr merge 5") == 2
-
-
-def test_bad_input_is_blocked(repo: Path) -> None:
-    env = os.environ | {"CLAUDE_CODE_REMOTE": "true", "CLAUDE_PROJECT_DIR": str(repo)}
-    done = subprocess.run([sys.executable, str(GUARD)], input="not json", env=env, cwd=repo, capture_output=True, text=True)
+def test_the_guard_blocks_when_it_fails() -> None:
+    done = subprocess.run([sys.executable, str(GUARD)], input="not json", capture_output=True, text=True)
     assert done.returncode == 2
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the hook command needs a POSIX shell")
-@pytest.mark.parametrize("remote, code", [("true", 2), ("", 0)])
-def test_the_command_in_settings_runs_the_guard(repo: Path, remote: str, code: int) -> None:
-    hooks = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
-    assert [h["matcher"] for h in hooks] == ["Bash|mcp__.*"]
-    git(repo, "remote", "set-url", "origin", UPSTREAM)
-    env = os.environ | {"CLAUDE_CODE_REMOTE": remote, "CLAUDE_PROJECT_DIR": str(ROOT), "PATH": os.environ["PATH"]}
-    call = json.dumps({"tool_name": "Bash", "tool_input": {"command": "gh pr merge 5"}})
-    command = hooks[0]["hooks"][0]["command"].replace('python3', f'"{sys.executable}"', 1)
-    origin = subprocess.run(["git", "remote", "get-url", "origin"], cwd=ROOT, capture_output=True, text=True).stdout
-    if remote and "Imbad0202/academic-research-skills" not in origin:
-        pytest.skip("this checkout is a fork, where the guard is inactive")
-    done = subprocess.run(["sh", "-c", command], input=call, env=env, cwd=repo, capture_output=True, text=True)
+@pytest.mark.parametrize("switch, command, code", [("1", "git push", 2), ("1", "git status", 0), ("", "git push", 0)])
+def test_the_settings_run_the_guard_only_where_it_is_switched_on(switch: str, command: str, code: int) -> None:
+    [entry] = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+    assert entry["matcher"] == "Bash|mcp__.*"
+    call = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+    env = CLEAN_ENV | {"ARS_CLOUD_GUARD": switch, "CLAUDE_PROJECT_DIR": str(ROOT)}
+    done = subprocess.run(["sh", "-c", entry["hooks"][0]["command"]], input=call, env=env, capture_output=True, text=True)
     assert done.returncode == code, done.stderr
+    assert ("cloud_publish.py" in done.stderr) == (code == 2)
+
+
+# --- The publish script ---
+
+class Repo:
+    def __init__(self, base: Path) -> None:
+        self.path, self.remote, self.bin = base / "work", base / "remote.git", base / "bin"
+        self.env = CLEAN_ENV | {
+            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "PRIVATE_TERMS": "ZebraCorp|Example Private Council\n紫斑馬",
+            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+            "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
+        }
+        self.path.mkdir()
+        self.bin.mkdir()
+        (self.bin / "gh").write_text('#!/bin/sh\necho "$@" > "$(dirname "$0")/args"\ncat > "$(dirname "$0")/sent"\n')
+        (self.bin / "gh").chmod(0o755)
+        subprocess.run(["git", "init", "-q", "--bare", str(self.remote)], check=True, env=self.env)
+        self.git("init", "-q", "-b", "main")
+        self.git("remote", "add", "origin", str(self.remote))
+        self.commit("a.md", "old zebracorp example\n")
+        self.git("push", "-q", "origin", "main")
+        self.git("checkout", "-q", "-b", "work")
+
+    def git(self, *args: str, check: bool = True, **env: str) -> str:
+        done = subprocess.run(["git", *args], cwd=self.path, env=self.env | env, check=check, capture_output=True, text=True)
+        return done.stdout.strip()
+
+    def commit(self, name: str, text: str | bytes, message: str = "message", **env: str) -> None:
+        (self.path / name).write_bytes(text if isinstance(text, bytes) else text.encode())
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message, **env)
+
+    def publish(self, *args: str, **env: str) -> subprocess.CompletedProcess:
+        done = subprocess.run([sys.executable, str(PUBLISH), *args], cwd=self.path, env=self.env | env, capture_output=True, text=True)
+        assert "zebracorp" not in (done.stdout + done.stderr).lower()
+        return done
+
+    def refs(self) -> dict[str, str]:
+        lines = subprocess.run(["git", "for-each-ref", "--format=%(refname) %(objectname)"], cwd=self.remote, env=self.env, capture_output=True, text=True).stdout
+        return dict(line.split() for line in lines.splitlines())
+
+    def sent_nothing(self, *args: str, **env: str) -> bool:
+        before = self.refs()
+        done = self.publish(*args, **env)
+        return done.returncode != 0 and self.refs() == before and not (self.bin / "sent").exists()
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Repo:
+    if os.name == "nt":
+        pytest.skip("the fake gh needs a POSIX shell")
+    return Repo(tmp_path)
+
+
+def test_a_clean_branch_is_pushed_and_nothing_else(repo: Repo) -> None:
+    repo.git("branch", "zebracorp-draft")
+    repo.git("tag", "-a", "v1", "-m", "ZebraCorp")
+    repo.git("config", "push.followTags", "true")
+    repo.commit("b.md", "clean\n")
+    done = repo.publish()
+    assert done.returncode == 0, done.stderr
+    assert set(repo.refs()) == {"refs/heads/main", "refs/heads/work"}
+    assert repo.refs()["refs/heads/work"] == repo.git("rev-parse", "HEAD")
+    assert not (repo.bin / "sent").exists()
+
+
+def test_a_pull_request_is_opened_with_the_checked_text(repo: Repo) -> None:
+    repo.commit("b.md", "clean\n")
+    (repo.path / "body.txt").write_text("It's \"text\" with gh pr merge and $(x)\n", encoding="utf-8")
+    done = repo.publish("--title", "Fix it", "--body-file", "body.txt")
+    assert done.returncode == 0, done.stderr
+    sent = json.loads((repo.bin / "sent").read_text())
+    assert sent == {"title": "Fix it", "body": "It's \"text\" with gh pr merge and $(x)\n", "head": "work", "base": "main"}
+    assert "repos/Imbad0202/academic-research-skills/pulls --method POST" in (repo.bin / "args").read_text()
+
+
+def test_a_comment_is_posted_and_nothing_is_pushed(repo: Repo) -> None:
+    repo.commit("b.md", "zebracorp\n")  # A comment does not depend on the branch.
+    before = repo.refs()
+    (repo.path.parent / "good.md").write_text("Thanks, it's `git push`.\n", encoding="utf-8")
+    done = repo.publish("--comment", "5", "--body-file", "../good.md")
+    assert done.returncode == 0, done.stderr
+    assert json.loads((repo.bin / "sent").read_text()) == {"body": "Thanks, it's `git push`.\n"}
+    assert "repos/Imbad0202/academic-research-skills/issues/5/comments --method POST" in (repo.bin / "args").read_text()
+    assert repo.refs() == before
+
+
+def test_a_comment_with_a_private_term_or_without_a_text_is_not_posted(repo: Repo) -> None:
+    (repo.path.parent / "bad.md").write_text("Example Private\nCouncil", encoding="utf-8")
+    (repo.path.parent / "good.md").write_text("text", encoding="utf-8")
+    assert repo.sent_nothing("--comment", "5", "--body-file", "../bad.md")
+    assert repo.sent_nothing("--comment", "5", "--body-file", "../good.md", PRIVATE_TERMS="")
+    assert repo.sent_nothing("--comment", "5")
+    assert repo.sent_nothing("--comment", "5", "--title", "x", "--body-file", "../good.md")
+    assert repo.sent_nothing("--body-file", "../good.md")
+
+
+@pytest.mark.parametrize("name, text, message, env", [
+    ("a.md", "old zebracorp example, ZEBRACORP\n", "m", {}),
+    ("b.md", "the Example Private\nCouncil\n", "m", {}),
+    ("b.md", "clean\n", "for ZebraCorp", {}),
+    ("zebracorp.md", "clean\n", "m", {}),
+    ("紫斑馬.md", "", "m", {}),
+    ("b.md", "clean\n", "m", {"GIT_COMMITTER_NAME": "ZebraCorp"}),
+    ("b.md", "clean\n", "m", {"GIT_AUTHOR_EMAIL": "x@zebracorp.example"}),
+    ("b.bin", b"\0\1\2", "m", {}),
+])
+def test_a_private_term_in_a_commit_stops_everything(repo: Repo, name: str, text: str | bytes, message: str, env: dict) -> None:
+    repo.commit(name, text, message, **env)
+    assert repo.sent_nothing()
+
+
+def test_a_term_that_a_later_commit_removes_still_stops(repo: Repo) -> None:
+    repo.commit("b.md", "zebracorp\n")
+    repo.commit("b.md", "clean\n")
+    assert repo.sent_nothing()
+
+
+def test_a_term_completed_across_two_pushes_stops(repo: Repo) -> None:
+    repo.commit("b.md", "Example Private\n")
+    assert repo.publish().returncode == 0
+    repo.commit("b.md", "Example Private\nCouncil\n")
+    assert repo.sent_nothing()
+
+
+def test_old_public_text_can_stay_move_within_the_file_or_go(repo: Repo) -> None:
+    repo.commit("a.md", "new line\nold zebracorp example, edited\n")
+    assert repo.publish().returncode == 0
+    repo.git("rm", "-q", "a.md")
+    repo.git("commit", "-q", "-m", "remove")
+    assert repo.publish().returncode == 0
+
+
+def test_a_merge_from_main_is_checked_only_for_what_it_adds(repo: Repo) -> None:
+    repo.commit("a.md", "work version\n")
+    repo.git("checkout", "-q", "main")
+    repo.commit("a.md", "main version of zebracorp example\n")
+    repo.commit("c.md", "zebracorp upstream\n")
+    repo.commit("c.bin", b"\0upstream")
+    repo.git("push", "-q", "origin", "main")
+    repo.git("checkout", "-q", "work")
+    repo.git("merge", "-q", "main", check=False)
+    assert repo.git("rev-parse", "MERGE_HEAD")
+    repo.commit("a.md", "both versions\n", "merge")
+    assert len(repo.git("rev-parse", "HEAD^@").split()) == 2
+    assert repo.publish().returncode == 0
+    repo.git("checkout", "-q", "-b", "work2", "HEAD~1")
+    repo.git("merge", "-q", "main", check=False)
+    repo.commit("a.md", "zebracorp and zebracorp\n", "merge")
+    assert len(repo.git("rev-parse", "HEAD^@").split()) == 2
+    assert repo.sent_nothing()
+
+
+def test_a_term_in_the_branch_title_or_body_stops(repo: Repo) -> None:
+    repo.commit("b.md", "clean\n")
+    (repo.path.parent / "bad.md").write_text("Example Private\nCouncil", encoding="utf-8")
+    (repo.path.parent / "good.md").write_text("text", encoding="utf-8")
+    assert repo.sent_nothing("--title", "ZebraCorp", "--body-file", "../good.md")
+    assert repo.sent_nothing("--title", "x", "--body-file", "../bad.md")
+    repo.git("checkout", "-q", "-b", "ZebraCorp-docs")
+    assert repo.sent_nothing()
+
+
+def test_main_a_detached_head_and_missing_setup_stop(repo: Repo) -> None:
+    repo.commit("b.md", "clean\n")
+    assert repo.sent_nothing(PRIVATE_TERMS=" | \n")
+    assert repo.sent_nothing("--title", "x")
+    repo.git("checkout", "-q", "--detach")
+    assert repo.sent_nothing()
+    repo.git("checkout", "-q", "main")
+    repo.commit("b2.md", "clean\n")
+    assert repo.sent_nothing()
+    repo.git("checkout", "-q", "work")
+    repo.git("update-ref", "-d", "refs/remotes/origin/main")
+    assert repo.sent_nothing()
+
+
+def test_a_refused_push_opens_no_pull_request(repo: Repo) -> None:
+    repo.commit("b.md", "clean\n")
+    assert repo.publish().returncode == 0
+    repo.git("commit", "-q", "--amend", "-m", "rewritten")
+    (repo.path.parent / "good.md").write_text("text", encoding="utf-8")
+    assert repo.sent_nothing("--title", "x", "--body-file", "../good.md")

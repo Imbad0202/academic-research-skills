@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ \"$CLAUDE_CODE_REMOTE\" != \"true\" ] || python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/cloud_guard.py\" || exit 2"
+            "command": "[ \"$ARS_CLOUD_GUARD\" != \"1\" ] || python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/cloud_guard.py\" || exit 2"
           }
         ]
       }

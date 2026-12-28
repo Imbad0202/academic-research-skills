@@ -37,6 +37,8 @@ boundaries around that scope:
   model: when the maintainer opts in on a manual run, `claude-maintenance.yml` sends the
   public diff of one pull request to Anthropic
   ([`.github/claude-maintenance.md`](../.github/claude-maintenance.md)).
+  `scripts/cloud_publish.py` pushes a work branch of this repository, opens a pull request or
+  posts a comment there when the maintainer's own cloud session runs it.
 - **Nothing here publishes.** No ARS component is designed to submit, post, or upload
   your work anywhere autonomously — every network row below is a *lookup* (sending
   queries or citation metadata to read public indexes), an *update check*, or an
