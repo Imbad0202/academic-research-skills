@@ -145,6 +145,21 @@ def _validate_anchor_none_judgment(
         )
 
 
+def _validate_anchor_type(idx: int, tup: dict[str, Any]) -> None:
+    """Reject a non-object ``anchor`` (#1184 item 72).
+
+    ``anchor`` may be an object, ``null`` or left out. Anything else was
+    silently read as no anchor by the runners (``""``, ``false``, ``0``,
+    ``[]``) or raised ``AttributeError`` there (a non-empty string).
+    """
+    anchor = tup.get("anchor")
+    if anchor is not None and not isinstance(anchor, dict):
+        raise GoldSetValidationError(
+            f"tuple {idx}: invalid anchor {anchor!r}; "
+            f"must be an object, null or left out"
+        )
+
+
 def validate_gold_set(tuples: list[dict[str, Any]]) -> None:
     """Validate the gold set per spec §7.7 rules (a)..(d) + rule (e) (#355).
 
@@ -160,6 +175,7 @@ def validate_gold_set(tuples: list[dict[str, Any]]) -> None:
                 f"tuple {idx}: invalid tuple_kind {kind!r} "
                 f"(rule (a); must be one of {sorted(TUPLE_KINDS)})"
             )
+        _validate_anchor_type(idx, tup)
         expected = tup.get("expected_judgment")
         if kind == "alignment":
             if expected not in ALIGNMENT_JUDGMENTS:
@@ -739,6 +755,7 @@ def validate_centrality_gold_set(tuples: list[dict[str, Any]]) -> None:
                 f"tuple {idx}: invalid expected_judgment {expected!r}; "
                 f"must be one of {sorted(ALIGNMENT_JUDGMENTS)}"
             )
+        _validate_anchor_type(idx, tup)
         _validate_anchor_none_judgment(idx, tup, expected)
         _validate_centrality_fields(idx, tup)
         if tup["expected_centrality"] is not None:
