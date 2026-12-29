@@ -247,6 +247,55 @@ def test_venue_keywords_and_sections_ignore_html_comments(
     assert by_id["B4"]["status"] == expected_b4
 
 
+@pytest.mark.parametrize("heading", ["##", "##  ", "## <!-- TODO -->"])
+def test_empty_heading_cannot_borrow_a_section_name(tmp_path, heading):
+    package = tmp_path / "pkg"
+    package.mkdir()
+    (package / "paper.md").write_text(
+        f"{heading}\n\nData are available on request.\n## Methods\n",
+        encoding="utf-8")
+    profile = tmp_path / "profile.yaml"
+    profile.write_text("declared_by: scholar\nrequired_sections: [Data, Methods]\n",
+                       encoding="utf-8")
+    _, report = run_dir(package, extra_args=["--venue-profile", str(profile)])
+    check = checks_by_id(report)["B4"]
+    assert check["status"] == "fail"
+    assert check["detail"].endswith(": Data")
+
+
+@pytest.mark.parametrize("code", [
+    "Write `<!--` here.",
+    "Write ``a ` <!--`` here.",
+    "```html\n<!--\n```",
+    "~~~~\n~~~\n<!--\n~~~~~",
+    "    <!--",
+    "> ~~~html\n> <!--\n> ~~~",
+    "Use `a\n<!--` here.",
+])
+def test_literal_comment_opener_keeps_venue_fields(tmp_path, code):
+    package = tmp_path / "pkg"
+    package.mkdir()
+    visible = f"## Abstract\n{code}\nStill visible.\nKeywords: one, two\n## Data\nbody\n"
+    (package / "paper.md").write_text(
+        visible + "<!-- draft notes -->\n", encoding="utf-8")
+    profile = tmp_path / "profile.yaml"
+    profile.write_text(
+        "declared_by: scholar\nword_count_scope: all\nword_limit: 100\n"
+        "abstract_word_limit: 100\nkeyword_range: {min: 2, max: 2}\n"
+        "required_sections: [Data]\n", encoding="utf-8")
+    _, report = run_dir(package, extra_args=["--venue-profile", str(profile)])
+    checks = checks_by_id(report)
+    assert f": {len(visible.split())} vs" in checks["B1"]["detail"]
+    assert f": {len(code.split()) + 2} vs" in checks["B2"]["detail"]
+    assert checks["B3"]["status"] == checks["B4"]["status"] == "pass"
+
+
+def test_real_comments_can_contain_headings_and_backticks(tmp_path):
+    paper = ("## Abstract\nOne `<!-- example -->` shown\n"
+             "<!-- draft `\n## Hidden\n-->\nmore\n## Intro\nbody\n")
+    assert _markdown_counts(tmp_path, paper) == (3, 6)
+
+
 def test_latex_manuscript_word_count_declares_detex(tmp_path):
     # §10 item 4 (adjudicated at slice 2): LaTeX counting = naive detex +
     # whitespace-split, the method is declared in the report, never promised
