@@ -273,3 +273,19 @@ def test_number_before_1900_in_a_filename_is_not_read_as_a_year(tmp_path, load_y
     assert res.returncode == 0, res.stderr
     assert load_yaml(p)["literature_corpus"] == []
     assert [row["source"] for row in load_yaml(r)["rejected"]] == [name]
+
+
+def test_first_of_several_underscored_names_is_the_author(tmp_path, load_yaml):
+    folder = tmp_path / "pdfs"
+    folder.mkdir()
+    for name in ("Anderson_Chen_2024.pdf", "Smith_et_al_2020_feedback.pdf"):
+        (folder / name).touch()
+    p = tmp_path / "p.yaml"
+    r = tmp_path / "r.yaml"
+    res = _run("--input", str(folder), "--passport", str(p), "--rejection-log", str(r))
+    assert res.returncode == 0, res.stderr
+    entries = load_yaml(p)["literature_corpus"]
+    assert [(e["authors"], e["year"]) for e in entries] == [
+        ([{"family": "Anderson"}], 2024),
+        ([{"family": "Smith"}], 2020),
+    ]

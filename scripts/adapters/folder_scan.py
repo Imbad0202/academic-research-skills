@@ -38,7 +38,7 @@ from scripts.adapters._common import (  # noqa: E402
 )
 
 ADAPTER_NAME = "folder_scan.py"
-ADAPTER_VERSION = "1.1.0"
+ADAPTER_VERSION = "1.1.1"
 
 # Family_Year_title style: "Wang_2023_formative_feedback.pdf"
 RE_FAMILY_UNDERSCORE = re.compile(
@@ -98,7 +98,7 @@ def parse_filename(name: str) -> dict | None:
 
     year_match = RE_ANY_YEAR.search(name)
     if year_match:
-        before_year = name.split(year_match.group(1))[0]
+        before_year = name.split(year_match.group(1))[0].replace("_", " ")
         fam_match = RE_FIRST_CAPITAL.search(before_year)
         if fam_match:
             return {
