@@ -445,8 +445,8 @@ def run_calibration(
             judge_kwargs: dict[str, Any] = {
                 "claim_text": tup["claim_text"],
                 "retrieved_excerpt": tup.get("ref_text_excerpt"),
-                "anchor_kind": tup.get("anchor", {}).get("kind"),
-                "anchor_value": tup.get("anchor", {}).get("value"),
+                "anchor_kind": (tup.get("anchor") or {}).get("kind"),
+                "anchor_value": (tup.get("anchor") or {}).get("value"),
                 "active_constraints": [],
                 "judge_model": "calibration-stub",
             }
@@ -501,8 +501,8 @@ def run_calibration(
             response = judge_fn(
                 claim_text=tup["claim_text"],
                 retrieved_excerpt=tup.get("ref_text_excerpt"),
-                anchor_kind=tup.get("anchor", {}).get("kind"),
-                anchor_value=tup.get("anchor", {}).get("value"),
+                anchor_kind=(tup.get("anchor") or {}).get("kind"),
+                anchor_value=(tup.get("anchor") or {}).get("value"),
                 active_constraints=[
                     {
                         "constraint_id": constraint_id,

@@ -1234,6 +1234,43 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
         report = run_centrality_calibration(gold, judge_fn=self._perfect_centrality_judge())
         self.assertEqual(report["exact_agreement"], 1.0)
 
+    def test_null_anchor_alignment_does_not_crash_run_calibration(self) -> None:
+        # #1184 item 70: validate_gold_set accepts alignment and constraint
+        # tuples with anchor: null, so run_calibration must not crash on
+        # either; the judge receives anchor_kind/anchor_value as None,
+        # matching run_centrality_calibration. Assertions are keyed by the
+        # new claim_texts so another fixture's empty anchor cannot satisfy
+        # them by accident.
+        gold = _load_gold_set() + [
+            {
+                "tuple_kind": "alignment",
+                "claim_text": "No anchor claim.",
+                "anchor": None,
+                "expected_judgment": "RETRIEVAL_FAILED",
+            },
+            {
+                "tuple_kind": "constraint",
+                "claim_text": "No anchor constraint claim.",
+                "anchor": None,
+                "expected_judgment": "NOT_VIOLATED",
+                "constraint_under_test_id": "MNC-1",
+                "constraint_under_test_rule_text": "no causal language",
+            },
+        ]
+        seen = {}
+        def judge(**kwargs):
+            seen[kwargs["claim_text"]] = kwargs
+            return {"judgment": "RETRIEVAL_FAILED"}
+        report = run_calibration(gold, judge_fn=judge)
+        self.assertEqual(report["n_total"], len(gold))
+        for claim_text in ("No anchor claim.", "No anchor constraint claim."):
+            self.assertIsNone(seen[claim_text]["anchor_kind"])
+            self.assertIsNone(seen[claim_text]["anchor_value"])
+        self.assertEqual(
+            seen["No anchor constraint claim."]["active_constraints"][0]["rule"],
+            "no causal language",
+        )
+
     def test_cohens_kappa_analytical_cases(self) -> None:
         self.assertIsNone(compute_cohens_kappa([], []))
         self.assertAlmostEqual(
