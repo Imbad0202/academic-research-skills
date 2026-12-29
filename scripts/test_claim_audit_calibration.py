@@ -1234,6 +1234,25 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
         report = run_centrality_calibration(gold, judge_fn=self._perfect_centrality_judge())
         self.assertEqual(report["exact_agreement"], 1.0)
 
+    def test_null_anchor_alignment_does_not_crash_run_calibration(self) -> None:
+        # #1184 item 70: validate_gold_set accepts an alignment tuple with
+        # anchor: null, so run_calibration must not crash on it either; the
+        # judge receives anchor_kind/anchor_value as None, matching
+        # run_centrality_calibration.
+        gold = _load_gold_set() + [{
+            "tuple_kind": "alignment",
+            "claim_text": "No anchor claim.",
+            "anchor": None,
+            "expected_judgment": "RETRIEVAL_FAILED",
+        }]
+        seen = []
+        def judge(**kwargs):
+            seen.append((kwargs.get("anchor_kind"), kwargs.get("anchor_value")))
+            return {"judgment": "RETRIEVAL_FAILED"}
+        report = run_calibration(gold, judge_fn=judge)
+        self.assertEqual(report["n_total"], len(gold))
+        self.assertIn((None, None), seen)
+
     def test_cohens_kappa_analytical_cases(self) -> None:
         self.assertIsNone(compute_cohens_kappa([], []))
         self.assertAlmostEqual(
