@@ -15,7 +15,7 @@ This document records the failure scenarios that the academic-paper skill may en
 | F5 | Citation format entirely wrong | citation_compliance finds > 50% format errors | High | Completely re-run citation phase |
 | F6 | Poor bilingual abstract quality | Chinese and English abstracts have inconsistent logic | Medium | Re-run abstract_bilingual |
 | F7 | Peer review rejection | peer_reviewer issues a Reject verdict | High | Analyze rejection reasons, recommend major revision or restructuring |
-| F8 | Plan mode does not converge | > 15 rounds of dialogue without completing all chapters | Medium | Suggest switching to outline-only mode |
+| F8 | Plan mode does not converge | Chapters remain unfinished past the total-round threshold in `academic-paper/agents/socratic_mentor_agent.md` § Auto-End Rules | Medium | Suggest switching to outline-only mode |
 | F9 | Incomplete handoff materials | From deep-research but missing key materials | Low | List missing items, suggest supplementing or re-running |
 | F10 | User abandons midway | Explicitly states unwillingness to continue | Low | Save completed Chapter Plan |
 | F11 | Desk-reject | Journal editor rejects without sending to reviewers | High | Classify rejection cause, select recovery strategy |
@@ -196,7 +196,7 @@ more efficiently.
 
 ### F8: Plan Mode Does Not Converge
 
-**Trigger Timing**: Plan mode dialogue exceeds 15 rounds
+**Trigger Timing**: Chapters remain unfinished and the dialogue exceeds the total-round threshold in `academic-paper/agents/socratic_mentor_agent.md` § Auto-End Rules.
 
 **Detection Indicators**:
 - User repeatedly modifies the direction of the same chapter

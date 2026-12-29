@@ -322,7 +322,7 @@ clock, directory scan, or glob. Producer details are single-homed in
 
 ### Timeout
 
-If a stage shows no progress for an extended period (e.g., Socratic mode exceeds 15 rounds without convergence):
+If a stage shows no progress for an extended period (e.g., rounds without a new INSIGHT in Socratic mode exceed the stagnation threshold in `deep-research/agents/socratic_mentor_agent.md` § Convergence Rules):
 1. state_tracker marks the stage as `stalled`
 2. orchestrator provides options:
    - Switch mode (socratic -> full)
