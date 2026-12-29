@@ -1229,6 +1229,44 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
             validate_gold_set(_load_gold_set() + [{**constraint, "anchor": none_anchor}])
         )
 
+    def test_missing_expected_judgment_defaults_to_supported(self) -> None:
+        # #1184 item 71: pin the SUPPORTED default in
+        # run_centrality_calibration. Control items are where the verdict
+        # is observable (untriggered_verdict_error_rate), so strip
+        # expected_judgment from them only: a SUPPORTED judge must score
+        # no verdict errors and an UNSUPPORTED judge must score all of
+        # them. Flipping the default to UNSUPPORTED inverts both.
+        gold = [
+            {k: v for k, v in t.items() if k != "expected_judgment"}
+            if t["expected_centrality"] is None
+            else dict(t)
+            for t in self.centrality_gold
+        ]
+        self.assertTrue(
+            all(
+                "expected_judgment" not in t
+                for t in gold
+                if t["expected_centrality"] is None
+            )
+        )
+        report = run_centrality_calibration(
+            gold, judge_fn=self._perfect_centrality_judge()
+        )
+        self.assertEqual(report["untriggered_verdict_error_rate"], 0.0)
+        self.assertEqual(report["n_untriggered_verdict_errors"], 0)
+
+        def unsupported_controls(**kwargs: Any) -> dict[str, Any]:
+            tup = self.by_claim[kwargs["claim_text"]]
+            if tup["expected_centrality"] is None:
+                return self._stub_response(None, judgment="UNSUPPORTED")
+            return self._stub_response(tup["expected_centrality"])
+
+        report = run_centrality_calibration(gold, judge_fn=unsupported_controls)
+        self.assertEqual(report["untriggered_verdict_error_rate"], 1.0)
+        self.assertEqual(
+            report["n_untriggered_verdict_errors"], report["n_untriggered"]
+        )
+
     def test_null_anchor_does_not_crash(self) -> None:
         gold = [{**t, "anchor": None} for t in self.centrality_gold]
         report = run_centrality_calibration(gold, judge_fn=self._perfect_centrality_judge())
