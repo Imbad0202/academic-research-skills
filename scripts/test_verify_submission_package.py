@@ -226,6 +226,27 @@ def test_missing_abstract_and_keywords_not_checked(tmp_path):
     assert "no keywords line" in by_id["B3"]["detail"]
 
 
+@pytest.mark.parametrize("hidden, visible, expected_b3, expected_b4", [
+    ("Keywords: draft", "Keywords: one, two\n## Data", "pass", "pass"),
+    ("## Data", "Keywords: one, two\n## Methods", "pass", "fail"),
+    ("Keywords: old, list\n## Data", "## Methods", "not_checked", "fail"),
+])
+def test_venue_keywords_and_sections_ignore_html_comments(
+        tmp_path, hidden, visible, expected_b3, expected_b4):
+    package = tmp_path / "pkg"
+    package.mkdir()
+    (package / "paper.md").write_text(
+        f"<!--\n{hidden}\n-->\n{visible}\n", encoding="utf-8")
+    profile = tmp_path / "profile.yaml"
+    profile.write_text(
+        "declared_by: scholar\nkeyword_range: {min: 2, max: 2}\n"
+        "required_sections: [Data]\n", encoding="utf-8")
+    _, report = run_dir(package, extra_args=["--venue-profile", str(profile)])
+    by_id = checks_by_id(report)
+    assert by_id["B3"]["status"] == expected_b3
+    assert by_id["B4"]["status"] == expected_b4
+
+
 def test_latex_manuscript_word_count_declares_detex(tmp_path):
     # §10 item 4 (adjudicated at slice 2): LaTeX counting = naive detex +
     # whitespace-split, the method is declared in the report, never promised
