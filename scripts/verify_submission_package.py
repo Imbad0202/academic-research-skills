@@ -855,6 +855,11 @@ def run_family_b(manuscripts: dict[str, str],
                 f"abstract word count of {rel} (whitespace-split)",
                 location=rel, tolerance=_WORD_COUNT_TOLERANCE))
 
+    # As with the word count, ignore commented-out Markdown when looking
+    # for the keyword list and required section headings.
+    if rel is not None and not rel.lower().endswith(".tex"):
+        text = _HTML_COMMENT_RE.sub(" ", text)
+
     # B3 — keyword count vs keyword_range (exact)
     keyword_range = profile.get("keyword_range")
     if keyword_range is None:
