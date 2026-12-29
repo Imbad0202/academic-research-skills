@@ -1,4 +1,4 @@
-"""Regression tests for Socratic round-limit authority pointers and Reading Probe status (#1364 items 17-20)."""
+"""Regression tests for Socratic round limits and Reading Probe status (#1364 items 17-20, 22-23)."""
 
 from __future__ import annotations
 
@@ -13,9 +13,12 @@ PROTOCOL = REPO_ROOT / "deep-research" / "references" / "socratic_mode_protocol.
 FAILURE_PATHS = REPO_ROOT / "deep-research" / "references" / "failure_paths.md"
 SKILL = REPO_ROOT / "deep-research" / "SKILL.md"
 PROCESS_SUMMARY = REPO_ROOT / "academic-pipeline" / "references" / "process_summary_protocol.md"
+PIPELINE = REPO_ROOT / "academic-pipeline" / "references" / "pipeline_state_machine.md"
+PAPER_FAILURES = REPO_ROOT / "academic-paper" / "references" / "failure_paths.md"
 
 _TEN_ROUNDS = re.compile(r"\b10\s+rounds?\b", re.IGNORECASE)
 _ROUND_LIMIT = re.compile(r"\b\d+-round\s+limit\b", re.IGNORECASE)
+_ROUND_COUNT = re.compile(r"\b\d+[ -]+(?:total )?rounds?\b", re.IGNORECASE)
 
 
 def _between(text: str, start: str, end: str) -> str:
@@ -136,6 +139,26 @@ def test_items_17_to_20_are_aligned() -> None:
         )
         == []
     )
+
+
+def test_pipeline_timeout_uses_the_research_stagnation_threshold() -> None:
+    pipeline = PIPELINE.read_text(encoding="utf-8")
+    timeout = _between(pipeline, "### Timeout", "### Missing Materials")
+    assert "`deep-research/agents/socratic_mentor_agent.md` § Convergence Rules" in timeout
+    assert "INSIGHT" in timeout
+    assert not _ROUND_COUNT.search(timeout)
+
+
+def test_both_f8_triggers_use_the_paper_mentors_total_round_rule() -> None:
+    paper = PAPER_FAILURES.read_text(encoding="utf-8")
+    overview = _between(paper, "## Failure Path Overview", "## Detailed Handling Strategies")
+    [f8] = [row for row in _table_rows(overview) if row[0] == "F8"]
+    details = _between(paper, "### F8:", "### F9:")
+    timing = _between(details, "**Trigger Timing**", "**Detection Indicators**")
+    for trigger in (f8[2], timing):
+        assert "`academic-paper/agents/socratic_mentor_agent.md` § Auto-End Rules" in trigger
+        assert "total-round" in trigger
+        assert not _ROUND_COUNT.search(trigger)
 
 
 def test_mutations_are_detected() -> None:
