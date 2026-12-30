@@ -1358,6 +1358,177 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
             validate_gold_set(_load_gold_set() + [constraint_without_anchor])
         )
 
+    def test_validators_reject_malformed_anchor_object_kind(self) -> None:
+        # #1184 item 77: when anchor is an object, anchor["kind"] must be one
+        # of the five protocol values (page, section, quote, paragraph, none).
+        # Absent, null, non-string (including unhashable list/dict), and
+        # unknown string kinds must raise a contextual GoldSetValidationError
+        # in both validators, including on constraint tuples.
+        control = next(t for t in self.centrality_gold if t["expected_centrality"] is None)
+        base_gold = _load_gold_set()
+        constraint = next(t for t in base_gold if t["tuple_kind"] == "constraint")
+        bad_anchors: tuple[tuple[dict[str, Any], str], ...] = (
+            ({}, "missing"),
+            ({"value": "1"}, "missing"),
+            ({"kind": None}, "invalid"),
+            ({"kind": None, "value": "1"}, "invalid"),
+            ({"kind": 0, "value": "1"}, "invalid"),
+            ({"kind": 1, "value": "1"}, "invalid"),
+            ({"kind": False, "value": "1"}, "invalid"),
+            ({"kind": True, "value": "1"}, "invalid"),
+            ({"kind": [], "value": "1"}, "invalid"),
+            ({"kind": ["page"], "value": "1"}, "invalid"),
+            ({"kind": {}, "value": "1"}, "invalid"),
+            ({"kind": {"type": "page"}, "value": "1"}, "invalid"),
+            ({"kind": "", "value": "1"}, "invalid"),
+            ({"kind": " ", "value": "1"}, "invalid"),
+            ({"kind": "Page", "value": "1"}, "invalid"),
+            ({"kind": "NONE", "value": ""}, "invalid"),
+            ({"kind": " page ", "value": "1"}, "invalid"),
+            ({"kind": "figure", "value": "1"}, "invalid"),
+            ({"kind": "null", "value": ""}, "invalid"),
+        )
+        for bad_anchor, expected_token in bad_anchors:
+            with self.subTest(anchor=bad_anchor):
+                with self.assertRaises(GoldSetValidationError) as centrality_ctx:
+                    validate_centrality_gold_set(
+                        self.centrality_gold + [{**control, "anchor": bad_anchor}]
+                    )
+                centrality_msg = str(centrality_ctx.exception)
+                self.assertIn(f"tuple {len(self.centrality_gold)}", centrality_msg)
+                self.assertIn("anchor", centrality_msg)
+                self.assertIn("kind", centrality_msg)
+                self.assertIn(expected_token, centrality_msg)
+
+                with self.assertRaises(GoldSetValidationError) as alignment_ctx:
+                    validate_gold_set(
+                        base_gold
+                        + [{
+                            "tuple_kind": "alignment",
+                            "claim_text": "Malformed anchor kind claim.",
+                            "anchor": bad_anchor,
+                            "expected_judgment": "RETRIEVAL_FAILED",
+                        }]
+                    )
+                alignment_msg = str(alignment_ctx.exception)
+                self.assertIn(f"tuple {len(base_gold)}", alignment_msg)
+                self.assertIn("anchor", alignment_msg)
+                self.assertIn("kind", alignment_msg)
+                self.assertIn(expected_token, alignment_msg)
+
+                with self.assertRaises(GoldSetValidationError) as constraint_ctx:
+                    validate_gold_set(base_gold + [{**constraint, "anchor": bad_anchor}])
+                constraint_msg = str(constraint_ctx.exception)
+                self.assertIn(f"tuple {len(base_gold)}", constraint_msg)
+                self.assertIn("anchor", constraint_msg)
+                self.assertIn("kind", constraint_msg)
+                self.assertIn(expected_token, constraint_msg)
+
+    def test_validators_accept_protocol_anchor_kinds_and_preserve_existing_rules(self) -> None:
+        # #1184 item 77: all five protocol anchor kinds validate across both
+        # validators (respecting kind="none" -> RETRIEVAL_FAILED on alignment
+        # and centrality items), while null/missing anchor and non-object
+        # anchor diagnostics remain unchanged.
+        labeled = next(t for t in self.centrality_gold if t["expected_centrality"] == "central")
+        control = next(t for t in self.centrality_gold if t["expected_centrality"] is None)
+        base_gold = _load_gold_set()
+        constraint = next(t for t in base_gold if t["tuple_kind"] == "constraint")
+
+        for kind in ("page", "section", "quote", "paragraph"):
+            anchor = {"kind": kind, "value": "1"}
+            with self.subTest(kind=kind):
+                self.assertIsNone(
+                    validate_centrality_gold_set(
+                        self.centrality_gold + [{**labeled, "anchor": anchor}]
+                    )
+                )
+                self.assertIsNone(
+                    validate_centrality_gold_set(
+                        self.centrality_gold + [{**control, "anchor": anchor}]
+                    )
+                )
+                self.assertIsNone(
+                    validate_gold_set(
+                        base_gold
+                        + [{
+                            "tuple_kind": "alignment",
+                            "claim_text": f"Valid {kind} anchor claim.",
+                            "anchor": anchor,
+                            "expected_judgment": "SUPPORTED",
+                        }]
+                    )
+                )
+                self.assertIsNone(
+                    validate_gold_set(base_gold + [{**constraint, "anchor": anchor}])
+                )
+
+        none_anchor = {"kind": "none", "value": ""}
+        self.assertIsNone(
+            validate_centrality_gold_set(
+                self.centrality_gold
+                + [{**control, "anchor": none_anchor, "expected_judgment": "RETRIEVAL_FAILED"}]
+            )
+        )
+        self.assertIsNone(
+            validate_gold_set(
+                base_gold
+                + [{
+                    "tuple_kind": "alignment",
+                    "claim_text": "Valid none anchor claim.",
+                    "anchor": none_anchor,
+                    "expected_judgment": "RETRIEVAL_FAILED",
+                }]
+            )
+        )
+        self.assertIsNone(
+            validate_gold_set(base_gold + [{**constraint, "anchor": none_anchor}])
+        )
+        with self.assertRaises(GoldSetValidationError) as none_centrality:
+            validate_centrality_gold_set(
+                self.centrality_gold
+                + [{**control, "anchor": none_anchor, "expected_judgment": "SUPPORTED"}]
+            )
+        self.assertIn("RETRIEVAL_FAILED", str(none_centrality.exception))
+        with self.assertRaises(GoldSetValidationError) as none_alignment:
+            validate_gold_set(
+                base_gold
+                + [{
+                    "tuple_kind": "alignment",
+                    "claim_text": "Invalid none anchor verdict claim.",
+                    "anchor": none_anchor,
+                    "expected_judgment": "SUPPORTED",
+                }]
+            )
+        self.assertIn("RETRIEVAL_FAILED", str(none_alignment.exception))
+
+        # Null and omitted anchor remain valid on alignment tuples as well.
+        self.assertIsNone(
+            validate_gold_set(
+                base_gold
+                + [
+                    {
+                        "tuple_kind": "alignment",
+                        "claim_text": "Null anchor alignment claim.",
+                        "anchor": None,
+                        "expected_judgment": "SUPPORTED",
+                    },
+                    {
+                        "tuple_kind": "alignment",
+                        "claim_text": "Omitted anchor alignment claim.",
+                        "expected_judgment": "SUPPORTED",
+                    },
+                ]
+            )
+        )
+
+        # Existing non-object error contract stays intact in both validators.
+        with self.assertRaises(GoldSetValidationError) as non_obj_centrality:
+            validate_centrality_gold_set(self.centrality_gold + [{**control, "anchor": "page 3"}])
+        self.assertIn("must be an object, null or left out", str(non_obj_centrality.exception))
+        with self.assertRaises(GoldSetValidationError) as non_obj_gold:
+            validate_gold_set(base_gold + [{**constraint, "anchor": "page 3"}])
+        self.assertIn("must be an object, null or left out", str(non_obj_gold.exception))
+
     def test_cohens_kappa_analytical_cases(self) -> None:
         self.assertIsNone(compute_cohens_kappa([], []))
         self.assertAlmostEqual(
