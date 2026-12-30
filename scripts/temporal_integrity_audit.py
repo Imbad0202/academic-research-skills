@@ -59,12 +59,13 @@ PATTERN_B = re.compile(
 REF_SLUG_PATTERN = r"[A-Za-z][A-Za-z0-9_:-]*"
 REF_MARKER_PATTERN = re.compile(rf"<!--ref:({REF_SLUG_PATTERN})-->")
 # A single letter can be an initial or an abbreviation such as "v.".
-# Capture reference abbreviations so we can check their labels beyond pre.
+# Capture abbreviations whose periods depend on the following text.
 SENTENCE_START_PATTERN = re.compile(
     r"\b[^\W\d_]\."
     r"|\b(?i:dr|prof|mrs?|ms|st)\.(?=\s+[A-Z])"
     r"|\b(?i:vs|e\.g|i\.e|cf|suppl)\."
-    r"|(?P<reference>\b(?i:figs?|eqs?|secs?|vols?|chs?|tabs?|refs?))?"
+    r"|(?:(?P<reference>\b(?i:figs?|eqs?|secs?|vols?|chs?|tabs?|refs?))"
+    r"|(?P<abbreviation>\b(?i:et al|no|etc)))?"
     rf"(?P<boundary>[.!?])(?:\s*<!--ref:{REF_SLUG_PATTERN}-->)*\s+"
 )
 REFERENCE_LABEL_PATTERN = re.compile(r"(?:[A-Z]+\d|[A-Z]\b|[IVXLCDM]+\b)")
@@ -154,26 +155,26 @@ def _date_diff_days(a: str, b: str) -> int:
 
 def _sentence_around(draft: str, char_pos: int) -> str:
     """Extract the sentence containing char_pos."""
-    pre = draft[:char_pos]
-    post = draft[char_pos:]
-    # Find last sentence terminator before char_pos
     start = 0
-    for m_pre in SENTENCE_START_PATTERN.finditer(pre):
-        # The current marker or first letter may lie just outside pre.
-        pos = m_pre.end()
-        if not m_pre["boundary"] or REF_MARKER_PATTERN.match(draft, pos):
+    end = len(draft)
+    # Use the same abbreviation and reference checks on both sides of the citation.
+    for match in SENTENCE_START_PATTERN.finditer(draft):
+        pos = match.end()
+        if not match["boundary"] or REF_MARKER_PATTERN.match(draft, pos):
             continue
-        if m_pre["boundary"] == "." and pos < len(draft):
+        if match["boundary"] == "." and pos < len(draft):
             following = draft[pos]
-            # Ps covers opening brackets, including full-width forms.
-            if following.islower() or following.isdigit() or unicodedata.category(following) == "Ps":
+            # Before the citation, err on the side of keeping ambiguous text.
+            # After it, a number can start a new sentence unless it follows an abbreviation.
+            if pos <= char_pos or match["reference"] or match["abbreviation"]:
+                if following.islower() or following.isdigit() or unicodedata.category(following) == "Ps":
+                    continue
+            if match["reference"] and REFERENCE_LABEL_PATTERN.match(draft, pos):
                 continue
-            if m_pre["reference"] and REFERENCE_LABEL_PATTERN.match(draft, pos):
-                continue
+        if pos > char_pos:
+            end = pos
+            break
         start = pos
-    # Find next sentence terminator at/after char_pos
-    m_post = re.search(r"[.!?](\s|$)", post)
-    end = char_pos + m_post.end() if m_post else len(draft)
     return draft[start:end].strip()
 
 

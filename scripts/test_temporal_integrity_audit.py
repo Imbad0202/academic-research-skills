@@ -479,6 +479,7 @@ def test_sentence_around_finds_standard_sentence_start_boundaries(draft, char_po
 
 
 @pytest.mark.parametrize("draft,char_pos,expected", [
+    ("Results<!--ref:a--> improved. 12 participants left.", 7, "Results<!--ref:a--> improved."),
     # First sentence in multi-sentence prose keeps offset 0
     ("First sentence. Second sentence.", 0, "First sentence."),
     ("First sentence. Second sentence.", 6, "First sentence."),
@@ -686,6 +687,10 @@ def test_p2_metadata_missing_multisentence_preserves_decimals_and_versions(tmp_p
 
 
 @pytest.mark.parametrize("prefix, expected", [
+    ("Background. ", "The method<!--ref:a--> was proposed by Dr. Smith in 2020."),
+    ("", "The method<!--ref:a--> was tested by Prof. J. Smith."),
+    ("", "The result<!--ref:a--> appears in Fig. 3 and Sec. IV."),
+    ("", "The results<!--ref:a--> match Smith et al. (2024)."),
     ("Background. ", "Smith et al. (2024)<!--ref:smith2024--> found gains."),
     ("We cited Smith et al. ", "Smith (2024, p. 12)<!--ref:smith2024--> reported gains."),
     ("", "Participants used an app. 12 reported gains (Chen & Lee, 2023, pp. 45–67)<!--ref:chen2023-->."),
