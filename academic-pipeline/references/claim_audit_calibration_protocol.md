@@ -43,7 +43,7 @@ Two discriminated `tuple_kind` shapes, validated at ingestion by `validate_gold_
 }
 ```
 
-`anchor` can be an object, `null` or left out; any other value fails validation. `null` (or a missing key) means no anchor was recorded, which is not the same as an object with kind `none`: kind `none` states that there is no anchor to retrieve, so the judge is skipped and `RETRIEVAL_FAILED` is the only expected judgment such a tuple can carry.
+`anchor` can be an object, `null` or left out; any other value fails validation. `null` (or a missing key) means no anchor was recorded, which is not the same as an object with kind `none`: kind `none` states that there is no anchor to retrieve, so in the audit pipeline the judge is skipped and `RETRIEVAL_FAILED` is the only expected judgment such a tuple can carry; the calibration runners still call the judge for such tuples (see Phase 1 and Phase 2 below).
 
 Alignment tuples MUST NOT carry any of: `constraint_under_test_id`, `constraint_under_test_rule_text`, `manifest_fixture_path` (rule (b)). Mixing constraint fields onto an alignment tuple corrupts the per-class confusion matrix because the judge call shape differs between the two kinds.
 
