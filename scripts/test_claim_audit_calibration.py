@@ -1309,6 +1309,55 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
             "no causal language",
         )
 
+    def test_validators_reject_non_object_anchor(self) -> None:
+        # #1184 item 72: anchor may be an object, null or left out. Other
+        # values were read as no anchor by the runners ("", false, 0, [])
+        # or raised AttributeError there ("page 3"), so both validators
+        # reject them, on constraint tuples too.
+        control = next(t for t in self.centrality_gold if t["expected_centrality"] is None)
+        constraint = next(t for t in _load_gold_set() if t["tuple_kind"] == "constraint")
+        for bad_anchor in ("", False, 0, [], "page 3"):
+            with self.subTest(anchor=bad_anchor):
+                with self.assertRaises(GoldSetValidationError):
+                    validate_centrality_gold_set(
+                        self.centrality_gold + [{**control, "anchor": bad_anchor}]
+                    )
+                with self.assertRaises(GoldSetValidationError):
+                    validate_gold_set(
+                        _load_gold_set()
+                        + [{
+                            "tuple_kind": "alignment",
+                            "claim_text": "Bad anchor claim.",
+                            "anchor": bad_anchor,
+                            "expected_judgment": "RETRIEVAL_FAILED",
+                        }]
+                    )
+                with self.assertRaises(GoldSetValidationError):
+                    validate_gold_set(
+                        _load_gold_set() + [{**constraint, "anchor": bad_anchor}]
+                    )
+        # Object, null and a missing key still validate in both validators.
+        for anchor in ({"kind": "page", "value": "1"}, None):
+            with self.subTest(anchor=anchor):
+                self.assertIsNone(
+                    validate_centrality_gold_set(
+                        self.centrality_gold + [{**control, "anchor": anchor}]
+                    )
+                )
+                self.assertIsNone(
+                    validate_gold_set(_load_gold_set() + [{**constraint, "anchor": anchor}])
+                )
+        without_anchor = {k: v for k, v in control.items() if k != "anchor"}
+        self.assertIsNone(
+            validate_centrality_gold_set(self.centrality_gold + [without_anchor])
+        )
+        constraint_without_anchor = {
+            k: v for k, v in constraint.items() if k != "anchor"
+        }
+        self.assertIsNone(
+            validate_gold_set(_load_gold_set() + [constraint_without_anchor])
+        )
+
     def test_cohens_kappa_analytical_cases(self) -> None:
         self.assertIsNone(compute_cohens_kappa([], []))
         self.assertAlmostEqual(

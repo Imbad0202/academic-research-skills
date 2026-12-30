@@ -38,10 +38,12 @@ Two discriminated `tuple_kind` shapes, validated at ingestion by `validate_gold_
   "tuple_kind": "alignment",
   "claim_text": "<the prose claim under test>",
   "ref_text_excerpt": "<source-passage excerpt the judge will evaluate against; null for RETRIEVAL_FAILED tuples>",
-  "anchor": {"kind": "page" | "section" | "quote" | "paragraph" | "none", "value": "<...>"},
+  "anchor": {"kind": "page" | "section" | "quote" | "paragraph" | "none", "value": "<...>"} | null,
   "expected_judgment": "SUPPORTED" | "UNSUPPORTED" | "AMBIGUOUS" | "RETRIEVAL_FAILED"
 }
 ```
+
+`anchor` can be an object, `null` or left out; any other value fails validation. `null` (or a missing key) means no anchor was recorded, which is not the same as an object with kind `none`: kind `none` states that there is no anchor to retrieve, so in the audit pipeline the judge is skipped and `RETRIEVAL_FAILED` is the only expected judgment such a tuple can carry; the calibration runners still call the judge for such tuples (see Phase 1 and Phase 2 below).
 
 Alignment tuples MUST NOT carry any of: `constraint_under_test_id`, `constraint_under_test_rule_text`, `manifest_fixture_path` (rule (b)). Mixing constraint fields onto an alignment tuple corrupts the per-class confusion matrix because the judge call shape differs between the two kinds.
 
@@ -52,7 +54,7 @@ Alignment tuples MUST NOT carry any of: `constraint_under_test_id`, `constraint_
   "tuple_kind": "constraint",
   "claim_text": "<the prose claim under test>",
   "ref_text_excerpt": null,
-  "anchor": {"kind": "page" | "section" | ..., "value": "<...>"},
+  "anchor": {"kind": "page" | "section" | ..., "value": "<...>"} | null,
   "expected_judgment": "VIOLATED" | "NOT_VIOLATED",
   "constraint_under_test_id": "MNC-N" | "NC-CN-M",
   "constraint_under_test_rule_text": "<inline rule text>",     // EITHER this
