@@ -1,6 +1,6 @@
 # Showcase: Full Academic Pipeline Output
 
-Complete artifacts from a real academic pipeline run, demonstrating the end-to-end quality assurance process.
+Artifacts from a real academic pipeline run, demonstrating the end-to-end quality assurance process.
 
 **Paper**: *From Snapshots to Trajectories: How Agentic AI Will Redefine Student Learning Outcomes and Transform Student Success Measurement — Implications for Taiwan's Next Cycle of Institutional Accreditation*
 
@@ -31,14 +31,7 @@ Complete artifacts from a real academic pipeline run, demonstrating the end-to-e
 | [stage3_review_report_r2.pdf](stage3_review_report_r2.pdf) | Round 2: Follow-up review |
 | [response_to_reviewers_r2.pdf](response_to_reviewers_r2.pdf) | Author's point-by-point response to reviewers |
 
-## Process Documentation
-
-| File | Description |
-|------|-------------|
-| [paper_creation_process_en.pdf](paper_creation_process_en.pdf) | Pipeline process documentation (English) |
-| [paper_creation_process_zh.pdf](paper_creation_process_zh.pdf) | Pipeline process documentation (Chinese) |
-
-These PDFs predate the public role rename. Any `EIC` text inside them is the legacy serialized source ID now displayed as **Journal-Fit Reviewer**; the archived binaries are intentionally unchanged.
+The PDFs on this page predate the public role rename. Any `EIC` text inside them is the legacy serialized source ID now displayed as **Journal-Fit Reviewer**; the archived binaries are intentionally unchanged.
 
 ## Pipeline Stages Covered
 
