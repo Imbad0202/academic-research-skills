@@ -6,7 +6,9 @@ best-effort conventions. Never parses PDF content.
 Filename conventions recognized:
   - {Family}_{Year}_{title_slug}.{ext}  (underscore-separated)
   - {Family}{Year}{optional_title_slug}.{ext}  (concatenated)
-  - fallback: first capitalized Latin word before the year.
+  - fallback: first capitalized Latin word before the year, or a leading
+    one-letter name followed by another capitalized word ("O Kim"); in this
+    fallback, a filename that starts with "The " is rejected as a title.
 
 Files whose filename cannot be parsed for both family and year are rejected.
 Non-Latin filenames (e.g. CJK characters) are rejected; Unicode filename
@@ -51,6 +53,10 @@ RE_FAMILY_YEAR = re.compile(
 # fallback year anywhere
 RE_ANY_YEAR = re.compile(r"((?:19|20)\d{2})")
 RE_FIRST_CAPITAL = re.compile(r"\b([A-Z][A-Za-z]+)\b")
+# A one-letter family name as the first character, then one space and a
+# capitalized word: "O Kim 2024.pdf" or "O_Kim_2024.pdf". "A" and "I" are left out
+# because they are usually words, not names.
+RE_ONE_LETTER_FAMILY = re.compile(r"([B-HJ-Z]) [A-Z][a-z][A-Za-z]*\b")
 
 # Reject entries with any non-ASCII char in the filename
 RE_NON_ASCII = re.compile(r"[^\x00-\x7f]")
@@ -99,7 +105,11 @@ def parse_filename(name: str) -> dict | None:
     year_match = RE_ANY_YEAR.search(name)
     if year_match:
         before_year = name.split(year_match.group(1))[0].replace("_", " ")
-        fam_match = RE_FIRST_CAPITAL.search(before_year)
+        if before_year.startswith("The "):
+            return None  # a title, not an author
+        fam_match = RE_ONE_LETTER_FAMILY.match(before_year) or RE_FIRST_CAPITAL.search(
+            before_year
+        )
         if fam_match:
             return {
                 "family": fam_match.group(1),
