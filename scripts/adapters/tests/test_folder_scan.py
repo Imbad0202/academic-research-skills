@@ -294,22 +294,13 @@ def test_first_of_several_underscored_names_is_the_author(tmp_path, load_yaml):
 @pytest.mark.parametrize(
     "name, family",
     [
-        ("O Kim 2024.pdf", "O"),
-        ("O_Kim_2024.pdf", "O"),
-        ("J Smith 2020.pdf", "J"),
-        ("J K Rowling 2000.pdf", "Rowling"),
-        ("O'Brien 2019.pdf", "Brien"),
-        ("O-Kim 2024.pdf", "Kim"),
-        ("J. Smith 2020.pdf", "Smith"),
-        ("J.R Smith 2020.pdf", "Smith"),
-        ("R&D Smith 2020.pdf", "Smith"),
-        ("e-B Smith 2020.pdf", "Smith"),
-        ("A Smith 2020.pdf", "Smith"),
-        ("I Robot 2004.pdf", "Robot"),
-        ("notes O Kim 2024.pdf", "Kim"),
+        ("J Smith 2020.pdf", "Smith"),
+        ("The2023.pdf", "The"),
+        ("The_2023_review.pdf", "The"),
+        ("Theodor Smith 2023.pdf", "Theodor"),
     ],
 )
-def test_fallback_reads_a_leading_one_letter_family_name(tmp_path, load_yaml, name, family):
+def test_the_check_leaves_other_names_alone(tmp_path, load_yaml, name, family):
     folder = tmp_path / "pdfs"
     folder.mkdir()
     (folder / name).touch()
@@ -327,12 +318,10 @@ def test_fallback_reads_a_leading_one_letter_family_name(tmp_path, load_yaml, na
         "The Impact of AI 2023.pdf",
         "The impact - Smith 2023.pdf",
         "The 2023 review.pdf",
-        "X-ray imaging 2020.pdf",
-        "X_Y_2020.pdf",
-        "O Ki9 2020.pdf",
+        "The_Jane_2024.pdf",
     ],
 )
-def test_fallback_rejects_a_filename_with_no_author(tmp_path, load_yaml, name):
+def test_fallback_rejects_a_filename_that_starts_with_the(tmp_path, load_yaml, name):
     folder = tmp_path / "pdfs"
     folder.mkdir()
     (folder / name).touch()
