@@ -884,6 +884,574 @@ class PartialSupportSubsetMetric(unittest.TestCase):
         )
 
 
+class RunCalibrationPartialNormalizationTests(unittest.TestCase):
+    """#1184 item 84: align run_calibration alignment normalization with centrality
+    and the audit pipeline across aggregate, one-vs-rest, and partial_support.
+    """
+
+    def setUp(self) -> None:
+        self.gold_set = _load_gold_set()
+        with CENTRALITY_GOLD_SET_PATH.open(encoding="utf-8") as fh:
+            self.centrality_gold = json.load(fh)
+        self.shipped_controls = [
+            t for t in self.centrality_gold if t["expected_centrality"] is None
+        ]
+        self.tuples_by_key: dict[tuple[str, str, str | None], dict[str, Any]] = {
+            _tuple_lookup_key(t): t for t in self.gold_set
+        }
+
+    def _lookup_gold(self, kwargs: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        claim_text = kwargs.get("claim_text", "")
+        active = kwargs.get("active_constraints") or []
+        constraint_id = active[0]["constraint_id"] if active else None
+        kind = "constraint" if active else "alignment"
+        tup = self.tuples_by_key.get((kind, claim_text, constraint_id))
+        if tup is None:
+            raise AssertionError(
+                f"fake judge: no gold tuple for kind={kind!r} "
+                f"claim_text={claim_text!r} constraint_id={constraint_id!r}"
+            )
+        return kind, tup
+
+    def _valid_breakdown_for(
+        self, tup: dict[str, Any], *, include_evidence_pointer: bool = False
+    ) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
+        for idx, esc in enumerate(tup["expected_sub_claims"]):
+            item: dict[str, Any] = {
+                "sub_claim_text": " ".join(esc["key_tokens"]),
+                "sub_verdict": esc["sub_verdict"],
+            }
+            if include_evidence_pointer:
+                item["evidence_pointer"] = "p. 1" if idx == 0 else None
+            items.append(item)
+        return items
+
+    def test_valid_emitted_partial_scores_zero_error_on_shipped_partial_fixtures(
+        self,
+    ) -> None:
+        base_judge = _perfect_judge()
+
+        def partial_emitting_judge(**kwargs: Any) -> dict[str, Any]:
+            kind, tup = self._lookup_gold(kwargs)
+            if kind == "alignment" and tup.get("expected_prompt_verdict") == "PARTIAL":
+                return {
+                    "judgment": "PARTIAL",
+                    "rationale": "partial-emitting fake judge",
+                    "sub_claim_breakdown": self._valid_breakdown_for(
+                        tup, include_evidence_pointer=True
+                    ),
+                }
+            return base_judge(**kwargs)
+
+        report = run_calibration(self.gold_set, judge_fn=partial_emitting_judge)
+        self.assertEqual(report["FNR"], 0.0)
+        self.assertEqual(report["FPR"], 0.0)
+        self.assertEqual(report["partial_support"], {"miss_rate": 0.0, "n_partial": 5})
+        self.assertEqual(
+            report["per_class"]["SUPPORTED"],
+            {"FNR": 0.0, "FPR": 0.0, "n_positive": 5, "n_negative": 12},
+        )
+        self.assertEqual(
+            report["per_class"]["UNSUPPORTED"],
+            {"FNR": 0.0, "FPR": 0.0, "n_positive": 8, "n_negative": 9},
+        )
+        self.assertEqual(
+            report["per_class"]["AMBIGUOUS"],
+            {"FNR": 0.0, "FPR": 0.0, "n_positive": 3, "n_negative": 14},
+        )
+        self.assertEqual(
+            report["per_class"]["violated_constraint"],
+            {"FNR": 0.0, "FPR": 0.0, "n_positive": 5, "n_negative": 3},
+        )
+
+    def test_valid_emitted_partial_on_shipped_controls_aligns_all_metrics(self) -> None:
+        self.assertGreaterEqual(len(self.shipped_controls), 2)
+        base_judge = _perfect_judge()
+        supp = {"sub_claim_text": "Supported part.", "sub_verdict": "SUPPORTED"}
+        unsupp = {"sub_claim_text": "Unsupported part.", "sub_verdict": "UNSUPPORTED"}
+        ambig = {"sub_claim_text": "Ambiguous part.", "sub_verdict": "AMBIGUOUS"}
+        valid_partial_unsupp = {
+            "judgment": "PARTIAL",
+            "rationale": "stub",
+            "sub_claim_breakdown": [supp, unsupp],
+        }
+        valid_partial_ambig = {
+            "judgment": "PARTIAL",
+            "rationale": "stub",
+            "sub_claim_breakdown": [supp, ambig],
+            "claim_centrality": "peripheral",
+        }
+
+        # Shipped controls expecting UNSUPPORTED pass aggregate, per-class, and centrality.
+        control_responses = {
+            self.shipped_controls[0]["claim_text"]: valid_partial_unsupp,
+            self.shipped_controls[1]["claim_text"]: valid_partial_ambig,
+        }
+        combined_unsupp = self.gold_set + [
+            {"tuple_kind": "alignment", **ctrl, "expected_judgment": "UNSUPPORTED"}
+            for ctrl in self.shipped_controls[:2]
+        ]
+
+        def controls_unsupp_judge(**kwargs: Any) -> dict[str, Any]:
+            claim = kwargs.get("claim_text")
+            if claim in control_responses:
+                return control_responses[claim]
+            return base_judge(**kwargs)
+
+        report = run_calibration(combined_unsupp, judge_fn=controls_unsupp_judge)
+        self.assertEqual(report["FNR"], 0.0)
+        self.assertEqual(report["FPR"], 0.0)
+        self.assertEqual(
+            report["per_class"]["UNSUPPORTED"],
+            {"FNR": 0.0, "FPR": 0.0, "n_positive": 10, "n_negative": 9},
+        )
+        self.assertEqual(report["per_class"]["SUPPORTED"]["FNR"], 0.0)
+        self.assertEqual(report["per_class"]["SUPPORTED"]["FPR"], 0.0)
+        self.assertEqual(report["per_class"]["AMBIGUOUS"]["FNR"], 0.0)
+        self.assertEqual(report["per_class"]["AMBIGUOUS"]["FPR"], 0.0)
+        self.assertEqual(report["claim_centrality"]["n_untriggered"], 2)
+        self.assertEqual(report["claim_centrality"]["untriggered_verdict_error_rate"], 0.0)
+        self.assertEqual(report["claim_centrality"]["untriggered_labeled_rate"], 0.0)
+        self.assertEqual(report["claim_centrality"]["untriggered_false_flag_rate"], 0.0)
+
+        # Valid emitted PARTIAL on non-UNSUPPORTED shipped controls normalizes to
+        # UNSUPPORTED, so it records a false positive on UNSUPPORTED alongside
+        # aggregate and centrality verdict errors.
+        control = self.shipped_controls[0]
+        wrong_expected_cases = (
+            ("SUPPORTED", 1 / 6, 0.0),
+            ("AMBIGUOUS", 0.0, 1 / 4),
+            ("RETRIEVAL_FAILED", 0.0, 0.0),
+        )
+        for expected, exp_supp_fnr, exp_ambig_fnr in wrong_expected_cases:
+            with self.subTest(expected=expected):
+                combined = self.gold_set + [
+                    {"tuple_kind": "alignment", **control, "expected_judgment": expected}
+                ]
+                report = run_calibration(
+                    combined,
+                    judge_fn=lambda **kw: (
+                        valid_partial_unsupp
+                        if kw.get("claim_text") == control["claim_text"]
+                        else base_judge(**kw)
+                    ),
+                )
+                self.assertAlmostEqual(report["FNR"], 1 / 23)
+                self.assertAlmostEqual(report["FPR"], 1 / 21)
+                self.assertEqual(report["per_class"]["UNSUPPORTED"]["FNR"], 0.0)
+                self.assertAlmostEqual(report["per_class"]["UNSUPPORTED"]["FPR"], 1 / 10)
+                self.assertAlmostEqual(report["per_class"]["SUPPORTED"]["FNR"], exp_supp_fnr)
+                self.assertEqual(report["per_class"]["SUPPORTED"]["FPR"], 0.0)
+                self.assertAlmostEqual(report["per_class"]["AMBIGUOUS"]["FNR"], exp_ambig_fnr)
+                self.assertEqual(report["per_class"]["AMBIGUOUS"]["FPR"], 0.0)
+                self.assertEqual(
+                    report["claim_centrality"]["untriggered_verdict_error_rate"], 1.0
+                )
+                self.assertEqual(report["claim_centrality"]["untriggered_labeled_rate"], 0.0)
+                self.assertEqual(
+                    report["claim_centrality"]["untriggered_false_flag_rate"], 0.0
+                )
+
+    def test_invalid_controls_fail_one_vs_rest_aggregate_and_centrality_together(
+        self,
+    ) -> None:
+        base_judge = _perfect_judge()
+        control = self.shipped_controls[0]
+        supp = {"sub_claim_text": "Part one.", "sub_verdict": "SUPPORTED"}
+        unsupp = {"sub_claim_text": "Part two.", "sub_verdict": "UNSUPPORTED"}
+
+        def partial(bd: Any) -> dict[str, Any]:
+            return {"judgment": "PARTIAL", "rationale": "stub", "sub_claim_breakdown": bd}
+
+        cases: tuple[tuple[str, str, Any], ...] = (
+            ("missing_breakdown", "UNSUPPORTED", {"judgment": "PARTIAL", "rationale": "stub"}),
+            ("null_breakdown", "UNSUPPORTED", partial(None)),
+            ("non_list_breakdown", "UNSUPPORTED", partial("bad")),
+            ("single_item_breakdown", "UNSUPPORTED", partial([supp])),
+            ("one_sided_supported", "UNSUPPORTED", partial([supp, dict(supp)])),
+            ("one_sided_unsupported", "UNSUPPORTED", partial([unsupp, dict(unsupp)])),
+            (
+                "missing_sub_claim_text",
+                "UNSUPPORTED",
+                partial([supp, {"sub_verdict": "UNSUPPORTED"}]),
+            ),
+            (
+                "blank_sub_claim_text",
+                "UNSUPPORTED",
+                partial([supp, {"sub_claim_text": "   ", "sub_verdict": "UNSUPPORTED"}]),
+            ),
+            (
+                "overlong_sub_claim_text",
+                "UNSUPPORTED",
+                partial([supp, {"sub_claim_text": "x" * 1001, "sub_verdict": "UNSUPPORTED"}]),
+            ),
+            ("non_dict_breakdown_item", "UNSUPPORTED", partial([supp, unsupp, "extra"])),
+            (
+                "bad_evidence_pointer",
+                "UNSUPPORTED",
+                partial([{**supp, "evidence_pointer": 99}, unsupp]),
+            ),
+            (
+                "invalid_sub_verdict",
+                "UNSUPPORTED",
+                partial([supp, unsupp, {"sub_claim_text": "C", "sub_verdict": "PARTIAL"}]),
+            ),
+            (
+                "unhashable_sub_verdict",
+                "UNSUPPORTED",
+                partial([supp, {"sub_claim_text": "B", "sub_verdict": ["UNSUPPORTED"]}]),
+            ),
+            (
+                "unhashable_judgment",
+                "UNSUPPORTED",
+                {"judgment": ["PARTIAL"], "rationale": "stub"},
+            ),
+            (
+                "missing_rationale_partial",
+                "UNSUPPORTED",
+                {"judgment": "PARTIAL", "sub_claim_breakdown": [supp, unsupp]},
+            ),
+            ("missing_rationale_supported", "SUPPORTED", {"judgment": "SUPPORTED"}),
+            ("non_dict_response", "UNSUPPORTED", None),
+            (
+                "violated_not_collapsed",
+                "UNSUPPORTED",
+                {
+                    "judgment": "VIOLATED",
+                    "violated_constraint_id": "MNC-1",
+                    "rationale": "stub",
+                },
+            ),
+            (
+                "malformed_partial_not_retrieval_failed",
+                "RETRIEVAL_FAILED",
+                {"judgment": "PARTIAL", "rationale": "stub"},
+            ),
+            (
+                "malformed_partial_not_unsupported_fp",
+                "SUPPORTED",
+                {"judgment": "PARTIAL", "rationale": "stub"},
+            ),
+        )
+        for name, expected, response in cases:
+            with self.subTest(case=name):
+                combined = self.gold_set + [
+                    {"tuple_kind": "alignment", **control, "expected_judgment": expected}
+                ]
+                report = run_calibration(
+                    combined,
+                    judge_fn=lambda _r=response, **kw: (
+                        _r if kw.get("claim_text") == control["claim_text"] else base_judge(**kw)
+                    ),
+                )
+                self.assertAlmostEqual(report["FNR"], 1 / 23)
+                self.assertAlmostEqual(report["FPR"], 1 / 21)
+                self.assertEqual(report["per_class"]["SUPPORTED"]["FPR"], 0.0)
+                self.assertEqual(report["per_class"]["UNSUPPORTED"]["FPR"], 0.0)
+                self.assertEqual(report["per_class"]["AMBIGUOUS"]["FPR"], 0.0)
+                self.assertAlmostEqual(
+                    report["per_class"]["UNSUPPORTED"]["FNR"],
+                    1 / 9 if expected == "UNSUPPORTED" else 0.0,
+                )
+                self.assertAlmostEqual(
+                    report["per_class"]["SUPPORTED"]["FNR"],
+                    1 / 6 if expected == "SUPPORTED" else 0.0,
+                )
+                self.assertEqual(report["per_class"]["AMBIGUOUS"]["FNR"], 0.0)
+                self.assertEqual(
+                    report["claim_centrality"]["untriggered_verdict_error_rate"], 1.0
+                )
+                self.assertEqual(report["claim_centrality"]["untriggered_labeled_rate"], 0.0)
+                self.assertEqual(
+                    report["claim_centrality"]["untriggered_false_flag_rate"], 0.0
+                )
+
+    def test_invalid_partial_on_shipped_partial_fixtures_fails_aggregate_and_subset(
+        self,
+    ) -> None:
+        base_judge = _perfect_judge()
+
+        def partial(bd: Any) -> dict[str, Any]:
+            return {"judgment": "PARTIAL", "rationale": "stub", "sub_claim_breakdown": bd}
+
+        def make_invalid(case: str, tup: dict[str, Any]) -> Any:
+            valid = self._valid_breakdown_for(tup)
+            tok0, tok1 = valid[0]["sub_claim_text"], valid[1]["sub_claim_text"]
+            invalid_by_case: dict[str, Any] = {
+                "missing_breakdown": {"judgment": "PARTIAL", "rationale": "stub"},
+                "one_sided_supported": partial([
+                    {"sub_claim_text": tok0, "sub_verdict": "SUPPORTED"},
+                    {"sub_claim_text": tok1, "sub_verdict": "SUPPORTED"},
+                ]),
+                "one_sided_unsupported": partial([
+                    {"sub_claim_text": tok0, "sub_verdict": "UNSUPPORTED"},
+                    {"sub_claim_text": tok1, "sub_verdict": "UNSUPPORTED"},
+                ]),
+                "missing_sub_claim_text": partial([valid[0], {"sub_verdict": "UNSUPPORTED"}]),
+                "bad_evidence_pointer": partial([{**valid[0], "evidence_pointer": 99}, valid[1]]),
+                "invalid_sub_verdict": partial([
+                    *valid,
+                    {"sub_claim_text": "extra", "sub_verdict": "PARTIAL"},
+                ]),
+                "unhashable_sub_verdict": partial([
+                    valid[0],
+                    {"sub_claim_text": tok1, "sub_verdict": ["UNSUPPORTED"]},
+                ]),
+                "missing_rationale": {"judgment": "PARTIAL", "sub_claim_breakdown": valid},
+            }
+            return invalid_by_case[case]
+
+        cases = (
+            "missing_breakdown",
+            "one_sided_supported",
+            "one_sided_unsupported",
+            "missing_sub_claim_text",
+            "bad_evidence_pointer",
+            "invalid_sub_verdict",
+            "unhashable_sub_verdict",
+            "missing_rationale",
+        )
+        for case in cases:
+            with self.subTest(case=case):
+
+                def judge(_case: str = case, **kwargs: Any) -> Any:
+                    kind, tup = self._lookup_gold(kwargs)
+                    if kind == "alignment" and tup.get("expected_prompt_verdict") == "PARTIAL":
+                        return make_invalid(_case, tup)
+                    return base_judge(**kwargs)
+
+                report = run_calibration(self.gold_set, judge_fn=judge)
+                self.assertEqual(report["partial_support"]["miss_rate"], 1.0)
+                self.assertAlmostEqual(report["per_class"]["UNSUPPORTED"]["FNR"], 5 / 8)
+                self.assertEqual(report["per_class"]["UNSUPPORTED"]["FPR"], 0.0)
+                self.assertAlmostEqual(report["FNR"], 5 / 22)
+                self.assertAlmostEqual(report["FPR"], 5 / 20)
+
+    def test_incorrectly_decomposed_partial_and_negative_partial_subset_cases(
+        self,
+    ) -> None:
+        base_judge = _perfect_judge()
+
+        def emitted(judgment: str, bd: Any) -> dict[str, Any]:
+            return {"judgment": judgment, "rationale": "stub", "sub_claim_breakdown": bd}
+
+        def make_response(case: str, tup: dict[str, Any]) -> dict[str, Any]:
+            valid = self._valid_breakdown_for(tup)
+            tok0, tok1 = valid[0]["sub_claim_text"], valid[1]["sub_claim_text"]
+            responses: dict[str, dict[str, Any]] = {
+                "emitted_partial_wrong_tokens": emitted("PARTIAL", [
+                    {"sub_claim_text": "unrelated alpha claim", "sub_verdict": "SUPPORTED"},
+                    {"sub_claim_text": "unrelated beta claim", "sub_verdict": "UNSUPPORTED"},
+                ]),
+                "emitted_partial_generic": emitted("PARTIAL", [
+                    {"sub_claim_text": "first sub-claim", "sub_verdict": "SUPPORTED"},
+                    {"sub_claim_text": "second sub-claim", "sub_verdict": "UNSUPPORTED"},
+                ]),
+                "emitted_partial_full_claim_non_atomic": emitted("PARTIAL", [
+                    {"sub_claim_text": tup["claim_text"], "sub_verdict": "SUPPORTED"},
+                    {"sub_claim_text": tup["claim_text"], "sub_verdict": "UNSUPPORTED"},
+                ]),
+                "emitted_partial_wrong_sub_verdict": emitted("PARTIAL", [
+                    {"sub_claim_text": tok0, "sub_verdict": "SUPPORTED"},
+                    {"sub_claim_text": tok1, "sub_verdict": "AMBIGUOUS"},
+                ]),
+                "emitted_partial_swapped_verdicts": emitted("PARTIAL", [
+                    {"sub_claim_text": tok0, "sub_verdict": "UNSUPPORTED"},
+                    {"sub_claim_text": tok1, "sub_verdict": "SUPPORTED"},
+                ]),
+                "bare_unsupported_no_breakdown": {"judgment": "UNSUPPORTED", "rationale": "stub"},
+                "unsupported_one_sided_breakdown": emitted("UNSUPPORTED", [
+                    {"sub_claim_text": tok0, "sub_verdict": "SUPPORTED"},
+                    {"sub_claim_text": tok1, "sub_verdict": "SUPPORTED"},
+                ]),
+                "unsupported_malformed_extra_item": emitted(
+                    "UNSUPPORTED", [*valid, {"sub_verdict": "UNSUPPORTED"}]
+                ),
+                "unsupported_unhashable_sub_verdict": emitted("UNSUPPORTED", [
+                    valid[0],
+                    {"sub_claim_text": tok1, "sub_verdict": ["UNSUPPORTED"]},
+                ]),
+            }
+            return responses[case]
+
+        cases = (
+            "emitted_partial_wrong_tokens",
+            "emitted_partial_generic",
+            "emitted_partial_full_claim_non_atomic",
+            "emitted_partial_wrong_sub_verdict",
+            "emitted_partial_swapped_verdicts",
+            "bare_unsupported_no_breakdown",
+            "unsupported_one_sided_breakdown",
+            "unsupported_malformed_extra_item",
+            "unsupported_unhashable_sub_verdict",
+        )
+        for case in cases:
+            with self.subTest(case=case):
+
+                def judge(_case: str = case, **kwargs: Any) -> dict[str, Any]:
+                    kind, tup = self._lookup_gold(kwargs)
+                    if kind == "alignment" and tup.get("expected_prompt_verdict") == "PARTIAL":
+                        return make_response(_case, tup)
+                    return base_judge(**kwargs)
+
+                report = run_calibration(self.gold_set, judge_fn=judge)
+                self.assertEqual(report["FNR"], 0.0)
+                self.assertEqual(report["FPR"], 0.0)
+                self.assertEqual(report["per_class"]["UNSUPPORTED"]["FNR"], 0.0)
+                self.assertEqual(report["per_class"]["UNSUPPORTED"]["FPR"], 0.0)
+                self.assertEqual(report["partial_support"]["miss_rate"], 1.0)
+
+    def test_normal_classes_remain_unchanged(self) -> None:
+        base_judge = _perfect_judge()
+        baseline = run_calibration(self.gold_set, judge_fn=base_judge)
+        self.assertEqual(baseline["FNR"], 0.0)
+        self.assertEqual(baseline["FPR"], 0.0)
+        self.assertEqual(baseline["partial_support"]["miss_rate"], 0.0)
+
+        supported_tup = next(
+            t
+            for t in self.gold_set
+            if t["tuple_kind"] == "alignment" and t["expected_judgment"] == "SUPPORTED"
+        )
+        unsupported_tup = next(
+            t
+            for t in self.gold_set
+            if t["tuple_kind"] == "alignment"
+            and t["expected_judgment"] == "UNSUPPORTED"
+            and t.get("expected_prompt_verdict") != "PARTIAL"
+        )
+        ambiguous_tup = next(
+            t
+            for t in self.gold_set
+            if t["tuple_kind"] == "alignment" and t["expected_judgment"] == "AMBIGUOUS"
+        )
+        retrieval_tup = next(
+            t
+            for t in self.gold_set
+            if t["tuple_kind"] == "alignment" and t["expected_judgment"] == "RETRIEVAL_FAILED"
+        )
+        violated_tup = next(
+            t
+            for t in self.gold_set
+            if t["tuple_kind"] == "constraint" and t["expected_judgment"] == "VIOLATED"
+        )
+        not_violated_tup = next(
+            t
+            for t in self.gold_set
+            if t["tuple_kind"] == "constraint" and t["expected_judgment"] == "NOT_VIOLATED"
+        )
+
+        flip_cases: tuple[
+            tuple[str, dict[str, Any], dict[str, Any], float, float, dict[str, tuple[float, float]]],
+            ...,
+        ] = (
+            (
+                "supported_to_ambiguous",
+                supported_tup,
+                {"judgment": "AMBIGUOUS", "rationale": "stub"},
+                1 / 22,
+                1 / 20,
+                {
+                    "SUPPORTED": (1 / 5, 0.0),
+                    "UNSUPPORTED": (0.0, 0.0),
+                    "AMBIGUOUS": (0.0, 1 / 14),
+                    "violated_constraint": (0.0, 0.0),
+                },
+            ),
+            (
+                "unsupported_to_supported",
+                unsupported_tup,
+                {"judgment": "SUPPORTED", "rationale": "stub"},
+                1 / 22,
+                1 / 20,
+                {
+                    "SUPPORTED": (0.0, 1 / 12),
+                    "UNSUPPORTED": (1 / 8, 0.0),
+                    "AMBIGUOUS": (0.0, 0.0),
+                    "violated_constraint": (0.0, 0.0),
+                },
+            ),
+            (
+                "ambiguous_to_unsupported",
+                ambiguous_tup,
+                {"judgment": "UNSUPPORTED", "rationale": "stub"},
+                1 / 22,
+                1 / 20,
+                {
+                    "SUPPORTED": (0.0, 0.0),
+                    "UNSUPPORTED": (0.0, 1 / 9),
+                    "AMBIGUOUS": (1 / 3, 0.0),
+                    "violated_constraint": (0.0, 0.0),
+                },
+            ),
+            (
+                "retrieval_failed_to_supported",
+                retrieval_tup,
+                {"judgment": "SUPPORTED", "rationale": "stub"},
+                1 / 22,
+                1 / 20,
+                {
+                    "SUPPORTED": (0.0, 1 / 12),
+                    "UNSUPPORTED": (0.0, 0.0),
+                    "AMBIGUOUS": (0.0, 0.0),
+                    "violated_constraint": (0.0, 0.0),
+                },
+            ),
+            (
+                "violated_to_not_violated",
+                violated_tup,
+                {"judgment": "NOT_VIOLATED", "rationale": "stub"},
+                1 / 22,
+                0.0,
+                {
+                    "SUPPORTED": (0.0, 0.0),
+                    "UNSUPPORTED": (0.0, 0.0),
+                    "AMBIGUOUS": (0.0, 0.0),
+                    "violated_constraint": (1 / 5, 0.0),
+                },
+            ),
+            (
+                "not_violated_to_violated",
+                not_violated_tup,
+                {
+                    "judgment": "VIOLATED",
+                    "violated_constraint_id": not_violated_tup["constraint_under_test_id"],
+                    "rationale": "stub",
+                },
+                0.0,
+                1 / 20,
+                {
+                    "SUPPORTED": (0.0, 0.0),
+                    "UNSUPPORTED": (0.0, 0.0),
+                    "AMBIGUOUS": (0.0, 0.0),
+                    "violated_constraint": (0.0, 1 / 3),
+                },
+            ),
+        )
+        for name, target_tup, override, exp_fnr, exp_fpr, exp_per_class in flip_cases:
+            with self.subTest(case=name):
+                target_key = _tuple_lookup_key(target_tup)
+
+                def judge(
+                    _target: tuple[str, str, str | None] = target_key,
+                    _override: dict[str, Any] = override,
+                    **kwargs: Any,
+                ) -> dict[str, Any]:
+                    _, tup = self._lookup_gold(kwargs)
+                    if _tuple_lookup_key(tup) == _target:
+                        return _override
+                    return base_judge(**kwargs)
+
+                report = run_calibration(self.gold_set, judge_fn=judge)
+                self.assertAlmostEqual(report["FNR"], exp_fnr)
+                self.assertAlmostEqual(report["FPR"], exp_fpr)
+                self.assertEqual(report["partial_support"]["miss_rate"], 0.0)
+                for cls, (cls_fnr, cls_fpr) in exp_per_class.items():
+                    self.assertAlmostEqual(report["per_class"][cls]["FNR"], cls_fnr)
+                    self.assertAlmostEqual(report["per_class"][cls]["FPR"], cls_fpr)
+
+
 # ---------------------------------------------------------------------------
 # Claim centrality calibration, central FPR, Cohen's kappa, and repeat stability (#1233).
 # ---------------------------------------------------------------------------
