@@ -73,9 +73,9 @@ def declare_venue_type(fm: Any) -> tuple[str, str]:
     return "unknown", "unknown"
 
 RE_FRONTMATTER = re.compile(r"^---\n(.*?)\n---(?:\n(.*))?$", re.DOTALL)
-RE_H1 = re.compile(r"^#\s+(.+)$", re.MULTILINE)
-RE_AUTHORS_LINE = re.compile(r"^\*\*Authors\*\*:\s*(.+)$", re.MULTILINE)
-RE_YEAR_LINE = re.compile(r"^\*\*Year\*\*:\s*(\d{4})\s*$", re.MULTILINE)
+RE_H1 = re.compile(r"^#[ \t]+(\S[^\r\n]*)$", re.MULTILINE)
+RE_AUTHORS_LINE = re.compile(r"^\*\*Authors\*\*:[ \t]*(\S[^\r\n]*)$", re.MULTILINE)
+RE_YEAR_LINE = re.compile(r"^\*\*Year\*\*:[ \t]*(\d{4})[ \t]*$", re.MULTILINE)
 RE_YEAR_IN_SOURCE = re.compile(r"((?:19|20)\d{2})")
 
 

@@ -1024,3 +1024,37 @@ def test_malformed_frontmatter_closed_at_end_of_file_without_newline_is_rejected
         ("bad-nonl.md", "invalid_field_format")
     ]
     _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+def test_convention_b_empty_authors_does_not_consume_next_line(tmp_path, load_yaml):
+    """An empty **Authors**: line must not match across a newline into **Year**:."""
+    note = "# Study Title\n**Authors**:\n**Year**: 2024\n"
+    corpus, log = _run_vault(tmp_path, {"empty-authors.md": note}, load_yaml)
+    assert corpus == []
+    assert [(row["source"], row["reason"]) for row in log["rejected"]] == [
+        ("empty-authors.md", "authors_unparseable")
+    ]
+    assert log["rejected"][0]["missing_fields"] == ["authors"]
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+def test_convention_b_empty_heading_and_year_do_not_consume_next_line(tmp_path, load_yaml):
+    """Empty # heading and empty **Year**: lines must not capture text from the following line."""
+    notes = {
+        "empty-title.md": "#\n**Authors**: Smith, A.\n**Year**: 2024\n",
+        "empty-year.md": "# Valid Title\n**Authors**: Smith, A.\n**Year**:\n2024\n",
+        "valid-tabs.md": "#\tValid Tab Title\n**Authors**:\tSmith, A.\n**Year**:\t2024\t\n",
+    }
+    corpus, log = _run_vault(tmp_path, notes, load_yaml)
+    assert [(e["citation_key"], e["title"], e["year"]) for e in corpus] == [
+        ("valid-tabs", "Valid Tab Title", 2024)
+    ]
+    _validator_for(ENTRY_SCHEMA_PATH).validate(corpus[0])
+    assert [
+        (row["source"], row["reason"], row["missing_fields"])
+        for row in log["rejected"]
+    ] == [
+        ("empty-title.md", "missing_required_field", ["title"]),
+        ("empty-year.md", "missing_required_field", ["year"]),
+    ]
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
