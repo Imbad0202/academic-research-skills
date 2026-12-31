@@ -2168,3 +2168,55 @@ def test_prepare_records_preserves_fields_across_repeated_ris_continuations(tmp_
         "AB: Multicenter study of neonatal kidney biomarkers.\n"
         "KW: acute kidney injury; urinary NGAL; pediatric cohort\n"
     ) in batch_text
+
+
+def test_norm_title_strips_html_tags_without_removing_math_comparisons() -> None:
+    """norm_title must strip HTML/XML markup while preserving <...> comparison operands."""
+    assert LIB.norm_title("Outcomes in patients aged <30 versus >80 years") != LIB.norm_title(
+        "Outcomes in patients aged <60 versus >80 years"
+    )
+    assert LIB.norm_title("Patients with BMI <25 and HbA1c >7%") != LIB.norm_title(
+        "Patients with BMI <30 and HbA1c >7%"
+    )
+    assert LIB.norm_title("Group A <B versus C >D") != LIB.norm_title(
+        "Group A <E versus F >D"
+    )
+    assert LIB.norm_title(
+        '<i>Helicobacter pylori</i> CO<sub>2</sub> <span class="x">in vitro</span><br/>'
+    ) == LIB.norm_title("Helicobacter pylori CO2 in vitro")
+    assert LIB.norm_title(
+        "CO<sub>2</sub> in patients aged <30 versus >80 years"
+    ) == LIB.norm_title("CO2 in patients aged 30 versus 80 years")
+
+
+def test_prepare_records_does_not_deduplicate_distinct_comparison_titles(tmp_path: Path) -> None:
+    """End-to-end: distinct studies differing only inside <...> comparisons stay separate."""
+    ris_text = (
+        "TY  - JOUR\n"
+        "TI  - Outcomes in patients aged <30 versus >80 years after cardiac surgery\n"
+        "PY  - 2024\n"
+        "AB  - Cohort of young adults versus octogenarians.\n"
+        "ER  - \n"
+        "\n"
+        "TY  - JOUR\n"
+        "TI  - Outcomes in patients aged <60 versus >80 years after cardiac surgery\n"
+        "PY  - 2024\n"
+        "AB  - Cohort of middle-aged adults versus octogenarians.\n"
+        "ER  - \n"
+        "\n"
+        "TY  - JOUR\n"
+        "TI  - <i>Outcomes</i> in patients aged <30 versus >80 years after cardiac surgery\n"
+        "PY  - 2024\n"
+        "AB  - Duplicate export carrying HTML italics.\n"
+        "ER  - \n"
+    )
+    export = tmp_path / "comparisons.ris"
+    export.write_text(ris_text, encoding="utf-8")
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, cwd=tmp_path))
+
+    unique = LIB.load_json(work / "records.json")["unique"]
+    assert len(unique) == 2
+    titles = {r["title"] for r in unique}
+    assert any("<30" in t for t in titles)
+    assert any("<60" in t for t in titles)

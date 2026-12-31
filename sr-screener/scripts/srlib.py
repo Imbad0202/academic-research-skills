@@ -745,8 +745,15 @@ def norm_doi(d):
     return d if DOI_RE.match(d) else ""
 
 
+_HTML_TAG_RE = re.compile(
+    r"</?[A-Za-z][A-Za-z0-9:_-]*"
+    r'(?:\s+[A-Za-z_:][A-Za-z0-9:._-]*\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'=<>`]+))*'
+    r"\s*/?>"
+)
+
+
 def norm_title(t):
-    t = re.sub(r"<[^>]+>", "", t or "")
+    t = _HTML_TAG_RE.sub("", t or "")
     t = unicodedata.normalize("NFKD", t)
     t = "".join(ch for ch in t if not unicodedata.combining(ch))
     return re.sub(r"[\W_]+", "", t.lower())
