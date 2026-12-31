@@ -401,6 +401,22 @@ def _zero_division_safe(numerator: int, denominator: int) -> float:
     return numerator / denominator
 
 
+def _normalize_judge_response(response: Any) -> dict[str, Any]:
+    """Ensure a judge response is a dict with a ``str | None`` ``judgment`` (#1184 item 85).
+
+    Non-dict responses and dicts missing or carrying a non-string ``judgment``
+    become a shallow dict with ``judgment: None`` without mutating the caller's
+    object, so scoring routes them through existing unknown-label logic instead
+    of raising KeyError or AttributeError.
+    """
+    if not isinstance(response, dict):
+        return {"judgment": None}
+    judgment = response.get("judgment")
+    if "judgment" not in response or (judgment is not None and not isinstance(judgment, str)):
+        return {**response, "judgment": None}
+    return response
+
+
 def run_calibration(
     gold_set: list[dict[str, Any]],
     *,
@@ -486,6 +502,7 @@ def run_calibration(
             if tup.get("retrieval_scope") is not None and judge_accepts_kwarg(judge_fn, "retrieval_scope"):
                 judge_kwargs["retrieval_scope"] = tup["retrieval_scope"]
             response = judge_fn(**judge_kwargs)
+            response = _normalize_judge_response(response)
             actual = response["judgment"]
             if "expected_centrality" in tup:
                 exp_cent = tup["expected_centrality"]
@@ -545,6 +562,7 @@ def run_calibration(
                 ],
                 judge_model="calibration-stub",
             )
+            response = _normalize_judge_response(response)
             actual = response["judgment"]
             _accumulate_one_vs_rest(
                 per_class_stats["violated_constraint"],
@@ -609,7 +627,7 @@ def _accumulate_one_vs_rest(
     *,
     positive_class: str,
     expected_label: str,
-    actual_label: str,
+    actual_label: str | None,
 ) -> None:
     """Update a per-class confusion table for one-vs-rest binary metrics.
 
