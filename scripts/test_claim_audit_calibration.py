@@ -670,6 +670,38 @@ class TC1ThresholdEnforcementBadJudge(unittest.TestCase):
             )
 
 
+class RunCalibrationMalformedResponseTests(unittest.TestCase):
+    """#1184 item 86: malformed judge responses must not crash calibration."""
+
+    def setUp(self) -> None:
+        self.gold_set = _load_gold_set()
+        self.baseline = run_calibration(self.gold_set, judge_fn=_perfect_judge())
+
+    def test_non_string_sub_verdict_misses_partial_without_type_error(self) -> None:
+        partial_tup = next(t for t in self.gold_set if t.get("expected_prompt_verdict") == "PARTIAL")
+        base_judge = _perfect_judge()
+        for bad_verdict in (["UNSUPPORTED"], {"verdict": "UNSUPPORTED"}):
+            with self.subTest(sub_verdict=bad_verdict):
+                bad_resp = {
+                    "judgment": "UNSUPPORTED",
+                    "rationale": "malformed breakdown",
+                    "sub_claim_breakdown": [
+                        {"sub_claim_text": "first part", "sub_verdict": "SUPPORTED"},
+                        {"sub_claim_text": "second part", "sub_verdict": bad_verdict},
+                    ],
+                }
+                report = run_calibration(
+                    self.gold_set,
+                    judge_fn=lambda _r=bad_resp, **kw: (
+                        _r if kw.get("claim_text") == partial_tup["claim_text"] else base_judge(**kw)
+                    ),
+                )
+                n_partial = self.baseline["partial_support"]["n_partial"]
+                self.assertEqual(report["n_total"], len(self.gold_set))
+                self.assertEqual(report["partial_support"]["n_partial"], n_partial)
+                self.assertAlmostEqual(report["partial_support"]["miss_rate"], 1 / n_partial)
+
+
 # ---------------------------------------------------------------------------
 # Partial-support subset metric (#213).
 # ---------------------------------------------------------------------------
