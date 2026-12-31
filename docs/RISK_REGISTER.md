@@ -230,8 +230,8 @@ Disclosure guidance cites a venue policy the venue has since changed.
 A compromised or drifting third-party dependency alters suite behavior.
 
 - **Existing controls**: stdlib-first runtime scripts; a small declared
-  dev-dependency manifest (`requirements-dev.txt`, lower-bound pins only, no
-  lockfile); the plugin-agent tools allowlist (`scripts/check_tools_allowlist.py`);
+  dev-dependency manifest (`requirements-dev.txt`, mostly lower-bound pins,
+  no lockfile); the plugin-agent tools allowlist (`scripts/check_tools_allowlist.py`);
   CI lints running repo-side in GitHub Actions.
 - **Evidence status**: `NOT_RUN` (asserted here; no capability-matrix row).
 - **Residual gap**: no SBOM or supplier-review program — assessed and rejected as
