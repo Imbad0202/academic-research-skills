@@ -1978,6 +1978,32 @@ def test_parse_csv_reads_a_space_before_a_late_quoted_field() -> None:
     assert last["PY"] == ["2022"]
 
 
+@pytest.mark.parametrize("delimiter", [";", "\t"])
+def test_parse_csv_keeps_records_when_sample_ends_inside_abstract(delimiter: str) -> None:
+    buf = io.StringIO()
+    writer = csv.writer(buf, delimiter=delimiter)
+    writer.writerow(["Title", "Abstract", "Year", "DOI"])
+    abstract = "Follow-up lasted six months. " * 40
+    for i in range(1, 21):
+        writer.writerow([f"Trial {i}", abstract, "2024", f"10.1000/trial{i}"])
+
+    records = LIB.parse_csv(buf.getvalue())
+    assert len(records) == 20
+    assert [r["DO"][0] for r in records] == [f"10.1000/trial{i}" for i in range(1, 21)]
+    assert records[-1]["TI"] == ["Trial 20"]
+    assert records[-1]["AB"] == [abstract.strip()]
+    assert records[-1]["PY"] == ["2024"]
+
+
+def test_parse_csv_rejects_a_guessed_delimiter_that_hides_the_abstract() -> None:
+    # Sniffer picks the commas around 'control', which also split the first header.
+    text = "Authors, full;Abstract;Year\nLee;Placebo, 'control', other;2021\n"
+    records = LIB.parse_csv(text)
+    assert len(records) == 1
+    assert records[0]["AB"] == ["Placebo, 'control', other"]
+    assert records[0]["PY"] == ["2021"]
+
+
 def test_parse_csv_keeps_semicolons_in_a_single_column_export() -> None:
     """#979 review: a header without the guessed delimiter means one column."""
     last = LIB.parse_csv("title\n" + "Study; subtitle\n" * 40)[-1]

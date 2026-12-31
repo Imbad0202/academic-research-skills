@@ -687,6 +687,15 @@ def parse_csv(text):
     header = next(csv.reader(io.StringIO(text), delimiter=delimiter, **fmt), [])
     if len(header) < 2:
         delimiter = ","  # a one-field header is a single-column export
+    # Sniffer can fail or guess wrong when the sample ends inside an abstract.
+    # Without a title or abstract column every row below is dropped, so take the
+    # first delimiter whose header has one.
+    content_fields = CSV_FIELDS["TI"] + CSV_FIELDS["AB"]
+    for candidate in (delimiter, ",", ";", "\t"):
+        header = next(csv.reader(io.StringIO(text), delimiter=candidate, **fmt), [])
+        if len(header) >= 2 and any(_hkey(h) in content_fields for h in header):
+            delimiter = candidate
+            break
     rows = list(csv.DictReader(io.StringIO(text), delimiter=delimiter, **fmt))
     recs = []
     for row in rows:
