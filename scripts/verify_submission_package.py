@@ -566,7 +566,9 @@ _FAMILY_B_IDS = tuple(
 
 _WORD_COUNT_TOLERANCE = 1.02  # §3.2: ±2% before fail (format-conversion noise)
 
-_MD_HEADING_RE = re.compile(r"^(#{1,6})[^\S\n]+(\S.*?)\s*#*\s*$", re.MULTILINE)
+# Even a titleless heading ends the preceding section. A title can
+# come only from the same line.
+_MD_HEADING_RE = re.compile(r"^(#{1,6})(?=\s|$)(.*)$", re.MULTILINE)
 # Never two "\s*" side by side: that is cubic on a run of blank lines.
 _KEYWORDS_LABEL = r"^\s*(?:(?:\*\*|__)\s*)?keywords?\s*(?:(?:\*\*|__)\s*)?[:：]"
 # The list may start on a later line than the label, but never on a heading.
@@ -599,9 +601,8 @@ _BACK_MATTER_RE = re.compile(
     re.IGNORECASE)
 # _MD_HEADING_RE reads a "#" line inside a code fence as a heading.
 _CODE_FENCE_RE = re.compile(r"^[^\S\n]*(?:```|~~~)", re.MULTILINE)
-# Lines _MD_HEADING_RE does not read as a heading of their own: any "#" line
-# that is not "#" marks, a space and a title on the same line (indented,
-# no space or no title), and underlined headings.
+# An empty heading still ends a section but cannot establish a structured
+# abstract. Indented, unspaced and underlined headings are ambiguous too.
 _UNREAD_HEADING_RE = re.compile(
     r"^(?!#{1,6}[^\S\n]+\S)[^\S\n]*#"
     r"|^[^\S\n]*\S[^\n]*\n {0,3}(?:=+|-+)[ \t\r]*$",
@@ -610,10 +611,11 @@ _UNREAD_HEADING_RE = re.compile(
 
 # Scan in source order: a backtick in a comment is inert, just as a comment
 # marker in code is literal. Keep code in the whitespace-based word counts.
-_MD_MARKER_RE = re.compile(
-    r"^(?P<quote>(?: {0,3}>)*)(?:"
-    r" {0,3}(?P<fence>`{3,}(?=[^`\n]*$)|~{3,})| {0,3}\t| {4})[^\n]*"
-    r"|\\[\\`]|(?P<ticks>`+)|(?P<comment><!--)", re.MULTILINE)
+_MD_QUOTES_RE = re.compile(r"(?: {0,3}> ?)*")
+_MD_ATX_RE = re.compile(r" {0,3}#{1,6}(?=\s|$)")
+_MD_LIST_RE = re.compile(r" {0,3}(?:[-*+]|[0-9]{1,9}[.)])(?: {1,4}(?=\S)| |$)")
+_MD_FENCE_RE = re.compile(r" {0,3}(`{3,}(?=[^`]*$)|~{3,})")
+_MD_MARKER_RE = re.compile(r"\\[\\`]|(?P<ticks>`+)|(?P<comment><!--)")
 
 
 def _strip_markdown_comments(text: str) -> str:
@@ -621,33 +623,65 @@ def _strip_markdown_comments(text: str) -> str:
     if "<!--" not in text:
         return text
     kept = []
-    start = pos = 0
-    while marker := _MD_MARKER_RE.search(text, pos):
-        pos = marker.end()
-        if fence := marker["fence"]:
-            # A longer matching fence also closes the block. A quoted
-            # fence cannot continue beyond the quote that contains it.
-            depth = marker["quote"].count(">")
-            prefix = rf"(?: {{0,3}}>){{{depth}}}"
-            close = re.compile(
-                rf"^{prefix} {{0,3}}{fence[0]}{{{len(fence)},}}[ \t\r]*$"
-                rf"|^(?!{prefix})", re.MULTILINE).search(text, pos)
-            if close is None:
-                break
-            pos = close.end()
-        elif ticks := marker["ticks"]:
-            # A span needs an equal run in the same paragraph. Unmatched
-            # backticks do not hide the comments that follow them.
-            close = re.compile(
-                rf"(?<!`)`{{{len(ticks)}}}(?!`)|\n[ \t\r]*\n").search(text, pos)
-            if close and close[0] == ticks:
-                pos = close.end()
-        elif marker["comment"]:
-            end = text.find("-->", pos)
-            if end < 0:
-                break
-            kept.append(text[start:marker.start()])
-            start = pos = end + 3
+    start = pos = quote_depth = 0
+    indents = [0]
+    fence_end = None
+    paragraph = False
+    for line in re.finditer(r"^.*$", text, re.MULTILINE):
+        if line.end() <= pos:
+            continue  # inside a comment or code span from an earlier line
+        if pos <= line.start():
+            pos = line.start()
+            # Tab stops include any block quote prefix.
+            expanded = line[0].expandtabs(4)
+            quote = _MD_QUOTES_RE.match(expanded)
+            depth = quote[0].count(">")
+            if depth != quote_depth:
+                quote_depth, indents, fence_end = depth, [0], None
+                paragraph = False
+            content = expanded[quote.end():]
+            if not content.strip():
+                paragraph = False
+                continue
+            # Four columns mean code only after the enclosing list indent.
+            indent = len(content) - len(content.lstrip(" "))
+            while indent < indents[-1]:
+                indents.pop()
+                fence_end = None
+                paragraph = False
+            if fence_end:
+                if fence_end.fullmatch(content, indents[-1]):
+                    fence_end = None
+                continue
+            while item := _MD_LIST_RE.match(content, indents[-1]):
+                indents.append(item.end())
+                paragraph = False
+            # Indented code cannot interrupt a paragraph.
+            if not paragraph and content.startswith("    ", indents[-1]):
+                continue
+            if opening := _MD_FENCE_RE.match(content, indents[-1]):
+                paragraph = False
+                fence = opening[1]
+                fence_end = re.compile(rf" {{0,3}}{fence[0]}{{{len(fence)},}}[ \r]*")
+                continue
+            paragraph = not _MD_ATX_RE.match(content, indents[-1])
+
+        while marker := _MD_MARKER_RE.search(text, pos, line.end()):
+            pos = marker.end()
+            if ticks := marker["ticks"]:
+                # A span cannot leave its heading or enter the next one.
+                limit = len(text) if paragraph else line.end()
+                close = re.compile(
+                    rf"(?<!`)`{{{len(ticks)}}}(?!`)"
+                    r"|\n(?:[ \t\r]*\n| {0,3}#{1,6}(?=\s|$))").search(text, pos, limit)
+                if close and close[0] == ticks:
+                    pos = close.end()
+            elif marker["comment"]:
+                end = text.find("-->", pos)
+                if end < 0:
+                    return " ".join([*kept, text[start:]])
+                kept.append(text[start:marker.start()])
+                start = pos = end + 3
     kept.append(text[start:])
     return " ".join(kept)
 
@@ -657,10 +691,15 @@ def _word_count(text: str) -> int:
     return len(text.split())
 
 
+def _md_title(heading: re.Match[str]) -> str:
+    """Strip closing hashes without consuming another line."""
+    return heading[2].strip().rstrip("#").rstrip()
+
+
 def _md_sections(text: str) -> list[tuple[str, int, int]]:
     """[(heading title, content start, content end)] per markdown section."""
     heads = list(_MD_HEADING_RE.finditer(text))
-    return [(m.group(2).strip(),
+    return [(_md_title(m),
              m.end(),
              heads[i + 1].start() if i + 1 < len(heads) else len(text))
             for i, m in enumerate(heads)]
@@ -681,7 +720,12 @@ def _md_drop_sections(text: str, title_predicates) -> str:
     keep, cursor = [], 0
     for i, m in enumerate(heads):
         end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
-        if any(p(m.group(2).strip()) for p in title_predicates):
+        title = _md_title(m)
+        # A bare separator right after an excluded section adds no body
+        # words. Keep its marker if there is any prose in the new section.
+        if cursor and cursor == m.start() and not title and not text[m.end():end].strip():
+            cursor = end
+        elif any(p(title) for p in title_predicates):
             keep.append(text[cursor:m.start()])
             cursor = end
     keep.append(text[cursor:])
@@ -697,13 +741,13 @@ def _structured_abstract(text: str) -> Optional[tuple[int, int, int]]:
     next-heading rule, under which B1 still counts the text."""
     heads = list(_MD_HEADING_RE.finditer(text))
     first = next((i for i, m in enumerate(heads)
-                  if _is_abstract_title(m.group(2))), None)
+                  if _is_abstract_title(_md_title(m))), None)
     if first is None or first + 1 == len(heads):
         return None
     head, child = heads[first], heads[first + 1]
     level = len(head.group(1))
     if (level < 2
-            or not _BARE_ABSTRACT_RE.fullmatch(head.group(2))
+            or not _BARE_ABSTRACT_RE.fullmatch(_md_title(head))
             or len(child.group(1)) <= level
             or text[head.end():child.start()].strip()):
         return None
@@ -716,7 +760,7 @@ def _structured_abstract(text: str) -> Optional[tuple[int, int, int]]:
                 return None
             return head.start(), head.end(), m.start()
         # "_" is a word character, which hides the title in "__Reference__".
-        if _BACK_MATTER_RE.search(m.group(2).replace("_", " ")):
+        if _BACK_MATTER_RE.search(_md_title(m).replace("_", " ")):
             return None
     return None  # nothing closes it: this could be the whole paper
 

@@ -269,6 +269,9 @@ def test_empty_heading_cannot_borrow_a_section_name(tmp_path, heading):
     "```html\n<!--\n```",
     "~~~~\n~~~\n<!--\n~~~~~",
     "    <!--",
+    "1. Example\n\n       <!--",
+    "> 12. Example\n>\n>         <!--",
+    "- ~~~html\n  <!--\n  ~~~",
     "> ~~~html\n> <!--\n> ~~~",
     "Use `a\n<!--` here.",
 ])
@@ -288,6 +291,38 @@ def test_literal_comment_opener_keeps_venue_fields(tmp_path, code):
     assert f": {len(visible.split())} vs" in checks["B1"]["detail"]
     assert f": {len(code.split()) + 2} vs" in checks["B2"]["detail"]
     assert checks["B3"]["status"] == checks["B4"]["status"] == "pass"
+
+
+@pytest.mark.parametrize("indent", ["    ", "\t", "       "])
+def test_indented_comment_in_list_does_not_count_as_prose(tmp_path, indent):
+    paper = f"1. Baseline\n{indent}<!-- remove this note -->\n"
+    assert _markdown_counts(tmp_path, paper, "all") == (2, None)
+
+
+def test_list_indent_counts_tabs_from_the_start_of_the_quoted_line(tmp_path):
+    paper = ">  123. Baseline\n>\n> \t<!-- remove -->\n"
+    assert _markdown_counts(tmp_path, paper, "all") == (5, None)
+
+
+@pytest.mark.parametrize("prefix", [
+    "- ~~~python\n  print(1)\n  ~~~\n\n",
+    "1. ```html\n   <!-- example -->\n   ```\n\n",
+    "The ASCII character 96 is `.\n## Methods\n",
+    "## An unpaired ` in a heading\n",
+], ids=["list-fence", "ordered-list-fence", "backtick-before-heading",
+        "backtick-in-heading"])
+def test_real_comment_after_code_cannot_supply_a_section(prefix):
+    paper = prefix + "<!-- draft `n`\n## Data\n-->\n"
+    checks = verify.run_family_b(
+        {"paper.md": paper}, set(), "", {"required_sections": ["Data"]})
+    assert next(c for c in checks if c["id"] == "B4")["status"] == "fail"
+
+
+@pytest.mark.parametrize("heading", ["##", "##  ", "## <!-- TODO -->"])
+def test_empty_heading_ends_the_abstract(tmp_path, heading):
+    paper = f"## Abstract\nShort.\n{heading}\n\nData are available on request.\n"
+    # The heading mark and the five words after it remain in B1.
+    assert _markdown_counts(tmp_path, paper) == (6, 1)
 
 
 def test_real_comments_can_contain_headings_and_backticks(tmp_path):
