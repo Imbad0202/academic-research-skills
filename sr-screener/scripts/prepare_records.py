@@ -133,7 +133,8 @@ def main():
     how = {}
     identifiers = [{k: {r[k]} if r[k] else set() for k in ("doi", "pmid")} for r in all_recs]
     ntitle = [srlib.norm_title(r["title"]) for r in all_recs]
-    comparisons = [{(nt, srlib.title_comparisons(r["title"]))} for nt, r in zip(ntitle, all_recs)]
+    comparisons = [{nt: {srlib.title_comparisons(r["title"])}} if nt else {}
+                   for nt, r in zip(ntitle, all_recs)]
 
     def find(i):
         while parent[i] != i:
@@ -148,14 +149,28 @@ def main():
                    identifiers[ri][k] != identifiers[rj][k] for k in ("doi", "pmid")):
                 return  # Conflicting identifiers, including transitive title-only bridges, need human review.
             if why.startswith("title"):
-                a, b = ({c for nt, c in comparisons[root] if nt == ntitle[i]} for root in (ri, rj))
-                if not srlib.comparisons_agree(a, b):
+                # Check every normalized title shared by both components, not only the triggering title:
+                # a shared alternate title must not collapse groups whose first titles have opposing signs.
+                small, large = ((comparisons[ri], comparisons[rj])
+                                if len(comparisons[ri]) <= len(comparisons[rj])
+                                else (comparisons[rj], comparisons[ri]))
+                if any(not srlib.comparisons_agree(small[nt], large[nt])
+                       for nt in small if nt in large):
                     return  # Same words but different comparisons ("aged <30", "aged >30"): different studies.
             low, high = min(ri, rj), max(ri, rj)
             parent[high] = low
             for key in ("doi", "pmid"):
                 identifiers[low][key] |= identifiers[high][key]
-            comparisons[low] |= comparisons[high]
+            low_c, high_c = comparisons[low], comparisons[high]
+            if len(low_c) < len(high_c):
+                low_c, high_c = high_c, low_c
+                comparisons[low] = low_c
+            for nt, comp in high_c.items():
+                if nt in low_c:
+                    low_c[nt] |= comp
+                else:
+                    low_c[nt] = comp
+            comparisons[high] = {}
             how.setdefault(max(i, j), why)
 
     # A shared DOI merges two records only when their titles are compatible: supplements and
