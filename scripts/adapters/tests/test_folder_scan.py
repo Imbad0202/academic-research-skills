@@ -95,13 +95,14 @@ def test_deterministic_output(tmp_path, load_yaml, clean_timestamps):
     )
 
 
-def test_duplicate_collision_handled(tmp_path):
-    # Two files that would produce the same base citation_key should each be
-    # accepted with a disambiguating suffix.
+def test_duplicate_collision_handled(tmp_path, load_yaml):
+    # #1184 item 82: distinct filenames with the same normalized family, year,
+    # and first title word produce the same base citation_key and must be
+    # accepted with a disambiguating suffix on the collision.
     dup_dir = tmp_path / "dup"
     dup_dir.mkdir()
-    (dup_dir / "Smith2024_alpha.pdf").touch()
-    (dup_dir / "Smith2024_beta.pdf").touch()
+    (dup_dir / "Smith2024_study_alpha.pdf").touch()
+    (dup_dir / "Smith2024_study_beta.pdf").touch()
     passport_out = tmp_path / "p.yaml"
     rej_out = tmp_path / "r.yaml"
     r = _run(
@@ -109,32 +110,34 @@ def test_duplicate_collision_handled(tmp_path):
         "--passport", str(passport_out),
         "--rejection-log", str(rej_out),
     )
-    assert r.returncode == 0
-    import yaml
-    with passport_out.open() as f:
-        doc = yaml.safe_load(f)
-    keys = {e["citation_key"] for e in doc["literature_corpus"]}
-    assert len(keys) == 2  # no collisions
+    assert r.returncode == 0, r.stderr
+    entries = load_yaml(passport_out)["literature_corpus"]
+    assert len(entries) == 2
+    assert [e["citation_key"] for e in entries] == [
+        "smith2024study",
+        "smith2024studya",
+    ]
+    assert load_yaml(rej_out)["rejected"] == []
 
 
-def test_filename_with_spaces_produces_valid_uri(tmp_path):
-    # Codex P1: spaces and reserved chars in filenames must be percent-encoded
-    # in source_pointer so it is a valid RFC 8089 file:// URI.
+def test_filename_with_spaces_produces_valid_uri(tmp_path, load_yaml):
+    # Codex P1 (#1184 item 83): spaces and reserved chars in filenames must be
+    # percent-encoded in source_pointer so it is a valid RFC 8089 file:// URI.
     d = tmp_path / "sp"
     d.mkdir()
-    (d / "Lee 2024 paper with spaces.pdf").touch()
+    pdf = d / "Lee 2024 paper with spaces.pdf"
+    pdf.touch()
     p_out = tmp_path / "p.yaml"
     r_out = tmp_path / "r.yaml"
     r = _run("--input", str(d), "--passport", str(p_out), "--rejection-log", str(r_out))
     assert r.returncode == 0, r.stderr
-    import yaml
-    with p_out.open() as f:
-        doc = yaml.safe_load(f)
-    if doc["literature_corpus"]:
-        ptr = doc["literature_corpus"][0]["source_pointer"]
-        assert ptr.startswith("file://")
-        assert " " not in ptr  # raw spaces would be illegal in a URI
-        assert "%20" in ptr
+    entries = load_yaml(p_out)["literature_corpus"]
+    assert len(entries) == 1
+    assert load_yaml(r_out)["rejected"] == []
+    ptr = entries[0]["source_pointer"]
+    assert ptr == pdf.resolve().as_uri()
+    assert " " not in ptr  # raw spaces would be illegal in a URI
+    assert "%20" in ptr
 
 
 def test_chen2024_no_tail_uses_empty_title_hint(tmp_path):
