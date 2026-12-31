@@ -1058,3 +1058,32 @@ def test_convention_b_empty_heading_and_year_do_not_consume_next_line(tmp_path, 
         ("empty-year.md", "missing_required_field", ["year"]),
     ]
     _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+def test_convention_b_accepts_unicode_horizontal_whitespace(tmp_path, load_yaml):
+    """Same-line Unicode spaces (NBSP, full-width space) must still match all three fields."""
+    notes = {
+        "nbsp-title.md": "# \u00a0NBSP Title\n**Authors**: Smith, A.\n**Year**: 2024\n",
+        "nbsp-authors.md": "# Plain Title\n**Authors**:\u00a0Smith, A.\n**Year**: 2024\n",
+        "nbsp-year.md": (
+            "---\nsource: archive-2019\n---\n"
+            "# Year NBSP Title\n**Authors**: Smith, A.\n**Year**: 2024\u00a0\n"
+        ),
+        "fullwidth-space.md": (
+            "#\u3000Full Width Title\n**Authors**:\u3000Smith, A.\n**Year**:\u30002024\u3000\n"
+        ),
+    }
+    corpus, log = _run_vault(tmp_path, notes, load_yaml)
+    assert log["rejected"] == []
+    assert [
+        (e["citation_key"], e["title"], e["authors"], e["year"])
+        for e in corpus
+    ] == [
+        ("fullwidth-space", "Full Width Title", [{"family": "Smith", "given": "A."}], 2024),
+        ("nbsp-authors", "Plain Title", [{"family": "Smith", "given": "A."}], 2024),
+        ("nbsp-title", "NBSP Title", [{"family": "Smith", "given": "A."}], 2024),
+        ("nbsp-year", "Year NBSP Title", [{"family": "Smith", "given": "A."}], 2024),
+    ]
+    for entry in corpus:
+        _validator_for(ENTRY_SCHEMA_PATH).validate(entry)
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
