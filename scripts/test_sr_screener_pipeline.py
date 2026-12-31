@@ -2235,3 +2235,55 @@ def test_prepare_records_does_not_deduplicate_distinct_comparison_titles(tmp_pat
 
     unique = LIB.load_json(work / "records.json")["unique"]
     assert [u["members"] for u in unique] == [[0, 2], [1], [3]]
+
+
+@pytest.mark.parametrize("ascii_form, unicode_form", [
+    ("Long-term survival in patients aged >=65 years", "Long-term survival in patients aged ≥65 years"),
+    ("Long-term survival in patients aged <=65 years", "Long-term survival in patients aged ⩽65 years"),
+    ("The m.3243A->G variant in adults", "The m.3243A→G variant in adults"),
+])
+def test_norm_title_reads_ascii_and_unicode_signs_alike(ascii_form: str, unicode_form: str) -> None:
+    assert LIB.norm_title(ascii_form) == LIB.norm_title(unicode_form)
+
+
+def test_norm_title_keeps_unicode_comparison_direction() -> None:
+    assert LIB.norm_title("Survival in patients aged ≤65 years") != LIB.norm_title(
+        "Survival in patients aged ≥65 years"
+    )
+
+
+def test_prepare_records_comparison_signs_in_deduplication(tmp_path: Path) -> None:
+    """>= and ≥ are one study, ≤ is another, and a sign does not lift a short title over the minimum length."""
+    titles = [
+        "Long-term survival in patients aged >=65 years",
+        "Long-term survival in patients aged ≥65 years",
+        "Long-term survival in patients aged ≤65 years",
+        "Response to doses <1.0 mg in men",  # 24 characters without the sign, and the decimal point is lost
+        "Response to doses <10 mg in men",
+    ]
+    export = tmp_path / "signs.ris"
+    export.write_text(
+        "".join(f"TY  - JOUR\nTI  - {title}\nPY  - 2024\nER  - \n\n" for title in titles), encoding="utf-8"
+    )
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, cwd=tmp_path))
+
+    unique = LIB.load_json(work / "records.json")["unique"]
+    assert [u["members"] for u in unique] == [[0, 1], [2], [3], [4]]
+
+
+def test_seed_title_match_ignores_comparison_signs_in_minimum_length(tmp_path: Path) -> None:
+    """A title of 18 characters plus two signs is too short to match a longer seed title by prefix."""
+    seed = "BMI <25 kg/m² and HbA1c >7.5% in adults with diabetes"
+    export = tmp_path / "seeds.ris"
+    export.write_text(
+        "".join(f"TY  - JOUR\nTI  - {title}\nPY  - 2024\nER  - \n\n"
+                for title in ("BMI <25 kg/m² and HbA1c >7%", seed)),
+        encoding="utf-8",
+    )
+    cfg = tmp_path / "seed_cfg.json"
+    LIB.save_json(str(cfg), {"seeds": [{"label": "Seed", "title": seed}]})
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, "--config", cfg, cwd=tmp_path))
+
+    assert LIB.load_json(work / "seeds.json") == [{"label": "Seed", "id": "R00002", "matched_on": "title"}]

@@ -755,11 +755,24 @@ _HTML_MARKUP_RE = re.compile(
 )
 
 
+# One database exports ">=65" or "A->G" where another exports "≥65" or "A→G".
+_COMPARISON_SIGNS = str.maketrans({
+    "≤": "<", "≦": "<", "⩽": "<", "←": "<",
+    "≥": ">", "≧": ">", "⩾": ">", "→": ">",
+    "↔": "<>",
+})
+
+
 def norm_title(t):
-    t = _HTML_MARKUP_RE.sub("", t or "")
+    t = _HTML_MARKUP_RE.sub("", t or "").translate(_COMPARISON_SIGNS)
     t = unicodedata.normalize("NFKD", t)
     t = "".join(ch for ch in t if not unicodedata.combining(ch))
     return re.sub(r"[^\w<>]+|_+", "", t.lower())
+
+
+def norm_title_len(nt):
+    """Length of a normalized title without the comparison signs, for the minimum-length checks."""
+    return len(nt) - nt.count("<") - nt.count(">")
 
 
 def _first(r, *tags):

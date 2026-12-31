@@ -170,7 +170,7 @@ def main():
     seen = {}
     for i, r in enumerate(all_recs):
         nt = ntitle[i]
-        if len(nt) < 25:
+        if srlib.norm_title_len(nt) < 25:
             continue
         k = (nt, r["year"])
         for j in seen.get(k, []):
@@ -287,10 +287,10 @@ def main():
                 hit, on = by_doi[srlib.norm_doi(s["doi"])], "doi"
             elif s.get("pmid") and str(s["pmid"]) in by_pmid:
                 hit, on = by_pmid[str(s["pmid"])], "pmid"
-            elif s.get("title") and len(srlib.norm_title(s["title"])) >= 20:
+            elif s.get("title") and srlib.norm_title_len(srlib.norm_title(s["title"])) >= 20:
                 t = srlib.norm_title(s["title"])
                 hit = next((i for nt, i in titles
-                            if len(nt) >= 20 and (nt.startswith(t[:60]) or t.startswith(nt[:60]))), None)
+                            if srlib.norm_title_len(nt) >= 20 and (nt.startswith(t[:60]) or t.startswith(nt[:60]))), None)
                 on = "title" if hit else None
             seeds_out.append(dict(label=s.get("label") or s.get("title") or s.get("doi"), id=hit, matched_on=on))
         srlib.save_json(os.path.join(work, "seeds.json"), seeds_out, indent=1)
