@@ -6,7 +6,9 @@ best-effort conventions. Never parses PDF content.
 Filename conventions recognized:
   - {Family}_{Year}_{title_slug}.{ext}  (underscore-separated)
   - {Family}{Year}{optional_title_slug}.{ext}  (concatenated)
-  - fallback: first capitalized Latin word before the year.
+  - fallback: first capitalized Latin word before the year. A filename that
+    reaches the fallback and starts with "The " or "The_" is rejected as a
+    title, so a family name The (The_Jane_2024.pdf) is rejected too.
 
 Files whose filename cannot be parsed for both family and year are rejected.
 Non-Latin filenames (e.g. CJK characters) are rejected; Unicode filename
@@ -99,6 +101,8 @@ def parse_filename(name: str) -> dict | None:
     year_match = RE_ANY_YEAR.search(name)
     if year_match:
         before_year = name.split(year_match.group(1))[0].replace("_", " ")
+        if before_year.startswith("The "):
+            return None  # a title, not an author
         fam_match = RE_FIRST_CAPITAL.search(before_year)
         if fam_match:
             return {
