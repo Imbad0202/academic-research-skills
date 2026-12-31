@@ -300,10 +300,10 @@ def main():
             elif s.get("title") and len(srlib.norm_title(s["title"])) >= 20:
                 t = srlib.norm_title(s["title"])
                 c = {srlib.title_comparisons(s["title"])}
-                hits = [(nt != t, not srlib.comparisons_agree(c, nc), i) for nt, nc, i in titles
+                hits = [(nt != t, not srlib.comparisons_agree(c, nc), not c & nc, i) for nt, nc, i in titles
                         if len(nt) >= 20 and (nt.startswith(t[:60]) or t.startswith(nt[:60]))]
-                # The same words first, then comparisons that agree, then the order of the records.
-                hit = min(hits, key=lambda h: h[:2])[2] if hits else None
+                # The same words first, then comparisons that agree, then the same comparisons, then record order.
+                hit = min(hits, key=lambda h: h[:3])[3] if hits else None
                 on = "title" if hit else None
             seeds_out.append(dict(label=s.get("label") or s.get("title") or s.get("doi"), id=hit, matched_on=on))
         srlib.save_json(os.path.join(work, "seeds.json"), seeds_out, indent=1)
