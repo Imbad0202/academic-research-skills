@@ -755,24 +755,29 @@ _HTML_MARKUP_RE = re.compile(
 )
 
 
-# One database exports ">=65" or "A->G" where another exports "≥65" or "A→G".
-_COMPARISON_SIGNS = str.maketrans({
-    "≤": "<", "≦": "<", "⩽": "<", "←": "<",
-    "≥": ">", "≧": ">", "⩾": ">", "→": ">",
-    "↔": "<>",
-})
-
-
 def norm_title(t):
-    t = _HTML_MARKUP_RE.sub("", t or "").translate(_COMPARISON_SIGNS)
+    """Letters and digits only. Comparison signs are read separately, by title_comparisons."""
+    t = _HTML_MARKUP_RE.sub("", t or "")
     t = unicodedata.normalize("NFKD", t)
     t = "".join(ch for ch in t if not unicodedata.combining(ch))
-    return re.sub(r"[^\w<>]+|_+", "", t.lower())
+    return re.sub(r"[\W_]+", "", t.lower())
 
 
-def norm_title_len(nt):
-    """Length of a normalized title without the comparison signs, for the minimum-length checks."""
-    return len(nt) - nt.count("<") - nt.count(">")
+_ARROW_RE = re.compile(r"<=>|<?[-=]+>|<-+(?!\s*[\d.])>?")
+_COMPARISON_RE = re.compile(r"[<>]\s*=|<<|>>|[<>≤≥≦≧⩽⩾≪≫≮≯≰≱]")
+_COMPARISON_KIND = {
+    "<": "lt", "<<": "lt", "≪": "lt", "≱": "lt",
+    ">": "gt", ">>": "gt", "≫": "gt", "≰": "gt",
+    "<=": "le", "≤": "le", "≦": "le", "⩽": "le", "≯": "le",
+    ">=": "ge", "≥": "ge", "≧": "ge", "⩾": "ge", "≮": "ge",
+}
+
+
+def title_comparisons(t):
+    """The comparisons in a title, in order: "aged <30 versus ≥80" gives ("lt", "ge")."""
+    t = unicodedata.normalize("NFKC", _HTML_MARKUP_RE.sub("", t or ""))
+    found = _COMPARISON_RE.findall(_ARROW_RE.sub(" ", t))
+    return tuple(_COMPARISON_KIND[re.sub(r"\s", "", sign)] for sign in found)
 
 
 def _first(r, *tags):
