@@ -2171,12 +2171,18 @@ def test_prepare_records_preserves_fields_across_repeated_ris_continuations(tmp_
 
 
 def test_norm_title_strips_html_tags_without_removing_math_comparisons() -> None:
-    """norm_title must strip HTML/XML markup while preserving <...> comparison operands."""
+    """norm_title strips HTML/XML tags, comments, and processing instructions while keeping comparisons distinct."""
     assert LIB.norm_title("Outcomes in patients aged <30 versus >80 years") != LIB.norm_title(
         "Outcomes in patients aged <60 versus >80 years"
     )
     assert LIB.norm_title("Patients with BMI <25 and HbA1c >7%") != LIB.norm_title(
         "Patients with BMI <30 and HbA1c >7%"
+    )
+    assert LIB.norm_title("Patients with BMI <25 and HbA1c >7%") != LIB.norm_title(
+        "Patients with BMI >25 and HbA1c <7%"
+    )
+    assert LIB.norm_title("Outcomes in patients aged <30 years") != LIB.norm_title(
+        "Outcomes in patients aged >30 years"
     )
     assert LIB.norm_title("Group A <B versus C >D") != LIB.norm_title(
         "Group A <E versus F >D"
@@ -2186,11 +2192,17 @@ def test_norm_title_strips_html_tags_without_removing_math_comparisons() -> None
     ) == LIB.norm_title("Helicobacter pylori CO2 in vitro")
     assert LIB.norm_title(
         "CO<sub>2</sub> in patients aged <30 versus >80 years"
-    ) == LIB.norm_title("CO2 in patients aged 30 versus 80 years")
+    ) == LIB.norm_title("CO2 in patients aged <30 versus >80 years")
+    assert LIB.norm_title(
+        "Outcomes in <!-- revised -->patients aged <30 years"
+    ) == LIB.norm_title("Outcomes in patients aged <30 years")
+    assert LIB.norm_title(
+        "Outcomes in <?Pub _font italic?>patients aged <30 years"
+    ) == LIB.norm_title("Outcomes in patients aged <30 years")
 
 
 def test_prepare_records_does_not_deduplicate_distinct_comparison_titles(tmp_path: Path) -> None:
-    """End-to-end: distinct studies differing only inside <...> comparisons stay separate."""
+    """End-to-end: distinct comparison studies stay separate while HTML duplicates still merge."""
     ris_text = (
         "TY  - JOUR\n"
         "TI  - Outcomes in patients aged <30 versus >80 years after cardiac surgery\n"
@@ -2209,6 +2221,12 @@ def test_prepare_records_does_not_deduplicate_distinct_comparison_titles(tmp_pat
         "PY  - 2024\n"
         "AB  - Duplicate export carrying HTML italics.\n"
         "ER  - \n"
+        "\n"
+        "TY  - JOUR\n"
+        "TI  - Outcomes in patients aged >30 versus <80 years after cardiac surgery\n"
+        "PY  - 2024\n"
+        "AB  - Cohort with reversed comparison thresholds.\n"
+        "ER  - \n"
     )
     export = tmp_path / "comparisons.ris"
     export.write_text(ris_text, encoding="utf-8")
@@ -2216,7 +2234,4 @@ def test_prepare_records_does_not_deduplicate_distinct_comparison_titles(tmp_pat
     ok(run("prepare_records.py", "--inputs", export, "--work", work, cwd=tmp_path))
 
     unique = LIB.load_json(work / "records.json")["unique"]
-    assert len(unique) == 2
-    titles = {r["title"] for r in unique}
-    assert any("<30" in t for t in titles)
-    assert any("<60" in t for t in titles)
+    assert [u["members"] for u in unique] == [[0, 2], [1], [3]]

@@ -745,18 +745,21 @@ def norm_doi(d):
     return d if DOI_RE.match(d) else ""
 
 
-_HTML_TAG_RE = re.compile(
-    r"</?[A-Za-z][A-Za-z0-9:_-]*"
+_HTML_MARKUP_RE = re.compile(
+    r"<!--.*?-->"
+    r"|<\?[A-Za-z_:][A-Za-z0-9:._-]*(?:\s+.*?)?\?>"
+    r"|</?[A-Za-z][A-Za-z0-9:_-]*"
     r'(?:\s+[A-Za-z_:][A-Za-z0-9:._-]*\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'=<>`]+))*'
-    r"\s*/?>"
+    r"\s*/?>",
+    re.DOTALL,
 )
 
 
 def norm_title(t):
-    t = _HTML_TAG_RE.sub("", t or "")
+    t = _HTML_MARKUP_RE.sub("", t or "")
     t = unicodedata.normalize("NFKD", t)
     t = "".join(ch for ch in t if not unicodedata.combining(ch))
-    return re.sub(r"[\W_]+", "", t.lower())
+    return re.sub(r"[^\w<>]+|_+", "", t.lower())
 
 
 def _first(r, *tags):
