@@ -1024,3 +1024,79 @@ def test_malformed_frontmatter_closed_at_end_of_file_without_newline_is_rejected
         ("bad-nonl.md", "invalid_field_format")
     ]
     _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+def test_convention_b_empty_authors_does_not_consume_next_line(tmp_path, load_yaml):
+    """An empty **Authors**: line must not match across a newline into **Year**:."""
+    note = "# Study Title\n**Authors**:\n**Year**: 2024\n"
+    corpus, log = _run_vault(tmp_path, {"empty-authors.md": note}, load_yaml)
+    assert corpus == []
+    assert [(row["source"], row["reason"]) for row in log["rejected"]] == [
+        ("empty-authors.md", "authors_unparseable")
+    ]
+    assert log["rejected"][0]["missing_fields"] == ["authors"]
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+def test_convention_b_empty_heading_and_year_do_not_consume_next_line(tmp_path, load_yaml):
+    """Empty # heading and empty **Year**: lines must not capture text from the following line."""
+    notes = {
+        "empty-title.md": "#\n**Authors**: Smith, A.\n**Year**: 2024\n",
+        "empty-year.md": "# Valid Title\n**Authors**: Smith, A.\n**Year**:\n2024\n",
+        "valid-tabs.md": "#\tValid Tab Title\n**Authors**:\tSmith, A.\n**Year**:\t2024\t\n",
+    }
+    corpus, log = _run_vault(tmp_path, notes, load_yaml)
+    assert [(e["citation_key"], e["title"], e["year"]) for e in corpus] == [
+        ("valid-tabs", "Valid Tab Title", 2024)
+    ]
+    _validator_for(ENTRY_SCHEMA_PATH).validate(corpus[0])
+    assert [
+        (row["source"], row["reason"], row["missing_fields"])
+        for row in log["rejected"]
+    ] == [
+        ("empty-title.md", "missing_required_field", ["title"]),
+        ("empty-year.md", "missing_required_field", ["year"]),
+    ]
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+def test_convention_b_accepts_unicode_horizontal_whitespace(tmp_path, load_yaml):
+    """Same-line Unicode spaces (NBSP, full-width space) must still match all three fields."""
+    notes = {
+        "nbsp-title.md": "# \u00a0NBSP Title\n**Authors**: Smith, A.\n**Year**: 2024\n",
+        "nbsp-authors.md": "# Plain Title\n**Authors**:\u00a0Smith, A.\n**Year**: 2024\n",
+        "nbsp-year.md": (
+            "---\nsource: archive-2019\n---\n"
+            "# Year NBSP Title\n**Authors**: Smith, A.\n**Year**: 2024\u00a0\n"
+        ),
+        "fullwidth-space.md": (
+            "#\u3000Full Width Title\n**Authors**:\u3000Smith, A.\n**Year**:\u30002024\u3000\n"
+        ),
+    }
+    corpus, log = _run_vault(tmp_path, notes, load_yaml)
+    assert log["rejected"] == []
+    assert [
+        (e["citation_key"], e["title"], e["authors"], e["year"])
+        for e in corpus
+    ] == [
+        ("fullwidth-space", "Full Width Title", [{"family": "Smith", "given": "A."}], 2024),
+        ("nbsp-authors", "Plain Title", [{"family": "Smith", "given": "A."}], 2024),
+        ("nbsp-title", "NBSP Title", [{"family": "Smith", "given": "A."}], 2024),
+        ("nbsp-year", "Year NBSP Title", [{"family": "Smith", "given": "A."}], 2024),
+    ]
+    for entry in corpus:
+        _validator_for(ENTRY_SCHEMA_PATH).validate(entry)
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+@pytest.mark.parametrize("trailing", ["\f", "\v", "\x85", "\u2028", "\u2029"])
+def test_convention_b_year_accepts_trailing_line_separator(tmp_path, load_yaml, trailing):
+    """A separator other than a newline after the year must not make the source year win."""
+    note = (
+        "---\nsource: archive-2019\n---\n"
+        f"# Study Title\n**Authors**: Smith, A.\n**Year**: 2024{trailing}\n"
+    )
+    corpus, log = _run_vault(tmp_path, {"trailing.md": note}, load_yaml)
+    assert log["rejected"] == []
+    assert [e["year"] for e in corpus] == [2024]
+    assert "user_notes" not in corpus[0]
