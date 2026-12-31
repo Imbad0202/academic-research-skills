@@ -2349,3 +2349,71 @@ def test_seed_title_match_prefers_the_same_words_then_agreeing_comparisons(
         tmp_path: Path, titles: list[str], seed: str, expected: str | None) -> None:
     work = _prepare_titles(tmp_path, titles, seed)
     assert LIB.load_json(work / "seeds.json") == [{"label": "Seed", "id": expected, "matched_on": expected and "title"}]
+
+
+# The same trial as PubMed, Embase.com and Cochrane CENTRAL export it: three spellings of the title and no DOI.
+PMID_NBIB = """PMID- 1000001
+TI  - Early treatment with β-blockers after myocardial infarction.
+DP  - 1994 Mar
+"""
+PMID_EMBASE = """TY  - JOUR
+Y1  - 1994
+UR  - https://www.embase.com/search/results?subaction=viewrecord&id=L24000001&from=export
+U2  - L24000001
+C5  - 1000001
+DB  - Embase
+T1  - Early treatment with beta-blockers after myocardial infarction
+ER  -
+"""
+PMID_CENTRAL = """Record #1 of 1
+Provider: John Wiley & Sons, Ltd.
+Content: text/plain; charset="UTF-8"
+
+TY  -  JOUR
+AN  -  CN-00100001
+T1  -  Early treatment with beta blocking agents after myocardial infarction
+PY  -  1994
+C3  -  PUBMED 1000001,EMBASE 24000001
+UR  -  https://www.cochranelibrary.com/central/doi/10.1002/central/CN-00100001/full
+ER  -
+"""
+PMID_CENTRAL_CSV = (
+    "CENTRAL ID,Title,Year,PubMed ID,Embase ID\n"
+    '"CN-00100001","Early treatment with beta blocking agents after myocardial infarction","1994",'
+    '"PUBMED 1000001","EMBASE 24000001"\n'
+)
+
+
+@pytest.mark.parametrize("name, text", [
+    ("embase.ris", PMID_EMBASE), ("central.ris", PMID_CENTRAL), ("central.csv", PMID_CENTRAL_CSV),
+])
+def test_prepare_records_reads_the_pmid_in_embase_and_central_exports(tmp_path: Path, name: str, text: str) -> None:
+    """The PMID finds a seed study, and merges the record with the PubMed one, whatever the title spelling."""
+    exports = tmp_path / "exports"
+    exports.mkdir()
+    (exports / name).write_text(text, encoding="utf-8")
+    cfg = tmp_path / "cfg.json"
+    LIB.save_json(str(cfg), {"seeds": [{"label": "Seed", "pmid": "1000001"}]})
+    ok(run("prepare_records.py", "--inputs", exports, "--work", tmp_path / "alone", "--config", cfg, cwd=tmp_path))
+    assert LIB.load_json(tmp_path / "alone" / "records.json")["unique"][0]["pmid"] == "1000001"
+    assert LIB.load_json(tmp_path / "alone" / "seeds.json")[0]["id"] == "R00001"
+
+    (exports / "pubmed.nbib").write_text(PMID_NBIB, encoding="utf-8")
+    ok(run("prepare_records.py", "--inputs", exports, "--work", tmp_path / "both", cwd=tmp_path))
+    assert [u["members"] for u in LIB.load_json(tmp_path / "both" / "records.json")["unique"]] == [[0, 1]]
+
+
+@pytest.mark.parametrize("c3", [
+    "PUBMED 38407106,EMBASE 643589775", "EMBASE 643589775,PUBMED 38407106", "PubMed 38407106",
+])
+def test_unify_finds_the_pmid_among_the_central_source_ids(c3: str) -> None:
+    assert LIB.unify({"C3": [c3]}, "Cochrane CENTRAL", "central.ris", 0)["pmid"] == "38407106"
+
+
+@pytest.mark.parametrize("record", [
+    {"C3": ["University of Utah", "Utah System of Higher Education"]},  # Web of Science: affiliations
+    {"C3": ["EMBASE 643589775"]},  # a CENTRAL record that is not in PubMed
+    {"C5": ["24000001"], "UR": ["https://example.org/24000001"]},  # C5 is a PMID only in an Embase.com export
+])
+def test_unify_takes_no_other_custom_field_as_a_pmid(record: dict) -> None:
+    assert LIB.unify(record, "Database", "export.ris", 0)["pmid"] == ""

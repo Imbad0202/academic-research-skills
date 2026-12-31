@@ -873,6 +873,14 @@ def unify(r, db, src_file, idx):
         if c2.isdigit() and 5 <= len(c2) <= 9:
             pmid = c2
     if not pmid:
+        # Cochrane CENTRAL: "PUBMED 38407106,EMBASE 643589775" in C3 (RIS) or in "PubMed ID" (CSV, read as C2).
+        m = re.search(r"\bPUBMED\s+(\d{5,9})\b", " ".join(r.get("C2", []) + r.get("C3", [])), re.I)
+        if m:
+            pmid = m.group(1)
+    if not pmid and "embase.com/" in " ".join(r.get("UR", [])).lower():
+        # Embase.com: the number alone, in C5.
+        pmid = next((v for v in r.get("C5", []) if re.fullmatch(r"\d{5,9}", v)), "")
+    if not pmid:
         blob = " ".join(r.get("UR", []) + r.get("N1", []) + r.get("M2", []))
         m = re.search(r"pubmed\.ncbi\.nlm\.nih\.gov/(\d{5,9})|PMID:?\s*(\d{5,9})", blob)
         if m:
