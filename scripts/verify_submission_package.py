@@ -611,11 +611,30 @@ _UNREAD_HEADING_RE = re.compile(
 
 # Scan in source order: a backtick in a comment is inert, just as a comment
 # marker in code is literal. Keep code in the whitespace-based word counts.
+_MD_LINE_RE = re.compile(r"^.*$", re.MULTILINE)
 _MD_QUOTES_RE = re.compile(r"(?: {0,3}> ?)*")
 _MD_ATX_RE = re.compile(r" {0,3}#{1,6}(?=\s|$)")
 _MD_LIST_RE = re.compile(r" {0,3}(?:[-*+]|[0-9]{1,9}[.)])(?: {1,4}(?=\S)| |$)")
 _MD_FENCE_RE = re.compile(r" {0,3}(`{3,}(?=[^`]*$)|~{3,})")
 _MD_MARKER_RE = re.compile(r"\\[\\`]|(?P<ticks>`+)|(?P<comment><!--)")
+
+
+def _md_inline_end(text: str, start: int, limit: int, closer: str, indent: int) -> int:
+    """A code span or inline comment cannot close inside a later block."""
+    candidates = re.compile(closer + r"|\n")
+    for match in candidates.finditer(text, start, limit):
+        if match[0] != "\n":
+            return match.end()
+        # Inspect the next line using the same tab stops as the block scan.
+        line = _MD_LINE_RE.match(text, match.end())[0].expandtabs(4)
+        content = line[_MD_QUOTES_RE.match(line).end():]
+        if not content.strip():
+            break
+        body = content.lstrip(" ")
+        if len(content) - len(body) <= indent + 3 and (
+                body.startswith("<!--") or _MD_ATX_RE.match(body) or _MD_FENCE_RE.match(body)):
+            break
+    return start  # unmatched inline markers are literal
 
 
 def _strip_markdown_comments(text: str) -> str:
@@ -627,9 +646,10 @@ def _strip_markdown_comments(text: str) -> str:
     indents = [0]
     fence_end = None
     paragraph = False
-    for line in re.finditer(r"^.*$", text, re.MULTILINE):
+    for line in _MD_LINE_RE.finditer(text):
         if line.end() <= pos:
             continue  # inside a comment or code span from an earlier line
+        block_comment = False
         if pos <= line.start():
             pos = line.start()
             # Tab stops include any block quote prefix.
@@ -665,23 +685,27 @@ def _strip_markdown_comments(text: str) -> str:
                 fence_end = re.compile(rf" {{0,3}}{fence[0]}{{{len(fence)},}}[ \r]*")
                 continue
             paragraph = not _MD_ATX_RE.match(content, indents[-1])
+            block_comment = content[indents[-1]:].lstrip(" ").startswith("<!--")
 
         while marker := _MD_MARKER_RE.search(text, pos, line.end()):
             pos = marker.end()
             if ticks := marker["ticks"]:
-                # A span cannot leave its heading or enter the next one.
                 limit = len(text) if paragraph else line.end()
-                close = re.compile(
-                    rf"(?<!`)`{{{len(ticks)}}}(?!`)"
-                    r"|\n(?:[ \t\r]*\n| {0,3}#{1,6}(?=\s|$))").search(text, pos, limit)
-                if close and close[0] == ticks:
-                    pos = close.end()
+                closer = rf"(?<!`)`{{{len(ticks)}}}(?!`)"
+                pos = _md_inline_end(text, pos, limit, closer, indents[-1])
             elif marker["comment"]:
-                end = text.find("-->", pos)
-                if end < 0:
-                    return " ".join([*kept, text[start:]])
+                if block_comment:
+                    end = text.find("-->", pos)
+                    if end < 0:
+                        return " ".join([*kept, text[start:]])
+                    end += 3
+                    block_comment = False
+                else:
+                    end = _md_inline_end(text, pos, len(text), "-->", indents[-1])
+                    if end == pos:
+                        continue
                 kept.append(text[start:marker.start()])
-                start = pos = end + 3
+                start = pos = end
     kept.append(text[start:])
     return " ".join(kept)
 

@@ -273,7 +273,8 @@ def test_empty_heading_cannot_borrow_a_section_name(tmp_path, heading):
     "> 12. Example\n>\n>         <!--",
     "- ~~~html\n  <!--\n  ~~~",
     "> ~~~html\n> <!--\n> ~~~",
-    "Use `a\n<!--` here.",
+    "Use `a\nliteral <!--` here.",
+    "Use `a\n\t<!--` here.",
 ])
 def test_literal_comment_opener_keeps_venue_fields(tmp_path, code):
     package = tmp_path / "pkg"
@@ -309,13 +310,36 @@ def test_list_indent_counts_tabs_from_the_start_of_the_quoted_line(tmp_path):
     "1. ```html\n   <!-- example -->\n   ```\n\n",
     "The ASCII character 96 is `.\n## Methods\n",
     "## An unpaired ` in a heading\n",
+    "The ASCII character 96 is `.\n",
+    "An unmatched `.\n~~~text\n`\n~~~\n",
+    "An unmatched `.\n```text\n`\n```\n",
 ], ids=["list-fence", "ordered-list-fence", "backtick-before-heading",
-        "backtick-in-heading"])
+        "backtick-in-heading", "backtick-before-comment", "tilde-fence",
+        "backtick-fence"])
 def test_real_comment_after_code_cannot_supply_a_section(prefix):
-    paper = prefix + "<!-- draft `n`\n## Data\n-->\n"
+    paper = prefix + "<!-- draft `n`\n## Data\n-->\n## Methods\n"
     checks = verify.run_family_b(
         {"paper.md": paper}, set(), "", {"required_sections": ["Data"]})
     assert next(c for c in checks if c["id"] == "B4")["status"] == "fail"
+
+
+@pytest.mark.parametrize("prefix, continuation", [
+    ("Use `a", ""),
+    ("1. Use `a", "    "),
+    ("1. Use `a", "\t"),
+    ("> Use `a", "> "),
+    ("> 1. Use `a", ">     "),
+])
+def test_block_comment_interrupts_an_unclosed_code_span(tmp_path, prefix, continuation):
+    paper = f"{prefix}\n{continuation}<!--` here. -->\n"
+    expected = len((prefix + "\n" + continuation).split())
+    assert _markdown_counts(tmp_path, paper, "all") == (expected, None)
+
+
+def test_unclosed_inline_comment_does_not_take_the_next_block(tmp_path):
+    visible = "Literal `word\n`<!--` end\nStill visible.\n"
+    paper = visible + "<!-- draft\n## Data\n-->\n"
+    assert _markdown_counts(tmp_path, paper, "all") == (len(visible.split()), None)
 
 
 @pytest.mark.parametrize("heading", ["##", "##  ", "## <!-- TODO -->"])
