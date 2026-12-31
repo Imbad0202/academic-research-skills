@@ -1103,6 +1103,67 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
                 self.assertEqual(block["untriggered_verdict_error_rate"], verdict_errors)
                 self.assertEqual(block["untriggered_labeled_rate"], labeled)
 
+    def test_untriggered_control_partial_verdict_scoring_in_both_paths(self) -> None:
+        # #1184 item 61: valid mixed PARTIAL normalizes to UNSUPPORTED on control
+        # items in both centrality paths; invalid/missing breakdowns, malformed
+        # sub_verdicts, missing rationale, and wrong expected verdicts still error.
+        base_gold = _load_gold_set()
+        base_judge = _perfect_judge()
+        labeled = [dict(t) for t in self.centrality_gold if t["expected_centrality"] is not None]
+        control = next(t for t in self.centrality_gold if t["expected_centrality"] is None)
+        supp = {"sub_claim_text": "Part one.", "sub_verdict": "SUPPORTED"}
+        unsupp = {"sub_claim_text": "Part two.", "sub_verdict": "UNSUPPORTED"}
+        ambig = {"sub_claim_text": "Part two.", "sub_verdict": "AMBIGUOUS"}
+        def partial(bd: Any, **kw: Any) -> dict[str, Any]:
+            return {"judgment": "PARTIAL", "rationale": "stub", "sub_claim_breakdown": bd, **kw}
+
+        valid_partial = partial([supp, unsupp])
+        cases = (
+            ("valid_partial_unsupported", "UNSUPPORTED", valid_partial, 0.0),
+            ("valid_partial_ambiguous", "UNSUPPORTED", partial([supp, ambig], claim_centrality="peripheral"), 0.0),
+            ("explicit_unsupported", "UNSUPPORTED", self._stub_response(None, judgment="UNSUPPORTED"), 0.0),
+            ("wrong_expected_supported", "SUPPORTED", valid_partial, 1.0),
+            ("wrong_expected_ambiguous", "AMBIGUOUS", valid_partial, 1.0),
+            ("wrong_expected_retrieval_failed", "RETRIEVAL_FAILED", valid_partial, 1.0),
+            ("missing_breakdown", "UNSUPPORTED", {"judgment": "PARTIAL", "rationale": "stub"}, 1.0),
+            ("null_breakdown", "UNSUPPORTED", partial(None), 1.0),
+            ("non_list_breakdown", "UNSUPPORTED", partial("bad"), 1.0),
+            ("one_sided_breakdown", "UNSUPPORTED", partial([supp, dict(supp)]), 1.0),
+            ("missing_sub_claim_text", "UNSUPPORTED", partial([supp, {"sub_verdict": "UNSUPPORTED"}]), 1.0),
+            ("bad_evidence_pointer", "UNSUPPORTED", partial([{**supp, "evidence_pointer": 99}, unsupp]), 1.0),
+            ("invalid_sub_verdict", "UNSUPPORTED", partial([supp, unsupp, {"sub_claim_text": "C", "sub_verdict": "PARTIAL"}]), 1.0),
+            ("unhashable_sub_verdict", "UNSUPPORTED", partial([supp, {"sub_claim_text": "B", "sub_verdict": ["UNSUPPORTED"]}]), 1.0),
+            ("unhashable_judgment", "UNSUPPORTED", {"judgment": ["PARTIAL"], "rationale": "stub"}, 1.0),
+            ("missing_rationale", "UNSUPPORTED", {"judgment": "PARTIAL", "sub_claim_breakdown": [supp, unsupp]}, 1.0),
+            ("violated_not_collapsed", "UNSUPPORTED", {"judgment": "VIOLATED", "violated_constraint_id": "MNC-1", "rationale": "stub"}, 1.0),
+            ("malformed_partial_not_retrieval_failed", "RETRIEVAL_FAILED", {"judgment": "PARTIAL", "rationale": "stub"}, 1.0),
+        )
+        for name, expected, response, error_rate in cases:
+            with self.subTest(case=name):
+                ctrl_item = {**control, "expected_judgment": expected}
+                report = run_centrality_calibration(
+                    labeled + [ctrl_item],
+                    judge_fn=lambda _r=response, **kw: (
+                        _r
+                        if kw["claim_text"] == control["claim_text"]
+                        else self._stub_response(self.by_claim[kw["claim_text"]]["expected_centrality"])
+                    ),
+                )
+                self.assertEqual(report["exact_agreement"], 1.0)
+                self.assertEqual(report["untriggered_verdict_error_rate"], error_rate)
+                self.assertEqual(report["untriggered_labeled_rate"], 0.0)
+                self.assertEqual(report["untriggered_false_flag_rate"], 0.0)
+
+                block = run_calibration(
+                    base_gold + [{"tuple_kind": "alignment", **ctrl_item}],
+                    judge_fn=lambda _r=response, **kw: (
+                        _r if kw.get("claim_text") == control["claim_text"] else base_judge(**kw)
+                    ),
+                )["claim_centrality"]
+                self.assertEqual(block["untriggered_verdict_error_rate"], error_rate)
+                self.assertEqual(block["untriggered_labeled_rate"], 0.0)
+                self.assertEqual(block["untriggered_false_flag_rate"], 0.0)
+
     def test_judge_with_unreadable_signature_gets_legacy_arguments(self) -> None:
         for error in (ValueError("no signature"), RuntimeError("broken signature")):
             with self.subTest(error=error):

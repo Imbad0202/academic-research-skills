@@ -34,6 +34,7 @@ from _claim_audit_constants import (  # noqa: E402
     CLAIM_CENTRALITY_LABELS,
     RETRIEVAL_SCOPES,
     extract_effective_centrality,
+    is_emittable_partial_breakdown,
     is_true_partial_breakdown,
     is_usable_supported_result,
     judge_accepts_kwarg,
@@ -665,11 +666,22 @@ def compute_cohens_kappa(
 
 def _verdict_matches(response: Any, expected: str) -> bool:
     """True iff the pipeline would accept `response` with the expected verdict (#1233)."""
-    return (
-        isinstance(response, dict)
-        and response.get("judgment") == expected
-        and "rationale" in response
-    )
+    if not isinstance(response, dict) or "rationale" not in response:
+        return False
+    judgment = response.get("judgment")
+    if not isinstance(judgment, str):
+        return False
+    if judgment == "PARTIAL":
+        if expected != "UNSUPPORTED":
+            return False
+        breakdown = response.get("sub_claim_breakdown")
+        if isinstance(breakdown, list) and any(
+            isinstance(item, dict) and not isinstance(item.get("sub_verdict"), str)
+            for item in breakdown
+        ):
+            return False
+        return is_emittable_partial_breakdown(breakdown)
+    return judgment == expected
 
 
 def _summarize_centrality(
