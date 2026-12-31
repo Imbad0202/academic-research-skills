@@ -59,16 +59,26 @@ PATTERN_B = re.compile(
 REF_SLUG_PATTERN = r"[A-Za-z][A-Za-z0-9_:-]*"
 REF_MARKER_PATTERN = re.compile(rf"<!--ref:({REF_SLUG_PATTERN})-->")
 # A single letter can be an initial or an abbreviation such as "v.".
-# Capture abbreviations whose periods depend on the following text.
+# Capture reference abbreviations so we can check their labels beyond pre.
 SENTENCE_START_PATTERN = re.compile(
     r"\b[^\W\d_]\."
     r"|\b(?i:dr|prof|mrs?|ms|st)\.(?=\s+[A-Z])"
     r"|\b(?i:vs|e\.g|i\.e|cf|suppl)\."
-    r"|(?:(?P<reference>\b(?i:figs?|eqs?|secs?|vols?|chs?|tabs?|refs?))"
-    r"|(?P<abbreviation>\b(?i:et al|no|etc)))?"
+    r"|(?P<reference>\b(?i:figs?|eqs?|secs?|vols?|chs?|tabs?|refs?))?"
     rf"(?P<boundary>[.!?])(?:\s*<!--ref:{REF_SLUG_PATTERN}-->)*\s+"
 )
 REFERENCE_LABEL_PATTERN = re.compile(r"(?:[A-Z]+\d|[A-Z]\b|[IVXLCDM]+\b)")
+# For excerpt ends, preserve the original punctuation boundary unless the
+# continuation is explicit: a title and name, a reference label or a dated
+# author citation. Initials without a title and ambiguous abbreviations
+# (e.g. group B., no., etc., tabs.) keep their original end boundary.
+SENTENCE_END_PATTERN = re.compile(
+    r"\b(?:Dr|Prof|Mr|Mrs|Ms|St)\.[ \t]+(?:[A-Z]\.[ \t]+)*(?=[A-Z][a-z])"
+    r"|\b(?:Figs?|Eqs?|Secs?|Vols?|Chs?|Tabs?|Refs?)\.[ \t]+"
+    r"(?=(?:[A-Z]*\d+|[IVXLCDM]{2,})\b)"
+    r"|\bet al\.[ \t]+(?=\((?:19|20)\d{2}\b)"
+    r"|(?P<boundary>[.!?](?:\s|$))"
+)
 
 COMPARATOR_FORM_A = re.compile(
     r"(?P<adj>prior|previous|earlier|older|preceding)\s+"
@@ -155,26 +165,29 @@ def _date_diff_days(a: str, b: str) -> int:
 
 def _sentence_around(draft: str, char_pos: int) -> str:
     """Extract the sentence containing char_pos."""
+    pre = draft[:char_pos]
+    post = draft[char_pos:]
+    # Find last sentence terminator before char_pos
     start = 0
-    end = len(draft)
-    # Use the same abbreviation and reference checks on both sides of the citation.
-    for match in SENTENCE_START_PATTERN.finditer(draft):
-        pos = match.end()
-        if not match["boundary"] or REF_MARKER_PATTERN.match(draft, pos):
+    for m_pre in SENTENCE_START_PATTERN.finditer(pre):
+        # The current marker or first letter may lie just outside pre.
+        pos = m_pre.end()
+        if not m_pre["boundary"] or REF_MARKER_PATTERN.match(draft, pos):
             continue
-        if match["boundary"] == "." and pos < len(draft):
+        if m_pre["boundary"] == "." and pos < len(draft):
             following = draft[pos]
-            # Before the citation, err on the side of keeping ambiguous text.
-            # After it, a number can start a new sentence unless it follows an abbreviation.
-            if pos <= char_pos or match["reference"] or match["abbreviation"]:
-                if following.islower() or following.isdigit() or unicodedata.category(following) == "Ps":
-                    continue
-            if match["reference"] and REFERENCE_LABEL_PATTERN.match(draft, pos):
+            # Ps covers opening brackets, including full-width forms.
+            if following.islower() or following.isdigit() or unicodedata.category(following) == "Ps":
                 continue
-        if pos > char_pos:
-            end = pos
-            break
+            if m_pre["reference"] and REFERENCE_LABEL_PATTERN.match(draft, pos):
+                continue
         start = pos
+    # Find next sentence terminator at/after char_pos
+    end = len(draft)
+    for m_post in SENTENCE_END_PATTERN.finditer(post):
+        if m_post["boundary"]:
+            end = char_pos + m_post.end()
+            break
     return draft[start:end].strip()
 
 

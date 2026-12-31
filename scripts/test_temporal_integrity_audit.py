@@ -708,3 +708,28 @@ def test_p2_cli_preserves_citation_periods_and_real_sentence_breaks(tmp_path, pr
     assert finding["finding_kind"] == "TEMPORAL-METADATA-MISSING"
     assert finding["draft_locator"]["line"] == 1
     assert finding["draft_locator"]["sentence"] == expected
+
+@pytest.mark.parametrize("draft,expected", [
+    ("Patients<!--ref:a--> were assigned to group B. The control group received placebo.",
+     "Patients<!--ref:a--> were assigned to group B."),
+    ("Patients<!--ref:a--> were enrolled in the U.S. The control group received placebo.",
+     "Patients<!--ref:a--> were enrolled in the U.S."),
+    ("Patients<!--ref:a--> were enrolled in the U.S.\n\n## Results",
+     "Patients<!--ref:a--> were enrolled in the U.S."),
+    ("Most respondents<!--ref:a--> answered no. 12 declined to answer.",
+     "Most respondents<!--ref:a--> answered no."),
+    ("The user<!--ref:a--> opened two tabs. I recorded the count.",
+     "The user<!--ref:a--> opened two tabs."),
+    ("We recorded<!--ref:a--> A, B, etc. 12 were excluded.",
+     "We recorded<!--ref:a--> A, B, etc."),
+    ("Acme Inc.<!--ref:a--> reported growth in 2020.",
+     "Acme Inc.<!--ref:a--> reported growth in 2020."),
+    ("Why?<!--ref:a--> We asked participants.",
+     "Why?<!--ref:a--> We asked participants."),
+    ("Excellent!<!--ref:a--> We recorded the response.",
+     "Excellent!<!--ref:a--> We recorded the response."),
+    ("The study<!--ref:a--> consulted Dr. van der Berg.",
+     "The study<!--ref:a--> consulted Dr."),
+])
+def test_sentence_around_preserves_main_end_boundaries(draft, expected):
+    assert _audit_mod._sentence_around(draft, draft.index("<!--ref:a-->")) == expected
