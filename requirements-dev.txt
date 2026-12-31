@@ -7,4 +7,5 @@ openpyxl>=3.1  # sr-screener XLSX formula-injection regression tests (runtime CS
 # Floors consumed by scripts/test_evidence_rows.py::test_escaped_markdown_yields_no_linkify_tokens_on_round_trip (#801).
 # markdown-it-py < 3 linkifies escaped bare URLs; dropping these lines makes that test silently skip in CI.
 markdown-it-py>=3.0
-linkify-it-py>=2.0.3
+# linkify-it-py 3 drops LinkifyIt.pretest, which markdown-it-py calls; markdown-it-py's own linkify extra also requires <3.
+linkify-it-py>=2.0.3,<3
