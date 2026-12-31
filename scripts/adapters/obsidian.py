@@ -76,7 +76,8 @@ _HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
 RE_FRONTMATTER = re.compile(r"^---\n(.*?)\n---(?:\n(.*))?$", re.DOTALL)
 RE_H1 = re.compile(rf"^#{_HSPACE}+(\S[^\r\n]*)$", re.MULTILINE)
 RE_AUTHORS_LINE = re.compile(rf"^\*\*Authors\*\*:{_HSPACE}*(\S[^\r\n]*)$", re.MULTILINE)
-RE_YEAR_LINE = re.compile(rf"^\*\*Year\*\*:{_HSPACE}*(\d{{4}}){_HSPACE}*$", re.MULTILINE)
+# `$` matches only before "\n", so a form feed or U+2028 after the year must be consumed here.
+RE_YEAR_LINE = re.compile(rf"^\*\*Year\*\*:{_HSPACE}*(\d{{4}})[^\S\n]*$", re.MULTILINE)
 RE_YEAR_IN_SOURCE = re.compile(r"((?:19|20)\d{2})")
 
 

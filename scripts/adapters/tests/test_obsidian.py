@@ -1087,3 +1087,16 @@ def test_convention_b_accepts_unicode_horizontal_whitespace(tmp_path, load_yaml)
     for entry in corpus:
         _validator_for(ENTRY_SCHEMA_PATH).validate(entry)
     _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+@pytest.mark.parametrize("trailing", ["\f", "\v", "\x85", "\u2028", "\u2029"])
+def test_convention_b_year_accepts_trailing_line_separator(tmp_path, load_yaml, trailing):
+    """A separator other than a newline after the year must not make the source year win."""
+    note = (
+        "---\nsource: archive-2019\n---\n"
+        f"# Study Title\n**Authors**: Smith, A.\n**Year**: 2024{trailing}\n"
+    )
+    corpus, log = _run_vault(tmp_path, {"trailing.md": note}, load_yaml)
+    assert log["rejected"] == []
+    assert [e["year"] for e in corpus] == [2024]
+    assert "user_notes" not in corpus[0]
