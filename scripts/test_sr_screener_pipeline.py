@@ -36,6 +36,7 @@ import runpy
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -2168,3 +2169,183 @@ def test_prepare_records_preserves_fields_across_repeated_ris_continuations(tmp_
         "AB: Multicenter study of neonatal kidney biomarkers.\n"
         "KW: acute kidney injury; urinary NGAL; pediatric cohort\n"
     ) in batch_text
+
+
+@pytest.mark.parametrize("marked_up, plain", [
+    ('<i>Helicobacter pylori</i> CO<sub>2</sub> <span class="x">in vitro</span><br/>', "Helicobacter pylori CO2 in vitro"),
+    ("CO<sub>2</sub> in patients aged <30 versus >80 years", "CO2 in patients aged <30 versus >80 years"),
+    ("Outcomes in <!-- revised -->patients aged <30 years", "Outcomes in patients aged <30 years"),
+    ("Outcomes in <?Pub _font italic?>patients aged <30 years", "Outcomes in patients aged <30 years"),
+])
+def test_title_markup_is_removed_and_comparisons_stay(marked_up: str, plain: str) -> None:
+    assert LIB.norm_title(marked_up) == LIB.norm_title(plain)
+    assert LIB.title_comparisons(marked_up) == LIB.title_comparisons(plain)
+
+
+def test_norm_title_keeps_the_text_between_two_comparison_signs() -> None:
+    assert LIB.norm_title("Aged <30 versus >80 years") == "aged30versus80years"
+    assert LIB.norm_title("Group A <B versus C >D") == "groupabversuscd"
+
+
+@pytest.mark.parametrize("title, expected", [
+    ("Aged <30 versus >80 years", {(4, "lt", "30"), (12, "gt", "80")}),
+    ("Aged <=30 versus >= 80 years", {(4, "le", "30"), (12, "ge", "80")}),
+    ("Aged ≤30 versus ⩾80 years", {(4, "le", "30"), (12, "ge", "80")}),
+    ("Aged \uff1c30 versus \uff1e80 years", {(4, "lt", "30"), (12, "gt", "80")}),
+    ("Aged ≮30 versus >\u033880 years", {(4, "ge", "30"), (12, "le", "80")}),
+    ("Aged ≤\u033830 versus ⩾\u033880 years", {(4, "gt", "30"), (12, "lt", "80")}),
+    ("T << Tc", {(1, "lt", "")}),
+    ("Scores > – a cohort", {(6, "gt", "")}),
+    ("At <-20 or > −5.5 or ≥1,000 or ≤1·5", {(2, "lt", "-20"), (6, "gt", "-5.5"), (10, "ge", "1000"), (16, "le", "1.5")}),
+    ("At <=-.5 or >+1.0 or =<20", {(2, "le", "-.5"), (5, "gt", "1.0"), (9, "le", "20")}),
+    ("P <0,001 and count ≥1 000", {(1, "lt", "0.001"), (13, "ge", "1000")}),
+    ("A->G, A–>G, A-->G, A<-G, A=>G", set()),
+    ("Aged 65+, A<->G, A<=>G, A→G, A⟶G", set()),
+    (None, set()),
+])
+def test_title_comparisons(title: str | None, expected: set[tuple[int, str, str]]) -> None:
+    assert LIB.title_comparisons(title) == expected
+
+
+def test_title_comparisons_time_on_long_runs_of_one_character() -> None:
+    start = time.perf_counter()
+    for before in ("", "<"):
+        for run_of in ("-", "= ", "< ", " "):
+            LIB.title_comparisons("Study " + before + run_of * 100_000 + " control")
+    assert time.perf_counter() - start < 5
+
+
+def test_prepare_records_does_not_deduplicate_distinct_comparison_titles(tmp_path: Path) -> None:
+    """End-to-end: distinct comparison studies stay separate while HTML duplicates still merge."""
+    ris_text = (
+        "TY  - JOUR\n"
+        "TI  - Outcomes in patients aged <30 versus >80 years after cardiac surgery\n"
+        "PY  - 2024\n"
+        "AB  - Cohort of young adults versus octogenarians.\n"
+        "ER  - \n"
+        "\n"
+        "TY  - JOUR\n"
+        "TI  - Outcomes in patients aged <60 versus >80 years after cardiac surgery\n"
+        "PY  - 2024\n"
+        "AB  - Cohort of middle-aged adults versus octogenarians.\n"
+        "ER  - \n"
+        "\n"
+        "TY  - JOUR\n"
+        "TI  - <i>Outcomes</i> in patients aged <30 versus >80 years after cardiac surgery\n"
+        "PY  - 2024\n"
+        "AB  - Duplicate export carrying HTML italics.\n"
+        "ER  - \n"
+        "\n"
+        "TY  - JOUR\n"
+        "TI  - Outcomes in patients aged >30 versus <80 years after cardiac surgery\n"
+        "PY  - 2024\n"
+        "AB  - Cohort with reversed comparison thresholds.\n"
+        "ER  - \n"
+    )
+    export = tmp_path / "comparisons.ris"
+    export.write_text(ris_text, encoding="utf-8")
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, cwd=tmp_path))
+
+    unique = LIB.load_json(work / "records.json")["unique"]
+    assert [u["members"] for u in unique] == [[0, 2], [1], [3]]
+
+
+def _prepare_titles(tmp_path: Path, titles: list[str], seed: str | None = None,
+                    years: list[int] | None = None) -> Path:
+    export = tmp_path / "titles.ris"
+    export.write_text(
+        "".join(f"TY  - JOUR\nTI  - {title}\nPY  - {year}\nER  - \n\n"
+                for title, year in zip(titles, years or [2024] * len(titles))),
+        encoding="utf-8",
+    )
+    cfg = tmp_path / "titles_cfg.json"
+    LIB.save_json(str(cfg), {"seeds": [{"label": "Seed", "title": seed}]} if seed else {})
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, "--config", cfg, cwd=tmp_path))
+    return work
+
+
+@pytest.mark.parametrize("titles, members", [
+    # One study, written differently by two databases.
+    (["Survival in patients aged >=65 years", "Survival in patients aged ≥65 years"], [[0, 1]]),
+    (["Survival in patients aged 65+ years", "Survival in patients aged ≥65 years"], [[0, 1]]),
+    (["The m.3243A->G variant in older adults", "The m.3243A⟶G variant in older adults"], [[0, 1]]),
+    (["The m.3243A>G variant in patients aged ≥65 years", "The m.3243A→G variant in patients aged ≥65 years"], [[0, 1]]),
+    (["The m.3243A->G variant in patients aged <30 years", "The m.3243A–>G variant in patients aged <30 years"], [[0, 1]]),
+    (["The m.3243A->G variant in patients aged 65+ years", "The m.3243A→G variant in patients aged ≥65 years"], [[0, 1]]),
+    (["Outcomes in patients with P <0,001 for trend", "Outcomes in patients with P <0.001 for trend"], [[0, 1]]),
+    (["Outcomes in patients with counts ≥1 000 cells", "Outcomes in patients with counts ≥1000 cells"], [[0, 1]]),
+    # Different studies.
+    (["Correlations of r <= -.5 and P >0.05 in adults", "Correlations of r ≤ .5 and P >0.05 in adults"], [[0], [1]]),
+    (["Outcomes in patients aged <65 years with BMI 25 and HbA1c >7%",
+      "Outcomes in patients aged 65 years with BMI <25 and HbA1c >7%"], [[0], [1]]),
+    (["Outcomes after doses <=1.0 mg versus >=20 mg in adults",
+      "Outcomes after doses ≤10 mg versus ≥20 mg in adults"], [[0], [1]]),
+    (["Sample stability after storage at <=-20°C versus >=5°C",
+      "Sample stability after storage at ≤20°C versus ≥5°C"], [[0], [1]]),
+    (["Survival in patients aged ≤65 years", "Survival in patients aged ≥65 years"], [[0], [1]]),
+    (["Survival in patients aged <30 versus >80 years", "Survival in patients aged ≤30 versus ≥80 years"], [[0], [1]]),
+    (["BMI <25 and HbA1c >7% in adult patients", "BMI >25 and HbA1c <7% in adult patients"], [[0], [1]]),
+    # A title without signs joins one of them and does not bridge the two.
+    (["Survival in patients aged <30 years", "Survival in patients aged 30 years",
+      "Survival in patients aged >30 years"], [[0, 1], [2]]),
+    # 24 letters and digits is below the minimum length, even for equal titles.
+    (["Response to doses <10 mg in men", "Response to doses <10 mg in men"], [[0], [1]]),
+])
+def test_prepare_records_uses_comparisons_only_to_block_a_title_merge(
+        tmp_path: Path, titles: list[str], members: list[list[int]]) -> None:
+    work = _prepare_titles(tmp_path, titles)
+    assert [u["members"] for u in LIB.load_json(work / "records.json")["unique"]] == members
+
+
+def test_prepare_records_compares_signs_only_between_titles_with_the_same_words(tmp_path: Path) -> None:
+    """Records 0 and 1 share a PMID and differ in word order, so record 2 is compared with record 0 only."""
+    titles = [("BMI <25 and age >65 years after surgery", "12345"), ("Age >65 years and BMI <25 after surgery", "12345"),
+              ("BMI <25 and age >65 years after surgery", "")]
+    export = tmp_path / "pmid.nbib"
+    export.write_text(
+        "".join((f"PMID- {pmid}\n" if pmid else "PMID- \n") + f"TI  - {title}\nDP  - 2024\n\n" for title, pmid in titles),
+        encoding="utf-8",
+    )
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, cwd=tmp_path))
+    assert [u["members"] for u in LIB.load_json(work / "records.json")["unique"]] == [[0, 1, 2]]
+
+
+def test_prepare_records_partly_read_titles_do_not_bridge_two_studies(tmp_path: Path) -> None:
+    """Each study also has a record whose age sign is missing; the sign the two share does not join them."""
+    title = "Outcomes in patients aged {}65 years with BMI >25 after surgery"
+    work = _prepare_titles(tmp_path, [title.format(sign) for sign in ("<", ">", "", "")], years=[2022, 2024, 2024, 2023])
+    assert [u["members"] for u in LIB.load_json(work / "records.json")["unique"]] == [[0, 3], [1, 2]]
+
+
+@pytest.mark.parametrize("titles", [
+    ["Survival in patients aged 65+ with BMI >25", "Survival in patients aged <65 with BMI >25"],
+    ["Survival in patients aged 65 with BMI 25", "Survival in patients aged <65 with BMI >25"],
+])
+def test_seed_title_match_prefers_the_same_comparisons_over_partly_read_ones(tmp_path: Path, titles: list[str]) -> None:
+    work = _prepare_titles(tmp_path, titles, "Survival in patients aged <65 with BMI >25", years=[2020, 2024])
+    assert LIB.load_json(work / "seeds.json")[0]["id"] == "R00002"
+
+
+@pytest.mark.parametrize("titles, seed, expected", [
+    # The record whose comparison agrees wins over an earlier one that differs only in the sign.
+    (["Survival in patients aged ≤65 years", "Survival in patients aged ≥65 years"],
+     "Survival in patients aged >=65 years", "R00002"),
+    # A record with the same words wins over an earlier one that has more words or fewer.
+    (["Survival in patients aged 30 versus 80 years with diabetes", "Survival in patients aged <30 versus >80 years"],
+     "Survival in patients aged <30 versus >80 years", "R00002"),
+    (["Outcomes in patients aged <30 years", "Outcomes in patients aged <30 years and BMI >25"],
+     "Outcomes in patients aged <30 years and BMI >25", "R00002"),
+    (["Survival in patients aged ≤65 years", "Survival in patients aged 65 years with diabetes"],
+     "Survival in patients aged ≥65 years", "R00001"),
+    # With no agreeing record, the words decide, as before.
+    (["Survival in patients aged <65 years"], "Survival in patients aged ≤65 years", "R00001"),
+    # 18 letters and digits is too short to match by prefix.
+    (["BMI <25 kg/m² and HbA1c >7%"], "BMI <25 kg/m² and HbA1c >7.5% in adults with diabetes", None),
+])
+def test_seed_title_match_prefers_the_same_words_then_agreeing_comparisons(
+        tmp_path: Path, titles: list[str], seed: str, expected: str | None) -> None:
+    work = _prepare_titles(tmp_path, titles, seed)
+    assert LIB.load_json(work / "seeds.json") == [{"label": "Seed", "id": expected, "matched_on": expected and "title"}]
