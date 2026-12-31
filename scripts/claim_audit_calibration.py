@@ -35,6 +35,7 @@ from _claim_audit_constants import (  # noqa: E402
     RETRIEVAL_SCOPES,
     extract_effective_centrality,
     is_emittable_partial_breakdown,
+    is_true_partial_breakdown,
     is_usable_supported_result,
     judge_accepts_kwarg,
 )
@@ -459,11 +460,9 @@ def run_calibration(
     # expected_prompt_verdict=PARTIAL; its expected_judgment is UNSUPPORTED (B1),
     # so the aggregate FNR scores a bare-UNSUPPORTED judge as a HIT and HIDES the
     # exact regression #213 closes (judge stops decomposing). The subset metric
-    # counts a partial fixture as passed ONLY when the normalized verdict is
-    # UNSUPPORTED (either UNSUPPORTED or a valid emittable PARTIAL) AND carries
-    # an emittable true-partial sub_claim_breakdown covering expected_sub_claims
-    # — so a bare-UNSUPPORTED judge registers a non-zero miss_rate here even
-    # while the aggregate stays green.
+    # counts a partial fixture as passed ONLY when the judge emits UNSUPPORTED
+    # AND a well-formed true-partial sub_claim_breakdown — so a bare-UNSUPPORTED
+    # judge registers a non-zero miss_rate here even while the aggregate stays green.
     n_partial = 0
     partial_misses = 0
 
@@ -487,7 +486,10 @@ def run_calibration(
             if tup.get("retrieval_scope") is not None and judge_accepts_kwarg(judge_fn, "retrieval_scope"):
                 judge_kwargs["retrieval_scope"] = tup["retrieval_scope"]
             response = judge_fn(**judge_kwargs)
-            actual = _effective_alignment_judgment(response)
+            actual = response["judgment"]
+            # Valid emittable PARTIAL normalizes to UNSUPPORTED (#1184 item 84).
+            if actual == "PARTIAL" and _verdict_matches(response, "UNSUPPORTED"):
+                actual = "UNSUPPORTED"
             if "expected_centrality" in tup:
                 exp_cent = tup["expected_centrality"]
                 pred_cent = extract_effective_centrality(
@@ -495,7 +497,7 @@ def run_calibration(
                 )
                 if exp_cent is None:
                     centrality_untriggered_preds.append(
-                        (pred_cent, actual is not None and actual == expected)
+                        (pred_cent, _verdict_matches(response, expected))
                     )
                 else:
                     centrality_expected.append(exp_cent)
@@ -504,14 +506,10 @@ def run_calibration(
                     )
             if tup.get("expected_prompt_verdict") == "PARTIAL":
                 n_partial += 1
-                breakdown = (
-                    response.get("sub_claim_breakdown")
-                    if isinstance(response, dict)
-                    else None
-                )
+                breakdown = response.get("sub_claim_breakdown")
                 hit = (
                     actual == "UNSUPPORTED"
-                    and _has_emittable_partial_breakdown(breakdown)
+                    and is_true_partial_breakdown(breakdown)
                     and _breakdown_covers_expected(breakdown, tup.get("expected_sub_claims"))
                 )
                 if not hit:
@@ -614,7 +612,7 @@ def _accumulate_one_vs_rest(
     *,
     positive_class: str,
     expected_label: str,
-    actual_label: str | None,
+    actual_label: str,
 ) -> None:
     """Update a per-class confusion table for one-vs-rest binary metrics.
 
@@ -669,34 +667,24 @@ def compute_cohens_kappa(
     return (observed - expected) / (1.0 - expected)
 
 
-def _has_emittable_partial_breakdown(breakdown: Any) -> bool:
-    """True iff `breakdown` is safe to check and emittable as PARTIAL (#213)."""
-    if isinstance(breakdown, list) and any(
-        isinstance(item, dict) and not isinstance(item.get("sub_verdict"), str)
-        for item in breakdown
-    ):
-        return False
-    return is_emittable_partial_breakdown(breakdown)
-
-
-def _effective_alignment_judgment(response: Any) -> str | None:
-    """Return the alignment verdict the pipeline would emit for `response`, or None."""
-    if not isinstance(response, dict) or "rationale" not in response:
-        return None
-    judgment = response.get("judgment")
-    if not isinstance(judgment, str):
-        return None
-    if judgment == "PARTIAL":
-        if not _has_emittable_partial_breakdown(response.get("sub_claim_breakdown")):
-            return None
-        return "UNSUPPORTED"
-    return judgment if judgment in ALIGNMENT_JUDGMENTS else None
-
-
 def _verdict_matches(response: Any, expected: str) -> bool:
     """True iff the pipeline would accept `response` with the expected verdict (#1233)."""
-    actual = _effective_alignment_judgment(response)
-    return actual is not None and actual == expected
+    if not isinstance(response, dict) or "rationale" not in response:
+        return False
+    judgment = response.get("judgment")
+    if not isinstance(judgment, str):
+        return False
+    if judgment == "PARTIAL":
+        if expected != "UNSUPPORTED":
+            return False
+        breakdown = response.get("sub_claim_breakdown")
+        if isinstance(breakdown, list) and any(
+            isinstance(item, dict) and not isinstance(item.get("sub_verdict"), str)
+            for item in breakdown
+        ):
+            return False
+        return is_emittable_partial_breakdown(breakdown)
+    return judgment == expected
 
 
 def _summarize_centrality(
