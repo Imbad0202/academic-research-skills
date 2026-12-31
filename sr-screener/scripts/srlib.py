@@ -755,29 +755,58 @@ _HTML_MARKUP_RE = re.compile(
 )
 
 
-def norm_title(t):
-    """Letters and digits only. Comparison signs are read separately, by title_comparisons."""
-    t = _HTML_MARKUP_RE.sub("", t or "")
+def _letters_and_digits(t):
     t = unicodedata.normalize("NFKD", t)
     t = "".join(ch for ch in t if not unicodedata.combining(ch))
     return re.sub(r"[\W_]+", "", t.lower())
 
 
-_ARROW_RE = re.compile(r"<=>|<?[-=]+>|<-+(?!\s*[\d.])>?")
-_COMPARISON_RE = re.compile(r"[<>]\s*=|<<|>>|[<>≤≥≦≧⩽⩾≪≫≮≯≰≱]")
+def norm_title(t):
+    """Letters and digits only. Comparison signs are read separately, by title_comparisons."""
+    return _letters_and_digits(_HTML_MARKUP_RE.sub("", t or ""))
+
+
+# "<->" and "=>" are skipped: they are arrows as often as comparisons.
+_COMPARISON_RE = re.compile(
+    r"<[-=]+>|=[<>]"
+    r"|(?P<sign>[<>]\s*=|<<|>>|[<>≤≥≦≧⩽⩾≪≫≮≯≰≱])(?P<negated>\u0338?)"
+    r"(?:\s*(?P<number>(?:[-\u2010-\u2013\u2212]\s*)?\d[\d,]*(?:[.·]\d+)?))?"
+)
 _COMPARISON_KIND = {
     "<": "lt", "<<": "lt", "≪": "lt", "≱": "lt",
     ">": "gt", ">>": "gt", "≫": "gt", "≰": "gt",
     "<=": "le", "≤": "le", "≦": "le", "⩽": "le", "≯": "le",
     ">=": "ge", "≥": "ge", "≧": "ge", "⩾": "ge", "≮": "ge",
 }
+_NEGATED_KIND = {"lt": "ge", "gt": "le", "le": "gt", "ge": "lt"}
+
+
+def _comparison_number(n):
+    """norm_title drops the minus sign and the decimal point, so "<=1.0" and "<=10" need the number."""
+    n = re.sub(r",(?=\d{3}(?!\d))", "", re.sub(r"\s", "", n or ""))
+    return re.sub(r"[,·]", ".", re.sub(r"^[^\d]", "-", n)).rstrip(".")
 
 
 def title_comparisons(t):
-    """The comparisons in a title, in order: "aged <30 versus ≥80" gives ("lt", "ge")."""
+    """The comparisons in a title, each as (position in norm_title, kind, number)."""
     t = unicodedata.normalize("NFKC", _HTML_MARKUP_RE.sub("", t or ""))
-    found = _COMPARISON_RE.findall(_ARROW_RE.sub(" ", t))
-    return tuple(_COMPARISON_KIND[re.sub(r"\s", "", sign)] for sign in found)
+    found, position, end = set(), 0, 0
+    for m in _COMPARISON_RE.finditer(t):
+        if m["sign"]:
+            position += len(_letters_and_digits(t[end:m.start()]))
+            end = m.end("sign")
+            kind = _COMPARISON_KIND[re.sub(r"\s", "", m["sign"])]
+            found.add((position, _NEGATED_KIND[kind] if m["negated"] else kind, _comparison_number(m["number"])))
+    return frozenset(found)
+
+
+def comparisons_agree(a, b):
+    """Whether two groups of titles with the same words can be one study.
+
+    A sign that only one title has may be a spelling this code does not read ("65+", an arrow), so it
+    does not count against them. Titles that each have a comparison the other lacks are different studies.
+    """
+    return any(x and x in b for x in a) or all(x <= y or y <= x for x in a for y in b)
 
 
 def _first(r, *tags):
