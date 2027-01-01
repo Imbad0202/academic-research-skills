@@ -453,3 +453,17 @@ def test_throttle_uses_monotonic_clock(monkeypatch):
 
     assert len(monotonic_calls) >= 1, "throttle must read time.monotonic"
     assert len(time_calls) == 0, "throttle must NOT read time.time (NTP-unsafe)"
+
+
+def test_unknown_xml_encoding_raises_unavailable():
+    """#1184 item 2: an XML body declaring an unknown encoding raises LookupError
+    in ElementTree.fromstring, not ET.ParseError. Translate to ArxivUnavailable
+    so per-API degradation holds."""
+    from arxiv_client import ArxivClient, ArxivUnavailable
+
+    bad_encoding = b'<?xml version="1.0" encoding="bogus-encoding"?><feed/>'
+    with patch("urllib.request.urlopen", return_value=_mock_resp(bad_encoding)):
+        client = ArxivClient()
+        with pytest.raises(ArxivUnavailable):
+            client.title_search("any title")
+
