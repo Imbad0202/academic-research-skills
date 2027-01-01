@@ -2026,6 +2026,29 @@ def test_parse_csv_does_not_cut_a_title_out_of_a_longer_column_name(text: str) -
     assert LIB.parse_csv(text) == []
 
 
+@pytest.mark.parametrize("ending", [";", "."])
+def test_parse_csv_survives_a_delimiter_that_swallows_the_file(ending: str) -> None:
+    # Read with ";", the quote that closes the second abstract opens a field as long as the rest of the file.
+    rows = [["Trial 1", "Follow-up lasted six months. " * 200, "2024"], ["Trial 2", f"Two groups.\nTwo visits{ending}", "2024"]]
+    rows += [[f"Trial {i}", "Follow-up lasted six months.", "2024"] for i in range(3, 4001)]
+    buf = io.StringIO()
+    csv.writer(buf, delimiter="\t").writerows([["Title", "Abstract", "Year"], *rows])
+    records = LIB.parse_csv(buf.getvalue())
+    assert [[r["TI"][0], r["AB"][0], r["PY"][0]] for r in records] == [[t, a.strip(), y] for t, a, y in rows]
+
+
+@pytest.mark.parametrize(
+    ("rows", "titles"),
+    [
+        (["Nature", "Lecture Notes; Series A", "Annals; Part B"], []),
+        (["Nature; Trial 1", "The Lancet; Trial 2", "BMJ; Trial 3"], ["Trial 1", "Trial 2", "Trial 3"]),
+    ],
+)
+def test_parse_csv_splits_source_title_only_when_every_row_has_both(rows: list[str], titles: list[str]) -> None:
+    records = LIB.parse_csv("\n".join(["Source; Title", *rows]))
+    assert [r["TI"][0] for r in records] == titles
+
+
 def test_parse_csv_keeps_semicolons_in_a_single_column_export() -> None:
     """#979 review: a header without the guessed delimiter means one column."""
     last = LIB.parse_csv("title\n" + "Study; subtitle\n" * 40)[-1]
