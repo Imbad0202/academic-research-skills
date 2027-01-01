@@ -465,9 +465,23 @@ def test_unknown_xml_encoding_raises_unavailable(encoding):
     ArxivUnavailable so per-API degradation holds."""
     from arxiv_client import ArxivClient, ArxivUnavailable
 
-    bad_encoding = f'<?xml version="1.0" encoding="{encoding}"?><feed/>'.encode("ascii")
-    with patch("urllib.request.urlopen", return_value=_mock_resp(bad_encoding)):
+    valid_utf8_atom = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<feed xmlns="http://www.w3.org/2005/Atom"/>'
+    ).encode("ascii")
+    bad_encoding_atom = (
+        f'<?xml version="1.0" encoding="{encoding}"?>'
+        '<feed xmlns="http://www.w3.org/2005/Atom"/>'
+    ).encode("ascii")
+
+    # Control: the exact same Atom feed with a valid UTF-8 declaration parses
+    # cleanly as a normal empty miss rather than raising ArxivUnavailable.
+    with patch("urllib.request.urlopen", return_value=_mock_resp(valid_utf8_atom)):
+        assert ArxivClient().title_search("any title") is None
+
+    with patch("urllib.request.urlopen", return_value=_mock_resp(bad_encoding_atom)):
         client = ArxivClient()
-        with pytest.raises(ArxivUnavailable):
+        with pytest.raises(ArxivUnavailable, match="read/parse failed") as exc_info:
             client.title_search("any title")
+    assert isinstance(exc_info.value.__cause__, (LookupError, ValueError))
 
