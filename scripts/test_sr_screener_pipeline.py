@@ -2315,44 +2315,6 @@ def test_prepare_records_compares_signs_only_between_titles_with_the_same_words(
     assert [u["members"] for u in LIB.load_json(work / "records.json")["unique"]] == [[0, 1, 2]]
 
 
-def test_prepare_records_partly_read_titles_do_not_bridge_two_studies(tmp_path: Path) -> None:
-    """Each study also has a record whose age sign is missing; the sign the two share does not join them."""
-    title = "Outcomes in patients aged {}65 years with BMI >25 after surgery"
-    work = _prepare_titles(tmp_path, [title.format(sign) for sign in ("<", ">", "", "")], years=[2022, 2024, 2024, 2023])
-    assert [u["members"] for u in LIB.load_json(work / "records.json")["unique"]] == [[0, 3], [1, 2]]
-
-
-@pytest.mark.parametrize("titles", [
-    ["Survival in patients aged 65+ with BMI >25", "Survival in patients aged <65 with BMI >25"],
-    ["Survival in patients aged 65 with BMI 25", "Survival in patients aged <65 with BMI >25"],
-])
-def test_seed_title_match_prefers_the_same_comparisons_over_partly_read_ones(tmp_path: Path, titles: list[str]) -> None:
-    work = _prepare_titles(tmp_path, titles, "Survival in patients aged <65 with BMI >25", years=[2020, 2024])
-    assert LIB.load_json(work / "seeds.json")[0]["id"] == "R00002"
-
-
-@pytest.mark.parametrize("titles, seed, expected", [
-    # The record whose comparison agrees wins over an earlier one that differs only in the sign.
-    (["Survival in patients aged ≤65 years", "Survival in patients aged ≥65 years"],
-     "Survival in patients aged >=65 years", "R00002"),
-    # A record with the same words wins over an earlier one that has more words or fewer.
-    (["Survival in patients aged 30 versus 80 years with diabetes", "Survival in patients aged <30 versus >80 years"],
-     "Survival in patients aged <30 versus >80 years", "R00002"),
-    (["Outcomes in patients aged <30 years", "Outcomes in patients aged <30 years and BMI >25"],
-     "Outcomes in patients aged <30 years and BMI >25", "R00002"),
-    (["Survival in patients aged ≤65 years", "Survival in patients aged 65 years with diabetes"],
-     "Survival in patients aged ≥65 years", "R00001"),
-    # With no agreeing record, the words decide, as before.
-    (["Survival in patients aged <65 years"], "Survival in patients aged ≤65 years", "R00001"),
-    # 18 letters and digits is too short to match by prefix.
-    (["BMI <25 kg/m² and HbA1c >7%"], "BMI <25 kg/m² and HbA1c >7.5% in adults with diabetes", None),
-])
-def test_seed_title_match_prefers_the_same_words_then_agreeing_comparisons(
-        tmp_path: Path, titles: list[str], seed: str, expected: str | None) -> None:
-    work = _prepare_titles(tmp_path, titles, seed)
-    assert LIB.load_json(work / "seeds.json") == [{"label": "Seed", "id": expected, "matched_on": expected and "title"}]
-
-
 def _write_ris_records(path: Path, records: list[tuple[str, int, str, str]]) -> None:
     blocks = []
     for title, year, doi, pmid in records:
@@ -2507,3 +2469,41 @@ def test_prepare_records_shared_alternate_title_preserves_id_safeguards_and_prio
     work = tmp_path / "work"
     ok(run("prepare_records.py", "--inputs", export, "--work", work, cwd=tmp_path))
     assert [u["members"] for u in LIB.load_json(work / "records.json")["unique"]] == expected_members
+
+
+def test_prepare_records_partly_read_titles_do_not_bridge_two_studies(tmp_path: Path) -> None:
+    """Each study also has a record whose age sign is missing; the sign the two share does not join them."""
+    title = "Outcomes in patients aged {}65 years with BMI >25 after surgery"
+    work = _prepare_titles(tmp_path, [title.format(sign) for sign in ("<", ">", "", "")], years=[2022, 2024, 2024, 2023])
+    assert [u["members"] for u in LIB.load_json(work / "records.json")["unique"]] == [[0, 3], [1, 2]]
+
+
+@pytest.mark.parametrize("titles", [
+    ["Survival in patients aged 65+ with BMI >25", "Survival in patients aged <65 with BMI >25"],
+    ["Survival in patients aged 65 with BMI 25", "Survival in patients aged <65 with BMI >25"],
+])
+def test_seed_title_match_prefers_the_same_comparisons_over_partly_read_ones(tmp_path: Path, titles: list[str]) -> None:
+    work = _prepare_titles(tmp_path, titles, "Survival in patients aged <65 with BMI >25", years=[2020, 2024])
+    assert LIB.load_json(work / "seeds.json")[0]["id"] == "R00002"
+
+
+@pytest.mark.parametrize("titles, seed, expected", [
+    # The record whose comparison agrees wins over an earlier one that differs only in the sign.
+    (["Survival in patients aged ≤65 years", "Survival in patients aged ≥65 years"],
+     "Survival in patients aged >=65 years", "R00002"),
+    # A record with the same words wins over an earlier one that has more words or fewer.
+    (["Survival in patients aged 30 versus 80 years with diabetes", "Survival in patients aged <30 versus >80 years"],
+     "Survival in patients aged <30 versus >80 years", "R00002"),
+    (["Outcomes in patients aged <30 years", "Outcomes in patients aged <30 years and BMI >25"],
+     "Outcomes in patients aged <30 years and BMI >25", "R00002"),
+    (["Survival in patients aged ≤65 years", "Survival in patients aged 65 years with diabetes"],
+     "Survival in patients aged ≥65 years", "R00001"),
+    # With no agreeing record, the words decide, as before.
+    (["Survival in patients aged <65 years"], "Survival in patients aged ≤65 years", "R00001"),
+    # 18 letters and digits is too short to match by prefix.
+    (["BMI <25 kg/m² and HbA1c >7%"], "BMI <25 kg/m² and HbA1c >7.5% in adults with diabetes", None),
+])
+def test_seed_title_match_prefers_the_same_words_then_agreeing_comparisons(
+        tmp_path: Path, titles: list[str], seed: str, expected: str | None) -> None:
+    work = _prepare_titles(tmp_path, titles, seed)
+    assert LIB.load_json(work / "seeds.json") == [{"label": "Seed", "id": expected, "matched_on": expected and "title"}]
