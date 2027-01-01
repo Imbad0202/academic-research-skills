@@ -1205,6 +1205,90 @@ def test_convention_b_same_line_unicode_spacing_crlf_and_convention_a_preserved(
     assert entry_a["user_notes"] == "# Body Heading\u2028Note body.\n"
 
 
+def _assert_metadata_after_example(tmp_path, example):
+    note = f"{example}\n# Real title\n**Authors**: Smith, A.\n**Year**: 2024\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["year"] == 2024
+    assert entry["title"] == "Real title"
+    assert entry["authors"] == [{"family": "Smith", "given": "A."}]
+    assert entry["user_notes"] == example + "\n"
+
+
+@pytest.mark.parametrize("sep", ["\n", "\u2028", "\x85"])
+@pytest.mark.parametrize("marker", ["```", "~~~"])
+def test_convention_b_ignores_fenced_metadata_but_keeps_example(tmp_path, sep, marker):
+    example = sep.join([marker + "markdown", "# Example", "**Authors**: Doe, J.", "**Year**: 1999", marker])
+    _assert_metadata_after_example(tmp_path, example)
+
+
+def test_convention_b_inline_backticks_do_not_open_a_fence(tmp_path):
+    _assert_metadata_after_example(tmp_path, "```code```")
+
+
+def test_convention_b_resumes_after_longer_indented_closer(tmp_path):
+    example = "```md\n# Example\n**Authors**: Doe, J.\n**Year**: 1999\n  ````"
+    _assert_metadata_after_example(tmp_path, example)
+
+
+@pytest.mark.parametrize("marker", ["```", "~~~"])
+@pytest.mark.parametrize("space", ["\u00a0", "\u3000"], ids=["nbsp", "ideographic"])
+@pytest.mark.parametrize("source", ["", "---\nsource: paper-2017.pdf\n---\n"], ids=["no-source", "fallback"])
+def test_convention_b_unicode_space_does_not_close_fence(tmp_path, marker, space, source):
+    example = f"{marker}md\n{marker}{space}\n{marker}"
+    note = f"{source}# Study\n**Authors**: Smith, A.\n{example}\n**Year**: 2024\n"
+    entry, rejection = _process_note(tmp_path, note, name="study.md")
+    assert rejection is None
+    assert entry["year"] == 2024
+    assert entry["user_notes"] == example + "\n"
+
+
+@pytest.mark.parametrize("marker", ["```", "~~~"])
+@pytest.mark.parametrize("ending", ["\u00a0", "\u3000", "  "], ids=["nbsp", "ideographic", "code-spaces"])
+@pytest.mark.parametrize("newline", ["", "\n"], ids=["eof", "newline"])
+def test_convention_b_preserves_unclosed_fence_tail(tmp_path, marker, ending, newline):
+    last_line = "code" if ending == "  " else marker
+    example = f"{marker}md\n{last_line}{ending}"
+    note = f"# Study\n**Authors**: Smith, A.\n**Year**: 2024\n{example}{newline}"
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["year"] == 2024
+    assert entry["user_notes"] == example + "\n"
+
+
+@pytest.mark.parametrize("prefix", ["", "Paragraph.\n\n"])
+def test_convention_b_preserves_fence_indentation(tmp_path, prefix):
+    example = "  ```md\n  # Example\n  ```"
+    note = f"# Study\n**Authors**: Smith, A.\n**Year**: 2024\n{prefix}{example}\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["user_notes"] == prefix + example + "\n"
+
+
+@pytest.mark.parametrize("sep", _CONVENTION_B_SEPARATORS, ids=_CONVENTION_B_SEPARATOR_IDS)
+def test_convention_b_closer_allows_spaces_and_tabs_before_line_break(tmp_path, sep):
+    note = f"~~~md\n# Example\n  ~~~~ \t{sep}# Study\n**Authors**: Smith, A.\n**Year**: 2024\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["title"] == "Study"
+
+
+def test_convention_b_fenced_year_does_not_override_source(tmp_path):
+    example = "Example:\n  ````md\n```\n~~~~\n```` text\n**Year**: 1999\n  `````"
+    note = f"---\nsource: paper-2017.pdf\n---\n# Study\n**Authors**: Smith, A.\n{example}\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["year"] == 2017
+    assert entry["user_notes"] == example + "\n"
+
+
+def test_convention_b_unclosed_fence_cannot_supply_missing_year(tmp_path):
+    note = "# Study\n**Authors**: Smith, A.\n~~~\n**Year**: 1999\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert entry is None
+    assert rejection["missing_fields"] == ["year"]
+
+
 def test_utf8_bom_frontmatter_and_convention_b_notes_parse(tmp_path):
     """UTF-8 BOM at the start of an Obsidian note must not break frontmatter or H1 parsing."""
     mod = _import_obsidian()
