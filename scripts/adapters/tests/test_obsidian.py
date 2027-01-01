@@ -1242,3 +1242,40 @@ def test_utf8_bom_frontmatter_and_convention_b_notes_parse(tmp_path):
     assert fm == {"citekey": "direct2024"}
     assert body == "Hello\n"
 
+    # Zero-BOM Convention B baseline
+    zero_bom_text = (
+        "Note\n"
+        "# Zero BOM Title\n"
+        "**Authors**: Smith, A.\n"
+        "**Year**: 2024\n"
+    )
+    zero_path = tmp_path / "zerobom2024.md"
+    zero_path.write_text(zero_bom_text, encoding="utf-8")
+    fm_zero, body_zero = mod.split_frontmatter(zero_bom_text)
+    assert fm_zero is None
+    assert body_zero.startswith("Note\n")
+    entry_zero, rejection_zero = mod.process_file(zero_path, tmp_path, "vault")
+    assert rejection_zero is None
+    assert entry_zero["user_notes"] == "Note\n"
+
+    # Double leading U+FEFF: only the single file-level BOM is stripped; the
+    # second U+FEFF is part of the text and must be preserved identically by
+    # both split_frontmatter() and process_file().
+    double_bom_text = (
+        "\ufeff\ufeffNote\n"
+        "# Double BOM Title\n"
+        "**Authors**: Smith, A.\n"
+        "**Year**: 2024\n"
+    )
+    double_path = tmp_path / "doublebom2024.md"
+    double_path.write_bytes(double_bom_text.encode("utf-8"))
+    fm_double, body_double = mod.split_frontmatter(double_bom_text)
+    assert fm_double is None
+    assert body_double.startswith("\ufeffNote\n")
+    entry_double, rejection_double = mod.process_file(double_path, tmp_path, "vault")
+    assert rejection_double is None
+    assert entry_double["title"] == "Double BOM Title"
+    assert entry_double["authors"] == [{"family": "Smith", "given": "A."}]
+    assert entry_double["year"] == 2024
+    assert entry_double["user_notes"] == "\ufeffNote\n"
+

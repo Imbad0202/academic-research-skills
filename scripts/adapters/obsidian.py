@@ -201,7 +201,7 @@ def process_file(
     chooses the final key once every note is read.
     """
     rel = md_path.relative_to(vault_root)
-    raw = md_path.read_text(encoding="utf-8-sig")
+    raw = md_path.read_text(encoding="utf-8")
     fm, body = split_frontmatter(raw)
 
     if fm is _SENTINEL_MALFORMED:
