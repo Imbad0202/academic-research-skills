@@ -1,4 +1,4 @@
-# Role-topology utility seed (#582, v0.1)
+# Role-topology utility seed (#582, plan 0.2.0)
 
 Offline design and repository-owned synthetic seed for two independent classes:
 decomposable reviewer evidence review and sequential writing/revision. Authority:
@@ -6,7 +6,9 @@ decomposable reviewer evidence review and sequential writing/revision. Authority
 
 The exact arms, role graphs, budgets, tools, three-replicate rule, stopping rule,
 uncertainty disclosure, blinding, and UVV definition live in `study_plan.json` and
-its closed schema. `heldout_set.json` contains two synthetic fixtures per task and
+its closed schema. Both pin plan version `0.2.0`. Plan `0.1.0` was the 186-call
+one-seat contrast; this plan accounts for 360 subject calls. The held-out seed
+stays `0.1.0`, and `codebook.md` stays the unchanged v0.1 evaluator text. `heldout_set.json` contains two synthetic fixtures per task and
 a closed schema. `codebook.md` keeps the two evaluators separate.
 `invocation_adapter.md` makes the synthetic task envelope authoritative and
 limits embedded production contracts to role perspective and boundaries. Each

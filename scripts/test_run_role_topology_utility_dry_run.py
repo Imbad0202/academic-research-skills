@@ -54,18 +54,28 @@ def test_multi_seat_arms_repeat_the_same_solo_role_for_a_matched_call_count():
             prefix = "writing_repeat_"
             inline_ref = "evals/heldout/role_topology_utility/inline_writer.md"
         arms = {arm["arm_id"]: arm for arm in task["arms"]}
+        shared_final = runner.SHARED_FINAL_SYNTHESIS.get(task_id, set())
         for arm in task["arms"]:
             if arm["role_count"] == 1 or arm["arm_id"].startswith(prefix):
                 continue
             match = arms.get(f"{prefix}{arm['role_count']}")
             assert match is not None, arm["arm_id"]
             assert match["role_count"] == len(match["roles"]) == arm["role_count"]
-            assert {role["role_ref"] for role in match["roles"]} == {inline_ref}
-            assert len({role["role_id"] for role in match["roles"]}) == 1
             intermediates = [
                 role for role in match["roles"] if role["output_kind"] == "intermediate_artifact"
             ]
             finals = [role for role in match["roles"] if role["output_kind"] == "final_outcome"]
+            assert {role["role_ref"] for role in intermediates} == {inline_ref}
+            assert len({role["role_id"] for role in intermediates}) == 1
+            panel_final = next(
+                role for role in arm["roles"] if role["output_kind"] == "final_outcome"
+            )
+            if match["arm_id"] in shared_final:
+                assert finals[0]["role_id"] == panel_final["role_id"]
+                assert finals[0]["role_ref"] == panel_final["role_ref"]
+                assert finals[0]["study_output_contract"] == panel_final["study_output_contract"]
+            else:
+                assert finals[0]["role_ref"] == inline_ref
             assert [role["seat_id"] for role in finals] == [match["final_output_seat"]]
             assert finals[0]["depends_on"] == [role["seat_id"] for role in intermediates]
             assert all(role["depends_on"] == [] and role["stage"] == 0 for role in intermediates)
@@ -92,6 +102,75 @@ def test_writing_never_reuses_accept_reject_outcomes():
         if row["task_class"] == "sequential_writing_revision":
             constraints = " ".join(row["constraints"]).casefold()
             assert all(label in constraints for label in ("accept", "reject", "minor revision", "major revision"))
+
+
+def test_plan_version_0_2_0_does_not_close_the_issue():
+    plan, _heldout = _assets()
+    assert plan["plan_version"] == "0.2.0"
+    assert plan["claims_boundary"]["issue_closed_by_assets"] is False
+    schema = runner.load_json_strict(runner.PLAN_SCHEMA_PATH)
+    assert schema["properties"]["plan_version"]["const"] == "0.2.0"
+    design = (ROOT / "docs/design/2026-08-13-582-role-topology-utility-design.md").read_text(
+        encoding="utf-8"
+    )
+    readme = (ROOT / "evals/heldout/role_topology_utility/README.md").read_text(encoding="utf-8")
+    assert "0.2.0" in design and "0.1.0" in design
+    assert "plan 0.2.0" in readme
+    assert "does not close" in design
+
+
+def test_five_call_review_arms_share_final_synthesis_role_and_instructions():
+    plan, heldout = _assets()
+    task = next(
+        row
+        for row in plan["task_classes"]
+        if row["task_class_id"] == "decomposable_reviewer_evidence_review"
+    )
+    arms = {arm["arm_id"]: arm for arm in task["arms"]}
+    panel_final = next(
+        role
+        for role in arms["review_panel_5"]["roles"]
+        if role["output_kind"] == "final_outcome"
+    )
+    repeat_final = next(
+        role
+        for role in arms["review_repeat_5"]["roles"]
+        if role["output_kind"] == "final_outcome"
+    )
+    assert panel_final["role_id"] == repeat_final["role_id"] == "editorial_synthesizer"
+    assert (
+        panel_final["role_ref"]
+        == repeat_final["role_ref"]
+        == "academic-paper-reviewer/agents/editorial_synthesizer_agent.md"
+    )
+    assert panel_final["study_output_contract"] == repeat_final["study_output_contract"]
+    intermediates = [
+        role
+        for role in arms["review_repeat_5"]["roles"]
+        if role["output_kind"] == "intermediate_artifact"
+    ]
+    assert len(intermediates) == 4
+    assert {role["role_id"] for role in intermediates} == {"inline_evidence_reviewer"}
+
+    mutated = copy.deepcopy(plan)
+    repeat = next(
+        arm for arm in mutated["task_classes"][0]["arms"] if arm["arm_id"] == "review_repeat_5"
+    )
+    final = next(role for role in repeat["roles"] if role["output_kind"] == "final_outcome")
+    final["study_output_contract"] = (
+        "Using only retained outputs from the repeated same-reviewer calls, "
+        "return one deduplicated synthesis of atomic anchored findings; do not emit editorial-decision labels."
+    )
+    with pytest.raises(
+        runner.TopologyError, match="final synthesis role or instructions differ"
+    ):
+        runner.validate_assets(mutated, heldout)
+    final["role_id"] = "inline_evidence_reviewer"
+    final["role_ref"] = "evals/heldout/role_topology_utility/inline_reviewer.md"
+    with pytest.raises(
+        runner.TopologyError, match="final synthesis role or instructions differ"
+    ):
+        runner.validate_assets(mutated, heldout)
 
 
 def test_budget_tools_replicates_stopping_and_uncertainty_are_frozen():

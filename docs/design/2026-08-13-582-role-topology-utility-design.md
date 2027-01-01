@@ -1,8 +1,15 @@
-# #582 role-topology utility study: frozen offline design v0.1
+# #582 role-topology utility study: frozen offline design v0.2.0
 
 Status: design, repository-owned synthetic seed, and no-call dry-run harness only.
 No subject, expert, adjudicator, provider, model, API, tool, or measurement run is
-authorized or reported by this change. Issue #582 remains open.
+authorized or reported by this change. Issue #582 remains open. Merging this plan
+does not close it: the measured comparison and the unique-verified-value report
+are still outstanding.
+
+Plan version `0.2.0` supersedes frozen plan `0.1.0`. Version `0.1.0` accounted for
+186 subject calls against a one-call solo arm. Version `0.2.0` accounts for 360
+subject calls. `study_plan.json`, `study_plan.schema.json`, and this design all
+pin `0.2.0`. The held-out seed stays `0.1.0`, and the evaluator codebook stays v0.1.
 
 ## 1. Question and dependency boundary
 
@@ -37,7 +44,7 @@ topologies plus a same-reviewer repeat matched to each multi-seat call count:
 | `review_panel_5` | 5 | four parallel specialist reviews, then one synthesizer |
 | `review_panel_7` | 7 | neutral field configuration, five separately scoped reviewers, then one synthesizer |
 | `review_repeat_2` | 2 | the same inline reviewer twice: one finding call, then that reviewer synthesizes it |
-| `review_repeat_5` | 5 | the same inline reviewer five times: four independent finding calls, then that reviewer synthesizes them |
+| `review_repeat_5` | 5 | four parallel inline-reviewer finding calls, then the same editorial synthesizer and output contract as `review_panel_5` |
 | `review_repeat_7` | 7 | the same inline reviewer seven times: six independent finding calls, then that reviewer synthesizes them |
 
 Reviewer outcomes are `detected`, `partial`, `missed`, `false_blocker`, and
@@ -90,10 +97,17 @@ output tokens.
 - Calls: the dry plan contains 360 subject-role calls: reviewer
   `2 scenarios × 3 replicates × (1+2+5+7+2+5+7) = 174`; writing
   `2 × 3 × (1+2+5+8+2+5+8) = 186`. Expert labeling is not included in that count.
-  Each `*_repeat_N` arm spends N calls of that task's one inline role, with the
-  same per-call caps as the role-diverse arm of N seats. A panel-versus-repeat
-  contrast therefore holds call count fixed. Role diversity is not credited for
-  a gain that the matched repeat also shows.
+  Each `*_repeat_N` arm spends N calls with the same per-call caps as the
+  role-diverse arm of N seats. `review_repeat_5` uses four parallel inline
+  reviewer calls, then the same editorial synthesizer and study output contract
+  as `review_panel_5`, so that contrast does not also change who synthesizes.
+  Every other repeat uses the inline role for all N calls, including the final
+  seat. A panel-versus-repeat contrast therefore holds call count fixed, and
+  the five-call reviewer contrast also holds the final synthesis role and
+  instructions fixed. Giving `review_repeat_7`, `writing_repeat_5`, or
+  `writing_repeat_8` that production final role fails the frozen 24,000-token
+  preflight, because the role contract plus every retained note no longer fits.
+  Role diversity is not credited for a gain that the matched repeat also shows.
 
 ## 4. Unique verified value
 

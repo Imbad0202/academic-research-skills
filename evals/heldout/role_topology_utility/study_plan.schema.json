@@ -7,7 +7,7 @@
   "properties": {
     "schema_version": {"const": "role-topology-study-plan/1.0"},
     "suite": {"const": "role_topology_utility"},
-    "plan_version": {"const": "0.1.0"},
+    "plan_version": {"const": "0.2.0"},
     "issue": {"const": 582},
     "phase_status": {"const": "design_and_synthetic_seed_only"},
     "content_class": {"type": "string", "minLength": 20},

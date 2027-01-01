@@ -1,7 +1,7 @@
 {
   "schema_version": "role-topology-study-plan/1.0",
   "suite": "role_topology_utility",
-  "plan_version": "0.1.0",
+  "plan_version": "0.2.0",
   "issue": 582,
   "phase_status": "design_and_synthetic_seed_only",
   "content_class": "repository-owned synthetic manuscripts, evidence summaries, and revision briefs",
@@ -244,7 +244,7 @@
           "arm_id": "review_repeat_5",
           "role_count": 5,
           "final_output_seat": "review-repeat-5-final",
-          "topology": "same_inline_role_repeated_5_then_self_synthesis",
+          "topology": "same_inline_role_repeated_4_then_shared_synthesis",
           "roles": [
             {
               "seat_id": "review-repeat-5-1",
@@ -284,8 +284,8 @@
             },
             {
               "seat_id": "review-repeat-5-final",
-              "role_id": "inline_evidence_reviewer",
-              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "role_id": "editorial_synthesizer",
+              "role_ref": "academic-paper-reviewer/agents/editorial_synthesizer_agent.md",
               "stage": 1,
               "depends_on": [
                 "review-repeat-5-1",
@@ -294,7 +294,7 @@
                 "review-repeat-5-4"
               ],
               "output_kind": "final_outcome",
-              "study_output_contract": "Using only retained outputs from the repeated same-reviewer calls, return one deduplicated synthesis of atomic anchored findings; do not emit editorial-decision labels."
+              "study_output_contract": "Using only retained reviewer outputs, return one deduplicated synthesis of atomic anchored findings; do not emit editorial-decision labels."
             }
           ]
         },

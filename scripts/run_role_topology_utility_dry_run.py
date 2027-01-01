@@ -63,8 +63,14 @@ INLINE_REPEAT = {
         "inline_revision_writer",
     ),
 }
+# These repeats end on the paired arm's final role and study output contract.
+# Longer repeats stay on the inline role: the production final-role file plus
+# every retained note exceeds the frozen 24,000-token preflight.
+SHARED_FINAL_SYNTHESIS = {
+    "decomposable_reviewer_evidence_review": {"review_repeat_5"},
+}
 EXPECTED_TASK_CLASSES_SHA256 = (
-    "e90e61be1ab66078c865ec485376ec1a8a99e78c035d07534b032bf63e15f416"
+    "b8d2478d9bf86597aa26212a9d863b9a4c7d82e4792d1e38cfe187ea5d358f43"
 )
 EXPECTED_SUBJECT_BLIND_FIELDS = [
     "arm_id",
@@ -174,12 +180,15 @@ def load_assets() -> tuple[dict[str, Any], dict[str, Any]]:
 
 
 def _validate_call_matched_repeats(task: dict[str, Any]) -> None:
-    """Each multi-seat arm needs the inline role repeated for the same call count.
+    """Each multi-seat arm needs a repeat with the same call count.
 
     Otherwise a gain on a larger panel is confounded with simply spending more
-    model calls. Intermediates stay parallel; only the last seat synthesizes.
+    model calls. Intermediates stay parallel and use the inline role. A repeat
+    listed in ``SHARED_FINAL_SYNTHESIS`` then uses the paired arm's final role
+    and study output contract; every other repeat keeps the inline role there.
     """
     prefix, role_ref, role_id = INLINE_REPEAT[task["task_class_id"]]
+    shared_final = SHARED_FINAL_SYNTHESIS.get(task["task_class_id"], set())
     arms = {arm["arm_id"]: arm for arm in task["arms"]}
     for arm in task["arms"]:
         if arm["role_count"] == 1 or arm["arm_id"].startswith(prefix):
@@ -191,16 +200,32 @@ def _validate_call_matched_repeats(task: dict[str, Any]) -> None:
                 f"{arm['arm_id']}: missing same-role repeated-call arm with matched call count"
             )
         roles = repeat["roles"]
-        if any(role["role_ref"] != role_ref or role["role_id"] != role_id for role in roles):
-            raise TopologyError(
-                f"{repeat_id}: repeated-call arm must reuse the inline solo role"
-            )
         intermediates = [
             role for role in roles if role["output_kind"] == "intermediate_artifact"
         ]
         finals = [role for role in roles if role["output_kind"] == "final_outcome"]
         if [role["seat_id"] for role in finals] != [repeat["final_output_seat"]]:
             raise TopologyError(f"{repeat_id}: repeated-call arm needs one final seat")
+        if any(role["role_ref"] != role_ref or role["role_id"] != role_id for role in intermediates):
+            raise TopologyError(
+                f"{repeat_id}: repeated-call arm must reuse the inline solo role"
+            )
+        panel_final = next(
+            role for role in arm["roles"] if role["output_kind"] == "final_outcome"
+        )
+        repeat_final = finals[0]
+        if repeat_id in shared_final:
+            for key in ("role_id", "role_ref", "study_output_contract"):
+                if repeat_final[key] != panel_final[key]:
+                    raise TopologyError(
+                        f"{repeat_id}: final synthesis role or instructions differ from {arm['arm_id']}"
+                    )
+        elif (
+            repeat_final["role_ref"] != role_ref or repeat_final["role_id"] != role_id
+        ):
+            raise TopologyError(
+                f"{repeat_id}: repeated-call arm must reuse the inline solo role"
+            )
         if finals[0]["depends_on"] != [role["seat_id"] for role in intermediates]:
             raise TopologyError(f"{repeat_id}: final seat must retain every repeated call")
         if any(role["depends_on"] or role["stage"] != 0 for role in intermediates):
