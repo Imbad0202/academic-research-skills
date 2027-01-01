@@ -158,7 +158,11 @@ def is_true_partial_breakdown(breakdown: object) -> bool:
     """
     if not isinstance(breakdown, list) or len(breakdown) < 2:
         return False
-    verdicts = [item.get("sub_verdict") for item in breakdown if isinstance(item, dict)]
+    verdicts = [
+        item.get("sub_verdict")
+        for item in breakdown
+        if isinstance(item, dict) and isinstance(item.get("sub_verdict"), str)
+    ]
     has_supported = any(v == "SUPPORTED" for v in verdicts)
     has_non_supported = any(v in SUBCLAIM_NON_SUPPORTED for v in verdicts)
     return has_supported and has_non_supported
@@ -187,7 +191,8 @@ def _is_schema_shaped_item(item: object) -> bool:
     text = item.get("sub_claim_text")
     if not isinstance(text, str) or not text.strip() or len(text) > 1000:
         return False
-    if item.get("sub_verdict") not in SUBCLAIM_VERDICTS:
+    sub_verdict = item.get("sub_verdict")
+    if not isinstance(sub_verdict, str) or sub_verdict not in SUBCLAIM_VERDICTS:
         return False
     if "evidence_pointer" in item:
         ep = item["evidence_pointer"]

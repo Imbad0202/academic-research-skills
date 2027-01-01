@@ -2191,6 +2191,29 @@ class TP24PartialDecomposition(_PipelineTestBase):
                 self.assertTrue(e["rationale"].startswith("judge_parse_error"))
                 self.assertEqual(sorted(_CAR_VALIDATOR.iter_errors(e), key=str), [])
 
+    def test_malformed_partial_non_string_sub_verdict_routes_inconclusive(self) -> None:
+        # #1184 item 86: unhashable sub_verdict (list/dict) must not raise TypeError.
+        from scripts._claim_audit_constants import (
+            is_emittable_partial_breakdown,
+            is_true_partial_breakdown,
+        )
+
+        supp = {"sub_claim_text": "a", "sub_verdict": "SUPPORTED"}
+        unsupp = {"sub_claim_text": "b", "sub_verdict": "UNSUPPORTED"}
+        self.assertTrue(is_true_partial_breakdown([supp, unsupp]))
+        self.assertTrue(is_emittable_partial_breakdown([supp, unsupp]))
+        for bad_verdict in (["UNSUPPORTED"], {"verdict": "UNSUPPORTED"}):
+            bad = {"sub_claim_text": "c", "sub_verdict": bad_verdict}
+            for bd, expect_mix in (([supp, bad], False), ([bad, supp, unsupp], True), ([supp, unsupp, bad], True)):
+                with self.subTest(bd=bd):
+                    self.assertIs(is_true_partial_breakdown(bd), expect_mix)
+                    self.assertFalse(is_emittable_partial_breakdown(bd))
+                    out = self.run_pipeline(citations=[_citation()], judge_fn=_judge_partial_malformed(breakdown=bd))
+                    e = out["claim_audit_results"][0]
+                    self.assertEqual((e["judgment"], e["audit_status"]), ("RETRIEVAL_FAILED", "inconclusive"))
+                    self.assertTrue(e["rationale"].startswith("judge_parse_error"))
+                    self.assertEqual(self._validate_passport(out), [])
+
 
 class TP360JudgeRationaleBoundOnSuccessPath(_PipelineTestBase):
     """#360: a judge-returned `rationale` is copied onto SUCCESS-path rows with
