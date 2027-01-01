@@ -487,6 +487,9 @@ def run_calibration(
                 judge_kwargs["retrieval_scope"] = tup["retrieval_scope"]
             response = judge_fn(**judge_kwargs)
             actual = response["judgment"]
+            # Valid emittable PARTIAL normalizes to UNSUPPORTED (#1184 item 84).
+            if actual == "PARTIAL" and _verdict_matches(response, "UNSUPPORTED"):
+                actual = "UNSUPPORTED"
             if "expected_centrality" in tup:
                 exp_cent = tup["expected_centrality"]
                 pred_cent = extract_effective_centrality(

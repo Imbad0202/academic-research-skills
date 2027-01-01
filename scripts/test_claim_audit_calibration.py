@@ -883,6 +883,80 @@ class PartialSupportSubsetMetric(unittest.TestCase):
             f"got {report['partial_support']!r}",
         )
 
+    def test_emitted_partial_alignment_and_subset_scoring(self) -> None:
+        # #1184 item 84: valid emittable PARTIAL normalizes to UNSUPPORTED across
+        # aggregate, one-vs-rest, and partial_support; invalid or mis-decomposed
+        # PARTIAL and bare UNSUPPORTED keep failing; raw UNSUPPORTED keeps its
+        # existing true-partial subset gate.
+        base = _perfect_judge()
+        partial_claims = {t["claim_text"] for t in self.partial_tuples}
+        n_p = len(self.partial_tuples)
+        supp = {"sub_claim_text": "first sub-claim", "sub_verdict": "SUPPORTED"}
+        unsupp = {"sub_claim_text": "second sub-claim", "sub_verdict": "UNSUPPORTED"}
+        cases = (
+            ("valid_partial", lambda r: {**r, "judgment": "PARTIAL"}, 0.0, 0.0, 0.0, 0.0),
+            ("raw_unsupported_shape_gate", lambda r: {**r, "sub_claim_breakdown": [*r["sub_claim_breakdown"], {"sub_verdict": "UNSUPPORTED"}]}, 0.0, 0.0, 0.0, 0.0),
+            ("wrong_tokens", lambda r: {**r, "judgment": "PARTIAL", "sub_claim_breakdown": [supp, unsupp]}, 0.0, 0.0, 0.0, 1.0),
+            ("bare_unsupported", lambda r: {"judgment": "UNSUPPORTED", "rationale": "stub"}, 0.0, 0.0, 0.0, 1.0),
+            ("one_sided", lambda r: {**r, "judgment": "PARTIAL", "sub_claim_breakdown": [supp, dict(supp)]}, n_p / 22, n_p / 20, n_p / 8, 1.0),
+            ("missing_breakdown", lambda r: {"judgment": "PARTIAL", "rationale": "stub"}, n_p / 22, n_p / 20, n_p / 8, 1.0),
+            ("missing_rationale", lambda r: {"judgment": "PARTIAL", "sub_claim_breakdown": r["sub_claim_breakdown"]}, n_p / 22, n_p / 20, n_p / 8, 1.0),
+            ("bad_evidence_pointer", lambda r: {**r, "judgment": "PARTIAL", "sub_claim_breakdown": [{**r["sub_claim_breakdown"][0], "evidence_pointer": 99}, r["sub_claim_breakdown"][1]]}, n_p / 22, n_p / 20, n_p / 8, 1.0),
+            ("unhashable_sub_verdict", lambda r: {**r, "judgment": "PARTIAL", "sub_claim_breakdown": [r["sub_claim_breakdown"][0], {"sub_claim_text": "b", "sub_verdict": ["UNSUPPORTED"]}]}, n_p / 22, n_p / 20, n_p / 8, 1.0),
+        )
+        for name, transform, exp_fnr, exp_fpr, exp_u_fnr, exp_miss in cases:
+            with self.subTest(case=name):
+                report = run_calibration(
+                    self.gold_set,
+                    judge_fn=lambda _t=transform, **kw: (
+                        _t(base(**kw))
+                        if not kw.get("active_constraints") and kw.get("claim_text") in partial_claims
+                        else base(**kw)
+                    ),
+                )
+                self.assertAlmostEqual(report["FNR"], exp_fnr)
+                self.assertAlmostEqual(report["FPR"], exp_fpr)
+                self.assertAlmostEqual(report["per_class"]["UNSUPPORTED"]["FNR"], exp_u_fnr)
+                self.assertEqual(report["per_class"]["UNSUPPORTED"]["FPR"], 0.0)
+                self.assertEqual(report["partial_support"]["miss_rate"], exp_miss)
+
+    def test_emitted_partial_on_shipped_controls_and_normal_classes(self) -> None:
+        # #1184 item 84: align shipped-control PARTIAL normalization across
+        # aggregate, one-vs-rest, and centrality while keeping non-PARTIAL unchanged.
+        base = _perfect_judge()
+        with CENTRALITY_GOLD_SET_PATH.open(encoding="utf-8") as fh:
+            control = next(t for t in json.load(fh) if t["expected_centrality"] is None)
+        supp = {"sub_claim_text": "Part one.", "sub_verdict": "SUPPORTED"}
+        unsupp = {"sub_claim_text": "Part two.", "sub_verdict": "UNSUPPORTED"}
+        ambig = {"sub_claim_text": "Part two.", "sub_verdict": "AMBIGUOUS"}
+        valid_partial = {"judgment": "PARTIAL", "rationale": "stub", "sub_claim_breakdown": [supp, unsupp]}
+        cases = (
+            ("valid_partial_unsupp", "UNSUPPORTED", valid_partial, 0.0, 0.0, 0.0, 0.0, 0.0),
+            ("valid_partial_ambig", "UNSUPPORTED", {**valid_partial, "sub_claim_breakdown": [supp, ambig]}, 0.0, 0.0, 0.0, 0.0, 0.0),
+            ("valid_partial_on_supported", "SUPPORTED", valid_partial, 1 / 23, 1 / 21, 0.0, 1 / 10, 1.0),
+            ("valid_partial_on_ambiguous", "AMBIGUOUS", valid_partial, 1 / 23, 1 / 21, 0.0, 1 / 10, 1.0),
+            ("invalid_partial_on_unsupp", "UNSUPPORTED", {"judgment": "PARTIAL", "rationale": "stub"}, 1 / 23, 1 / 21, 1 / 9, 0.0, 1.0),
+            ("invalid_partial_on_supported", "SUPPORTED", {"judgment": "PARTIAL", "rationale": "stub"}, 1 / 23, 1 / 21, 0.0, 0.0, 1.0),
+            ("invalid_partial_on_retrieval", "RETRIEVAL_FAILED", {"judgment": "PARTIAL", "rationale": "stub"}, 1 / 23, 1 / 21, 0.0, 0.0, 1.0),
+            ("normal_supported_no_rationale", "SUPPORTED", {"judgment": "SUPPORTED"}, 0.0, 0.0, 0.0, 0.0, 1.0),
+            ("normal_ambiguous_mismatch", "SUPPORTED", {"judgment": "AMBIGUOUS", "rationale": "stub"}, 1 / 23, 1 / 21, 0.0, 0.0, 1.0),
+        )
+        for name, expected, resp, exp_fnr, exp_fpr, exp_u_fnr, exp_u_fpr, exp_ctrl_err in cases:
+            with self.subTest(case=name):
+                combined = self.gold_set + [{"tuple_kind": "alignment", **control, "expected_judgment": expected}]
+                report = run_calibration(
+                    combined,
+                    judge_fn=lambda _r=resp, **kw: (
+                        _r if not kw.get("active_constraints") and kw.get("claim_text") == control["claim_text"]
+                        else base(**kw)
+                    ),
+                )
+                self.assertAlmostEqual(report["FNR"], exp_fnr)
+                self.assertAlmostEqual(report["FPR"], exp_fpr)
+                self.assertAlmostEqual(report["per_class"]["UNSUPPORTED"]["FNR"], exp_u_fnr)
+                self.assertAlmostEqual(report["per_class"]["UNSUPPORTED"]["FPR"], exp_u_fpr)
+                self.assertEqual(report["claim_centrality"]["untriggered_verdict_error_rate"], exp_ctrl_err)
+
 
 # ---------------------------------------------------------------------------
 # Claim centrality calibration, central FPR, Cohen's kappa, and repeat stability (#1233).
