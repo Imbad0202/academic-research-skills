@@ -72,12 +72,16 @@ def declare_venue_type(fm: Any) -> tuple[str, str]:
         return declared, "user_declared"
     return "unknown", "unknown"
 
-_HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
+# Match Python str.splitlines() boundaries so Unicode/ASCII line separators
+# neither leak into Convention B fields nor prevent matching adjacent lines.
+_LINE_BREAK = r"\r\n\v\f\x1c-\x1e\x85\u2028\u2029"
+_HSPACE = rf"[^\S{_LINE_BREAK}]"
+_LINE_START = rf"(?:\A|(?<=[{_LINE_BREAK}]))"
+_LINE_END = rf"(?=[{_LINE_BREAK}]|\Z)"
 RE_FRONTMATTER = re.compile(r"^---\n(.*?)\n---(?:\n(.*))?$", re.DOTALL)
-RE_H1 = re.compile(rf"^#{_HSPACE}+(\S[^\r\n]*)$", re.MULTILINE)
-RE_AUTHORS_LINE = re.compile(rf"^\*\*Authors\*\*:{_HSPACE}*(\S[^\r\n]*)$", re.MULTILINE)
-# `$` matches only before "\n", so a form feed or U+2028 after the year must be consumed here.
-RE_YEAR_LINE = re.compile(rf"^\*\*Year\*\*:{_HSPACE}*(\d{{4}})[^\S\n]*$", re.MULTILINE)
+RE_H1 = re.compile(rf"{_LINE_START}#{_HSPACE}+(\S[^{_LINE_BREAK}]*){_LINE_END}")
+RE_AUTHORS_LINE = re.compile(rf"{_LINE_START}\*\*Authors\*\*:{_HSPACE}*(\S[^{_LINE_BREAK}]*){_LINE_END}")
+RE_YEAR_LINE = re.compile(rf"{_LINE_START}\*\*Year\*\*:{_HSPACE}*(\d{{4}}){_HSPACE}*{_LINE_END}")
 RE_YEAR_IN_SOURCE = re.compile(r"((?:19|20)\d{2})")
 
 

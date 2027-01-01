@@ -1100,3 +1100,106 @@ def test_convention_b_year_accepts_trailing_line_separator(tmp_path, load_yaml, 
     assert log["rejected"] == []
     assert [e["year"] for e in corpus] == [2024]
     assert "user_notes" not in corpus[0]
+
+
+# --- #1184 item 87: Convention B line separators must not leak into fields ---
+
+_CONVENTION_B_SEPARATORS = ["\n", "\r\n", "\u2028", "\u2029", "\x85", "\f", "\v", "\x1c"]
+_CONVENTION_B_SEPARATOR_IDS = ["lf", "crlf", "u2028", "u2029", "nel", "ff", "vt", "fs"]
+
+
+def _process_note(tmp_path, content, name="smith2024.md"):
+    vault = tmp_path / "vault"
+    vault.mkdir(exist_ok=True)
+    note_path = vault / name
+    note_path.write_bytes(content.encode("utf-8"))
+    return _import_obsidian().process_file(note_path, vault, vault.name)
+
+
+@pytest.mark.parametrize("sep", _CONVENTION_B_SEPARATORS, ids=_CONVENTION_B_SEPARATOR_IDS)
+def test_convention_b_title_stops_at_line_separator_and_keeps_user_notes(tmp_path, sep):
+    """#1184 item 87: text after a line separator on an H1 stays in user_notes."""
+    note = f"# Study Title{sep}Keep this note body.\n**Authors**: Smith, A.\n**Year**: 2024\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["title"] == "Study Title"
+    assert entry["authors"] == [{"family": "Smith", "given": "A."}]
+    assert entry["year"] == 2024
+    assert entry["user_notes"] == "Keep this note body.\n"
+
+
+@pytest.mark.parametrize("sep", _CONVENTION_B_SEPARATORS, ids=_CONVENTION_B_SEPARATOR_IDS)
+def test_convention_b_authors_stop_at_line_separator_and_keep_user_notes(tmp_path, sep):
+    """#1184 item 87: text after a line separator on **Authors**: stays in user_notes."""
+    note = f"# Study Title\n**Authors**: Smith, A.{sep}Keep this note body.\n**Year**: 2024\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["title"] == "Study Title"
+    assert entry["authors"] == [{"family": "Smith", "given": "A."}]
+    assert entry["year"] == 2024
+    assert entry["user_notes"] == "Keep this note body.\n"
+
+
+def test_convention_b_u2028_between_metadata_lines_preserves_fields_and_notes(tmp_path):
+    """#1184 item 87: metadata lines separated by U+2028 match like ordinary lines."""
+    note = (
+        "---\nsource: archive-2019\n---\n"
+        "# Study Title\u2028**Authors**: Smith, A.\u2028**Year**: 2024\u2028Keep this note body.\n"
+    )
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["title"] == "Study Title"
+    assert entry["authors"] == [{"family": "Smith", "given": "A."}]
+    assert entry["year"] == 2024
+    assert entry["user_notes"] == "Keep this note body.\n"
+
+
+@pytest.mark.parametrize(
+    "note, expected_reason, expected_missing",
+    [
+        ("# \u2028Next line\n**Authors**: Smith, A.\n**Year**: 2024\n", "missing_required_field", ["title"]),
+        ("# Study Title\n**Authors**:\u2028**Year**: 2024\n", "authors_unparseable", ["authors"]),
+        ("# Study Title\n**Authors**: ;\u2028Note body.\n**Year**: 2024\n", "authors_unparseable", ["authors"]),
+        ("# Study Title\n**Authors**: Smith, A.\n**Year**:\u20282024\n", "missing_required_field", ["year"]),
+    ],
+    ids=["empty_title_u2028", "empty_authors_u2028", "punct_authors_u2028", "empty_year_u2028"],
+)
+def test_convention_b_u2028_does_not_borrow_metadata_from_next_line(
+    tmp_path, note, expected_reason, expected_missing
+):
+    """#1184 item 87: empty or unparseable metadata lines never consume past U+2028."""
+    entry, rejection = _process_note(tmp_path, note)
+    assert entry is None
+    assert rejection["reason"] == expected_reason
+    assert rejection["missing_fields"] == expected_missing
+
+
+def test_convention_b_same_line_unicode_spacing_crlf_and_convention_a_preserved(tmp_path):
+    """Same-line NBSP/full-width spaces, CRLF, and Convention A remain intact."""
+    conv_b = (
+        "#\u00a0Study\u00a0Title\u3000Part\u2028Body\u00a0note.\r\n"
+        "**Authors**:\u3000Smith, A.;\u00a0Lee, B.\u00a0C.\r\n"
+        "**Year**:\u00a02024\u3000\r\n"
+    )
+    entry_b, rejection_b = _process_note(tmp_path, conv_b, name="convb2024.md")
+    assert rejection_b is None
+    assert entry_b["title"] == "Study\u00a0Title\u3000Part"
+    assert entry_b["authors"] == [
+        {"family": "Smith", "given": "A."},
+        {"family": "Lee", "given": "B.\u00a0C."},
+    ]
+    assert entry_b["year"] == 2024
+    assert entry_b["user_notes"] == "Body\u00a0note.\n"
+
+    conv_a = (
+        "---\r\ncitekey: conva2024\r\ntitle: Study Title\r\n"
+        "authors:\r\n  - family: Smith\r\n    given: A.\r\nyear: 2024\r\n---\r\n"
+        "# Body Heading\u2028Note body.\r\n"
+    )
+    entry_a, rejection_a = _process_note(tmp_path, conv_a, name="conva2024.md")
+    assert rejection_a is None
+    assert entry_a["citation_key"] == "conva2024"
+    assert entry_a["title"] == "Study Title"
+    assert entry_a["authors"] == [{"family": "Smith", "given": "A."}]
+    assert entry_a["year"] == 2024
+    assert entry_a["user_notes"] == "# Body Heading\u2028Note body.\n"
