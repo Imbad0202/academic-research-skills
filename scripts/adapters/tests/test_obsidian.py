@@ -1203,3 +1203,32 @@ def test_convention_b_same_line_unicode_spacing_crlf_and_convention_a_preserved(
     assert entry_a["authors"] == [{"family": "Smith", "given": "A."}]
     assert entry_a["year"] == 2024
     assert entry_a["user_notes"] == "# Body Heading\u2028Note body.\n"
+
+
+@pytest.mark.parametrize("sep", ["\n", "\u2028", "\x85"])
+@pytest.mark.parametrize("marker", ["```", "~~~"])
+def test_convention_b_ignores_fenced_metadata_but_keeps_example(tmp_path, sep, marker):
+    example = sep.join([marker + "markdown", "# Example", "**Authors**: Doe, J.", "**Year**: 1999", marker])
+    note = f"{example}\n# Real title\n**Authors**: Smith, A.\n**Year**: 2024\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["year"] == 2024
+    assert entry["title"] == "Real title"
+    assert entry["authors"] == [{"family": "Smith", "given": "A."}]
+    assert entry["user_notes"] == example + "\n"
+
+
+def test_convention_b_fenced_year_does_not_override_source(tmp_path):
+    example = "Example:\n  ````md\n```\n~~~~\n```` text\n**Year**: 1999\n  `````"
+    note = f"---\nsource: paper-2017.pdf\n---\n# Study\n**Authors**: Smith, A.\n{example}\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["year"] == 2017
+    assert entry["user_notes"] == example + "\n"
+
+
+def test_convention_b_unclosed_fence_cannot_supply_missing_year(tmp_path):
+    note = "# Study\n**Authors**: Smith, A.\n~~~\n**Year**: 1999\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert entry is None
+    assert rejection["missing_fields"] == ["year"]

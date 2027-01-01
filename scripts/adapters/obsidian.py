@@ -191,6 +191,34 @@ def _coerce_authors(raw: Any) -> tuple[list[dict] | None, str | None]:
     return None, f"authors must be a string or list, got {type(raw).__name__}"
 
 
+def _convention_b_fields(
+    body: str,
+) -> tuple[re.Match[str] | None, re.Match[str] | None, re.Match[str] | None, str]:
+    """Read metadata and remove it from notes in the same pass, skipping fenced examples."""
+    title = authors = year = None
+    notes: list[str] = []
+    fence = ""
+    for line in body.splitlines(keepends=True):
+        marker = re.match(r" {0,3}(`{3,}|~{3,})", line)
+        if fence:
+            # A shorter run, a different marker or trailing text cannot close the block.
+            if marker and marker[1].startswith(fence) and not line[marker.end():].strip():
+                fence = ""
+        elif marker and (marker[1][0] == "~" or "`" not in line[marker.end():]):
+            fence = marker[1]
+        else:
+            if title is None and (match := RE_H1.match(line)):
+                title = match
+            elif match := RE_AUTHORS_LINE.match(line):
+                authors = authors or match
+            elif match := RE_YEAR_LINE.match(line):
+                year = year or match
+            if match:
+                line = line[match.end():]  # Keep the original line break.
+        notes.append(line)
+    return title, authors, year, "".join(notes).strip()
+
+
 def process_file(
     md_path: Path, vault_root: Path, vault_name: str
 ) -> tuple[dict | None, dict | None]:
@@ -275,9 +303,7 @@ def process_file(
 
     # Convention B: derive from filename + body H1 + "**Authors**:" line
     citekey = md_path.stem
-    title_match = RE_H1.search(body) if body else None
-    authors_line = RE_AUTHORS_LINE.search(body) if body else None
-    year_match = RE_YEAR_LINE.search(body) if body else None
+    title_match, authors_line, year_match, body_clean = _convention_b_fields(body)
 
     title = title_match.group(1).strip() if title_match else None
     authors = parse_semicolon_names(authors_line.group(1).strip()) if authors_line else None
@@ -322,11 +348,6 @@ def process_file(
     vt, vtp = declare_venue_type(fm)
     entry["venue_type"] = vt
     entry["venue_type_provenance"] = vtp
-    # Strip the Authors / Year lines and H1 from user_notes
-    body_clean = RE_AUTHORS_LINE.sub("", body) if body else ""
-    body_clean = RE_YEAR_LINE.sub("", body_clean)
-    body_clean = RE_H1.sub("", body_clean, count=1)
-    body_clean = body_clean.strip()
     if body_clean:
         entry["user_notes"] = body_clean + "\n"
     return entry, None
