@@ -34,7 +34,7 @@ RESOLVER_HASHES = {
     Path("scripts/semantic_scholar_client.py"): "3fe8682b680b017f9e874de6eab0e2befbfa1663575c5833b901a25f09e47967",
     Path("scripts/openalex_client.py"): "99c5fa864b4aae31483aabee9e7a9180a16e06c15536355a68bb5a04d44f1f38",
     Path("scripts/crossref_client.py"): "54d8cfed7ab60720dcc9168bfe43895cab439847ee4b335ae127790d05155ec7",
-    Path("scripts/arxiv_client.py"): "ae945330f28cf1c58007ece95a958ba458a9aa8cd22a0cd81e4de48927fc94fe",
+    Path("scripts/arxiv_client.py"): "90551de40c9c65351ff48661ddae9b89a08df9759e1b0ba4e54889c7fd65334f",
 }
 ALLOWED_RUNTIME_DIRECT_IMPORTS = {
     "argparse",
