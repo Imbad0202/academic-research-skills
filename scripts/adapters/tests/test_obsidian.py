@@ -1060,6 +1060,41 @@ def test_convention_b_empty_heading_and_year_do_not_consume_next_line(tmp_path, 
     _validator_for(REJECTION_SCHEMA_PATH).validate(log)
 
 
+@pytest.mark.parametrize(
+    "first_line",
+    ["#\n", "#   \n", "#\t\n", "#\u00a0\n", "#\u3000\n", "#\u2028"],
+    ids=["bare", "spaces", "tab", "nbsp", "full-width-space", "u2028"],
+)
+def test_convention_b_empty_first_heading_rejects_note_with_later_heading(
+    tmp_path, load_yaml, first_line
+):
+    """#1184 item 78: the first H1 line is the title, so an empty one rejects the
+    note instead of letting a later heading become the title."""
+    note = f"{first_line}**Authors**: Smith, A.\n**Year**: 2024\n\n# Discussion\nBody.\n"
+    corpus, log = _run_vault(tmp_path, {"empty-first.md": note}, load_yaml)
+    assert corpus == []
+    assert [
+        (row["source"], row["reason"], row["missing_fields"])
+        for row in log["rejected"]
+    ] == [("empty-first.md", "missing_required_field", ["title"])]
+    _validator_for(REJECTION_SCHEMA_PATH).validate(log)
+
+
+def test_convention_b_tag_and_h2_lines_before_the_title_are_not_h1(tmp_path, load_yaml):
+    """#1184 item 78: `#tag` and `## heading` lines are not H1 lines, so a title
+    after them is still read."""
+    notes = {
+        "tag-first.md": "#reading\n# Real Title\n**Authors**: Smith, A.\n**Year**: 2024\n",
+        "h2-first.md": "## Part\n# Real Title\n**Authors**: Smith, A.\n**Year**: 2024\n",
+    }
+    corpus, log = _run_vault(tmp_path, notes, load_yaml)
+    assert log["rejected"] == []
+    assert sorted((e["citation_key"], e["title"], e["user_notes"]) for e in corpus) == [
+        ("h2-first", "Real Title", "## Part\n"),
+        ("tag-first", "Real Title", "#reading\n"),
+    ]
+
+
 def test_convention_b_accepts_unicode_horizontal_whitespace(tmp_path, load_yaml):
     """Same-line Unicode spaces (NBSP, full-width space) must still match all three fields."""
     notes = {

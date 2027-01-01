@@ -79,7 +79,10 @@ _HSPACE = rf"[^\S{_LINE_BREAK}]"
 _LINE_START = rf"(?:\A|(?<=[{_LINE_BREAK}]))"
 _LINE_END = rf"(?=[{_LINE_BREAK}]|\Z)"
 RE_FRONTMATTER = re.compile(r"^---\n(.*?)\n---(?:\n(.*))?$", re.DOTALL)
-RE_H1 = re.compile(rf"{_LINE_START}#{_HSPACE}+(\S[^{_LINE_BREAK}]*){_LINE_END}")
+# The first H1 line is the title, even when it is empty: an empty `#` line must
+# not let a later heading become the title (#1184 item 78). `#tag` and `##` are
+# not H1 lines.
+RE_H1 = re.compile(rf"{_LINE_START}#(?:{_HSPACE}([^{_LINE_BREAK}]*))?{_LINE_END}")
 RE_AUTHORS_LINE = re.compile(rf"{_LINE_START}\*\*Authors\*\*:{_HSPACE}*(\S[^{_LINE_BREAK}]*){_LINE_END}")
 RE_YEAR_LINE = re.compile(rf"{_LINE_START}\*\*Year\*\*:{_HSPACE}*(\d{{4}}){_HSPACE}*{_LINE_END}")
 RE_YEAR_IN_SOURCE = re.compile(r"((?:19|20)\d{2})")
@@ -279,7 +282,7 @@ def process_file(
     authors_line = RE_AUTHORS_LINE.search(body) if body else None
     year_match = RE_YEAR_LINE.search(body) if body else None
 
-    title = title_match.group(1).strip() if title_match else None
+    title = ((title_match.group(1) or "").strip() or None) if title_match else None
     authors = parse_semicolon_names(authors_line.group(1).strip()) if authors_line else None
     year: int | None = None
     if year_match:
