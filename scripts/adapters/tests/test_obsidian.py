@@ -1231,6 +1231,35 @@ def test_convention_b_resumes_after_longer_indented_closer(tmp_path):
     _assert_metadata_after_example(tmp_path, example)
 
 
+@pytest.mark.parametrize("marker", ["```", "~~~"])
+@pytest.mark.parametrize("space", ["\u00a0", "\u3000"], ids=["nbsp", "ideographic"])
+@pytest.mark.parametrize("source", ["", "---\nsource: paper-2017.pdf\n---\n"], ids=["no-source", "fallback"])
+def test_convention_b_unicode_space_does_not_close_fence(tmp_path, marker, space, source):
+    example = f"{marker}md\n{marker}{space}\n{marker}"
+    note = f"{source}# Study\n**Authors**: Smith, A.\n{example}\n**Year**: 2024\n"
+    entry, rejection = _process_note(tmp_path, note, name="study.md")
+    assert rejection is None
+    assert entry["year"] == 2024
+    assert entry["user_notes"] == example + "\n"
+
+
+@pytest.mark.parametrize("prefix", ["", "Paragraph.\n\n"])
+def test_convention_b_preserves_fence_indentation(tmp_path, prefix):
+    example = "  ```md\n  # Example\n  ```"
+    note = f"# Study\n**Authors**: Smith, A.\n**Year**: 2024\n{prefix}{example}\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["user_notes"] == prefix + example + "\n"
+
+
+@pytest.mark.parametrize("sep", _CONVENTION_B_SEPARATORS, ids=_CONVENTION_B_SEPARATOR_IDS)
+def test_convention_b_closer_allows_spaces_and_tabs_before_line_break(tmp_path, sep):
+    note = f"~~~md\n# Example\n  ~~~~ \t{sep}# Study\n**Authors**: Smith, A.\n**Year**: 2024\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["title"] == "Study"
+
+
 def test_convention_b_fenced_year_does_not_override_source(tmp_path):
     example = "Example:\n  ````md\n```\n~~~~\n```` text\n**Year**: 1999\n  `````"
     note = f"---\nsource: paper-2017.pdf\n---\n# Study\n**Authors**: Smith, A.\n{example}\n"

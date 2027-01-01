@@ -83,6 +83,7 @@ RE_H1 = re.compile(rf"{_LINE_START}#{_HSPACE}+(\S[^{_LINE_BREAK}]*){_LINE_END}")
 RE_AUTHORS_LINE = re.compile(rf"{_LINE_START}\*\*Authors\*\*:{_HSPACE}*(\S[^{_LINE_BREAK}]*){_LINE_END}")
 RE_YEAR_LINE = re.compile(rf"{_LINE_START}\*\*Year\*\*:{_HSPACE}*(\d{{4}}){_HSPACE}*{_LINE_END}")
 RE_YEAR_IN_SOURCE = re.compile(r"((?:19|20)\d{2})")
+RE_FENCE_TAIL = re.compile(rf"[ \t]*{_LINE_END}")
 
 
 # Sentinel: split_frontmatter uses this when '---' is present but YAML is invalid,
@@ -202,8 +203,8 @@ def _convention_b_fields(
     for line in body.splitlines(keepends=True):
         marker = re.match(r" {0,3}(`{3,}|~{3,})", line)
         if fence:
-            # A shorter run, a different marker or trailing text cannot close the block.
-            if marker and marker[1].startswith(fence) and not line[marker.end():].strip():
+            # Only ASCII spaces and tabs may follow a closing fence on its line.
+            if marker and marker[1].startswith(fence) and RE_FENCE_TAIL.match(line, marker.end()):
                 fence = ""
         elif marker and (marker[1][0] == "~" or "`" not in line[marker.end():]):
             fence = marker[1]
@@ -216,8 +217,10 @@ def _convention_b_fields(
                 year = year or match
             if match:
                 line = line[match.end():]  # Keep the original line break.
-        notes.append(line)
-    return title, authors, year, "".join(notes).strip()
+        # Drop leading blank lines, not the indentation of the first Markdown block.
+        if notes or line.strip():
+            notes.append(line)
+    return title, authors, year, "".join(notes).rstrip()
 
 
 def process_file(
