@@ -144,12 +144,14 @@ class ArxivClient:
                         http.client.HTTPException,
                         ET.ParseError,
                         LookupError,
+                        UnicodeError,
                     ) as e:
                         # http.client.HTTPException covers IncompleteRead
                         # (truncated body) which inherits HTTPException, not
                         # OSError. ET.ParseError replaces crossref's
-                        # JSONDecodeError for the XML payload, and LookupError
-                        # covers XML bodies declaring an unknown encoding
+                        # JSONDecodeError for the XML payload, while
+                        # LookupError and UnicodeError cover XML bodies
+                        # declaring unknown or unusable encodings
                         # (#1184 item 2).
                         raise ArxivUnavailable(
                             f"arXiv response read/parse failed: {e}"
