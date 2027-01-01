@@ -2004,6 +2004,28 @@ def test_parse_csv_rejects_a_guessed_delimiter_that_hides_the_abstract() -> None
     assert records[0]["PY"] == ["2021"]
 
 
+@pytest.mark.parametrize(
+    ("text", "titles"),
+    [
+        ("Title;\nStudy 1\nStudy 2; subtitle\n", ["Study 1", "Study 2; subtitle"]),
+        ("Article\tTitle\nStudy 1\nStudy 2\n", ["Study 1", "Study 2"]),
+    ],
+)
+def test_parse_csv_keeps_one_column_when_its_name_contains_a_delimiter(text: str, titles: list[str]) -> None:
+    assert [r["TI"][0] for r in LIB.parse_csv(text)] == titles
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Title, full;Year;DOI\nTrial 1;2024;10.1000/trial1\n",
+        'Year;DOI;"Source, Title"\n2024;10.1000/trial1;"Journal, Series A"\n',
+    ],
+)
+def test_parse_csv_does_not_cut_a_title_out_of_a_longer_column_name(text: str) -> None:
+    assert LIB.parse_csv(text) == []
+
+
 def test_parse_csv_keeps_semicolons_in_a_single_column_export() -> None:
     """#979 review: a header without the guessed delimiter means one column."""
     last = LIB.parse_csv("title\n" + "Study; subtitle\n" * 40)[-1]

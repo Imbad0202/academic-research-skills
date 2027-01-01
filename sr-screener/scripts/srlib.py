@@ -675,6 +675,20 @@ def _hkey(h):
     return re.sub(r"[^a-z0-9]", "", (h or "").lower())
 
 
+def _csv_rows(text, delimiter, fmt):
+    return [row for row in csv.reader(io.StringIO(text), delimiter=delimiter, **fmt) if row]
+
+
+def _has_content_column(rows):
+    return any(_hkey(h) in CSV_FIELDS["TI"] + CSV_FIELDS["AB"] for h in (rows[0] if rows else []))
+
+
+def _splits_evenly(rows):
+    """The header has several fields and most rows have as many."""
+    widths = [len(row) for row in rows]
+    return bool(widths) and widths[0] > 1 and widths[1:].count(widths[0]) * 2 > len(widths) - 1
+
+
 def parse_csv(text):
     # Sniff only the delimiter. Quote rules guessed from a 5,000-character sample
     # misread later rows (#979): quotes follow RFC 4180, and a space before a
@@ -687,15 +701,14 @@ def parse_csv(text):
     header = next(csv.reader(io.StringIO(text), delimiter=delimiter, **fmt), [])
     if len(header) < 2:
         delimiter = ","  # a one-field header is a single-column export
-    # Sniffer can fail or guess wrong when the sample ends inside an abstract.
-    # Without a title or abstract column every row below is dropped, so take the
-    # first delimiter whose header has one.
-    content_fields = CSV_FIELDS["TI"] + CSV_FIELDS["AB"]
-    for candidate in (delimiter, ",", ";", "\t"):
-        header = next(csv.reader(io.StringIO(text), delimiter=candidate, **fmt), [])
-        if len(header) >= 2 and any(_hkey(h) in content_fields for h in header):
-            delimiter = candidate
-            break
+    # Sniffer can fail or guess wrong when the sample ends inside an abstract, and
+    # without a title or abstract column every row below is dropped. Switch only if
+    # exactly one delimiter fits the whole file: a second one could be cutting a
+    # longer column name ("Source, Title").
+    if not _has_content_column(_csv_rows(text, delimiter, fmt)):
+        fitting = [d for d in ",;\t" if _splits_evenly(_csv_rows(text, d, fmt))]
+        if len(fitting) == 1 and _has_content_column(_csv_rows(text, fitting[0], fmt)):
+            delimiter = fitting[0]
     rows = list(csv.DictReader(io.StringIO(text), delimiter=delimiter, **fmt))
     recs = []
     for row in rows:
