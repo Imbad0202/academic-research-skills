@@ -37,16 +37,34 @@ EXPECTED_ARMS = {
         "review_panel_2": 2,
         "review_panel_5": 5,
         "review_panel_7": 7,
+        "review_repeat_2": 2,
+        "review_repeat_5": 5,
+        "review_repeat_7": 7,
     },
     "sequential_writing_revision": {
         "writing_inline_1": 1,
         "writing_sequence_2": 2,
         "writing_sequence_5": 5,
         "writing_applicable_full_8": 8,
+        "writing_repeat_2": 2,
+        "writing_repeat_5": 5,
+        "writing_repeat_8": 8,
     },
 }
+INLINE_REPEAT = {
+    "decomposable_reviewer_evidence_review": (
+        "review_repeat_",
+        "evals/heldout/role_topology_utility/inline_reviewer.md",
+        "inline_evidence_reviewer",
+    ),
+    "sequential_writing_revision": (
+        "writing_repeat_",
+        "evals/heldout/role_topology_utility/inline_writer.md",
+        "inline_revision_writer",
+    ),
+}
 EXPECTED_TASK_CLASSES_SHA256 = (
-    "5deed0c6a780219ff61e6a69739ecc4c2a2f16b8123cf412f739711313ddc7a9"
+    "e90e61be1ab66078c865ec485376ec1a8a99e78c035d07534b032bf63e15f416"
 )
 EXPECTED_SUBJECT_BLIND_FIELDS = [
     "arm_id",
@@ -155,6 +173,42 @@ def load_assets() -> tuple[dict[str, Any], dict[str, Any]]:
     return plan, heldout
 
 
+def _validate_call_matched_repeats(task: dict[str, Any]) -> None:
+    """Each multi-seat arm needs the inline role repeated for the same call count.
+
+    Otherwise a gain on a larger panel is confounded with simply spending more
+    model calls. Intermediates stay parallel; only the last seat synthesizes.
+    """
+    prefix, role_ref, role_id = INLINE_REPEAT[task["task_class_id"]]
+    arms = {arm["arm_id"]: arm for arm in task["arms"]}
+    for arm in task["arms"]:
+        if arm["role_count"] == 1 or arm["arm_id"].startswith(prefix):
+            continue
+        repeat_id = f"{prefix}{arm['role_count']}"
+        repeat = arms.get(repeat_id)
+        if repeat is None or repeat["role_count"] != arm["role_count"]:
+            raise TopologyError(
+                f"{arm['arm_id']}: missing same-role repeated-call arm with matched call count"
+            )
+        roles = repeat["roles"]
+        if any(role["role_ref"] != role_ref or role["role_id"] != role_id for role in roles):
+            raise TopologyError(
+                f"{repeat_id}: repeated-call arm must reuse the inline solo role"
+            )
+        intermediates = [
+            role for role in roles if role["output_kind"] == "intermediate_artifact"
+        ]
+        finals = [role for role in roles if role["output_kind"] == "final_outcome"]
+        if [role["seat_id"] for role in finals] != [repeat["final_output_seat"]]:
+            raise TopologyError(f"{repeat_id}: repeated-call arm needs one final seat")
+        if finals[0]["depends_on"] != [role["seat_id"] for role in intermediates]:
+            raise TopologyError(f"{repeat_id}: final seat must retain every repeated call")
+        if any(role["depends_on"] or role["stage"] != 0 for role in intermediates):
+            raise TopologyError(f"{repeat_id}: repeated calls must be parallel and independent")
+        if finals[0]["stage"] != 1:
+            raise TopologyError(f"{repeat_id}: synthesis stage drifted")
+
+
 def validate_assets(plan: dict[str, Any], heldout: dict[str, Any]) -> None:
     task_ids = [row["task_class_id"] for row in plan["task_classes"]]
     if task_ids != list(EXPECTED_ARMS):
@@ -196,6 +250,7 @@ def validate_assets(plan: dict[str, Any], heldout: dict[str, Any]) -> None:
                     )
                 _safe_repo_file(role["role_ref"])
                 prior.add(role["seat_id"])
+        _validate_call_matched_repeats(task)
     if _sha256(_canonical_json(plan["task_classes"])) != EXPECTED_TASK_CLASSES_SHA256:
         raise TopologyError("task class evaluator or exact role graph drifted")
 

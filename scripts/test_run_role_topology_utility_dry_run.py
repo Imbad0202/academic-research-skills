@@ -25,7 +25,7 @@ def _assets():
 def test_real_assets_validate_and_materialize_exact_frozen_call_count():
     plan, heldout = runner.load_assets()
     manifest, prompts = runner.build_manifest(plan, heldout)
-    assert len(manifest["calls"]) == len(prompts) == 186
+    assert len(manifest["calls"]) == len(prompts) == 360
     assert manifest["dispatch_authorized"] is False
     assert manifest["measurement_generated"] is False
 
@@ -33,11 +33,54 @@ def test_real_assets_validate_and_materialize_exact_frozen_call_count():
 def test_task_classes_have_independent_exact_arms_and_evaluators():
     plan, _heldout = _assets()
     classes = {row["task_class_id"]: row for row in plan["task_classes"]}
-    assert [arm["role_count"] for arm in classes["decomposable_reviewer_evidence_review"]["arms"]] == [1, 2, 5, 7]
+    assert [arm["role_count"] for arm in classes["decomposable_reviewer_evidence_review"]["arms"]] == [1, 2, 5, 7, 2, 5, 7]
     writing = classes["sequential_writing_revision"]
-    assert [arm["role_count"] for arm in writing["arms"]] == [1, 2, 5, 8]
+    assert [arm["role_count"] for arm in writing["arms"]] == [1, 2, 5, 8, 2, 5, 8]
     assert writing["evaluator_id"] == "writing-revision-rubric-v1"
     assert classes["decomposable_reviewer_evidence_review"]["evaluator_id"] == "reviewer-evidence-rubric-v1"
+
+
+def test_multi_seat_arms_repeat_the_same_solo_role_for_a_matched_call_count():
+    """A larger panel also spends more calls. Each multi-seat arm needs the same
+    inline role repeated for that exact call count, or role diversity stays confounded
+    with extra model calls."""
+    plan, _heldout = _assets()
+    for task in plan["task_classes"]:
+        task_id = task["task_class_id"]
+        if task_id == "decomposable_reviewer_evidence_review":
+            prefix = "review_repeat_"
+            inline_ref = "evals/heldout/role_topology_utility/inline_reviewer.md"
+        else:
+            prefix = "writing_repeat_"
+            inline_ref = "evals/heldout/role_topology_utility/inline_writer.md"
+        arms = {arm["arm_id"]: arm for arm in task["arms"]}
+        for arm in task["arms"]:
+            if arm["role_count"] == 1 or arm["arm_id"].startswith(prefix):
+                continue
+            match = arms.get(f"{prefix}{arm['role_count']}")
+            assert match is not None, arm["arm_id"]
+            assert match["role_count"] == len(match["roles"]) == arm["role_count"]
+            assert {role["role_ref"] for role in match["roles"]} == {inline_ref}
+            assert len({role["role_id"] for role in match["roles"]}) == 1
+            intermediates = [
+                role for role in match["roles"] if role["output_kind"] == "intermediate_artifact"
+            ]
+            finals = [role for role in match["roles"] if role["output_kind"] == "final_outcome"]
+            assert [role["seat_id"] for role in finals] == [match["final_output_seat"]]
+            assert finals[0]["depends_on"] == [role["seat_id"] for role in intermediates]
+            assert all(role["depends_on"] == [] and role["stage"] == 0 for role in intermediates)
+            assert finals[0]["stage"] == 1
+    matched = plan["uncertainty"]["call_count_matched_repeat_arm_by_task"]
+    assert matched["decomposable_reviewer_evidence_review"] == {
+        "2": "review_repeat_2",
+        "5": "review_repeat_5",
+        "7": "review_repeat_7",
+    }
+    assert matched["sequential_writing_revision"] == {
+        "2": "writing_repeat_2",
+        "5": "writing_repeat_5",
+        "8": "writing_repeat_8",
+    }
 
 
 def test_writing_never_reuses_accept_reject_outcomes():
@@ -57,7 +100,7 @@ def test_budget_tools_replicates_stopping_and_uncertainty_are_frozen():
         "per_call_input_token_cap": 24000,
         "per_call_output_token_cap": 1500,
         "no_rollover_between_seats": True,
-        "planned_subject_calls": 186,
+        "planned_subject_calls": 360,
         "judge_calls_included": False,
         "api_spend_authorized_usd": 0,
     }
@@ -134,9 +177,9 @@ def test_manifest_order_ids_paths_hashes_and_dependencies_are_deterministic():
     assert runner._canonical_json(first) == runner._canonical_json(second)
     assert first_prompts == second_prompts
     calls = first["calls"]
-    assert [row["call_id"] for row in calls] == [f"call-{i:03d}" for i in range(1, 187)]
-    assert [row["sequence_index"] for row in calls] == list(range(1, 187))
-    assert len({row["prompt_template_path"] for row in calls}) == 186
+    assert [row["call_id"] for row in calls] == [f"call-{i:03d}" for i in range(1, 361)]
+    assert [row["sequence_index"] for row in calls] == list(range(1, 361))
+    assert len({row["prompt_template_path"] for row in calls}) == 360
     runner.validate_manifest_integrity(first, first_prompts, plan, heldout)
 
 
@@ -206,10 +249,10 @@ def test_materialize_writes_closed_hash_bound_no_dispatch_manifest(tmp_path: Pat
     result = runner.materialize(tmp_path / "packet")
     manifest = json.loads((tmp_path / "packet" / "prompt-manifest.json").read_text(encoding="utf-8"))
     assert result["status"] == "MATERIALIZED_NO_DISPATCH"
-    assert result["call_count"] == 186
+    assert result["call_count"] == 360
     assert manifest["dispatch_authorized"] is False
     assert manifest["measurement_generated"] is False
-    assert len(list((tmp_path / "packet" / "prompts").glob("*.txt"))) == 186
+    assert len(list((tmp_path / "packet" / "prompts").glob("*.txt"))) == 360
 
 
 def test_dry_run_cli_writes_nothing(tmp_path: Path, monkeypatch, capsys):
@@ -230,6 +273,20 @@ def test_materializer_refuses_nonempty_destination(tmp_path: Path):
     with pytest.raises(runner.TopologyError, match="refusing non-empty"):
         runner.materialize(target)
     assert (target / "owned.txt").read_text(encoding="utf-8") == "preserve"
+
+
+def test_repeat_arm_cannot_swap_in_a_different_role():
+    plan, heldout = _assets()
+    mutated = copy.deepcopy(plan)
+    repeat = next(
+        arm
+        for arm in mutated["task_classes"][0]["arms"]
+        if arm["arm_id"] == "review_repeat_5"
+    )
+    repeat["roles"][0]["role_ref"] = "academic-paper-reviewer/agents/methodology_reviewer_agent.md"
+    repeat["roles"][0]["role_id"] = "methodology_reviewer"
+    with pytest.raises(runner.TopologyError, match="must reuse the inline solo role"):
+        runner.validate_assets(mutated, heldout)
 
 
 def test_role_count_or_arm_drift_fails_closed():
