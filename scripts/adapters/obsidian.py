@@ -220,7 +220,10 @@ def _convention_b_fields(
         # Drop leading blank lines, not the indentation of the first Markdown block.
         if notes or line.strip():
             notes.append(line)
-    return title, authors, year, "".join(notes).rstrip()
+    # process_file adds the final newline. Inside an unclosed fence all other
+    # trailing whitespace is literal, including spaces after a false closer.
+    text = "".join(notes)
+    return title, authors, year, text.removesuffix("\n") if fence else text.rstrip()
 
 
 def process_file(

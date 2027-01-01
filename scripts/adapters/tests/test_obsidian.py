@@ -1243,6 +1243,19 @@ def test_convention_b_unicode_space_does_not_close_fence(tmp_path, marker, space
     assert entry["user_notes"] == example + "\n"
 
 
+@pytest.mark.parametrize("marker", ["```", "~~~"])
+@pytest.mark.parametrize("ending", ["\u00a0", "\u3000", "  "], ids=["nbsp", "ideographic", "code-spaces"])
+@pytest.mark.parametrize("newline", ["", "\n"], ids=["eof", "newline"])
+def test_convention_b_preserves_unclosed_fence_tail(tmp_path, marker, ending, newline):
+    last_line = "code" if ending == "  " else marker
+    example = f"{marker}md\n{last_line}{ending}"
+    note = f"# Study\n**Authors**: Smith, A.\n**Year**: 2024\n{example}{newline}"
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["year"] == 2024
+    assert entry["user_notes"] == example + "\n"
+
+
 @pytest.mark.parametrize("prefix", ["", "Paragraph.\n\n"])
 def test_convention_b_preserves_fence_indentation(tmp_path, prefix):
     example = "  ```md\n  # Example\n  ```"
