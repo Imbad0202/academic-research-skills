@@ -115,6 +115,7 @@ def split_frontmatter(content: str) -> tuple[Any, str]:
     as frontmatter.
     - fm is _SENTINEL_MALFORMED → '---' present but YAML invalid (reject as malformed)
     """
+    content = content.removeprefix("\ufeff")
     m = RE_FRONTMATTER.match(content)
     if not m:
         return None, content
@@ -200,7 +201,7 @@ def process_file(
     chooses the final key once every note is read.
     """
     rel = md_path.relative_to(vault_root)
-    raw = md_path.read_text(encoding="utf-8")
+    raw = md_path.read_text(encoding="utf-8-sig")
     fm, body = split_frontmatter(raw)
 
     if fm is _SENTINEL_MALFORMED:

@@ -1203,3 +1203,42 @@ def test_convention_b_same_line_unicode_spacing_crlf_and_convention_a_preserved(
     assert entry_a["authors"] == [{"family": "Smith", "given": "A."}]
     assert entry_a["year"] == 2024
     assert entry_a["user_notes"] == "# Body Heading\u2028Note body.\n"
+
+
+def test_utf8_bom_frontmatter_and_convention_b_notes_parse(tmp_path):
+    """UTF-8 BOM at the start of an Obsidian note must not break frontmatter or H1 parsing."""
+    mod = _import_obsidian()
+    conv_a_path = tmp_path / "boma2024.md"
+    conv_a_path.write_bytes(
+        b"\xef\xbb\xbf"
+        b"---\n"
+        b"citekey: boma2024\n"
+        b"title: BOM Convention A Title\n"
+        b"authors: Smith, A.\n"
+        b"year: 2024\n"
+        b"---\n"
+        b"Body text.\n"
+    )
+    entry_a, rejection_a = mod.process_file(conv_a_path, tmp_path, "vault")
+    assert rejection_a is None
+    assert entry_a["citation_key"] == "boma2024"
+    assert entry_a["title"] == "BOM Convention A Title"
+    assert entry_a["year"] == 2024
+
+    conv_b_path = tmp_path / "bomb2024.md"
+    conv_b_path.write_bytes(
+        b"\xef\xbb\xbf"
+        b"# BOM Convention B Title\n"
+        b"**Authors**: Smith, A.\n"
+        b"**Year**: 2024\n"
+    )
+    entry_b, rejection_b = mod.process_file(conv_b_path, tmp_path, "vault")
+    assert rejection_b is None
+    assert entry_b["citation_key"] == "bomb2024"
+    assert entry_b["title"] == "BOM Convention B Title"
+    assert entry_b["year"] == 2024
+
+    fm, body = mod.split_frontmatter("\ufeff---\ncitekey: direct2024\n---\nHello\n")
+    assert fm == {"citekey": "direct2024"}
+    assert body == "Hello\n"
+
