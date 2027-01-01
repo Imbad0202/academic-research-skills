@@ -24,12 +24,19 @@ PLAN_SCHEMA_PATH = SUITE_ROOT / "study_plan.schema.json"
 SET_PATH = SUITE_ROOT / "heldout_set.json"
 SET_SCHEMA_PATH = SUITE_ROOT / "heldout_set.schema.json"
 MANIFEST_SCHEMA_PATH = SUITE_ROOT / "materialized_manifest.schema.json"
+LEGACY_ROOT = SUITE_ROOT / "revisions" / "0.1.0"
+LEGACY_PLAN_PATH = LEGACY_ROOT / "study_plan.json"
+LEGACY_PLAN_SCHEMA_PATH = LEGACY_ROOT / "study_plan.schema.json"
+LEGACY_MANIFEST_SCHEMA_PATH = LEGACY_ROOT / "materialized_manifest.schema.json"
 REGISTRY_PATH = ROOT / "evals" / "heldout" / "suite_registry.json"
 DESIGN_PATH = ROOT / "docs" / "design" / "2026-08-13-582-role-topology-utility-design.md"
 CODEBOOK_PATH = SUITE_ROOT / "codebook.md"
 INVOCATION_ADAPTER_PATH = SUITE_ROOT / "invocation_adapter.md"
 SUITE = "role_topology_utility"
-MANIFEST_VERSION = "role-topology-materialized-manifest/1.0"
+MANIFEST_VERSION = "role-topology-materialized-manifest/0.2.0"
+PLAN_SCHEMA_VERSION = "role-topology-study-plan/0.2.0"
+LEGACY_PLAN_SCHEMA_VERSION = "role-topology-study-plan/1.0"
+LEGACY_MANIFEST_VERSION = "role-topology-materialized-manifest/1.0"
 TOKEN_ESTIMATE_METHOD = "ceil_utf8_bytes_div_3_plus_dependency_output_caps"
 EXPECTED_ARMS = {
     "decomposable_reviewer_evidence_review": {
@@ -70,7 +77,7 @@ SHARED_FINAL_SYNTHESIS = {
     "decomposable_reviewer_evidence_review": {"review_repeat_5"},
 }
 EXPECTED_TASK_CLASSES_SHA256 = (
-    "b8d2478d9bf86597aa26212a9d863b9a4c7d82e4792d1e38cfe187ea5d358f43"
+    "90554316fff6c4733e5f116d997cea68a2acd92f48cb4209e1fa509ef23520b5"
 )
 EXPECTED_SUBJECT_BLIND_FIELDS = [
     "arm_id",
@@ -97,6 +104,14 @@ EXPECTED_ADJUDICATOR_BLIND_FIELDS = [
     "aggregate",
 ]
 WRITING_FORBIDDEN = {"accept", "reject", "minor_revision", "major_revision"}
+COMPARISON_GROUP_CUES = (
+    "repeated same-reviewer",
+    "repeated same-writer",
+    "same-reviewer call",
+    "same-writer call",
+    "comparison group",
+    "repeat arm",
+)
 
 
 class TopologyError(ValueError):
@@ -137,6 +152,29 @@ def _canonical_json(value: Any) -> bytes:
         json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         + "\n"
     ).encode("utf-8")
+
+
+def schema_path_for(artifact: str, schema_version: str) -> Path:
+    """Return the schema whose rules match one artifact revision.
+
+    ``study_plan`` revisions are ``role-topology-study-plan/0.2.0`` and
+    ``role-topology-study-plan/1.0``. ``materialized_manifest`` revisions are
+    ``role-topology-materialized-manifest/0.2.0`` and
+    ``role-topology-materialized-manifest/1.0``. The same ``/1.0`` suffix is not
+    reused for the 360-call rules.
+    """
+    paths = {
+        ("study_plan", PLAN_SCHEMA_VERSION): PLAN_SCHEMA_PATH,
+        ("study_plan", LEGACY_PLAN_SCHEMA_VERSION): LEGACY_PLAN_SCHEMA_PATH,
+        ("materialized_manifest", MANIFEST_VERSION): MANIFEST_SCHEMA_PATH,
+        ("materialized_manifest", LEGACY_MANIFEST_VERSION): LEGACY_MANIFEST_SCHEMA_PATH,
+    }
+    try:
+        return paths[(artifact, schema_version)]
+    except KeyError as exc:
+        raise TopologyError(
+            f"no validation rules for {artifact} schema_version {schema_version}"
+        ) from exc
 
 
 def _validate_schema(instance: dict[str, Any], schema_path: Path, label: str) -> None:
@@ -214,6 +252,17 @@ def _validate_call_matched_repeats(task: dict[str, Any]) -> None:
             role for role in arm["roles"] if role["output_kind"] == "final_outcome"
         )
         repeat_final = finals[0]
+        if task["task_class_id"] == "sequential_writing_revision":
+            panel_text = panel_final["study_output_contract"]
+            repeat_text = repeat_final["study_output_contract"]
+            if (
+                panel_text != repeat_text
+                or "original evidence" not in panel_text.casefold()
+                or "only retained notes" in panel_text.casefold()
+            ):
+                raise TopologyError(
+                    f"{repeat_id}: final evidence permission differs from {arm['arm_id']}"
+                )
         if repeat_id in shared_final:
             for key in ("role_id", "role_ref", "study_output_contract"):
                 if repeat_final[key] != panel_final[key]:
@@ -274,6 +323,12 @@ def validate_assets(plan: dict[str, Any], heldout: dict[str, Any]) -> None:
                         f"{arm['arm_id']}/{role['seat_id']}: dependency is not earlier: {sorted(missing)}"
                     )
                 _safe_repo_file(role["role_ref"])
+                contract = role["study_output_contract"].casefold()
+                for cue in COMPARISON_GROUP_CUES:
+                    if cue in contract:
+                        raise TopologyError(
+                            f"{arm['arm_id']}/{role['seat_id']}: comparison-group cue in study output contract"
+                        )
                 prior.add(role["seat_id"])
         _validate_call_matched_repeats(task)
     if _sha256(_canonical_json(plan["task_classes"])) != EXPECTED_TASK_CLASSES_SHA256:

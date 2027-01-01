@@ -1,11 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "ars://evals/heldout/role_topology_utility/materialized_manifest.schema.json",
+  "$id": "ars://evals/heldout/role_topology_utility/materialized_manifest.0.2.0.schema.json",
+  "description": "Validation rules for role-topology-materialized-manifest/0.2.0 (360 calls). role-topology-materialized-manifest/1.0 validates the 186-call manifest and lives at revisions/0.1.0/materialized_manifest.schema.json.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "suite", "plan_sha256", "heldout_sha256", "write_once", "dispatch_authorized", "measurement_generated", "calls"],
   "properties": {
-    "schema_version": {"const": "role-topology-materialized-manifest/1.0"},
+    "schema_version": {"const": "role-topology-materialized-manifest/0.2.0"},
     "suite": {"const": "role_topology_utility"},
     "plan_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "heldout_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},

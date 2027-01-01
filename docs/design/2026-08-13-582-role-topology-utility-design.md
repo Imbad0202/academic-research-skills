@@ -11,6 +11,13 @@ Plan version `0.2.0` supersedes frozen plan `0.1.0`. Version `0.1.0` accounted f
 subject calls. `study_plan.json`, `study_plan.schema.json`, and this design all
 pin `0.2.0`. The held-out seed stays `0.1.0`, and the evaluator codebook stays v0.1.
 
+Schema identity selects the rules. `role-topology-study-plan/0.2.0` and
+`role-topology-materialized-manifest/0.2.0` validate this plan and its 360-call
+manifest. `role-topology-study-plan/1.0` and `role-topology-materialized-manifest/1.0`
+validate plan `0.1.0` and its 186-call manifest; those schemas stay in
+`evals/heldout/role_topology_utility/revisions/0.1.0/`. A document is checked
+only against the schema named by its own `schema_version`.
+
 ## 1. Question and dependency boundary
 
 This study asks whether additional ARS role seats add task-specific verified value
@@ -108,6 +115,11 @@ output tokens.
   `writing_repeat_8` that production final role fails the frozen 24,000-token
   preflight, because the role contract plus every retained note no longer fits.
   Role diversity is not credited for a gain that the matched repeat also shows.
+  Intermediate repeat calls state the assigned finding or revision note only.
+  They do not say that the call belongs to a repeated same-reviewer or
+  same-writer comparison. Each writing panel final and its matched repeat final
+  use the same instruction, which permits the original evidence and the retained
+  notes. The original evidence is already in every prompt.
 
 ## 4. Unique verified value
 

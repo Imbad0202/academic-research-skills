@@ -1,11 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "ars://evals/heldout/role_topology_utility/study_plan.schema.json",
+  "$id": "ars://evals/heldout/role_topology_utility/study_plan.0.2.0.schema.json",
+  "description": "Validation rules for role-topology-study-plan/0.2.0 (plan_version 0.2.0, 360 subject calls). role-topology-study-plan/1.0 validates plan_version 0.1.0 and lives at revisions/0.1.0/study_plan.schema.json.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "suite", "plan_version", "issue", "phase_status", "content_class", "authority_design_ref", "invocation_adapter_ref", "task_classes", "model_contract", "budgets", "tools", "replicates", "stopping", "uncertainty", "unique_verified_value", "blinding", "dependencies", "claims_boundary"],
   "properties": {
-    "schema_version": {"const": "role-topology-study-plan/1.0"},
+    "schema_version": {"const": "role-topology-study-plan/0.2.0"},
     "suite": {"const": "role_topology_utility"},
     "plan_version": {"const": "0.2.0"},
     "issue": {"const": 582},

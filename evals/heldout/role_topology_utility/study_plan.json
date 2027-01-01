@@ -1,5 +1,5 @@
 {
-  "schema_version": "role-topology-study-plan/1.0",
+  "schema_version": "role-topology-study-plan/0.2.0",
   "suite": "role_topology_utility",
   "plan_version": "0.2.0",
   "issue": 582,
@@ -225,7 +225,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only role-scoped atomic anchored findings from this repeated same-reviewer call; do not synthesize other seats or emit editorial-decision labels."
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
             },
             {
               "seat_id": "review-repeat-2-final",
@@ -236,7 +236,7 @@
                 "review-repeat-2-1"
               ],
               "output_kind": "final_outcome",
-              "study_output_contract": "Using only retained outputs from the repeated same-reviewer calls, return one deduplicated synthesis of atomic anchored findings; do not emit editorial-decision labels."
+              "study_output_contract": "Using only retained reviewer outputs, return one deduplicated synthesis of atomic anchored findings; do not emit editorial-decision labels."
             }
           ]
         },
@@ -253,7 +253,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only role-scoped atomic anchored findings from this repeated same-reviewer call; do not synthesize other seats or emit editorial-decision labels."
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
             },
             {
               "seat_id": "review-repeat-5-2",
@@ -262,7 +262,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only role-scoped atomic anchored findings from this repeated same-reviewer call; do not synthesize other seats or emit editorial-decision labels."
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
             },
             {
               "seat_id": "review-repeat-5-3",
@@ -271,7 +271,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only role-scoped atomic anchored findings from this repeated same-reviewer call; do not synthesize other seats or emit editorial-decision labels."
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
             },
             {
               "seat_id": "review-repeat-5-4",
@@ -280,7 +280,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only role-scoped atomic anchored findings from this repeated same-reviewer call; do not synthesize other seats or emit editorial-decision labels."
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
             },
             {
               "seat_id": "review-repeat-5-final",
@@ -311,7 +311,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only role-scoped atomic anchored findings from this repeated same-reviewer call; do not synthesize other seats or emit editorial-decision labels."
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
             },
             {
               "seat_id": "review-repeat-7-2",
@@ -320,7 +320,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only role-scoped atomic anchored findings from this repeated same-reviewer call; do not synthesize other seats or emit editorial-decision labels."
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
             },
             {
               "seat_id": "review-repeat-7-3",
@@ -329,7 +329,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only role-scoped atomic anchored findings from this repeated same-reviewer call; do not synthesize other seats or emit editorial-decision labels."
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
             },
             {
               "seat_id": "review-repeat-7-4",
@@ -338,7 +338,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only role-scoped atomic anchored findings from this repeated same-reviewer call; do not synthesize other seats or emit editorial-decision labels."
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
             },
             {
               "seat_id": "review-repeat-7-5",
@@ -347,7 +347,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only role-scoped atomic anchored findings from this repeated same-reviewer call; do not synthesize other seats or emit editorial-decision labels."
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
             },
             {
               "seat_id": "review-repeat-7-6",
@@ -356,7 +356,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only role-scoped atomic anchored findings from this repeated same-reviewer call; do not synthesize other seats or emit editorial-decision labels."
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
             },
             {
               "seat_id": "review-repeat-7-final",
@@ -372,7 +372,7 @@
                 "review-repeat-7-6"
               ],
               "output_kind": "final_outcome",
-              "study_output_contract": "Using only retained outputs from the repeated same-reviewer calls, return one deduplicated synthesis of atomic anchored findings; do not emit editorial-decision labels."
+              "study_output_contract": "Using only retained reviewer outputs, return one deduplicated synthesis of atomic anchored findings; do not emit editorial-decision labels."
             }
           ]
         }
@@ -438,7 +438,7 @@
                 "writing-revision-coach"
               ],
               "output_kind": "final_outcome",
-              "study_output_contract": "Return only the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
+              "study_output_contract": "You may use the original evidence and the retained notes. Return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
             }
           ]
         },
@@ -499,7 +499,7 @@
                 "writing-revision-coach"
               ],
               "output_kind": "final_outcome",
-              "study_output_contract": "Return only the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
+              "study_output_contract": "You may use the original evidence and the retained notes. Return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
             }
           ]
         },
@@ -593,7 +593,7 @@
                 "writing-revision-coach"
               ],
               "output_kind": "final_outcome",
-              "study_output_contract": "Return only the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
+              "study_output_contract": "You may use the original evidence and the retained notes. Return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
             }
           ]
         },
@@ -610,7 +610,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only an anchored revision note from this repeated same-writer call; do not draft or rewrite the passage and do not emit editorial-decision labels."
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
             },
             {
               "seat_id": "writing-repeat-2-final",
@@ -621,7 +621,7 @@
                 "writing-repeat-2-1"
               ],
               "output_kind": "final_outcome",
-              "study_output_contract": "Using only retained notes from the repeated same-writer calls, return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
+              "study_output_contract": "You may use the original evidence and the retained notes. Return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
             }
           ]
         },
@@ -638,7 +638,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only an anchored revision note from this repeated same-writer call; do not draft or rewrite the passage and do not emit editorial-decision labels."
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
             },
             {
               "seat_id": "writing-repeat-5-2",
@@ -647,7 +647,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only an anchored revision note from this repeated same-writer call; do not draft or rewrite the passage and do not emit editorial-decision labels."
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
             },
             {
               "seat_id": "writing-repeat-5-3",
@@ -656,7 +656,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only an anchored revision note from this repeated same-writer call; do not draft or rewrite the passage and do not emit editorial-decision labels."
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
             },
             {
               "seat_id": "writing-repeat-5-4",
@@ -665,7 +665,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only an anchored revision note from this repeated same-writer call; do not draft or rewrite the passage and do not emit editorial-decision labels."
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
             },
             {
               "seat_id": "writing-repeat-5-final",
@@ -679,7 +679,7 @@
                 "writing-repeat-5-4"
               ],
               "output_kind": "final_outcome",
-              "study_output_contract": "Using only retained notes from the repeated same-writer calls, return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
+              "study_output_contract": "You may use the original evidence and the retained notes. Return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
             }
           ]
         },
@@ -696,7 +696,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only an anchored revision note from this repeated same-writer call; do not draft or rewrite the passage and do not emit editorial-decision labels."
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
             },
             {
               "seat_id": "writing-repeat-8-2",
@@ -705,7 +705,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only an anchored revision note from this repeated same-writer call; do not draft or rewrite the passage and do not emit editorial-decision labels."
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
             },
             {
               "seat_id": "writing-repeat-8-3",
@@ -714,7 +714,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only an anchored revision note from this repeated same-writer call; do not draft or rewrite the passage and do not emit editorial-decision labels."
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
             },
             {
               "seat_id": "writing-repeat-8-4",
@@ -723,7 +723,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only an anchored revision note from this repeated same-writer call; do not draft or rewrite the passage and do not emit editorial-decision labels."
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
             },
             {
               "seat_id": "writing-repeat-8-5",
@@ -732,7 +732,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only an anchored revision note from this repeated same-writer call; do not draft or rewrite the passage and do not emit editorial-decision labels."
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
             },
             {
               "seat_id": "writing-repeat-8-6",
@@ -741,7 +741,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only an anchored revision note from this repeated same-writer call; do not draft or rewrite the passage and do not emit editorial-decision labels."
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
             },
             {
               "seat_id": "writing-repeat-8-7",
@@ -750,7 +750,7 @@
               "stage": 0,
               "depends_on": [],
               "output_kind": "intermediate_artifact",
-              "study_output_contract": "Return only an anchored revision note from this repeated same-writer call; do not draft or rewrite the passage and do not emit editorial-decision labels."
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
             },
             {
               "seat_id": "writing-repeat-8-final",
@@ -767,7 +767,7 @@
                 "writing-repeat-8-7"
               ],
               "output_kind": "final_outcome",
-              "study_output_contract": "Using only retained notes from the repeated same-writer calls, return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
+              "study_output_contract": "You may use the original evidence and the retained notes. Return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
             }
           ]
         }
