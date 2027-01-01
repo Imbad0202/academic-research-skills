@@ -755,14 +755,28 @@ _HTML_MARKUP_RE = re.compile(
 )
 
 
+# (?<!\d) starts a number only at its first digit, so a long run of digits is read in linear time.
+_NUMBER_RE = re.compile(r"(?<!\d)\d+(?:[.,·]\d+)+")
+_THOUSANDS_COMMA_RE = re.compile(r",(?=\d{3}(?!\d))")
+_DROPPED_CHARACTER_RE = re.compile(r"(?!(?<=\d)\.(?=\d))[\W_]")
+
+
+def _decimal_mark(n):
+    """A number with its decimal mark written as ".": "1,5" and "1·5" are 1.5, "0,001" is 0.001, "1,000" is 1000."""
+    if not re.match(r"\D?0", n):
+        n = _THOUSANDS_COMMA_RE.sub("", n)
+    return re.sub(r"[,·]", ".", n)
+
+
 def _letters_and_digits(t):
     t = unicodedata.normalize("NFKD", t)
     t = "".join(ch for ch in t if not unicodedata.combining(ch))
-    return re.sub(r"[\W_]+", "", t.lower())
+    t = _NUMBER_RE.sub(lambda m: _decimal_mark(m.group()), t.lower())
+    return _DROPPED_CHARACTER_RE.sub("", t)
 
 
 def norm_title(t):
-    """Letters and digits only. Comparison signs are read separately, by title_comparisons."""
+    """Letters, digits, and a decimal mark between digits written as ".". title_comparisons reads comparison signs."""
     return _letters_and_digits(_HTML_MARKUP_RE.sub("", t or ""))
 
 
@@ -783,11 +797,9 @@ _NEGATED_KIND = {"lt": "ge", "gt": "le", "le": "gt", "ge": "lt"}
 
 
 def _comparison_number(n):
-    """norm_title drops the minus sign and the decimal point, so "<=1.0" and "<=10" need the number."""
+    """The number after a sign, with its minus sign and decimal mark: norm_title drops a minus sign and a leading point."""
     n = re.sub(r"\s", "", n or "").lstrip("+")
-    if not re.match(r"\D?0", n):  # "1,000" is a thousand, "0,001" is a decimal
-        n = re.sub(r",(?=\d{3}(?!\d))", "", n)
-    return re.sub(r"[,·]", ".", re.sub(rf"^{_DASH}", "-", n)).rstrip(".-")
+    return _decimal_mark(re.sub(rf"^{_DASH}", "-", n)).rstrip(".-")
 
 
 def title_comparisons(t):

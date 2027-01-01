@@ -2188,6 +2188,42 @@ def test_norm_title_keeps_the_text_between_two_comparison_signs() -> None:
 
 
 @pytest.mark.parametrize("title, expected", [
+    ("Rapamycin 1.0 mg daily", "rapamycin1.0mgdaily"),
+    ("Rapamycin 1·0 mg daily", "rapamycin1.0mgdaily"),
+    ("Rapamycin 1,0 mg daily", "rapamycin1.0mgdaily"),
+    ("A 0,001 cohort", "a0.001cohort"),
+    ("Rapamycin 10 mg daily", "rapamycin10mgdaily"),
+    ("Version 2.1.3 of the tool", "version2.1.3ofthetool"),
+    ("A cohort of 1.000 adults", "acohortof1.000adults"),
+    ("Trials to 2020. A review", "trialsto2020areview"),
+    ("A .5 cohort", "a5cohort"),
+    ("A -.5 cohort", "a5cohort"),
+    ("A 1. 5 cohort", "a15cohort"),
+    ("A 1 .5 cohort", "a15cohort"),
+    ("A 1..5 cohort", "a15cohort"),
+    # Only ".", "," and the middle dot are decimal marks; the dot operator is dropped.
+    ("Rapamycin 1\u22c50 mg daily", "rapamycin10mgdaily"),
+])
+def test_norm_title_keeps_a_decimal_mark_between_digits(title: str, expected: str) -> None:
+    assert LIB.norm_title(title) == expected
+
+
+@pytest.mark.parametrize("title, expected", [
+    ("A 1,000 cohort", "a1000cohort"),
+    ("A 12,345,678 cohort", "a12345678cohort"),
+    ("A 1,0000 cohort", "a1.0000cohort"),
+])
+def test_norm_title_drops_a_thousands_comma(title: str, expected: str) -> None:
+    assert LIB.norm_title(title) == expected
+
+
+def test_norm_title_time_on_a_long_run_of_digits() -> None:
+    start = time.perf_counter()
+    assert LIB.norm_title("1" * 200_000) == "1" * 200_000
+    assert time.perf_counter() - start < 5
+
+
+@pytest.mark.parametrize("title, expected", [
     ("Aged <30 versus >80 years", {(4, "lt", "30"), (12, "gt", "80")}),
     ("Aged <=30 versus >= 80 years", {(4, "le", "30"), (12, "ge", "80")}),
     ("Aged ≤30 versus ⩾80 years", {(4, "le", "30"), (12, "ge", "80")}),
@@ -2196,9 +2232,9 @@ def test_norm_title_keeps_the_text_between_two_comparison_signs() -> None:
     ("Aged ≤\u033830 versus ⩾\u033880 years", {(4, "gt", "30"), (12, "lt", "80")}),
     ("T << Tc", {(1, "lt", "")}),
     ("Scores > – a cohort", {(6, "gt", "")}),
-    ("At <-20 or > −5.5 or ≥1,000 or ≤1·5", {(2, "lt", "-20"), (6, "gt", "-5.5"), (10, "ge", "1000"), (16, "le", "1.5")}),
-    ("At <=-.5 or >+1.0 or =<20", {(2, "le", "-.5"), (5, "gt", "1.0"), (9, "le", "20")}),
-    ("P <0,001 and count ≥1 000", {(1, "lt", "0.001"), (13, "ge", "1000")}),
+    ("At <-20 or > −5.5 or ≥1,000 or ≤1·5", {(2, "lt", "-20"), (6, "gt", "-5.5"), (11, "ge", "1000"), (17, "le", "1.5")}),
+    ("At <=-.5 or >+1.0 or =<20", {(2, "le", "-.5"), (5, "gt", "1.0"), (10, "le", "20")}),
+    ("P <0,001 and count ≥1 000", {(1, "lt", "0.001"), (14, "ge", "1000")}),
     ("A->G, A–>G, A-->G, A<-G, A=>G", set()),
     ("Aged 65+, A<->G, A<=>G, A→G, A⟶G", set()),
     (None, set()),
@@ -2264,6 +2300,33 @@ def _prepare_titles(tmp_path: Path, titles: list[str], seed: str | None = None,
     work = tmp_path / "work"
     ok(run("prepare_records.py", "--inputs", export, "--work", work, "--config", cfg, cwd=tmp_path))
     return work
+
+
+@pytest.mark.parametrize("titles, members", [
+    (["Efficacy of rapamycin 1.0 mg daily in older adults",
+      "Efficacy of rapamycin 10 mg daily in older adults"], [[0], [1]]),
+    # #1184 item 88: a number to the left of a sign.
+    (["Response of patients with 1.0 <= dose in older adults",
+      "Response of patients with 10 ≤ dose in older adults"], [[0], [1]]),
+    (["A cohort of 1.000 adults with diabetes", "A cohort of 1000 adults with diabetes"], [[0], [1]]),
+])
+def test_prepare_records_keeps_titles_that_differ_in_a_decimal_point_apart(
+        tmp_path: Path, titles: list[str], members: list[list[int]]) -> None:
+    work = _prepare_titles(tmp_path, titles)
+    assert [u["members"] for u in LIB.load_json(work / "records.json")["unique"]] == members
+
+
+@pytest.mark.parametrize("titles, members", [
+    (["Efficacy of rapamycin 1·0 mg daily in older adults",
+      "Efficacy of rapamycin 1.0 mg daily in older adults"], [[0, 1]]),
+    (["Efficacy of rapamycin 1,0 mg daily in older adults",
+      "Efficacy of rapamycin 1.0 mg daily in older adults"], [[0, 1]]),
+    (["A cohort of 1,000 adults with diabetes", "A cohort of 1000 adults with diabetes"], [[0, 1]]),
+])
+def test_prepare_records_merges_titles_that_write_a_decimal_mark_differently(
+        tmp_path: Path, titles: list[str], members: list[list[int]]) -> None:
+    work = _prepare_titles(tmp_path, titles)
+    assert [u["members"] for u in LIB.load_json(work / "records.json")["unique"]] == members
 
 
 @pytest.mark.parametrize("titles, members", [
