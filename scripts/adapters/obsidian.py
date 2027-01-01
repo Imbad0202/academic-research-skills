@@ -115,6 +115,7 @@ def split_frontmatter(content: str) -> tuple[Any, str]:
     as frontmatter.
     - fm is _SENTINEL_MALFORMED → '---' present but YAML invalid (reject as malformed)
     """
+    content = content.removeprefix("\ufeff")
     m = RE_FRONTMATTER.match(content)
     if not m:
         return None, content

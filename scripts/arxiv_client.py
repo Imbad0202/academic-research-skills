@@ -143,11 +143,17 @@ class ArxivClient:
                         OSError,
                         http.client.HTTPException,
                         ET.ParseError,
+                        LookupError,
+                        ValueError,
                     ) as e:
                         # http.client.HTTPException covers IncompleteRead
                         # (truncated body) which inherits HTTPException, not
                         # OSError. ET.ParseError replaces crossref's
-                        # JSONDecodeError for the XML payload.
+                        # JSONDecodeError for the XML payload, while
+                        # LookupError and ValueError (including UnicodeError
+                        # and pyexpat's "multi-byte encodings are not
+                        # supported") cover XML bodies declaring unknown or
+                        # unsupported encodings (#1184 item 2).
                         raise ArxivUnavailable(
                             f"arXiv response read/parse failed: {e}"
                         ) from e

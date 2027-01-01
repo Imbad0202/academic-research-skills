@@ -401,6 +401,22 @@ def _zero_division_safe(numerator: int, denominator: int) -> float:
     return numerator / denominator
 
 
+def _normalize_judge_response(response: Any) -> dict[str, Any]:
+    """Ensure a judge response is a dict with a ``str | None`` ``judgment`` (#1184 item 85).
+
+    Non-dict responses and dicts missing or carrying a non-string ``judgment``
+    become a shallow dict with ``judgment: None`` without mutating the caller's
+    object, so scoring routes them through existing unknown-label logic instead
+    of raising KeyError or AttributeError.
+    """
+    if not isinstance(response, dict):
+        return {"judgment": None}
+    judgment = response.get("judgment")
+    if "judgment" not in response or (judgment is not None and not isinstance(judgment, str)):
+        return {**response, "judgment": None}
+    return response
+
+
 def run_calibration(
     gold_set: list[dict[str, Any]],
     *,
@@ -432,6 +448,8 @@ def run_calibration(
             - thresholds — the active gate values (echoed for surfacing)
             - n_total — gold set size
             - n_alignment / n_constraint — split counts
+            - n_malformed_responses — count of judge calls returning a non-dict
+              or a dict with missing or non-string judgment
     """
     validate_gold_set(gold_set)
     if thresholds is None:
@@ -455,6 +473,7 @@ def run_calibration(
 
     n_alignment = 0
     n_constraint = 0
+    n_malformed_responses = 0
 
     # Partial-support subset (#213). A partial fixture is tagged
     # expected_prompt_verdict=PARTIAL; its expected_judgment is UNSUPPORTED (B1),
@@ -486,7 +505,10 @@ def run_calibration(
             if tup.get("retrieval_scope") is not None and judge_accepts_kwarg(judge_fn, "retrieval_scope"):
                 judge_kwargs["retrieval_scope"] = tup["retrieval_scope"]
             response = judge_fn(**judge_kwargs)
+            response = _normalize_judge_response(response)
             actual = response["judgment"]
+            if actual is None:
+                n_malformed_responses += 1
             # Valid emittable PARTIAL normalizes to UNSUPPORTED (#1184 item 84).
             if actual == "PARTIAL" and _verdict_matches(response, "UNSUPPORTED"):
                 actual = "UNSUPPORTED"
@@ -548,7 +570,10 @@ def run_calibration(
                 ],
                 judge_model="calibration-stub",
             )
+            response = _normalize_judge_response(response)
             actual = response["judgment"]
+            if actual is None:
+                n_malformed_responses += 1
             _accumulate_one_vs_rest(
                 per_class_stats["violated_constraint"],
                 positive_class="VIOLATED",
@@ -604,6 +629,7 @@ def run_calibration(
         "n_total": len(gold_set),
         "n_alignment": n_alignment,
         "n_constraint": n_constraint,
+        "n_malformed_responses": n_malformed_responses,
     }
 
 
@@ -612,7 +638,7 @@ def _accumulate_one_vs_rest(
     *,
     positive_class: str,
     expected_label: str,
-    actual_label: str,
+    actual_label: str | None,
 ) -> None:
     """Update a per-class confusion table for one-vs-rest binary metrics.
 
