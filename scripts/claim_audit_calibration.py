@@ -448,6 +448,8 @@ def run_calibration(
             - thresholds — the active gate values (echoed for surfacing)
             - n_total — gold set size
             - n_alignment / n_constraint — split counts
+            - n_malformed_responses — count of judge calls returning a non-dict
+              or a dict with missing or non-string judgment
     """
     validate_gold_set(gold_set)
     if thresholds is None:
@@ -471,6 +473,7 @@ def run_calibration(
 
     n_alignment = 0
     n_constraint = 0
+    n_malformed_responses = 0
 
     # Partial-support subset (#213). A partial fixture is tagged
     # expected_prompt_verdict=PARTIAL; its expected_judgment is UNSUPPORTED (B1),
@@ -504,6 +507,8 @@ def run_calibration(
             response = judge_fn(**judge_kwargs)
             response = _normalize_judge_response(response)
             actual = response["judgment"]
+            if actual is None:
+                n_malformed_responses += 1
             # Valid emittable PARTIAL normalizes to UNSUPPORTED (#1184 item 84).
             if actual == "PARTIAL" and _verdict_matches(response, "UNSUPPORTED"):
                 actual = "UNSUPPORTED"
@@ -567,6 +572,8 @@ def run_calibration(
             )
             response = _normalize_judge_response(response)
             actual = response["judgment"]
+            if actual is None:
+                n_malformed_responses += 1
             _accumulate_one_vs_rest(
                 per_class_stats["violated_constraint"],
                 positive_class="VIOLATED",
@@ -622,6 +629,7 @@ def run_calibration(
         "n_total": len(gold_set),
         "n_alignment": n_alignment,
         "n_constraint": n_constraint,
+        "n_malformed_responses": n_malformed_responses,
     }
 
 

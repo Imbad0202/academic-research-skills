@@ -710,20 +710,22 @@ class RunCalibrationMalformedResponseTests(unittest.TestCase):
                 report, calls = self._run_with_overrides({partial["claim_text"]: bad_resp})
                 self.assertEqual((calls, report["partial_support"]["n_partial"]), (len(self.gold_set), n_partial))
                 self._assert_denominators(report)
+                self.assertEqual(report["n_malformed_responses"], 0)
                 self.assertAlmostEqual(report["partial_support"]["miss_rate"], 1 / n_partial)
 
     def test_missing_or_invalid_judgment_counts_visibly_across_paths(self) -> None:
+        self.assertEqual(self.baseline["n_malformed_responses"], 0)
         supp, rf = self._first("alignment", "SUPPORTED"), self._first("alignment", "RETRIEVAL_FAILED")
         viol, nv = self._first("constraint", "VIOLATED"), self._first("constraint", "NOT_VIOLATED")
         for path, tup, cls, resps, expect_fpr in (
-            ("alignment", supp, "SUPPORTED", ({}, {"rationale": "omitted"}, None, {"judgment": ["SUPPORTED"]}), 1 / self.agg_neg),
-            ("constraint", viol, "violated_constraint", ({}, None, {"judgment": {"v": "VIOLATED"}}), 0.0),
+            ("alignment", supp, "SUPPORTED", ({}, {"rationale": "omitted"}, None, {"judgment": None}, {"judgment": ["SUPPORTED"]}, {"judgment": 123}), 1 / self.agg_neg),
+            ("constraint", viol, "violated_constraint", ({}, {"rationale": "omitted"}, None, {"judgment": None}, {"judgment": {"v": "VIOLATED"}}, {"judgment": 123}), 0.0),
         ):
             for bad_resp in resps:
                 with self.subTest(path=path, resp=bad_resp):
                     raw = dict(bad_resp) if isinstance(bad_resp, dict) else bad_resp
                     report, calls = self._run_with_overrides({tup["claim_text"]: raw})
-                    self.assertEqual(calls, len(self.gold_set))
+                    self.assertEqual((calls, report["n_malformed_responses"]), (len(self.gold_set), 1))
                     self._assert_denominators(report)
                     self.assertAlmostEqual(report["per_class"][cls]["FNR"], 1 / self.baseline["per_class"][cls]["n_positive"])
                     self.assertAlmostEqual(report["FNR"], 1 / self.agg_pos)
@@ -731,12 +733,33 @@ class RunCalibrationMalformedResponseTests(unittest.TestCase):
                     if isinstance(raw, dict) and "judgment" not in bad_resp:
                         self.assertNotIn("judgment", raw)
         rf_report, rf_calls = self._run_with_overrides({rf["claim_text"]: {}})
-        self.assertEqual(rf_calls, len(self.gold_set))
+        self.assertEqual((rf_calls, rf_report["n_malformed_responses"]), (len(self.gold_set), 1))
         self.assertAlmostEqual(rf_report["FNR"], 1 / self.agg_pos)
         self.assertAlmostEqual(rf_report["FPR"], 1 / self.agg_neg)
+        unk_align, _ = self._run_with_overrides({supp["claim_text"]: {"judgment": "BOGUS"}})
+        self.assertEqual(unk_align["n_malformed_responses"], 0)
         nv_missing, nv_calls = self._run_with_overrides({nv["claim_text"]: {}})
         nv_unknown, _ = self._run_with_overrides({nv["claim_text"]: {"judgment": "RETRIEVAL_FAILED"}})
-        self.assertEqual((nv_calls, nv_missing), (len(self.gold_set), nv_unknown))
+        self.assertEqual(
+            (nv_calls, nv_missing["n_malformed_responses"], nv_unknown["n_malformed_responses"]),
+            (len(self.gold_set), 1, 0),
+        )
+        self.assertEqual(nv_missing, {**nv_unknown, "n_malformed_responses": 1})
+
+    def test_missing_judgment_on_all_not_violated_constraints_surfaces_malformed_count(self) -> None:
+        # #1411: {} on every NOT_VIOLATED constraint leaves binary FNR/FPR at 0,
+        # so n_malformed_responses must surface the real fixture count vs 0 while
+        # preserving every other metric.
+        not_violated = [
+            t for t in self.gold_set
+            if t["tuple_kind"] == "constraint" and t["expected_judgment"] == "NOT_VIOLATED"
+        ]
+        self.assertGreater(len(not_violated), 0)
+        report, calls = self._run_with_overrides({t["claim_text"]: {} for t in not_violated})
+        self.assertEqual(calls, len(self.gold_set))
+        self.assertEqual(self.baseline["n_malformed_responses"], 0)
+        self.assertEqual(report["n_malformed_responses"], len(not_violated))
+        self.assertEqual(report, {**self.baseline, "n_malformed_responses": len(not_violated)})
 
     def test_malformed_mixed_responses_surface_all_errors(self) -> None:
         partials = [t for t in self.gold_set if t.get("expected_prompt_verdict") == "PARTIAL"]
@@ -749,7 +772,7 @@ class RunCalibrationMalformedResponseTests(unittest.TestCase):
             ]},
             partials[1]["claim_text"]: None,
         })
-        self.assertEqual(calls, len(self.gold_set))
+        self.assertEqual((calls, report["n_malformed_responses"]), (len(self.gold_set), 3))
         self._assert_denominators(report)
         for cls in ("SUPPORTED", "UNSUPPORTED", "violated_constraint"):
             self.assertAlmostEqual(report["per_class"][cls]["FNR"], 1 / self.baseline["per_class"][cls]["n_positive"])
