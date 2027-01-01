@@ -2471,6 +2471,57 @@ def test_prepare_records_shared_alternate_title_preserves_id_safeguards_and_prio
     assert [u["members"] for u in LIB.load_json(work / "records.json")["unique"]] == expected_members
 
 
+@pytest.mark.parametrize("mode", ["conflict_first", "conflict_last", "compatible_merge"])
+@pytest.mark.parametrize("year_delta", [-1, 0, 1])
+def test_prepare_records_shared_title_conflict_check_scans_root_pair_once(
+        tmp_path: Path, load_script, mode: str, year_delta: int) -> None:
+    """#1184 item 89: repeated title links between the same two roots do not rescan shared titles."""
+    script = load_script("prepare_records.py")
+    prepare_main = script["main"]
+    active_srlib = script["srlib"]
+
+    prefix = "Independent review of training outcomes by "
+    repeated = prefix + "age at entry"
+    aliases = [f"{prefix}cohort alias {n:02d}" for n in range(1, 32)]
+    shared_titles = 1 + len(aliases) + 1
+
+    pmid_age = prefix + "age <65"
+    doi_age = prefix + ("age <65" if mode == "compatible_merge" else "age >65")
+    if mode == "conflict_first":
+        pmid_titles = [pmid_age] + [repeated] * 32 + aliases
+        doi_titles = [doi_age] + [repeated] * 32 + aliases
+    else:
+        pmid_titles = [repeated] * 32 + aliases + [pmid_age]
+        doi_titles = [repeated] * 32 + aliases + [doi_age]
+
+    records = (
+        [(title, 2024, "", "90000011") for title in pmid_titles]
+        + [(title, 2024 + year_delta, "10.1000/test.0002", "") for title in doi_titles]
+    )
+    export = tmp_path / "repeated_shared_titles.ris"
+    _write_ris_records(export, records)
+    work = tmp_path / "work"
+    argv = ["prepare_records.py", "--inputs", str(export), "--work", str(work)]
+
+    with patch.object(active_srlib, "comparisons_agree", wraps=active_srlib.comparisons_agree) as spy:
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+            prepare_main()
+
+    unique = LIB.load_json(work / "records.json")["unique"]
+    if mode == "compatible_merge":
+        assert [u["members"] for u in unique] == [list(range(128))]
+        assert unique[0]["pmid"] == "90000011"
+        assert unique[0]["doi"] == "10.1000/test.0002"
+        assert spy.call_count == shared_titles
+    else:
+        assert [u["members"] for u in unique] == [list(range(64)), list(range(64, 128))]
+        assert [(u["pmid"], u["doi"]) for u in unique] == [
+            ("90000011", ""),
+            ("", "10.1000/test.0002"),
+        ]
+        assert 1 <= spy.call_count <= shared_titles
+
+
 def test_prepare_records_partly_read_titles_do_not_bridge_two_studies(tmp_path: Path) -> None:
     """Each study also has a record whose age sign is missing; the sign the two share does not join them."""
     title = "Outcomes in patients aged {}65 years with BMI >25 after surgery"

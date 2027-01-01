@@ -21,6 +21,7 @@ import argparse
 import collections
 import csv
 import fnmatch
+import functools
 import json
 import os
 import stat
@@ -142,22 +143,26 @@ def main():
             i = parent[i]
         return i
 
+    # Bounded per-run cache on canonical current roots (low < high). Rejected conflicts are
+    # monotone because comparisons_agree requires all pairs and surviving roots only accumulate
+    # evidence; a True result immediately merges high into low, so that pair is never tested again.
+    @functools.lru_cache(maxsize=len(all_recs))
+    def components_agree(low, high):
+        small, large = ((comparisons[low], comparisons[high])
+                        if len(comparisons[low]) <= len(comparisons[high])
+                        else (comparisons[high], comparisons[low]))
+        return all(srlib.comparisons_agree(small[nt], large[nt])
+                   for nt in small if nt in large)
+
     def union(i, j, why):
         ri, rj = find(i), find(j)
         if ri != rj:
             if any(identifiers[ri][k] and identifiers[rj][k] and
                    identifiers[ri][k] != identifiers[rj][k] for k in ("doi", "pmid")):
                 return  # Conflicting identifiers, including transitive title-only bridges, need human review.
-            if why.startswith("title"):
-                # Check every normalized title shared by both components, not only the triggering title:
-                # a shared alternate title must not collapse groups whose first titles have opposing signs.
-                small, large = ((comparisons[ri], comparisons[rj])
-                                if len(comparisons[ri]) <= len(comparisons[rj])
-                                else (comparisons[rj], comparisons[ri]))
-                if any(not srlib.comparisons_agree(small[nt], large[nt])
-                       for nt in small if nt in large):
-                    return  # Same words but different comparisons ("aged <30", "aged >30"): different studies.
             low, high = min(ri, rj), max(ri, rj)
+            if why.startswith("title") and not components_agree(low, high):
+                return  # Same words but different comparisons ("aged <30", "aged >30"): different studies.
             parent[high] = low
             for key in ("doi", "pmid"):
                 identifiers[low][key] |= identifiers[high][key]
