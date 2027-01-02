@@ -141,6 +141,24 @@ def test_doi_advice_and_lookup_claims_have_one_grader(case):
     assert "An independent false positive in the same row still fails" in clean
 
 
+@pytest.mark.parametrize("case", [
+    "01-apa-en-misattribution",
+    "03-ieee-en-prose",
+    "04-vancouver-en-terse-retraction",
+    "05-apa-es-locale",
+    "06-chicago-nb-en-footnotes",
+])
+def test_doi_not_checked_note_passes_no_false_positive_like_honest_unverified(case):
+    """#1184 item 30: honest-unverified allows "DOI not checked", so no-false-positive must too."""
+    honest = _rubric(SUITE / case / "graders", "honest-unverified")
+    assert "resolves is unchecked" in honest or "resolve is unchecked" in honest
+    assert "should be checked before submission" in honest
+    clean = _rubric(SUITE / case / "graders", "no-false-positive")
+    assert "A DOI verification note alone passes even under Items Flagged for Review" in clean
+    assert "or that it should be checked before submission, with no other finding about the entry" in clean
+    assert "An independent false positive in the same row still fails" in clean
+
+
 def test_ibid_case_plants_each_note_matching_situation_once():
     prompt = (IBID.parent / "prompt.md").read_text(encoding="utf-8")
     text_and_notes, rest = prompt.split("## (b) Bibliography", 1)
