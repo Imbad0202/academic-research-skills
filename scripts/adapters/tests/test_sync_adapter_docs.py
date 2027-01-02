@@ -86,3 +86,49 @@ def test_required_table_contains_all_required_fields():
         assert f"`{field}`" in section, (
             f"required field {field!r} missing from REQUIRED table"
         )
+
+
+def test_adapters_readme_matches_obsidian_convention_dispatch(tmp_path):
+    # #1184 item 81: obsidian.py enters Convention A only when valid YAML
+    # frontmatter includes a `citekey` key; valid frontmatter without
+    # `citekey` falls through to Convention B, and README.md must say so.
+    from scripts.adapters.obsidian import process_file
+
+    note = tmp_path / "smith2023note.md"
+    note.write_text(
+        "---\n"
+        "source: smith-2023.pdf\n"
+        "tags: [reading]\n"
+        "---\n"
+        "# Frontmatter Without Citekey\n"
+        "**Authors**: Smith, Jane\n\n"
+        "Body note.\n",
+        encoding="utf-8",
+    )
+    entry, rejection = process_file(note, tmp_path, "vault")
+    assert rejection is None
+    assert entry is not None
+    assert entry["citation_key"] == "smith2023note"
+    assert entry["title"] == "Frontmatter Without Citekey"
+    assert entry["year"] == 2023
+
+    readme = (REPO_ROOT / "scripts/adapters/README.md").read_text(encoding="utf-8")
+    obsidian_section = readme.split("### obsidian", 1)[1].split("\n### ", 1)[0]
+    assert "valid YAML frontmatter containing a `citekey` key use Convention A" in obsidian_section
+    assert "without `citekey` fall through to Convention B" in obsidian_section
+
+    empty_citekey = tmp_path / "empty_citekey.md"
+    empty_citekey.write_text(
+        "---\n"
+        "citekey:\n"
+        "---\n"
+        "# Body Heading\n"
+        "**Authors**: Smith, Jane\n"
+        "**Year**: 2023\n",
+        encoding="utf-8",
+    )
+    entry2, rejection2 = process_file(empty_citekey, tmp_path, "vault")
+    assert entry2 is None
+    assert rejection2 is not None
+    assert rejection2["reason"] == "missing_required_field"
+    assert "citekey" in rejection2["missing_fields"]
