@@ -711,12 +711,12 @@ NON_UTF8_ENV = {"PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0", "LC_ALL": "C"}
 
 
 def test_audit_reads_and_writes_utf8_on_non_utf8_locale(tmp_path):
-    """The draft is UTF-8 whatever the locale is, and so is the Markdown report."""
+    """All three inputs are UTF-8 whatever the locale is, and so is the Markdown report."""
     sentence = "연구에 따르면 학습 시간이 늘었다 (홍길동, 2024)<!--ref:hong2024-->."
     (tmp_path / "draft.md").write_text(sentence, encoding="utf-8")
     (tmp_path / "timeline.yaml").write_text(
-        yaml.safe_dump({"schema_version": "1.0", "sources": [], "events": []}), encoding="utf-8")
-    (tmp_path / "citation_provenance.yaml").write_text(yaml.safe_dump(
+        "# 연표\n" + yaml.safe_dump({"schema_version": "1.0", "sources": [], "events": []}), encoding="utf-8")
+    (tmp_path / "citation_provenance.yaml").write_text("# 연표\n" + yaml.safe_dump(
         {"schema_version": "1.0", "audit_run_id": "2026-05-18T12:34:56Z-a1b2", "entries": []}
     ), encoding="utf-8")
     out = tmp_path / "temporal_audit_results.yaml"

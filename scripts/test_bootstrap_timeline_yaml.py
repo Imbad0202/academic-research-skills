@@ -503,3 +503,46 @@ def test_bootstrap_reads_utf8_corpus_on_non_utf8_locale(tmp_path):
     )
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
     assert [s["citation_key"] for s in yaml.safe_load(out.read_text(encoding="utf-8"))["sources"]] == ["hong2024"]
+
+
+def test_bootstrap_does_not_garble_the_corpus_with_a_single_byte_default(monkeypatch, tmp_path):
+    """Code page 1251 decodes most UTF-8 text without an error, into other characters."""
+    module = _load_module("bootstrap_timeline_yaml", SCRIPT)
+    for name in ("read_text", "write_text"):
+        real = getattr(Path, name)
+
+        def with_default(self, *args, _real=real, **kwargs):
+            kwargs.setdefault("encoding", "cp1251")
+            return _real(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, name, with_default)
+    venue = "한국교육학회"
+    corpus = tmp_path / "corpus.yaml"
+    corpus.write_text(
+        "literature_corpus:\n"
+        f"- {{citation_key: hong2024, title: T, year: 2024, venue: {venue}}}\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "timeline.yaml"
+
+    assert module.main(["--corpus", str(corpus), "--output", str(out), "--dry-run"]) == 0
+
+    assert yaml.safe_load(out.read_bytes())["sources"][0]["type"] == venue
+
+
+def test_pdftotext_output_is_read_as_utf8(monkeypatch, tmp_path):
+    """pdftotext writes UTF-8; a byte that is not UTF-8 must not lose the line."""
+    module = _load_module("bootstrap_timeline_yaml", SCRIPT)
+    pdf = tmp_path / "cover.pdf"
+    pdf.write_bytes(b"%PDF")
+    output = "\n學習 연구 2024 ".encode("utf-8") + b"\xff\n"
+    real_run = subprocess.run
+
+    def run(argv, **kwargs):
+        kwargs.setdefault("encoding", "ascii")
+        return real_run([sys.executable, "-c", f"import sys; sys.stdout.buffer.write({output!r})"], **kwargs)
+
+    monkeypatch.setattr(module.shutil, "which", lambda name: name)
+    monkeypatch.setattr(module.subprocess, "run", run)
+
+    assert module._pdftotext_first_line(pdf, dry_run=False) == "學習 연구 2024 \ufffd"
