@@ -82,12 +82,24 @@ RE_FRONTMATTER = re.compile(r"^---\n(.*?)\n---(?:\n(.*))?$", re.DOTALL)
 RE_H1 = re.compile(rf"{_LINE_START}#{_HSPACE}+(\S[^{_LINE_BREAK}]*){_LINE_END}")
 RE_AUTHORS_LINE = re.compile(rf"{_LINE_START}\*\*Authors\*\*:{_HSPACE}*(\S[^{_LINE_BREAK}]*){_LINE_END}")
 RE_YEAR_LINE = re.compile(rf"{_LINE_START}\*\*Year\*\*:{_HSPACE}*(\d{{4}}){_HSPACE}*{_LINE_END}")
-# Not a DOI registrant code (10.1901/...) or an arXiv identifier (1706.03762).
+RE_YEAR_IN_SOURCE = re.compile(r"((?:19|20)\d{2})")
 # Years before 1900 must stand alone, or any longer number could contain one.
-RE_YEAR_IN_SOURCE = re.compile(
-    r"(?<!\b10\.)((?:19|20)\d{2}|(?<!\d)1[5-8]\d{2}(?!\d))(?!\.\d{4,5}(?!\d))"
+RE_EARLY_YEAR_IN_SOURCE = re.compile(r"((?:19|20)\d{2}|(?<!\d)1[5-8]\d{2}(?!\d))")
+# YYMM.number, with four digits until 2014 and five since 2015.
+RE_ARXIV_ID = re.compile(
+    r"(?<!\d)(?:(?:0[7-9]|1[0-4])(?:0[1-9]|1[0-2])\.\d{4}"
+    r"|(?:1[5-9]|[2-9]\d)(?:0[1-9]|1[0-2])\.\d{5})(?!\d)"
 )
+RE_DOI_PREFIX = re.compile(r"(?<!\d)(?<!\d\.)10\.\d{4,9}(?:\.\d+)*(?:/|%2F)", re.IGNORECASE)
 RE_FENCE_TAIL = re.compile(rf"[ \t]*{_LINE_END}")
+
+
+def _year_from_source(source: str) -> int | None:
+    """Year in a `source:` value, ignoring arXiv identifiers and DOI prefixes."""
+    text, dois = RE_DOI_PREFIX.subn(" ", RE_ARXIV_ID.sub(" ", source))
+    # Journals number their DOIs (10.1002/sim.1697), so an early year is not read there.
+    found = (RE_YEAR_IN_SOURCE if dois else RE_EARLY_YEAR_IN_SOURCE).search(text)
+    return int(found.group(1)) if found else None
 
 
 # Sentinel: split_frontmatter uses this when '---' is present but YAML is invalid,
@@ -322,9 +334,7 @@ def process_file(
     if year_match:
         year = int(year_match.group(1))
     elif fm is not None and fm.get("source"):
-        ys = RE_YEAR_IN_SOURCE.search(str(fm["source"]))
-        if ys:
-            year = int(ys.group(1))
+        year = _year_from_source(str(fm["source"]))
 
     missing_b: list[str] = []
     if not title:
