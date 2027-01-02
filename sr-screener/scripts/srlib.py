@@ -767,11 +767,13 @@ def norm_title(t):
 
 
 _DASH = r"[-\u2010-\u2013\u2212]"
-# The first line skips arrows: "<->", "<=>", "=>", "->", and "<-" unless a number follows ("<-5").
+_ARROW_DASH = r"[-\u2010-\u2014\u2212]"  # an arrow may also be drawn with an em dash ("—>")
+# The first line skips arrows: "<->", "<=>", "=>", "->", and "<-" unless a number follows ("<-5", "<-·5").
 _COMPARISON_RE = re.compile(
-    rf"<(?:=|{_DASH})+>|=>|(?<!{_DASH}){_DASH}+>|<{_DASH}+(?!\s*[\d.])"
+    rf"<(?:=|{_ARROW_DASH})+>|=>|(?<!{_ARROW_DASH}){_ARROW_DASH}+>|<{_ARROW_DASH}+(?!\s*[\d.·])"
     r"|(?P<sign>=<|[<>]\s*=|<<|>>|[<>≤≥≦≧⩽⩾≪≫≮≯≰≱])(?P<negated>\u0338?)"
-    rf"(?:\s*(?P<number>(?:(?:\+|{_DASH})\s*)?(?:\d{{1,3}}(?: \d{{3}})+(?!\d)|\d[\d,]*)?(?:[.·]\d+)?))?"
+    rf"(?:\s*(?P<number>(?:(?:\+|{_DASH})\s*)?(?:\d{{1,3}}(?: \d{{3}})+(?!\d)(?:,\d+)?|\d[\d,]*)?(?:[.·]\d+)?"
+    rf"(?:[eE](?:\+|{_DASH})?\d+)?))?"
 )
 _COMPARISON_KIND = {
     "<": "lt", "<<": "lt", "≪": "lt", "≱": "lt",
@@ -784,9 +786,11 @@ _NEGATED_KIND = {"lt": "ge", "gt": "le", "le": "gt", "ge": "lt"}
 
 def _comparison_number(n):
     """norm_title drops the minus sign and the decimal point, so "<=1.0" and "<=10" need the number."""
+    spaced = re.search(r"\d\s\d{3}", n or "")  # "1 000,5": the space groups, so the comma is a decimal
     n = re.sub(r"\s", "", n or "").lstrip("+")
-    if not re.match(r"\D?0", n):  # "1,000" is a thousand, "0,001" is a decimal
+    if not spaced and not re.match(r"\D?0", n):  # "1,000" is a thousand, "0,001" is a decimal
         n = re.sub(r",(?=\d{3}(?!\d))", "", n)
+    n = re.sub(rf"[eE]\+?({_DASH})?", lambda m: "e-" if m[1] else "e", n)  # "1e+3" is "1e3"
     return re.sub(r"[,·]", ".", re.sub(rf"^{_DASH}", "-", n)).rstrip(".-")
 
 
