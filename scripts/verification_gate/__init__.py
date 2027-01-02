@@ -243,6 +243,29 @@ def _agency_binding(entry: Mapping[str, Any], client: Any, doi: str, agency: str
     return "title_inconclusive"
 
 
+_MIN_PUBLICATION_YEAR = 1000
+_MAX_PUBLICATION_YEAR = 2100
+
+
+def _publication_year(value: Any) -> int | None:
+    """Return `value` normalized to a publication year, or None if it is not
+    one. Accepts ints and integral floats (the passport YAML loader can pass a
+    schema-valid `2017.0` through as a float) within the corpus schema's year
+    range, so placeholders like `0` and full dates like `20170101` are never
+    treated or displayed as publication years."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float):
+        if not value.is_integer():
+            return None
+        value = int(value)
+    if not isinstance(value, int):
+        return None
+    if _MIN_PUBLICATION_YEAR <= value <= _MAX_PUBLICATION_YEAR:
+        return value
+    return None
+
+
 def _reference_metadata_advisories(
     entry: Mapping[str, Any],
     matched_facts: list[tuple[str, Mapping[str, Any]]],
@@ -254,7 +277,9 @@ def _reference_metadata_advisories(
     `published-print`, `published-online`; OpenAlex `publication_year`; arXiv
     `year`), so a print/online one-year difference is accepted. Malformed
     cached `match_facts` fields are ignored, and a resolver is credited only
-    when it contributes a valid value.
+    when it contributes a valid publication year (zero placeholders and full
+    dates are ignored). A reference year is compared as its integer value, so
+    `2017` and `2017.0` yield the same advisory.
     """
     advisories: list[dict[str, Any]] = []
     year_resolvers: list[str] = []
@@ -266,15 +291,15 @@ def _reference_metadata_advisories(
         if isinstance(years, (list, tuple)):
             contributed = False
             for year in years:
-                if isinstance(year, int) and not isinstance(year, bool):
-                    index_years.add(year)
+                valid_year = _publication_year(year)
+                if valid_year is not None:
+                    index_years.add(valid_year)
                     contributed = True
             if contributed:
                 year_resolvers.append(resolver_name)
-    reference_year = entry.get("year")
+    reference_year = _publication_year(entry.get("year"))
     if (
-        isinstance(reference_year, int)
-        and not isinstance(reference_year, bool)
+        reference_year is not None
         and index_years
         and reference_year not in index_years
     ):

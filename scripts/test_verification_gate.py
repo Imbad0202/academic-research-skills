@@ -1062,6 +1062,101 @@ def test_metadata_advisory_credits_only_resolvers_with_valid_facts(
     }
 
 
+def test_metadata_advisory_ignores_placeholder_and_full_date_cache_years(
+    tmp_path, monkeypatch,
+):
+    """#1358 regression: a cached `match_facts` year of 0 (placeholder) or a
+    full date (20170101) is not a publication year; it is ignored instead of
+    credited and displayed in the advisory."""
+    from contamination_signals import RESOLVER_DECISION_VERSION
+    from verification_gate import verify_citation
+
+    cache = _tmp_cache(tmp_path, monkeypatch)
+    entry = _entry(year=2017)
+    query_form = f"doi:{entry['doi']}|title:{entry['title']}"
+    cache.put(entry["citation_key"], "crossref", query_form, {
+        "matched": True, "matched_by": "doi", "queried_by": "id",
+        "decision_version": RESOLVER_DECISION_VERSION,
+        "match_facts": {"years": [0, 20170101]},
+    })
+
+    outcome = verify_citation(entry, _clients(), ref_slug=_DEFAULT_REF_SLUG,
+                              cache=cache)
+
+    assert outcome["lookup_verified"] == "true"
+    assert _advisory(outcome, "year") is None
+
+
+def test_metadata_advisory_reports_only_valid_cache_years(
+    tmp_path, monkeypatch,
+):
+    """#1358 regression: a zero placeholder beside a valid year is dropped from
+    the index value, and a resolver that contributes only a placeholder is not
+    credited."""
+    from contamination_signals import RESOLVER_DECISION_VERSION
+    from verification_gate import verify_citation
+
+    cache = _tmp_cache(tmp_path, monkeypatch)
+    entry = _entry(year=2017)
+    query_form = f"doi:{entry['doi']}|title:{entry['title']}"
+    cache.put(entry["citation_key"], "crossref", query_form, {
+        "matched": True, "matched_by": "doi", "queried_by": "id",
+        "decision_version": RESOLVER_DECISION_VERSION,
+        "match_facts": {"years": [0, 2016]},
+    })
+    cache.put(entry["citation_key"], "openalex", query_form, {
+        "matched": True, "matched_by": "doi", "queried_by": "id",
+        "decision_version": RESOLVER_DECISION_VERSION,
+        "match_facts": {"years": [0]},
+    })
+
+    outcome = verify_citation(entry, _clients(), ref_slug=_DEFAULT_REF_SLUG,
+                              cache=cache)
+
+    assert outcome["lookup_verified"] == "true"
+    assert _advisory(outcome, "year") == {
+        "field": "year",
+        "reference_value": "2017",
+        "index_value": "2016",
+        "resolvers": ["crossref"],
+    }
+
+
+def test_metadata_year_advisory_accepts_integral_float_reference_year():
+    """#1358 regression: the passport validator accepts 2017.0 as an integer
+    year in YAML, so it must produce the same advisory as 2017."""
+    from verification_gate import verify_citation
+
+    cr = MagicMock()
+    cr.doi_lookup_with_title_check.return_value = _crossref_hit(
+        issued={"date-parts": [[2016]]})
+    outcome = verify_citation(
+        _entry(year=2017.0), _clients(crossref=cr), ref_slug=_DEFAULT_REF_SLUG)
+
+    assert outcome["lookup_verified"] == "true"
+    assert _advisory(outcome, "year") == {
+        "field": "year",
+        "reference_value": "2017",
+        "index_value": "2016",
+        "resolvers": ["crossref"],
+    }
+
+
+def test_metadata_year_advisory_accepts_matching_integral_float_reference_year():
+    """#1358 regression: 2017.0 matching the indexed year 2017 yields no
+    advisory, just like the integer spelling."""
+    from verification_gate import verify_citation
+
+    cr = MagicMock()
+    cr.doi_lookup_with_title_check.return_value = _crossref_hit(
+        issued={"date-parts": [[2017]]})
+    outcome = verify_citation(
+        _entry(year=2017.0), _clients(crossref=cr), ref_slug=_DEFAULT_REF_SLUG)
+
+    assert outcome["lookup_verified"] == "true"
+    assert _advisory(outcome, "year") is None
+
+
 def test_metadata_advisory_outcome_validates_against_summary_schema():
     """The new optional array validates against the shipped summary schema."""
     import json
