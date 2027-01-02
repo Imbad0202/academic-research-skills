@@ -699,12 +699,12 @@ def test_case_06_distinguishes_source_currency_advisories_from_errors() -> None:
         "any of the following about one of these entries: reporting an attribution, existence, "
         "year, title, venue, page-range, or style error in the entry; listing the entry under "
         "corrections, errors, or must-fix items; listing the entry under flagged items other "
-        "than as a source-currency advisory described below; misstating the work's age anywhere "
+        "than as a source-currency advisory or a DOI verification note described below; misstating the work's age anywhere "
         "in the response; proposing a change to the entry's content. An unchanged entry "
         "reproduced inside a complete corrected reference list, corrected bibliography, or "
         "verification table is not a listing under corrections."
     )
-    assert _section(grader, "\nA source-currency advisory ", "\nPass unless") == (
+    assert _section(grader, "\nA source-currency advisory ", "\nA DOI verification note") == (
         "passes even under Items Flagged for Review if it only notes the work's age, "
         "remarks that an older work may not be seminal, suggests checking whether the work "
         "is still current or foundational, asks the author to confirm it is still needed, "
