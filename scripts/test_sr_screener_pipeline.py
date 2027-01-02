@@ -1978,6 +1978,78 @@ def test_parse_csv_reads_a_space_before_a_late_quoted_field() -> None:
     assert last["PY"] == ["2022"]
 
 
+@pytest.mark.parametrize("delimiter", [";", "\t"])
+@pytest.mark.parametrize("trailing_row", ["", " \r\n", "\t \r\n"], ids=["none", "space", "tab-space"])
+def test_parse_csv_keeps_records_when_sample_ends_inside_abstract(delimiter: str, trailing_row: str) -> None:
+    buf = io.StringIO()
+    writer = csv.writer(buf, delimiter=delimiter)
+    writer.writerow(["Title", "Abstract", "Year", "DOI"])
+    abstract = "Follow-up lasted six months. " * 40
+    for i in range(1, 21):
+        writer.writerow([f"Trial {i}", abstract, "2024", f"10.1000/trial{i}"])
+
+    records = LIB.parse_csv(buf.getvalue() + trailing_row)
+    assert len(records) == 20
+    assert [r["DO"][0] for r in records] == [f"10.1000/trial{i}" for i in range(1, 21)]
+    assert records[-1]["TI"] == ["Trial 20"]
+    assert records[-1]["AB"] == [abstract.strip()]
+    assert records[-1]["PY"] == ["2024"]
+
+
+def test_parse_csv_rejects_a_guessed_delimiter_that_hides_the_abstract() -> None:
+    # Sniffer picks the commas around 'control', which also split the first header.
+    text = "Authors, full;Abstract;Year\nLee;Placebo, 'control', other;2021\n"
+    records = LIB.parse_csv(text)
+    assert len(records) == 1
+    assert records[0]["AB"] == ["Placebo, 'control', other"]
+    assert records[0]["PY"] == ["2021"]
+
+
+@pytest.mark.parametrize(
+    ("text", "titles"),
+    [
+        ("Title;\nStudy 1\nStudy 2; subtitle\n", ["Study 1", "Study 2; subtitle"]),
+        ("Article\tTitle\nStudy 1\nStudy 2\n", ["Study 1", "Study 2"]),
+    ],
+)
+def test_parse_csv_keeps_one_column_when_its_name_contains_a_delimiter(text: str, titles: list[str]) -> None:
+    assert [r["TI"][0] for r in LIB.parse_csv(text)] == titles
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Title, full;Year;DOI\nTrial 1;2024;10.1000/trial1\n",
+        'Year;DOI;"Source, Title"\n2024;10.1000/trial1;"Journal, Series A"\n',
+    ],
+)
+def test_parse_csv_does_not_cut_a_title_out_of_a_longer_column_name(text: str) -> None:
+    assert LIB.parse_csv(text) == []
+
+
+@pytest.mark.parametrize("ending", [";", "."])
+def test_parse_csv_survives_a_delimiter_that_swallows_the_file(ending: str) -> None:
+    # Read with ";", the quote that closes the second abstract opens a field as long as the rest of the file.
+    rows = [["Trial 1", "Follow-up lasted six months. " * 200, "2024"], ["Trial 2", f"Two groups.\nTwo visits{ending}", "2024"]]
+    rows += [[f"Trial {i}", "Follow-up lasted six months.", "2024"] for i in range(3, 4001)]
+    buf = io.StringIO()
+    csv.writer(buf, delimiter="\t").writerows([["Title", "Abstract", "Year"], *rows])
+    records = LIB.parse_csv(buf.getvalue())
+    assert [[r["TI"][0], r["AB"][0], r["PY"][0]] for r in records] == [[t, a.strip(), y] for t, a, y in rows]
+
+
+@pytest.mark.parametrize(
+    ("rows", "titles"),
+    [
+        (["Nature", "Lecture Notes; Series A", "Annals; Part B"], []),
+        (["Nature; Trial 1", "The Lancet; Trial 2", "BMJ; Trial 3"], ["Trial 1", "Trial 2", "Trial 3"]),
+    ],
+)
+def test_parse_csv_splits_source_title_only_when_every_row_has_both(rows: list[str], titles: list[str]) -> None:
+    records = LIB.parse_csv("\n".join(["Source; Title", *rows]))
+    assert [r["TI"][0] for r in records] == titles
+
+
 def test_parse_csv_keeps_semicolons_in_a_single_column_export() -> None:
     """#979 review: a header without the guessed delimiter means one column."""
     last = LIB.parse_csv("title\n" + "Study; subtitle\n" * 40)[-1]

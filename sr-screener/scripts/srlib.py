@@ -675,6 +675,24 @@ def _hkey(h):
     return re.sub(r"[^a-z0-9]", "", (h or "").lower())
 
 
+def _csv_header(text, delimiter, fmt):
+    return next(csv.reader(io.StringIO(text), delimiter=delimiter, **fmt), [])
+
+
+def _has_content_column(header):
+    return any(_hkey(h) in CSV_FIELDS["TI"] + CSV_FIELDS["AB"] for h in header)
+
+
+def _fits_every_row(text, delimiter, fmt):
+    """The header has several columns and every nonblank row has as many."""
+    try:
+        rows = csv.reader(io.StringIO(text), delimiter=delimiter, **fmt)
+        widths = {len(row) for row in rows if any(cell.strip() for cell in row)}
+    except csv.Error:  # the wrong delimiter can turn the rest of the file into one oversized field
+        return False
+    return len(widths) == 1 and widths != {1}
+
+
 def parse_csv(text):
     # Sniff only the delimiter. Quote rules guessed from a 5,000-character sample
     # misread later rows (#979): quotes follow RFC 4180, and a space before a
@@ -684,9 +702,16 @@ def parse_csv(text):
         delimiter = csv.Sniffer().sniff(text[:5000], delimiters=",;\t").delimiter
     except csv.Error:
         delimiter = ","
-    header = next(csv.reader(io.StringIO(text), delimiter=delimiter, **fmt), [])
-    if len(header) < 2:
+    if len(_csv_header(text, delimiter, fmt)) < 2:
         delimiter = ","  # a one-field header is a single-column export
+    # Sniffer can fail or guess wrong when the sample ends inside an abstract, and
+    # without a title or abstract column every row below is dropped. Switch only if
+    # exactly one delimiter fits every row: otherwise it could be cutting a longer
+    # column name ("Source, Title").
+    if not _has_content_column(_csv_header(text, delimiter, fmt)):
+        fitting = [d for d in ",;\t" if _fits_every_row(text, d, fmt)]
+        if len(fitting) == 1 and _has_content_column(_csv_header(text, fitting[0], fmt)):
+            delimiter = fitting[0]
     rows = list(csv.DictReader(io.StringIO(text), delimiter=delimiter, **fmt))
     recs = []
     for row in rows:
