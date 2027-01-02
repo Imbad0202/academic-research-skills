@@ -72,6 +72,24 @@ def _check_branch_placement(label: str, text: str, db_label: str) -> list[str]:
 
     norm = " ".join(text.split())
     db_esc = re.escape(db_label)
+    db_any = rf"(?:{db_esc}|\bDATABASES\b)"
+
+    lead_in = norm.split(", with any triggered", 1)[0]
+    if re.search(
+        rf"PRE-SCREENED(?:\s+block)?[^.]*?\b(?:after|following)\b[^.]*?{db_any}",
+        lead_in,
+        re.IGNORECASE,
+    ):
+        errors.append(f"{label}: places PRE-SCREENED after/following {db_label}")
+
+    if not re.search(
+        rf"PRE-SCREENED(?:\s+block)?[^.]*?\b(?:before|preceding)\b[^.]*?{db_any}",
+        lead_in,
+        re.IGNORECASE,
+    ):
+        errors.append(
+            f"{label}: lead-in must place PRE-SCREENED before/preceding {db_label}"
+        )
 
     if re.search(
         rf"(?:advisory|DISTRIBUTIONAL_SKEW_ADVISORY)[^.()]*?\bafter\b[^.()]*?{db_esc}",
@@ -148,18 +166,27 @@ def _check_output_format_placement(
     if adv_idx < db_idx:
         errors.append(f"{label} Output Format: {advisory_heading!r} precedes {db_line_marker!r}")
 
-    before_db = " ".join(output_format[:db_idx].split())
+    before_db_raw = output_format[:db_idx]
+    between_db_and_adv_raw = output_format[db_idx:adv_idx]
+    post_db_norm = " ".join(output_format[db_idx:].split())
+    before_db = " ".join(before_db_raw.split())
     advisory_section = " ".join(output_format[adv_idx:].split())
     db_esc = re.escape(db_label)
 
-    if not re.search(
-        rf"Corpus-first[^\]]*PRE-SCREENED[^\]]*triggered\s+Step\s+3\.5\s+`?DISTRIBUTIONAL_SKEW_ADVISORY`?[^\]]*{db_esc}",
-        before_db,
-        re.IGNORECASE,
-    ):
+    corpus_note_match = re.search(
+        rf"\[Corpus-first[^\]]*PRE-SCREENED[^\]]*triggered\s+Step\s+3\.5\s+`?DISTRIBUTIONAL_SKEW_ADVISORY`?[^\]]*{db_esc}[^\]]*\]",
+        before_db_raw,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if corpus_note_match is None:
         errors.append(
             f"{label} Output Format: Search Strategy must show corpus-first PRE-SCREENED -> "
             f"triggered Step 3.5 DISTRIBUTIONAL_SKEW_ADVISORY -> {db_label} before {db_line_marker}"
+        )
+    elif before_db_raw[corpus_note_match.end() :].strip():
+        errors.append(
+            f"{label} Output Format: corpus-first placement instruction must stay directly "
+            f"adjacent to {db_line_marker} with no intervening template fields"
         )
 
     if not re.search(
@@ -172,13 +199,20 @@ def _check_output_format_placement(
             f"before {db_label} when no advisory triggers"
         )
 
+    if "DISTRIBUTIONAL_SKEW_ADVISORY" in between_db_and_adv_raw:
+        errors.append(
+            f"{label} Output Format: unexpected DISTRIBUTIONAL_SKEW_ADVISORY instruction "
+            f"between {db_line_marker} and {advisory_heading}"
+        )
+
     if re.search(
-        r"\[\s*Emit\s+`DISTRIBUTIONAL_SKEW_ADVISORY`\s+blocks\s+for\s+any\s+dimension",
-        advisory_section,
+        r"(?<!External-DB-only runs: )\bEmit\s+`?DISTRIBUTIONAL_SKEW_ADVISORY`?\s+blocks\s+for\s+any\s+dimension",
+        post_db_norm,
+        re.IGNORECASE,
     ):
         errors.append(
-            f"{label} Output Format: {advisory_heading} still unconditionally places "
-            f"triggered advisory blocks after {db_line_marker}"
+            f"{label} Output Format: post-database template still unconditionally emits "
+            f"DISTRIBUTIONAL_SKEW_ADVISORY blocks after {db_line_marker}"
         )
 
     if not re.search(
@@ -489,3 +523,100 @@ def test_skew_advisory_placement_catches_ambiguous_output_format() -> None:
         assert any(
             rel_path in e and "Output Format" in e for e in errors_before
         ), errors_before
+def test_skew_advisory_placement_catches_lead_in_template_and_post_db_mutations() -> None:
+    """Mutation check: reversing lead-in PRE-SCREENED placement, inserting a field
+    between the corpus-first note and Databases in Output Format, or restoring an
+    unconditional advisory instruction between Databases and the advisory heading
+    must all fail."""
+    agent_texts, consumers_text = _load_placement_docs()
+
+    # 1a. Consumer summaries: changing "preceding" -> "following".
+    for consumer_name, old_phrase, new_phrase in (
+        (
+            "literature_strategist_agent",
+            "preceding the `Databases` line",
+            "following the `Databases` line",
+        ),
+        (
+            "bibliography_agent",
+            "preceding the existing DATABASES / Inclusion-Exclusion / RESULTS structure",
+            "following the existing DATABASES / Inclusion-Exclusion / RESULTS structure",
+        ),
+    ):
+        mutated_consumers = consumers_text.replace(old_phrase, new_phrase, 1)
+        assert mutated_consumers != consumers_text
+        errors = _check_skew_advisory_placement(agent_texts, mutated_consumers)
+        assert any(
+            consumer_name in e and "PRE-SCREENED" in e for e in errors
+        ), f"failed to catch {new_phrase!r}: {errors!r}"
+
+    # 1b. Step 4 in both agents: reversing "before the existing" -> "after the existing".
+    for rel_path, old_phrase, new_phrase in (
+        (
+            "academic-paper/agents/literature_strategist_agent.md",
+            "before the existing `Databases` line",
+            "after the existing `Databases` line",
+        ),
+        (
+            "deep-research/agents/bibliography_agent.md",
+            "before the existing `**Databases**:` line",
+            "after the existing `**Databases**:` line",
+        ),
+    ):
+        mutated = dict(agent_texts)
+        mutated[rel_path] = mutated[rel_path].replace(old_phrase, new_phrase, 1)
+        assert mutated[rel_path] != agent_texts[rel_path]
+        errors = _check_skew_advisory_placement(mutated, consumers_text)
+        assert any(
+            rel_path in e and "Step 4" in e and "PRE-SCREENED" in e for e in errors
+        ), f"failed to catch {new_phrase!r}: {errors!r}"
+
+    # 2. Output Format: inserting a separate field between corpus-first note and Databases.
+    for rel_path, db_line, injected_field in (
+        (
+            "academic-paper/agents/literature_strategist_agent.md",
+            "[Databases, search strings, date range, last-searched date (Schema 2 `last_searched_at`, #548), filters]",
+            "[Keywords, Boolean strings]\n",
+        ),
+        (
+            "deep-research/agents/bibliography_agent.md",
+            "**Databases**: ...",
+            "**Pre-Database Field**: ...\n",
+        ),
+    ):
+        mutated = dict(agent_texts)
+        mutated[rel_path] = mutated[rel_path].replace(
+            db_line, injected_field + db_line, 1
+        )
+        assert mutated[rel_path] != agent_texts[rel_path]
+        errors = _check_skew_advisory_placement(mutated, consumers_text)
+        assert any(
+            rel_path in e and "Output Format" in e and "adjacent" in e for e in errors
+        ), f"failed to catch injected field before {db_line!r}: {errors!r}"
+
+    # 3. Output Format: restoring unconditional advisory emission between Databases and
+    # the Coverage Distribution Advisory heading.
+    unconditional_emit = (
+        '[Emit `DISTRIBUTIONAL_SKEW_ADVISORY` blocks for any dimension with >= 70% '
+        'concentration; otherwise state "No distributional skew advisory triggered."]\n'
+    )
+    for rel_path, adv_heading in (
+        (
+            "academic-paper/agents/literature_strategist_agent.md",
+            "### Coverage Distribution Advisory",
+        ),
+        (
+            "deep-research/agents/bibliography_agent.md",
+            "**Coverage Distribution Advisory**:",
+        ),
+    ):
+        mutated = dict(agent_texts)
+        mutated[rel_path] = mutated[rel_path].replace(
+            adv_heading, unconditional_emit + adv_heading, 1
+        )
+        assert mutated[rel_path] != agent_texts[rel_path]
+        errors = _check_skew_advisory_placement(mutated, consumers_text)
+        assert any(
+            rel_path in e and "Output Format" in e and "DISTRIBUTIONAL_SKEW_ADVISORY" in e
+            for e in errors
+        ), f"failed to catch post-DB unconditional advisory before {adv_heading!r}: {errors!r}"
