@@ -82,7 +82,11 @@ RE_FRONTMATTER = re.compile(r"^---\n(.*?)\n---(?:\n(.*))?$", re.DOTALL)
 RE_H1 = re.compile(rf"{_LINE_START}#{_HSPACE}+(\S[^{_LINE_BREAK}]*){_LINE_END}")
 RE_AUTHORS_LINE = re.compile(rf"{_LINE_START}\*\*Authors\*\*:{_HSPACE}*(\S[^{_LINE_BREAK}]*){_LINE_END}")
 RE_YEAR_LINE = re.compile(rf"{_LINE_START}\*\*Year\*\*:{_HSPACE}*(\d{{4}}){_HSPACE}*{_LINE_END}")
-RE_YEAR_IN_SOURCE = re.compile(r"((?:19|20)\d{2})")
+# Not a DOI registrant code (10.1901/...) or an arXiv identifier (1706.03762).
+# Years before 1900 must stand alone, or any longer number could contain one.
+RE_YEAR_IN_SOURCE = re.compile(
+    r"(?<!\b10\.)((?:19|20)\d{2}|(?<!\d)1[5-8]\d{2}(?!\d))(?!\.\d{4,5}(?!\d))"
+)
 RE_FENCE_TAIL = re.compile(rf"[ \t]*{_LINE_END}")
 
 
