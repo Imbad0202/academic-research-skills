@@ -803,6 +803,52 @@ def title_comparisons(t):
     return frozenset(found)
 
 
+# (?<!\d) starts a number only at its first digit, so a long run of digits is read in linear time.
+_NUMBER_RE = re.compile(r"(?<!\d)\d+(?:[.,·]\d+)*")
+
+
+def _number_readings(n):
+    """The values a number can be read as, each with "." as its decimal mark.
+
+    "1.5", "1,5" and "1·5" are 1.5. A point or comma before three digits may also be a thousands mark, so
+    "1,000" is 1000 or 1.000, and "1.200,001" and "1,200.001" are both 1200.001.
+    """
+    groups, marks = re.split(r"[.,·]", n), re.findall(r"[.,·]", n)
+    if not marks:
+        return frozenset({n})
+    readings = set()
+    for thousands, decimal in ((",", "."), (".", ",")):
+        for k in (len(marks), len(marks) - 1):  # how many marks are thousands marks: all, or all but the last
+            if k < len(marks) and marks[-1] not in (decimal, "·"):
+                continue
+            if k and not (set(marks[:k]) == {thousands} and all(len(g) == 3 for g in groups[1:k + 1])
+                          and len(groups[0]) <= 3 and not groups[0].startswith("0")):
+                continue
+            whole = "".join(groups[:k + 1])
+            readings.add(whole if k == len(marks) else f"{whole}.{groups[-1]}")
+    return frozenset(readings or {re.sub(r"[,·]", ".", n)})
+
+
+def title_numbers(t):
+    """The numbers in a title, each as (its digits, the values it can be read as).
+
+    norm_title keeps only the digits, so "1.0 mg" and "10 mg" need this to stay apart.
+    """
+    t = unicodedata.normalize("NFKC", _HTML_MARKUP_RE.sub("", t or ""))
+    return tuple((re.sub(r"\D", "", n), _number_readings(n)) for n in _NUMBER_RE.findall(t))
+
+
+def numbers_agree(a, b):
+    """Whether the numbers of two titles with the same words can be the same.
+
+    Each number needs a reading in common, so "1.0" and "10" differ, while "1,0" is 1.0 and "1,000" can be
+    1000. Titles whose digits are split into numbers differently ("1 000" and "1000") are not compared.
+    """
+    if [d for d, _ in a] != [d for d, _ in b]:
+        return True
+    return all(x & y for (_, x), (_, y) in zip(a, b))
+
+
 def comparisons_agree(a, b):
     """Whether two groups of titles with the same words can be one study.
 
