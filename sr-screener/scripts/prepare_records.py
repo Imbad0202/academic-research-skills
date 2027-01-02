@@ -21,6 +21,7 @@ import argparse
 import collections
 import csv
 import fnmatch
+import functools
 import json
 import os
 import stat
@@ -133,7 +134,8 @@ def main():
     how = {}
     identifiers = [{k: {r[k]} if r[k] else set() for k in ("doi", "pmid")} for r in all_recs]
     ntitle = [srlib.norm_title(r["title"]) for r in all_recs]
-    comparisons = [{(nt, srlib.title_comparisons(r["title"]))} for nt, r in zip(ntitle, all_recs)]
+    comparisons = [{nt: {srlib.title_comparisons(r["title"])}} if nt else {}
+                   for nt, r in zip(ntitle, all_recs)]
 
     def find(i):
         while parent[i] != i:
@@ -141,21 +143,39 @@ def main():
             i = parent[i]
         return i
 
+    # Bounded per-run cache on canonical current roots (low < high). Rejected conflicts are
+    # monotone because comparisons_agree requires all pairs and surviving roots only accumulate
+    # evidence; a True result immediately merges high into low, so that pair is never tested again.
+    @functools.lru_cache(maxsize=len(all_recs))
+    def components_agree(low, high):
+        small, large = ((comparisons[low], comparisons[high])
+                        if len(comparisons[low]) <= len(comparisons[high])
+                        else (comparisons[high], comparisons[low]))
+        return all(srlib.comparisons_agree(small[nt], large[nt])
+                   for nt in small if nt in large)
+
     def union(i, j, why):
         ri, rj = find(i), find(j)
         if ri != rj:
             if any(identifiers[ri][k] and identifiers[rj][k] and
                    identifiers[ri][k] != identifiers[rj][k] for k in ("doi", "pmid")):
                 return  # Conflicting identifiers, including transitive title-only bridges, need human review.
-            if why.startswith("title"):
-                a, b = ({c for nt, c in comparisons[root] if nt == ntitle[i]} for root in (ri, rj))
-                if not srlib.comparisons_agree(a, b):
-                    return  # Same words but different comparisons ("aged <30", "aged >30"): different studies.
             low, high = min(ri, rj), max(ri, rj)
+            if why.startswith("title") and not components_agree(low, high):
+                return  # Same words but different comparisons ("aged <30", "aged >30"): different studies.
             parent[high] = low
             for key in ("doi", "pmid"):
                 identifiers[low][key] |= identifiers[high][key]
-            comparisons[low] |= comparisons[high]
+            low_c, high_c = comparisons[low], comparisons[high]
+            if len(low_c) < len(high_c):
+                low_c, high_c = high_c, low_c
+                comparisons[low] = low_c
+            for nt, comp in high_c.items():
+                if nt in low_c:
+                    low_c[nt] |= comp
+                else:
+                    low_c[nt] = comp
+            comparisons[high] = {}
             how.setdefault(max(i, j), why)
 
     # A shared DOI merges two records only when their titles are compatible: supplements and

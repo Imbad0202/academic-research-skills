@@ -26,10 +26,12 @@ It does not measure screening accuracy.
 """
 from __future__ import annotations
 
-import json
+import contextlib
 import csv
 import importlib.util
 import io
+import itertools
+import json
 import os
 import re
 import runpy
@@ -2311,6 +2313,213 @@ def test_prepare_records_compares_signs_only_between_titles_with_the_same_words(
     work = tmp_path / "work"
     ok(run("prepare_records.py", "--inputs", export, "--work", work, cwd=tmp_path))
     assert [u["members"] for u in LIB.load_json(work / "records.json")["unique"]] == [[0, 1, 2]]
+
+
+def _write_ris_records(path: Path, records: list[tuple[str, int, str, str]]) -> None:
+    blocks = []
+    for title, year, doi, pmid in records:
+        lines = ["TY  - JOUR", f"TI  - {title}", f"PY  - {year}"]
+        if doi:
+            lines.append(f"DO  - {doi}")
+        if pmid:
+            lines.append(f"C2  - {pmid}")
+        lines.append("ER  - ")
+        blocks.append("\n".join(lines))
+    path.write_text("\n\n".join(blocks) + "\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("other_first, year_delta, expected_members", [
+    # Opposing age criteria stay separate across year differences 0 and +-1 despite a shared second title.
+    ("age >65", 0, [[0, 1], [2, 3]]),
+    ("age >65", 1, [[0, 1], [2, 3]]),
+    ("age >65", -1, [[0, 1], [2, 3]]),
+    # Matching controls combine across year differences 0 and +-1, including when only one record has a sign.
+    ("age <65", 0, [[0, 1, 2, 3]]),
+    ("age <65", 1, [[0, 1, 2, 3]]),
+    ("age 65", 0, [[0, 1, 2, 3]]),
+    ("age 65", -1, [[0, 1, 2, 3]]),
+    # A two-year gap still keeps groups separate even when titles agree.
+    ("age <65", 2, [[0, 1], [2, 3]]),
+])
+def test_prepare_records_shared_alternate_title_checks_component_comparisons_end_to_end(
+        tmp_path: Path, other_first: str, year_delta: int, expected_members: list[list[int]]) -> None:
+    """#1184 item 89: a shared second title must not merge groups whose first titles have opposing signs."""
+    prefix = "Independent review of training outcomes by "
+    export = tmp_path / "alternate_titles.ris"
+    _write_ris_records(export, [
+        (prefix + "age <65", 2024, "", "90000011"),
+        (prefix + "age at entry", 2024, "", "90000011"),
+        (prefix + other_first, 2024 + year_delta, "10.1000/test.0002", ""),
+        (prefix + "age at entry", 2024 + year_delta, "10.1000/test.0002", ""),
+    ])
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, cwd=tmp_path))
+    unique = LIB.load_json(work / "records.json")["unique"]
+    ident = LIB.load_json(work / "identification.json")
+    assert [u["members"] for u in unique] == expected_members
+    assert ident["raw_total"] == 4
+    assert ident["unique_total"] == len(expected_members)
+    assert ident["duplicates_removed"] == 4 - len(expected_members)
+    if len(expected_members) == 1:
+        assert unique[0]["pmid"] == "90000011"
+        assert unique[0]["doi"] == "10.1000/test.0002"
+    else:
+        assert [(u["pmid"], u["doi"]) for u in unique] == [
+            ("90000011", ""),
+            ("", "10.1000/test.0002"),
+        ]
+
+
+@pytest.mark.parametrize("pmid_first, doi_first, should_merge", [
+    ("age <65", "age >65", False),
+    ("age <65", "age <65", True),
+    ("age <65", "age 65", True),
+    ("age 65", "age <65", True),
+])
+def test_prepare_records_shared_alternate_title_all_orders_and_year_deltas(
+        tmp_path: Path, load_script, pmid_first: str, doi_first: str, should_merge: bool) -> None:
+    """#1184 item 89: all 24 input orders x year difference (-1, 0, +1) = 72 cases per condition."""
+    prepare_main = load_script("prepare_records.py")["main"]
+    prefix = "Independent review of training outcomes by "
+    export = tmp_path / "orders.ris"
+    work = tmp_path / "work"
+
+    for year_delta in (-1, 0, 1):
+        base = [
+            (prefix + pmid_first, 2024, "", "90000011"),
+            (prefix + "age at entry", 2024, "", "90000011"),
+            (prefix + doi_first, 2024 + year_delta, "10.1000/test.0002", ""),
+            (prefix + "age at entry", 2024 + year_delta, "10.1000/test.0002", ""),
+        ]
+        for order in itertools.permutations(range(4)):
+            _write_ris_records(export, [base[i] for i in order])
+            argv = ["prepare_records.py", "--inputs", str(export), "--work", str(work), "--force"]
+            with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+                prepare_main()
+            unique = LIB.load_json(work / "records.json")["unique"]
+            members = [u["members"] for u in unique]
+            if should_merge:
+                assert members == [[0, 1, 2, 3]], (pmid_first, doi_first, year_delta, order, members)
+                assert unique[0]["pmid"] == "90000011"
+                assert unique[0]["doi"] == "10.1000/test.0002"
+            else:
+                expected = sorted([
+                    sorted([order.index(0), order.index(1)]),
+                    sorted([order.index(2), order.index(3)]),
+                ])
+                assert members == expected, (pmid_first, doi_first, year_delta, order, members)
+                assert {(u["pmid"], u["doi"]) for u in unique} == {
+                    ("90000011", ""),
+                    ("", "10.1000/test.0002"),
+                }
+
+
+@pytest.mark.parametrize("case, records, expected_members", [
+    # Conflicting PMIDs stay separate even when every title matches.
+    ("conflicting_pmid", [
+        ("Independent review of training outcomes by age <65", 2024, "", "90000011"),
+        ("Independent review of training outcomes by age at entry", 2024, "", "90000011"),
+        ("Independent review of training outcomes by age <65", 2024, "10.1000/test.0002", "90000022"),
+        ("Independent review of training outcomes by age at entry", 2024, "10.1000/test.0002", ""),
+    ], [[0, 1], [2, 3]]),
+    # Conflicting DOIs stay separate even when every title matches.
+    ("conflicting_doi", [
+        ("Independent review of training outcomes by age <65", 2024, "10.1000/test.0001", "90000011"),
+        ("Independent review of training outcomes by age at entry", 2024, "", "90000011"),
+        ("Independent review of training outcomes by age <65", 2024, "10.1000/test.0002", ""),
+        ("Independent review of training outcomes by age at entry", 2024, "10.1000/test.0002", ""),
+    ], [[0, 1], [2, 3]]),
+    # doi_title_guard still prevents merging incompatible titles that share a DOI.
+    ("doi_title_guard", [
+        ("Independent review of training outcomes by age <65", 2024, "10.1000/test.0002", ""),
+        ("Zebra morphology catalog in southern savanna reserves", 2024, "10.1000/test.0002", ""),
+    ], [[0], [1]]),
+    # Shared PMID still takes priority over opposing title signs.
+    ("pmid_priority", [
+        ("Independent review of training outcomes by age <65", 2024, "", "90000011"),
+        ("Independent review of training outcomes by age >65", 2024, "", "90000011"),
+    ], [[0, 1]]),
+    # Shared DOI with compatible titles still takes priority over opposing title signs.
+    ("doi_priority", [
+        ("Independent review of training outcomes by age <65", 2024, "10.1000/test.0002", ""),
+        ("Independent review of training outcomes by age >65", 2024, "10.1000/test.0002", ""),
+    ], [[0, 1]]),
+    # Opposing first titles >1 year apart still block merging via a same-year shared alternate title.
+    ("distant_conflicting_first_titles", [
+        ("Independent review of training outcomes by age <65", 2020, "", "90000011"),
+        ("Independent review of training outcomes by age at entry", 2024, "", "90000011"),
+        ("Independent review of training outcomes by age >65", 2025, "10.1000/test.0002", ""),
+        ("Independent review of training outcomes by age at entry", 2024, "10.1000/test.0002", ""),
+    ], [[0, 1], [2, 3]]),
+    # An ID-less alternate-title record joins one group without bridging contradictory groups.
+    ("title_only_bridge", [
+        ("Independent review of training outcomes by age <65", 2024, "", "90000011"),
+        ("Independent review of training outcomes by age at entry", 2024, "", "90000011"),
+        ("Independent review of training outcomes by age at entry", 2024, "", ""),
+        ("Independent review of training outcomes by age >65", 2024, "10.1000/test.0002", ""),
+        ("Independent review of training outcomes by age at entry", 2024, "10.1000/test.0002", ""),
+    ], [[0, 1, 2], [3, 4]]),
+])
+def test_prepare_records_shared_alternate_title_preserves_id_safeguards_and_priority(
+        tmp_path: Path, case: str, records: list[tuple[str, int, str, str]],
+        expected_members: list[list[int]]) -> None:
+    """#1184 item 89: DOI/PMID conflict guards, doi_title_guard, PMID/DOI priority, and bridge cases."""
+    export = tmp_path / f"{case}.ris"
+    _write_ris_records(export, records)
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, cwd=tmp_path))
+    assert [u["members"] for u in LIB.load_json(work / "records.json")["unique"]] == expected_members
+
+
+@pytest.mark.parametrize("mode", ["conflict_first", "conflict_last", "compatible_merge"])
+@pytest.mark.parametrize("year_delta", [-1, 0, 1])
+def test_prepare_records_shared_title_conflict_check_scans_root_pair_once(
+        tmp_path: Path, load_script, mode: str, year_delta: int) -> None:
+    """#1184 item 89: repeated title links between the same two roots do not rescan shared titles."""
+    script = load_script("prepare_records.py")
+    prepare_main = script["main"]
+    active_srlib = script["srlib"]
+
+    prefix = "Independent review of training outcomes by "
+    repeated = prefix + "age at entry"
+    aliases = [f"{prefix}cohort alias {n:02d}" for n in range(1, 32)]
+    shared_titles = 1 + len(aliases) + 1
+
+    pmid_age = prefix + "age <65"
+    doi_age = prefix + ("age <65" if mode == "compatible_merge" else "age >65")
+    if mode == "conflict_first":
+        pmid_titles = [pmid_age] + [repeated] * 32 + aliases
+        doi_titles = [doi_age] + [repeated] * 32 + aliases
+    else:
+        pmid_titles = [repeated] * 32 + aliases + [pmid_age]
+        doi_titles = [repeated] * 32 + aliases + [doi_age]
+
+    records = (
+        [(title, 2024, "", "90000011") for title in pmid_titles]
+        + [(title, 2024 + year_delta, "10.1000/test.0002", "") for title in doi_titles]
+    )
+    export = tmp_path / "repeated_shared_titles.ris"
+    _write_ris_records(export, records)
+    work = tmp_path / "work"
+    argv = ["prepare_records.py", "--inputs", str(export), "--work", str(work)]
+
+    with patch.object(active_srlib, "comparisons_agree", wraps=active_srlib.comparisons_agree) as spy:
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+            prepare_main()
+
+    unique = LIB.load_json(work / "records.json")["unique"]
+    if mode == "compatible_merge":
+        assert [u["members"] for u in unique] == [list(range(128))]
+        assert unique[0]["pmid"] == "90000011"
+        assert unique[0]["doi"] == "10.1000/test.0002"
+        assert spy.call_count == shared_titles
+    else:
+        assert [u["members"] for u in unique] == [list(range(64)), list(range(64, 128))]
+        assert [(u["pmid"], u["doi"]) for u in unique] == [
+            ("90000011", ""),
+            ("", "10.1000/test.0002"),
+        ]
+        assert 1 <= spy.call_count <= shared_titles
 
 
 def test_prepare_records_partly_read_titles_do_not_bridge_two_studies(tmp_path: Path) -> None:
