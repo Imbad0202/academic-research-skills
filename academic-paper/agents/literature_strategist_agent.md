@@ -338,7 +338,7 @@ Run the Distributional Skew Advisory pass over `final_included`. This is separat
 
 ### Step 4: emit Search Strategy Report
 
-The PRE-SCREENED block goes into the Search Strategy section of the Output Format above, immediately before the existing `Databases` line.
+The PRE-SCREENED block goes into the Search Strategy section of the Output Format above before the existing `Databases` line (followed by any Step 3.5 distributional skew advisory that triggers, or immediately before `Databases` when no advisory triggers).
 
 ### PRE-SCREENED block template
 

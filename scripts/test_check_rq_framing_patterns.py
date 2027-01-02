@@ -108,3 +108,27 @@ def test_example_and_design_doc_cover_boundaries() -> None:
     assert "FNR < 0.30" in design
     assert "FPR < 0.20" in design
     assert "balanced accuracy >= 0.75" in design
+
+
+def test_distributional_skew_advisory_placement_is_consistent_with_step_4() -> None:
+    """Step 4 must not contradict Step 3.5 by forcing PRE-SCREENED immediately
+    before Databases even when the skew advisory triggers (#1184 item 69)."""
+    for rel_path, db_label in (
+        ("deep-research/agents/bibliography_agent.md", "`**Databases**:`"),
+        ("academic-paper/agents/literature_strategist_agent.md", "`Databases`"),
+    ):
+        text = _read(rel_path)
+        step_35 = text.split("### Step 3.5: distributional skew advisory", 1)[1].split(
+            "### Step 4:", 1
+        )[0]
+        step_4 = text.split("### Step 4: emit Search Strategy Report", 1)[1].split(
+            "### ", 1
+        )[0]
+
+        assert f"after the PRE-SCREENED block and before {db_label}" in step_35
+        assert f"immediately before the existing {db_label} line" not in step_4
+        assert "Step 3.5 distributional skew advisory" in step_4
+        assert db_label in step_4
+
+    consumers = _read("academic-pipeline/references/literature_corpus_consumers.md")
+    assert "immediately before the `Databases` line" not in consumers
