@@ -19,6 +19,10 @@ PAPER_FAILURES = REPO_ROOT / "academic-paper" / "references" / "failure_paths.md
 _TEN_ROUNDS = re.compile(r"\b10\s+rounds?\b", re.IGNORECASE)
 _ROUND_LIMIT = re.compile(r"\b\d+-round\s+limit\b", re.IGNORECASE)
 _ROUND_COUNT = re.compile(r"\b\d+[ -]+(?:total )?rounds?\b", re.IGNORECASE)
+_EARLY_EXPLORATORY_RULE = re.compile(
+    r"use\s+`?not_fired_exploratory_mode`?\s+if\s+the\s+final\s+intent\s+was\s+exploratory",
+    re.IGNORECASE,
+)
 
 
 def _between(text: str, start: str, end: str) -> str:
@@ -118,10 +122,14 @@ def _check_reading_probe_statuses(mentor_text: str, summary_text: str) -> list[s
     prose_after_block = section.split("```", 2)[-1]
     if "not_fired_ended_early" not in prose_after_block:
         errors.append("mentor: missing prose explanation for not_fired_ended_early")
-    if "not_fired_exploratory_mode" not in prose_after_block:
-        errors.append("mentor: missing exploratory precedence rule for not_fired_ended_early")
-    if "Only if the session ended before that transition" not in prose_after_block:
+    transition_guard = "Only if the session ended before that transition"
+    if transition_guard not in prose_after_block:
         errors.append("mentor: final intent must not override the transition status")
+        early_end_prose = ""
+    else:
+        early_end_prose = prose_after_block.split(transition_guard, 1)[1]
+    if not _EARLY_EXPLORATORY_RULE.search(early_end_prose):
+        errors.append("mentor: missing exploratory precedence rule for not_fired_ended_early")
     if "not_fired_*" not in summary_text:
         errors.append("process_summary: missing wildcard not_fired_* pickup rule")
     return errors
@@ -200,3 +208,24 @@ def test_mutations_are_detected() -> None:
         "final intent" in e
         for e in _check_reading_probe_statuses(late_switch, PROCESS_SUMMARY.read_text(encoding="utf-8"))
     )
+
+
+def test_exploratory_ended_early_rule_mutation_is_detected() -> None:
+    """Changing the early-end exploratory status must fail even though the
+    transition-status list earlier in the paragraph still names
+    `not_fired_exploratory_mode` (#1184 item 67)."""
+    mentor_text = MENTOR.read_text(encoding="utf-8")
+    summary_text = PROCESS_SUMMARY.read_text(encoding="utf-8")
+    original_rule = "use `not_fired_exploratory_mode` if the final intent was exploratory"
+    assert original_rule in mentor_text
+
+    for wrong_status in ("not_fired_ended_early", "not_fired_no_citation"):
+        mutated = mentor_text.replace(
+            original_rule,
+            f"use `{wrong_status}` if the final intent was exploratory",
+            1,
+        )
+        errors = _check_reading_probe_statuses(mutated, summary_text)
+        assert any("exploratory precedence" in e for e in errors), (
+            f"failed to catch mutation to {wrong_status}: {errors!r}"
+        )
