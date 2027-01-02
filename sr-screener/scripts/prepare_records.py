@@ -134,6 +134,7 @@ def main():
     identifiers = [{k: {r[k]} if r[k] else set() for k in ("doi", "pmid")} for r in all_recs]
     ntitle = [srlib.norm_title(r["title"]) for r in all_recs]
     comparisons = [{(nt, srlib.title_comparisons(r["title"]))} for nt, r in zip(ntitle, all_recs)]
+    numbers = [{(nt, srlib.title_numbers(r["title"]))} for nt, r in zip(ntitle, all_recs)]
 
     def find(i):
         while parent[i] != i:
@@ -151,11 +152,15 @@ def main():
                 a, b = ({c for nt, c in comparisons[root] if nt == ntitle[i]} for root in (ri, rj))
                 if not srlib.comparisons_agree(a, b):
                     return  # Same words but different comparisons ("aged <30", "aged >30"): different studies.
+                a, b = ({n for nt, n in numbers[root] if nt == ntitle[i]} for root in (ri, rj))
+                if not all(srlib.numbers_agree(x, y) for x in a for y in b):
+                    return  # Same digits but a different decimal point ("1.0 mg", "10 mg"): different studies.
             low, high = min(ri, rj), max(ri, rj)
             parent[high] = low
             for key in ("doi", "pmid"):
                 identifiers[low][key] |= identifiers[high][key]
             comparisons[low] |= comparisons[high]
+            numbers[low] |= numbers[high]
             how.setdefault(max(i, j), why)
 
     # A shared DOI merges two records only when their titles are compatible: supplements and
@@ -289,8 +294,8 @@ def main():
         titles = []
         for u in unique:
             nt = srlib.norm_title(u["title"])
-            titles.append((nt, {srlib.title_comparisons(all_recs[i]["title"]) for i in u["members"] if ntitle[i] == nt},
-                           u["id"]))
+            same = [all_recs[i]["title"] for i in u["members"] if ntitle[i] == nt]
+            titles.append((nt, {srlib.title_comparisons(x) for x in same}, {srlib.title_numbers(x) for x in same}, u["id"]))
         for s in cfg["seeds"]:
             hit, on = None, None
             if s.get("doi") and srlib.norm_doi(s["doi"]) in by_doi:
@@ -299,11 +304,13 @@ def main():
                 hit, on = by_pmid[str(s["pmid"])], "pmid"
             elif s.get("title") and len(srlib.norm_title(s["title"])) >= 20:
                 t = srlib.norm_title(s["title"])
-                c = {srlib.title_comparisons(s["title"])}
-                hits = [(nt != t, not srlib.comparisons_agree(c, nc), not c & nc, i) for nt, nc, i in titles
+                c, n = {srlib.title_comparisons(s["title"])}, srlib.title_numbers(s["title"])
+                hits = [(nt != t, not all(srlib.numbers_agree(n, x) for x in nn), not srlib.comparisons_agree(c, nc),
+                         not c & nc, i) for nt, nc, nn, i in titles
                         if len(nt) >= 20 and (nt.startswith(t[:60]) or t.startswith(nt[:60]))]
-                # The same words first, then comparisons that agree, then the same comparisons, then record order.
-                hit = min(hits, key=lambda h: h[:3])[3] if hits else None
+                # The same words first, then numbers that agree, then comparisons that agree, then the same
+                # comparisons, then record order.
+                hit = min(hits, key=lambda h: h[:4])[4] if hits else None
                 on = "title" if hit else None
             seeds_out.append(dict(label=s.get("label") or s.get("title") or s.get("doi"), id=hit, matched_on=on))
         srlib.save_json(os.path.join(work, "seeds.json"), seeds_out, indent=1)
