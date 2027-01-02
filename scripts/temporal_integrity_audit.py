@@ -847,16 +847,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--audit-run-id", required=True)
     args = parser.parse_args(argv)
 
-    draft = args.draft.read_text()
-    timeline = yaml.safe_load(args.timeline.read_text())
-    citation_provenance = yaml.safe_load(args.citation_provenance.read_text())
+    draft = args.draft.read_text(encoding="utf-8")
+    timeline = yaml.safe_load(args.timeline.read_text(encoding="utf-8"))
+    citation_provenance = yaml.safe_load(args.citation_provenance.read_text(encoding="utf-8"))
 
     result = audit(draft, timeline, citation_provenance,
                    args.report_reference_date, args.audit_run_id)
 
-    args.output.write_text(yaml.safe_dump(result, sort_keys=False))
+    args.output.write_text(yaml.safe_dump(result, sort_keys=False), encoding="utf-8")
     if args.markdown_output:
-        args.markdown_output.write_text(_render_markdown(result))
+        args.markdown_output.write_text(_render_markdown(result), encoding="utf-8")
     return 0
 
 

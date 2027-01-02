@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -16,7 +17,7 @@ SCRIPT = REPO_ROOT / "scripts/temporal_integrity_audit.py"
 def _run_audit(tmp_path: Path, draft: str, timeline: dict, citation_provenance: dict | None = None,
                report_reference_date: str = "2026-05-18") -> dict:
     """Helper: write inputs, run audit, return parsed output."""
-    (tmp_path / "draft.md").write_text(draft)
+    (tmp_path / "draft.md").write_text(draft, encoding="utf-8")
     (tmp_path / "timeline.yaml").write_text(yaml.safe_dump(timeline))
     (tmp_path / "citation_provenance.yaml").write_text(yaml.safe_dump(
         citation_provenance or {"schema_version": "1.0", "audit_run_id": "2026-05-18T12:34:56Z-a1b2", "entries": []}
@@ -33,7 +34,7 @@ def _run_audit(tmp_path: Path, draft: str, timeline: dict, citation_provenance: 
         capture_output=True, text=True,
     )
     assert result.returncode == 0, f"audit failed: stderr={result.stderr!r}"
-    return yaml.safe_load(out.read_text())
+    return yaml.safe_load(out.read_text(encoding="utf-8"))
 
 
 def test_audit_scaffold_returns_empty_findings_on_empty_draft(tmp_path):
@@ -214,8 +215,8 @@ def test_positive_fixture_golden(tmp_path, fixture_name):
         capture_output=True, text=True,
     )
     assert result.returncode == 0, f"stderr={result.stderr}"
-    actual = yaml.safe_load(out.read_text())
-    expected = yaml.safe_load((fixture_dir / "expected_temporal_audit_results.yaml").read_text())
+    actual = yaml.safe_load(out.read_text(encoding="utf-8"))
+    expected = yaml.safe_load((fixture_dir / "expected_temporal_audit_results.yaml").read_text(encoding="utf-8"))
     assert actual == expected, f"diff for {fixture_name}:\nactual={actual}\nexpected={expected}"
 
 
@@ -241,8 +242,8 @@ def test_negative_fixture_golden(tmp_path, fixture_name):
         capture_output=True, text=True,
     )
     assert result.returncode == 0, f"audit failed: stderr={result.stderr!r}"
-    actual = yaml.safe_load(out.read_text())
-    expected = yaml.safe_load((fixture_dir / "expected_temporal_audit_results.yaml").read_text())
+    actual = yaml.safe_load(out.read_text(encoding="utf-8"))
+    expected = yaml.safe_load((fixture_dir / "expected_temporal_audit_results.yaml").read_text(encoding="utf-8"))
     assert actual == expected, f"diff for {fixture_name}: actual={actual}\nexpected={expected}"
     # Optional: assert no Mode N findings for the matching mode
     mode_n = int(fixture_name.split("_")[1])
@@ -276,7 +277,7 @@ def test_audit_writes_markdown_report(tmp_path):
     assert result.returncode == 0, f"stderr={result.stderr}"
     assert out_yaml.exists()
     assert out_md.exists()
-    md = out_md.read_text()
+    md = out_md.read_text(encoding="utf-8")
     assert "# Temporal Audit Results" in md
     assert "TEMPORAL-DEICTIC" in md
 
@@ -296,8 +297,8 @@ def test_metadata_missing_fixture(tmp_path):
         capture_output=True, text=True,
     )
     assert result.returncode == 0
-    actual = yaml.safe_load(out.read_text())
-    expected = yaml.safe_load((fixture_dir / "expected_temporal_audit_results.yaml").read_text())
+    actual = yaml.safe_load(out.read_text(encoding="utf-8"))
+    expected = yaml.safe_load((fixture_dir / "expected_temporal_audit_results.yaml").read_text(encoding="utf-8"))
     assert actual == expected
     # Spec contract: METADATA-MISSING for the ref
     metadata_missing = [f for f in actual["findings"] if f["finding_kind"] == "TEMPORAL-METADATA-MISSING"]
@@ -577,7 +578,7 @@ def test_p2_multisentence_draft_locator_reports_only_target_sentence(tmp_path):
         }],
         "events": [],
     }
-    (tmp_path / "draft.md").write_text(draft)
+    (tmp_path / "draft.md").write_text(draft, encoding="utf-8")
     (tmp_path / "timeline.yaml").write_text(yaml.safe_dump(timeline))
     (tmp_path / "citation_provenance.yaml").write_text(yaml.safe_dump(
         {"schema_version": "1.0", "audit_run_id": "2026-05-18T12:34:56Z-a1b2", "entries": []}
@@ -596,13 +597,13 @@ def test_p2_multisentence_draft_locator_reports_only_target_sentence(tmp_path):
         capture_output=True, text=True,
     )
     assert proc.returncode == 0, f"audit failed: stderr={proc.stderr!r}"
-    result = yaml.safe_load(out_yaml.read_text())
+    result = yaml.safe_load(out_yaml.read_text(encoding="utf-8"))
     anachronism = [f for f in result["findings"] if f["finding_kind"] == "TEMPORAL-ANACHRONISTIC-CITATION"]
     assert len(anachronism) == 1, f"expected 1 anachronism, got: {result['findings']}"
     target_sentence = "The 2026 Handbook governed the 2022 review cycle.<!--ref:handbook-2026ed-->"
     assert anachronism[0]["draft_locator"]["line"] == 2
     assert anachronism[0]["draft_locator"]["sentence"] == target_sentence
-    md = out_md.read_text()
+    md = out_md.read_text(encoding="utf-8")
     assert f'- sentence: "{target_sentence}"' in md
     assert "Background context precedes the contested claim." not in md
 
@@ -703,3 +704,35 @@ def test_p2_cli_preserves_citation_periods_and_real_sentence_breaks(tmp_path, pr
     assert finding["finding_kind"] == "TEMPORAL-METADATA-MISSING"
     assert finding["draft_locator"]["line"] == 1
     assert finding["draft_locator"]["sentence"] == expected
+
+
+# Selects a non-UTF-8 default encoding: ASCII on POSIX, the ANSI code page on Windows.
+NON_UTF8_ENV = {"PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0", "LC_ALL": "C"}
+
+
+def test_audit_reads_and_writes_utf8_on_non_utf8_locale(tmp_path):
+    """All three inputs are UTF-8 whatever the locale is, and so is the Markdown report."""
+    sentence = "연구에 따르면 학습 시간이 늘었다 (홍길동, 2024)<!--ref:hong2024-->."
+    (tmp_path / "draft.md").write_text(sentence, encoding="utf-8")
+    (tmp_path / "timeline.yaml").write_text(
+        "# 연표\n" + yaml.safe_dump({"schema_version": "1.0", "sources": [], "events": []}), encoding="utf-8")
+    (tmp_path / "citation_provenance.yaml").write_text("# 연표\n" + yaml.safe_dump(
+        {"schema_version": "1.0", "audit_run_id": "2026-05-18T12:34:56Z-a1b2", "entries": []}
+    ), encoding="utf-8")
+    out = tmp_path / "temporal_audit_results.yaml"
+    report = tmp_path / "temporal_audit_results.md"
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT),
+         "--draft", str(tmp_path / "draft.md"),
+         "--timeline", str(tmp_path / "timeline.yaml"),
+         "--citation-provenance", str(tmp_path / "citation_provenance.yaml"),
+         "--output", str(out),
+         "--markdown-output", str(report),
+         "--report-reference-date", "2026-05-18",
+         "--audit-run-id", "2026-05-18T12:34:56Z-a1b2"],
+        capture_output=True, env={**os.environ, **NON_UTF8_ENV},
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    findings = yaml.safe_load(out.read_text(encoding="utf-8"))["findings"]
+    assert [f["draft_locator"]["sentence"] for f in findings] == [sentence]
+    assert sentence in report.read_text(encoding="utf-8")

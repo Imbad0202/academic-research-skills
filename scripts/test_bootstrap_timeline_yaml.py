@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -62,7 +63,7 @@ def test_bootstrap_dry_run_emits_skeleton(tmp_path):
     )
     assert result.returncode == 0, f"stderr={result.stderr}"
     assert out.exists()
-    data = yaml.safe_load(out.read_text())
+    data = yaml.safe_load(out.read_text(encoding="utf-8"))
     assert data["schema_version"] == "1.0"
     sources = data["sources"]
     assert len(sources) == 1
@@ -93,8 +94,8 @@ def test_bootstrap_validates_against_timeline_schema(tmp_path):
         capture_output=True, text=True,
     )
     assert result.returncode == 0
-    data = yaml.safe_load(out.read_text())
-    schema = json.loads((REPO_ROOT / "shared/contracts/passport/timeline.schema.json").read_text())
+    data = yaml.safe_load(out.read_text(encoding="utf-8"))
+    schema = json.loads((REPO_ROOT / "shared/contracts/passport/timeline.schema.json").read_text(encoding="utf-8"))
     jsonschema.validate(data, schema)  # should not raise
 
 
@@ -424,10 +425,10 @@ def test_bootstrap_main_and_temporal_audit_retain_fallback_dates(monkeypatch, tm
 
     assert module.main(["--corpus", str(corpus), "--output", str(out)]) == 0
     assert sorted(requested_urls) == sorted(payloads)
-    timeline = yaml.safe_load(out.read_text())
+    timeline = yaml.safe_load(out.read_text(encoding="utf-8"))
 
     schema = json.loads(
-        (REPO_ROOT / "shared/contracts/passport/timeline.schema.json").read_text()
+        (REPO_ROOT / "shared/contracts/passport/timeline.schema.json").read_text(encoding="utf-8")
     )
     jsonschema.validate(timeline, schema)
 
@@ -471,3 +472,77 @@ def test_bootstrap_main_and_temporal_audit_retain_fallback_dates(monkeypatch, tm
         and f["bound_dates"]["right"]["value"] == "2020-06-01"
         for f in inversions
     )
+
+
+def test_bootstrap_reads_utf8_corpus_on_non_utf8_locale(tmp_path):
+    """The corpus passport is UTF-8 whatever the locale is."""
+    corpus = tmp_path / "corpus.yaml"
+    corpus.write_text(
+        yaml.safe_dump(
+            {
+                "literature_corpus": [
+                    {
+                        "citation_key": "hong2024",
+                        "title": "학습 시간 연구",
+                        "authors": [{"family": "홍"}],
+                        "year": 2024,
+                        "source_pointer": "file:///hong2024.pdf",
+                    }
+                ]
+            },
+            allow_unicode=True,
+        ),
+        encoding="utf-8",
+    )
+    out = tmp_path / "timeline.yaml"
+    # ASCII on POSIX, the ANSI code page on Windows.
+    env = {**os.environ, "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0", "LC_ALL": "C"}
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--corpus", str(corpus), "--output", str(out), "--dry-run"],
+        capture_output=True, env=env,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert [s["citation_key"] for s in yaml.safe_load(out.read_text(encoding="utf-8"))["sources"]] == ["hong2024"]
+
+
+def test_bootstrap_does_not_garble_the_corpus_with_a_single_byte_default(monkeypatch, tmp_path):
+    """Code page 1251 decodes most UTF-8 text without an error, into other characters."""
+    module = _load_module("bootstrap_timeline_yaml", SCRIPT)
+    for name in ("read_text", "write_text"):
+        real = getattr(Path, name)
+
+        def with_default(self, *args, _real=real, **kwargs):
+            kwargs.setdefault("encoding", "cp1251")
+            return _real(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, name, with_default)
+    venue = "한국교육학회"
+    corpus = tmp_path / "corpus.yaml"
+    corpus.write_text(
+        "literature_corpus:\n"
+        f"- {{citation_key: hong2024, title: T, year: 2024, venue: {venue}}}\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "timeline.yaml"
+
+    assert module.main(["--corpus", str(corpus), "--output", str(out), "--dry-run"]) == 0
+
+    assert yaml.safe_load(out.read_bytes())["sources"][0]["type"] == venue
+
+
+def test_pdftotext_output_is_read_as_utf8(monkeypatch, tmp_path):
+    """pdftotext writes UTF-8; a byte that is not UTF-8 must not lose the line."""
+    module = _load_module("bootstrap_timeline_yaml", SCRIPT)
+    pdf = tmp_path / "cover.pdf"
+    pdf.write_bytes(b"%PDF")
+    output = "\n學習 연구 2024 ".encode("utf-8") + b"\xff\n"
+    real_run = subprocess.run
+
+    def run(argv, **kwargs):
+        kwargs.setdefault("encoding", "ascii")
+        return real_run([sys.executable, "-c", f"import sys; sys.stdout.buffer.write({output!r})"], **kwargs)
+
+    monkeypatch.setattr(module.shutil, "which", lambda name: name)
+    monkeypatch.setattr(module.subprocess, "run", run)
+
+    assert module._pdftotext_first_line(pdf, dry_run=False) == "學習 연구 2024 \ufffd"

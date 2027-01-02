@@ -95,7 +95,7 @@ def _pdftotext_first_line(pdf_path: Path, dry_run: bool) -> str | None:
     try:
         result = subprocess.run(
             [pdftotext, "-f", "1", "-l", "1", str(pdf_path), "-"],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, encoding="utf-8", errors="replace", timeout=10,
         )
         if result.returncode != 0:
             return None
@@ -165,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="Skip API and pdftotext calls (use corpus year fallback)")
     args = parser.parse_args(argv)
 
-    corpus_data = yaml.safe_load(args.corpus.read_text())
+    corpus_data = yaml.safe_load(args.corpus.read_text(encoding="utf-8"))
     entries = corpus_data.get("literature_corpus", [])
     sources = [_bootstrap_entry(e, args.dry_run) for e in entries]
 
@@ -174,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
         "sources": sources,
         "events": [],
     }
-    args.output.write_text(yaml.safe_dump(timeline, sort_keys=False))
+    args.output.write_text(yaml.safe_dump(timeline, sort_keys=False), encoding="utf-8")
     return 0
 
 
