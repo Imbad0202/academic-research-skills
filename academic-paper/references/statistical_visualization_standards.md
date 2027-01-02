@@ -221,9 +221,11 @@ data = [np.random.normal(loc, 1, 50) for loc in [3.5, 4.0, 3.8, 4.5]]
 labels = ['Public', 'Private', 'Technical', 'National']
 
 fig, ax = plt.subplots(figsize=(6.9, 4.5))
-# `tick_labels` needs Matplotlib 3.9 or newer; older versions call it `labels`
-bp = ax.boxplot(data, tick_labels=labels, patch_artist=True, widths=0.6,
+bp = ax.boxplot(data, patch_artist=True, widths=0.6,
                 medianprops=dict(color='black', linewidth=1.5))
+# Set the labels on the axis, which works before and after Matplotlib 3.9
+# (the boxplot argument was renamed from labels to tick_labels in 3.9)
+ax.set_xticks(range(1, len(labels) + 1), labels)
 for patch, color in zip(bp['boxes'], CB):
     patch.set_facecolor(color)
     patch.set_alpha(0.7)
