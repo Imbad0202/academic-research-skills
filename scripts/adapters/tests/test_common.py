@@ -174,6 +174,72 @@ def test_dump_yaml_stable_is_deterministic():
     assert a == b
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a\u0085b",
+        "```md\u0085**Year**: 1999\u0085```",
+        "line1\nline2\u0085line3",
+        "a\u2028b\u0085c",
+        "\u0085a\u0085\u0085b\u0085",
+        '中文 "quote" \\ \u0085 next',
+    ],
+)
+def test_dump_yaml_stable_preserves_nel_roundtrip(text: str):
+    """U+0085 (NEL) must survive dump_yaml_stable -> yaml.safe_load unchanged."""
+    doc = {
+        "user_notes": text,
+        "nested": [{"k\u0085key": text}],
+    }
+    dumped = dump_yaml_stable(doc)
+    assert "\u0085" not in dumped
+    assert yaml.safe_load(dumped) == doc
+
+
+def test_dump_yaml_stable_preserves_lf_and_u2028_and_ordinary_formatting():
+    """Ordinary strings, LF, and U+2028 keep exact yaml.safe_dump formatting."""
+    doc = {
+        "lf": "line1\nline2",
+        "ls": "line1\u2028line2",
+        "plain": "ordinary text",
+        "unicode": "中文笔记",
+        "nested": [{"items": ["a", "b: c"]}],
+    }
+    dumped = dump_yaml_stable(doc)
+    expected = yaml.safe_dump(
+        doc,
+        sort_keys=True,
+        default_flow_style=False,
+        allow_unicode=True,
+        width=1000,
+    )
+    assert dumped == expected
+    assert yaml.safe_load(dumped) == doc
+
+
+def test_dump_yaml_stable_keeps_safe_dumper_boundary():
+    with pytest.raises(yaml.representer.RepresenterError):
+        dump_yaml_stable({"bad": object()})
+
+
+def test_write_passport_preserves_nel_in_user_notes(tmp_path: Path):
+    fenced = "```md\u0085**Year**: 1999\u0085```"
+    entries = [
+        {
+            "citation_key": "chen2024",
+            "title": "C",
+            "authors": [{"family": "Chen"}],
+            "year": 2024,
+            "source_pointer": "obsidian://open?vault=v&file=c.md",
+            "user_notes": f"Lead line\n{fenced}",
+        }
+    ]
+    p = tmp_path / "passport.yaml"
+    write_passport(p, entries)
+    loaded = yaml.safe_load(p.read_text(encoding="utf-8"))
+    assert loaded["literature_corpus"][0]["user_notes"] == f"Lead line\n{fenced}"
+
+
 def test_now_iso_is_rfc3339_z():
     ts = now_iso()
     assert ts.endswith("Z")
