@@ -728,6 +728,10 @@ def test_p2_cli_preserves_citation_periods_and_real_sentence_breaks(tmp_path, pr
      "Why?<!--ref:a--> We asked participants."),
     ("Excellent!<!--ref:a--> We recorded the response.",
      "Excellent!<!--ref:a--> We recorded the response."),
+    ("The clinic<!--ref:a--> was on Main St. The control group received placebo.",
+     "The clinic<!--ref:a--> was on Main St."),
+    ("The study<!--ref:a--> was conducted at St. Mary Hospital.",
+     "The study<!--ref:a--> was conducted at St."),
     ("The study<!--ref:a--> consulted Dr. van der Berg.",
      "The study<!--ref:a--> consulted Dr."),
 ])

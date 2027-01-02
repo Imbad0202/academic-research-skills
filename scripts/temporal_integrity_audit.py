@@ -73,7 +73,7 @@ REFERENCE_LABEL_PATTERN = re.compile(r"(?:[A-Z]+\d|[A-Z]\b|[IVXLCDM]+\b)")
 # author citation. Initials without a title and ambiguous abbreviations
 # (e.g. group B., no., etc., tabs.) keep their original end boundary.
 SENTENCE_END_PATTERN = re.compile(
-    r"\b(?:Dr|Prof|Mr|Mrs|Ms|St)\.[ \t]+(?:[A-Z]\.[ \t]+)*(?=[A-Z][a-z])"
+    r"\b(?:Dr|Prof|Mr|Mrs|Ms)\.[ \t]+(?:[A-Z]\.[ \t]+)*(?=[A-Z][a-z])"
     r"|\b(?:Figs?|Eqs?|Secs?|Vols?|Chs?|Tabs?|Refs?)\.[ \t]+"
     r"(?=(?:[A-Z]*\d+|[IVXLCDM]{2,})\b)"
     r"|\bet al\.[ \t]+(?=\((?:19|20)\d{2}\b)"
