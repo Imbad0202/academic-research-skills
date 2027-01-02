@@ -133,7 +133,11 @@ def main():
     how = {}
     identifiers = [{k: {r[k]} if r[k] else set() for k in ("doi", "pmid")} for r in all_recs]
     ntitle = [srlib.norm_title(r["title"]) for r in all_recs]
+    titles = [{nt} if nt else set() for nt in ntitle]
     comparisons = [{(nt, srlib.title_comparisons(r["title"]))} for nt, r in zip(ntitle, all_recs)]
+    # A shared DOI merges two records only when their titles are compatible: supplements and
+    # letter/reply pairs sometimes carry one DOI for several different items.
+    guard = cfg["dedup"].get("doi_title_guard", True)
 
     def find(i):
         while parent[i] != i:
@@ -143,36 +147,48 @@ def main():
 
     def union(i, j, why):
         ri, rj = find(i), find(j)
-        if ri != rj:
-            if any(identifiers[ri][k] and identifiers[rj][k] and
-                   identifiers[ri][k] != identifiers[rj][k] for k in ("doi", "pmid")):
-                return  # Conflicting identifiers, including transitive title-only bridges, need human review.
-            if why.startswith("title"):
-                a, b = ({c for nt, c in comparisons[root] if nt == ntitle[i]} for root in (ri, rj))
-                if not srlib.comparisons_agree(a, b):
-                    return  # Same words but different comparisons ("aged <30", "aged >30"): different studies.
-            low, high = min(ri, rj), max(ri, rj)
-            parent[high] = low
-            for key in ("doi", "pmid"):
-                identifiers[low][key] |= identifiers[high][key]
-            comparisons[low] |= comparisons[high]
-            how.setdefault(max(i, j), why)
+        if ri == rj:
+            return True
+        if any(identifiers[ri][k] and identifiers[rj][k] and
+               identifiers[ri][k] != identifiers[rj][k] for k in ("doi", "pmid")):
+            return False  # Conflicting identifiers, including transitive title-only bridges, need human review.
+        if why == "doi" and guard and titles[ri] and titles[rj]:
+            if not all(srlib.titles_compatible(a, b) for a in titles[ri] for b in titles[rj]):
+                return False  # Require pairwise compatibility so a middle title cannot bridge distinct studies.
+        if why.startswith("title"):
+            a, b = ({c for nt, c in comparisons[root] if nt == ntitle[i]} for root in (ri, rj))
+            if not srlib.comparisons_agree(a, b):
+                return False  # Same words but different comparisons ("aged <30", "aged >30"): different studies.
+        low, high = min(ri, rj), max(ri, rj)
+        parent[high] = low
+        for key in ("doi", "pmid"):
+            identifiers[low][key] |= identifiers[high][key]
+        titles[low] |= titles[high]
+        comparisons[low] |= comparisons[high]
+        how.setdefault(high, why)
+        return True
 
-    # A shared DOI merges two records only when their titles are compatible: supplements and
-    # letter/reply pairs sometimes carry one DOI for several different items.
-    guard = cfg["dedup"].get("doi_title_guard", True)
     for key in ("pmid", "doi"):
-        seen = {}
+        buckets = collections.defaultdict(list)
         for i, r in enumerate(all_recs):
-            v = r[key]
-            if not v:
-                continue
-            if v in seen:
-                j = seen[v]
-                if key == "pmid" or not guard or srlib.titles_compatible(ntitle[i], ntitle[j]):
-                    union(i, j, key)
-            else:
-                seen[v] = i
+            if r[key]:
+                buckets[r[key]].append(i)
+        for idxs in buckets.values():
+            groups = []
+            titled, blank = idxs, []
+            if key == "doi" and guard:
+                titled = [i for i in idxs if titles[find(i)]]
+                blank = [i for i in idxs if not titles[find(i)]]
+            for i in titled:
+                if not any(union(i, j, key) for j in groups):
+                    groups.append(i)
+            # Only merge titleless records by DOI when at most one group exists on that DOI;
+            # on a multi-item DOI (supplement/issue), guessing which item a blank-title record
+            # belongs to could swallow a study or attach an abstract to the wrong title.
+            if blank and len(groups) <= 1:
+                for i in blank:
+                    if not any(union(i, j, key) for j in groups):
+                        groups.append(i)
     seen = {}
     for i, r in enumerate(all_recs):
         nt = ntitle[i]

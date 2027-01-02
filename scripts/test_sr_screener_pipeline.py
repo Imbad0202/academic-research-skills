@@ -2349,3 +2349,127 @@ def test_seed_title_match_prefers_the_same_words_then_agreeing_comparisons(
         tmp_path: Path, titles: list[str], seed: str, expected: str | None) -> None:
     work = _prepare_titles(tmp_path, titles, seed)
     assert LIB.load_json(work / "seeds.json") == [{"label": "Seed", "id": expected, "matched_on": expected and "title"}]
+
+
+def _prepare_ris(tmp_path: Path, rows: list[tuple[str, str, str, str]]) -> Path:
+    export = tmp_path / "shared_id.ris"
+    export.write_text(
+        "".join(
+            f"TY  - JOUR\nTI  - {title}\nPY  - 2024\nDO  - {doi}\nC2  - {pmid}\nDB  - {db}\nER  - \n\n"
+            for title, doi, pmid, db in rows
+        ),
+        encoding="utf-8",
+    )
+    work = tmp_path / "work"
+    ok(run("prepare_records.py", "--inputs", export, "--work", work, cwd=tmp_path))
+    return work
+
+
+def test_prepare_records_deduplicates_later_items_sharing_a_doi(tmp_path: Path) -> None:
+    """When several distinct items share one supplement/issue DOI, later items still deduplicate."""
+    work = _prepare_ris(tmp_path, [
+        ("Author reply to comments on the pediatric kidney injury trial", "10.1000/supp.2024", "", "PubMed"),
+        ("Urinary NGAL in infants after cardiac surgery", "10.1000/supp.2024", "", "PubMed"),
+        ("Urinary NGAL in infants after cardiac surgery: a prospective cohort", "10.1000/supp.2024", "", "Embase"),
+        ("Plasma KIM-1 in neonates undergoing bypass", "10.1000/supp.2024", "", "PubMed"),
+        ("Plasma KIM-1 in neonates undergoing bypass: a pilot study", "10.1000/supp.2024", "", "Scopus"),
+    ])
+    unique = LIB.load_json(work / "records.json")["unique"]
+    assert [u["members"] for u in unique] == [[0], [1, 2], [3, 4]]
+    ident = LIB.load_json(work / "identification.json")
+    assert ident["unique_total"] == 3
+    assert ident["duplicates_removed"] == 2
+    with open(work / "duplicates.csv", encoding="utf-8-sig", newline="") as f:
+        matched = {int(row["member_index"]): row["matched_on"] for row in csv.DictReader(f)}
+    assert matched == {1: "first", 2: "doi", 3: "first", 4: "doi"}
+
+
+@pytest.mark.parametrize("titles", [
+    ["", "Author reply to comments on the pediatric kidney injury trial",
+     "Urinary NGAL in infants after cardiac surgery"],
+    ["<i>---</i>", "Author reply to comments on the pediatric kidney injury trial",
+     "Urinary NGAL in infants after cardiac surgery"],
+    ["Author reply to comments on the pediatric kidney injury trial", "",
+     "Urinary NGAL in infants after cardiac surgery"],
+    ["Author reply to comments on the pediatric kidney injury trial",
+     "Urinary NGAL in infants after cardiac surgery", ""],
+    ["", "<i>---</i>", "Author reply to comments on the pediatric kidney injury trial",
+     "Urinary NGAL in infants after cardiac surgery"],
+])
+def test_prepare_records_blank_title_does_not_bridge_or_guess_on_multi_item_doi(
+        tmp_path: Path, titles: list[str]) -> None:
+    """On a multi-item shared DOI, titleless records stay unmerged instead of collapsing or guessing."""
+    work = _prepare_ris(tmp_path, [(t, "10.1000/supp.2024", "", "PubMed") for t in titles])
+    unique = LIB.load_json(work / "records.json")["unique"]
+    assert [u["members"] for u in unique] == [[i] for i in range(len(titles))]
+
+
+@pytest.mark.parametrize("titles", [
+    ["", "Urinary NGAL in infants after cardiac surgery"],
+    ["Urinary NGAL in infants after cardiac surgery", ""],
+    ["", "<i>---</i>", "Urinary NGAL in infants after cardiac surgery"],
+])
+def test_prepare_records_blank_title_still_merges_on_single_item_doi(
+        tmp_path: Path, titles: list[str]) -> None:
+    """On a single-item DOI, a titleless export still deduplicates with the titled record."""
+    work = _prepare_ris(tmp_path, [(t, "10.1000/single.2024", "", "PubMed") for t in titles])
+    unique = LIB.load_json(work / "records.json")["unique"]
+    assert [u["members"] for u in unique] == [list(range(len(titles)))]
+    with open(work / "duplicates.csv", encoding="utf-8-sig", newline="") as f:
+        matched = {int(row["member_index"]): row["matched_on"] for row in csv.DictReader(f)}
+    assert matched == {i: ("first" if i == 0 else "doi") for i in range(len(titles))}
+
+
+def test_prepare_records_blank_title_pmid_group_keeps_distinct_doi_study_separate(tmp_path: Path) -> None:
+    """A titleless record that gained a title via PMID does not bridge a different study on the same DOI."""
+    work = _prepare_ris(tmp_path, [
+        ("", "10.1000/supp.2024", "90001234", "Scopus"),
+        ("Author reply to comments on the pediatric kidney injury trial", "", "90001234", "PubMed"),
+        ("Urinary NGAL in infants after cardiac surgery", "10.1000/supp.2024", "", "Embase"),
+    ])
+    unique = LIB.load_json(work / "records.json")["unique"]
+    assert [u["members"] for u in unique] == [[0, 1], [2]]
+
+
+def test_prepare_records_deduplicates_matching_pmid_records_after_a_doi_conflict(tmp_path: Path) -> None:
+    """Two records with the same PMID and DOI still merge when an earlier same-PMID record had another DOI."""
+    work = _prepare_ris(tmp_path, [
+        ("Urinary NGAL in infants after cardiac surgery", "10.1000/wrong.doi", "90001234", "Scopus"),
+        ("Urinary NGAL in infants after cardiac surgery", "10.1000/real.doi", "90001234", "PubMed"),
+        ("Niao ye NGAL zai ying er xin zang shou shu hou de ying yong", "10.1000/real.doi", "90001234", "Embase"),
+    ])
+    unique = LIB.load_json(work / "records.json")["unique"]
+    assert [u["members"] for u in unique] == [[0], [1, 2]]
+
+
+@pytest.mark.parametrize("order", [
+    (0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0),
+])
+def test_prepare_records_middle_title_never_bridges_incompatible_doi_studies(
+        tmp_path: Path, order: tuple[int, int, int]) -> None:
+    """A middle title overlapping two unrelated studies on one DOI never merges them in any input order."""
+    items = [
+        ("Urinary NGAL biomarkers after neonatal cardiac surgery", "10.1000/supp.2024", "", "PubMed"),
+        ("Hepatic transaminase kinetics during adult liver transplantation", "10.1000/supp.2024", "", "PubMed"),
+        ("Urinary NGAL biomarkers and hepatic transaminase kinetics", "10.1000/supp.2024", "", "Embase"),
+    ]
+    rows = [items[k] for k in order]
+    work = _prepare_ris(tmp_path, rows)
+    unique = LIB.load_json(work / "records.json")["unique"]
+    a_pos, b_pos = order.index(0), order.index(1)
+    assert len(unique) == 2
+    assert not any(a_pos in u["members"] and b_pos in u["members"] for u in unique)
+
+
+def test_prepare_records_title_chain_never_collapses_incompatible_doi_studies(tmp_path: Path) -> None:
+    """A multi-step chain of overlapping titles on a shared DOI never merges incompatible endpoints."""
+    work = _prepare_ris(tmp_path, [
+        ("Urinary NGAL biomarkers after neonatal cardiac surgery", "10.1000/chain.2024", "", "PubMed"),
+        ("Urinary NGAL biomarkers and hepatic transaminase kinetics", "10.1000/chain.2024", "", "PubMed"),
+        ("Hepatic transaminase kinetics during adult liver transplantation", "10.1000/chain.2024", "", "PubMed"),
+        ("Adult liver transplantation outcomes with tacrolimus monotherapy", "10.1000/chain.2024", "", "PubMed"),
+    ])
+    unique = LIB.load_json(work / "records.json")["unique"]
+    assert not any(0 in u["members"] and 2 in u["members"] for u in unique)
+    assert not any(0 in u["members"] and 3 in u["members"] for u in unique)
+    assert not any(1 in u["members"] and 3 in u["members"] for u in unique)
