@@ -1601,3 +1601,31 @@ def test_freshness_thinned_roster_is_stale(tmp_path, capsys):
     assert rc == 5
     assert "STALE-REPORT reason=roster_mismatch" in out
     assert "report fresh" not in out
+
+
+@pytest.mark.parametrize("label", ["**Keywords:**", "__Keywords:__", "**Keywords：**"])
+def test_bold_keywords_label_with_the_colon_inside(label):
+    """The closing marks belong to the label, not to the list (#1184 item 54)."""
+    assert verify._keyword_list(f"{label}\nalpha, beta\n") == ["alpha", " beta"]
+    assert verify._keyword_list(f"{label}\n\nalpha, beta\n") == ["alpha", " beta"]
+    assert verify._keyword_list(f"{label} alpha, beta\n") == ["alpha", " beta"]
+    assert verify._keyword_list(f"{label}\n## Introduction\none\n") == []
+    assert verify._keyword_list(f"{label}\n") == []
+
+
+def test_keywords_list_that_starts_in_bold_is_kept():
+    assert verify._keyword_list("Keywords: **alpha**, beta\n") == ["**alpha**", " beta"]
+
+
+@pytest.mark.parametrize("underline", ["===", "---", "  ---  "])
+def test_empty_keywords_line_before_an_underlined_heading(tmp_path, underline):
+    """An underlined heading is not the keyword list (#1184 item 54)."""
+    paper = f"Keywords:\n\nIntroduction\n{underline}\none two\n"
+    assert verify._keyword_list(paper) == []
+    # The heading and its underline stay in the body count.
+    assert _markdown_counts(tmp_path, paper) == (4, None)
+
+
+def test_keywords_list_before_a_rule_is_kept():
+    assert verify._keyword_list("Keywords:\nalpha, beta\n\n---\n") == ["alpha", " beta"]
+    assert verify._keyword_list("Keywords:\nalpha, beta\n---\n") == ["alpha", " beta"]

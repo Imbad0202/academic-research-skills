@@ -568,10 +568,14 @@ _WORD_COUNT_TOLERANCE = 1.02  # §3.2: ±2% before fail (format-conversion noise
 
 _MD_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$", re.MULTILINE)
 # Never two "\s*" side by side: that is cubic on a run of blank lines.
-_KEYWORDS_LABEL = r"^\s*(?:(?:\*\*|__)\s*)?keywords?\s*(?:(?:\*\*|__)\s*)?[:：]"
+_KEYWORDS_LABEL = (r"^\s*(?:(?:\*\*|__)\s*)?keywords?\s*(?:(?:\*\*|__)\s*)?[:：]"
+                   r"(?:\*\*|__|(?!\*\*|__))")
 # The list may start on a later line than the label, but never on a heading.
+# A "---" line under a comma-separated list is read as a rule, not an underline.
 _KEYWORDS_LINE_RE = re.compile(
-    _KEYWORDS_LABEL + r"(?!\s*^[^\S\n]*#{1,6}(?:\s|\Z))\s*(.+?)\s*$",
+    _KEYWORDS_LABEL + r"(?!\s*^[^\S\n]*(?:#{1,6}(?:\s|\Z)"
+    r"|\S[^\n]*\n {0,3}=+[ \t\r]*$"
+    r"|[^\s,;、；][^,;、；\n]*\n {0,3}-+[ \t\r]*$))\s*(.+?)\s*$",
     re.IGNORECASE | re.MULTILINE)
 _EMPTY_KEYWORDS_RE = re.compile(
     _KEYWORDS_LABEL + r"[^\S\n]*$", re.IGNORECASE | re.MULTILINE)
