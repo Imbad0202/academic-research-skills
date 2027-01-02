@@ -60,6 +60,18 @@ class TestSegmentation(unittest.TestCase):
             parse_document("```\ncode\n")
         self.assertEqual(ctx.exception.kind, "unterminated_fence")
 
+    def test_backtick_info_string_not_treated_as_fence(self):
+        doc = parse_document("```foo``` is an inline code span.\n\nNext paragraph.\n")
+        self.assertEqual([b.kind for b in doc.blocks], ["text", "text"])
+        self.assertEqual(doc.blocks[0].first_line, "```foo``` is an inline code span.")
+
+        doc2 = parse_document("```foo``` inline.\n\nReal paragraph.\n\n```python\nx = 1\n```\n")
+        self.assertEqual([b.kind for b in doc2.blocks], ["text", "text", "fence"])
+        self.assertEqual(doc2.blocks[2].first_line, "```python")
+
+        tilde = parse_document("~~~foo`bar\ncode\n~~~\n")
+        self.assertEqual([b.kind for b in tilde.blocks], ["fence"])
+
     def test_table_run_is_one_block(self):
         text = "| a | b |\n|---|---|\n| 1 | 2 |\n"
         doc = parse_document(text)
