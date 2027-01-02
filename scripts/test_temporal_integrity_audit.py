@@ -479,6 +479,7 @@ def test_sentence_around_finds_standard_sentence_start_boundaries(draft, char_po
 
 
 @pytest.mark.parametrize("draft,char_pos,expected", [
+    ("Results<!--ref:a--> improved. 12 participants left.", 7, "Results<!--ref:a--> improved."),
     # First sentence in multi-sentence prose keeps offset 0
     ("First sentence. Second sentence.", 0, "First sentence."),
     ("First sentence. Second sentence.", 6, "First sentence."),
@@ -686,6 +687,10 @@ def test_p2_metadata_missing_multisentence_preserves_decimals_and_versions(tmp_p
 
 
 @pytest.mark.parametrize("prefix, expected", [
+    ("Background. ", "The method<!--ref:a--> was proposed by Dr. Smith in 2020."),
+    ("", "The method<!--ref:a--> was tested by Prof. J. Smith."),
+    ("", "The result<!--ref:a--> appears in Fig. 3 and Sec. IV."),
+    ("", "The results<!--ref:a--> match Smith et al. (2024)."),
     ("Background. ", "Smith et al. (2024)<!--ref:smith2024--> found gains."),
     ("We cited Smith et al. ", "Smith (2024, p. 12)<!--ref:smith2024--> reported gains."),
     ("", "Participants used an app. 12 reported gains (Chen & Lee, 2023, pp. 45–67)<!--ref:chen2023-->."),
@@ -703,3 +708,32 @@ def test_p2_cli_preserves_citation_periods_and_real_sentence_breaks(tmp_path, pr
     assert finding["finding_kind"] == "TEMPORAL-METADATA-MISSING"
     assert finding["draft_locator"]["line"] == 1
     assert finding["draft_locator"]["sentence"] == expected
+
+@pytest.mark.parametrize("draft,expected", [
+    ("Patients<!--ref:a--> were assigned to group B. The control group received placebo.",
+     "Patients<!--ref:a--> were assigned to group B."),
+    ("Patients<!--ref:a--> were enrolled in the U.S. The control group received placebo.",
+     "Patients<!--ref:a--> were enrolled in the U.S."),
+    ("Patients<!--ref:a--> were enrolled in the U.S.\n\n## Results",
+     "Patients<!--ref:a--> were enrolled in the U.S."),
+    ("Most respondents<!--ref:a--> answered no. 12 declined to answer.",
+     "Most respondents<!--ref:a--> answered no."),
+    ("The user<!--ref:a--> opened two tabs. I recorded the count.",
+     "The user<!--ref:a--> opened two tabs."),
+    ("We recorded<!--ref:a--> A, B, etc. 12 were excluded.",
+     "We recorded<!--ref:a--> A, B, etc."),
+    ("Acme Inc.<!--ref:a--> reported growth in 2020.",
+     "Acme Inc.<!--ref:a--> reported growth in 2020."),
+    ("Why?<!--ref:a--> We asked participants.",
+     "Why?<!--ref:a--> We asked participants."),
+    ("Excellent!<!--ref:a--> We recorded the response.",
+     "Excellent!<!--ref:a--> We recorded the response."),
+    ("The clinic<!--ref:a--> was on Main St. The control group received placebo.",
+     "The clinic<!--ref:a--> was on Main St."),
+    ("The study<!--ref:a--> was conducted at St. Mary Hospital.",
+     "The study<!--ref:a--> was conducted at St."),
+    ("The study<!--ref:a--> consulted Dr. van der Berg.",
+     "The study<!--ref:a--> consulted Dr."),
+])
+def test_sentence_around_preserves_main_end_boundaries(draft, expected):
+    assert _audit_mod._sentence_around(draft, draft.index("<!--ref:a-->")) == expected

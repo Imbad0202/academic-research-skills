@@ -68,6 +68,17 @@ SENTENCE_START_PATTERN = re.compile(
     rf"(?P<boundary>[.!?])(?:\s*<!--ref:{REF_SLUG_PATTERN}-->)*\s+"
 )
 REFERENCE_LABEL_PATTERN = re.compile(r"(?:[A-Z]+\d|[A-Z]\b|[IVXLCDM]+\b)")
+# For excerpt ends, preserve the original punctuation boundary unless the
+# continuation is explicit: a title and name, a reference label or a dated
+# author citation. Initials without a title and ambiguous abbreviations
+# (e.g. group B., no., etc., tabs.) keep their original end boundary.
+SENTENCE_END_PATTERN = re.compile(
+    r"\b(?:Dr|Prof|Mr|Mrs|Ms)\.[ \t]+(?:[A-Z]\.[ \t]+)*(?=[A-Z][a-z])"
+    r"|\b(?:Figs?|Eqs?|Secs?|Vols?|Chs?|Tabs?|Refs?)\.[ \t]+"
+    r"(?=(?:[A-Z]*\d+|[IVXLCDM]{2,})\b)"
+    r"|\bet al\.[ \t]+(?=\((?:19|20)\d{2}\b)"
+    r"|(?P<boundary>[.!?](?:\s|$))"
+)
 
 COMPARATOR_FORM_A = re.compile(
     r"(?P<adj>prior|previous|earlier|older|preceding)\s+"
@@ -172,8 +183,11 @@ def _sentence_around(draft: str, char_pos: int) -> str:
                 continue
         start = pos
     # Find next sentence terminator at/after char_pos
-    m_post = re.search(r"[.!?](\s|$)", post)
-    end = char_pos + m_post.end() if m_post else len(draft)
+    end = len(draft)
+    for m_post in SENTENCE_END_PATTERN.finditer(post):
+        if m_post["boundary"]:
+            end = char_pos + m_post.end()
+            break
     return draft[start:end].strip()
 
 
