@@ -24,12 +24,19 @@ PLAN_SCHEMA_PATH = SUITE_ROOT / "study_plan.schema.json"
 SET_PATH = SUITE_ROOT / "heldout_set.json"
 SET_SCHEMA_PATH = SUITE_ROOT / "heldout_set.schema.json"
 MANIFEST_SCHEMA_PATH = SUITE_ROOT / "materialized_manifest.schema.json"
+LEGACY_ROOT = SUITE_ROOT / "revisions" / "0.1.0"
+LEGACY_PLAN_PATH = LEGACY_ROOT / "study_plan.json"
+LEGACY_PLAN_SCHEMA_PATH = LEGACY_ROOT / "study_plan.schema.json"
+LEGACY_MANIFEST_SCHEMA_PATH = LEGACY_ROOT / "materialized_manifest.schema.json"
 REGISTRY_PATH = ROOT / "evals" / "heldout" / "suite_registry.json"
 DESIGN_PATH = ROOT / "docs" / "design" / "2026-08-13-582-role-topology-utility-design.md"
 CODEBOOK_PATH = SUITE_ROOT / "codebook.md"
 INVOCATION_ADAPTER_PATH = SUITE_ROOT / "invocation_adapter.md"
 SUITE = "role_topology_utility"
-MANIFEST_VERSION = "role-topology-materialized-manifest/1.0"
+MANIFEST_VERSION = "role-topology-materialized-manifest/0.2.0"
+PLAN_SCHEMA_VERSION = "role-topology-study-plan/0.2.0"
+LEGACY_PLAN_SCHEMA_VERSION = "role-topology-study-plan/1.0"
+LEGACY_MANIFEST_VERSION = "role-topology-materialized-manifest/1.0"
 TOKEN_ESTIMATE_METHOD = "ceil_utf8_bytes_div_3_plus_dependency_output_caps"
 EXPECTED_ARMS = {
     "decomposable_reviewer_evidence_review": {
@@ -37,16 +44,40 @@ EXPECTED_ARMS = {
         "review_panel_2": 2,
         "review_panel_5": 5,
         "review_panel_7": 7,
+        "review_repeat_2": 2,
+        "review_repeat_5": 5,
+        "review_repeat_7": 7,
     },
     "sequential_writing_revision": {
         "writing_inline_1": 1,
         "writing_sequence_2": 2,
         "writing_sequence_5": 5,
         "writing_applicable_full_8": 8,
+        "writing_repeat_2": 2,
+        "writing_repeat_5": 5,
+        "writing_repeat_8": 8,
     },
 }
+INLINE_REPEAT = {
+    "decomposable_reviewer_evidence_review": (
+        "review_repeat_",
+        "evals/heldout/role_topology_utility/inline_reviewer.md",
+        "inline_evidence_reviewer",
+    ),
+    "sequential_writing_revision": (
+        "writing_repeat_",
+        "evals/heldout/role_topology_utility/inline_writer.md",
+        "inline_revision_writer",
+    ),
+}
+# These repeats end on the paired arm's final role and study output contract.
+# Longer repeats stay on the inline role: the production final-role file plus
+# every retained note exceeds the frozen 24,000-token preflight.
+SHARED_FINAL_SYNTHESIS = {
+    "decomposable_reviewer_evidence_review": {"review_repeat_5"},
+}
 EXPECTED_TASK_CLASSES_SHA256 = (
-    "5deed0c6a780219ff61e6a69739ecc4c2a2f16b8123cf412f739711313ddc7a9"
+    "90554316fff6c4733e5f116d997cea68a2acd92f48cb4209e1fa509ef23520b5"
 )
 EXPECTED_SUBJECT_BLIND_FIELDS = [
     "arm_id",
@@ -73,6 +104,14 @@ EXPECTED_ADJUDICATOR_BLIND_FIELDS = [
     "aggregate",
 ]
 WRITING_FORBIDDEN = {"accept", "reject", "minor_revision", "major_revision"}
+COMPARISON_GROUP_CUES = (
+    "repeated same-reviewer",
+    "repeated same-writer",
+    "same-reviewer call",
+    "same-writer call",
+    "comparison group",
+    "repeat arm",
+)
 
 
 class TopologyError(ValueError):
@@ -115,6 +154,29 @@ def _canonical_json(value: Any) -> bytes:
     ).encode("utf-8")
 
 
+def schema_path_for(artifact: str, schema_version: str) -> Path:
+    """Return the schema whose rules match one artifact revision.
+
+    ``study_plan`` revisions are ``role-topology-study-plan/0.2.0`` and
+    ``role-topology-study-plan/1.0``. ``materialized_manifest`` revisions are
+    ``role-topology-materialized-manifest/0.2.0`` and
+    ``role-topology-materialized-manifest/1.0``. The same ``/1.0`` suffix is not
+    reused for the 360-call rules.
+    """
+    paths = {
+        ("study_plan", PLAN_SCHEMA_VERSION): PLAN_SCHEMA_PATH,
+        ("study_plan", LEGACY_PLAN_SCHEMA_VERSION): LEGACY_PLAN_SCHEMA_PATH,
+        ("materialized_manifest", MANIFEST_VERSION): MANIFEST_SCHEMA_PATH,
+        ("materialized_manifest", LEGACY_MANIFEST_VERSION): LEGACY_MANIFEST_SCHEMA_PATH,
+    }
+    try:
+        return paths[(artifact, schema_version)]
+    except KeyError as exc:
+        raise TopologyError(
+            f"no validation rules for {artifact} schema_version {schema_version}"
+        ) from exc
+
+
 def _validate_schema(instance: dict[str, Any], schema_path: Path, label: str) -> None:
     schema = load_json_strict(schema_path)
     try:
@@ -153,6 +215,72 @@ def load_assets() -> tuple[dict[str, Any], dict[str, Any]]:
     _validate_schema(heldout, SET_SCHEMA_PATH, "held-out set")
     validate_assets(plan, heldout)
     return plan, heldout
+
+
+def _validate_call_matched_repeats(task: dict[str, Any]) -> None:
+    """Each multi-seat arm needs a repeat with the same call count.
+
+    Otherwise a gain on a larger panel is confounded with simply spending more
+    model calls. Intermediates stay parallel and use the inline role. A repeat
+    listed in ``SHARED_FINAL_SYNTHESIS`` then uses the paired arm's final role
+    and study output contract; every other repeat keeps the inline role there.
+    """
+    prefix, role_ref, role_id = INLINE_REPEAT[task["task_class_id"]]
+    shared_final = SHARED_FINAL_SYNTHESIS.get(task["task_class_id"], set())
+    arms = {arm["arm_id"]: arm for arm in task["arms"]}
+    for arm in task["arms"]:
+        if arm["role_count"] == 1 or arm["arm_id"].startswith(prefix):
+            continue
+        repeat_id = f"{prefix}{arm['role_count']}"
+        repeat = arms.get(repeat_id)
+        if repeat is None or repeat["role_count"] != arm["role_count"]:
+            raise TopologyError(
+                f"{arm['arm_id']}: missing same-role repeated-call arm with matched call count"
+            )
+        roles = repeat["roles"]
+        intermediates = [
+            role for role in roles if role["output_kind"] == "intermediate_artifact"
+        ]
+        finals = [role for role in roles if role["output_kind"] == "final_outcome"]
+        if [role["seat_id"] for role in finals] != [repeat["final_output_seat"]]:
+            raise TopologyError(f"{repeat_id}: repeated-call arm needs one final seat")
+        if any(role["role_ref"] != role_ref or role["role_id"] != role_id for role in intermediates):
+            raise TopologyError(
+                f"{repeat_id}: repeated-call arm must reuse the inline solo role"
+            )
+        panel_final = next(
+            role for role in arm["roles"] if role["output_kind"] == "final_outcome"
+        )
+        repeat_final = finals[0]
+        if task["task_class_id"] == "sequential_writing_revision":
+            panel_text = panel_final["study_output_contract"]
+            repeat_text = repeat_final["study_output_contract"]
+            if (
+                panel_text != repeat_text
+                or "original evidence" not in panel_text.casefold()
+                or "only retained notes" in panel_text.casefold()
+            ):
+                raise TopologyError(
+                    f"{repeat_id}: final evidence permission differs from {arm['arm_id']}"
+                )
+        if repeat_id in shared_final:
+            for key in ("role_id", "role_ref", "study_output_contract"):
+                if repeat_final[key] != panel_final[key]:
+                    raise TopologyError(
+                        f"{repeat_id}: final synthesis role or instructions differ from {arm['arm_id']}"
+                    )
+        elif (
+            repeat_final["role_ref"] != role_ref or repeat_final["role_id"] != role_id
+        ):
+            raise TopologyError(
+                f"{repeat_id}: repeated-call arm must reuse the inline solo role"
+            )
+        if finals[0]["depends_on"] != [role["seat_id"] for role in intermediates]:
+            raise TopologyError(f"{repeat_id}: final seat must retain every repeated call")
+        if any(role["depends_on"] or role["stage"] != 0 for role in intermediates):
+            raise TopologyError(f"{repeat_id}: repeated calls must be parallel and independent")
+        if finals[0]["stage"] != 1:
+            raise TopologyError(f"{repeat_id}: synthesis stage drifted")
 
 
 def validate_assets(plan: dict[str, Any], heldout: dict[str, Any]) -> None:
@@ -195,7 +323,14 @@ def validate_assets(plan: dict[str, Any], heldout: dict[str, Any]) -> None:
                         f"{arm['arm_id']}/{role['seat_id']}: dependency is not earlier: {sorted(missing)}"
                     )
                 _safe_repo_file(role["role_ref"])
+                contract = role["study_output_contract"].casefold()
+                for cue in COMPARISON_GROUP_CUES:
+                    if cue in contract:
+                        raise TopologyError(
+                            f"{arm['arm_id']}/{role['seat_id']}: comparison-group cue in study output contract"
+                        )
                 prior.add(role["seat_id"])
+        _validate_call_matched_repeats(task)
     if _sha256(_canonical_json(plan["task_classes"])) != EXPECTED_TASK_CLASSES_SHA256:
         raise TopologyError("task class evaluator or exact role graph drifted")
 

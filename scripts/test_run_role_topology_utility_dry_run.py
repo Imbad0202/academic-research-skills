@@ -25,7 +25,7 @@ def _assets():
 def test_real_assets_validate_and_materialize_exact_frozen_call_count():
     plan, heldout = runner.load_assets()
     manifest, prompts = runner.build_manifest(plan, heldout)
-    assert len(manifest["calls"]) == len(prompts) == 186
+    assert len(manifest["calls"]) == len(prompts) == 360
     assert manifest["dispatch_authorized"] is False
     assert manifest["measurement_generated"] is False
 
@@ -33,11 +33,64 @@ def test_real_assets_validate_and_materialize_exact_frozen_call_count():
 def test_task_classes_have_independent_exact_arms_and_evaluators():
     plan, _heldout = _assets()
     classes = {row["task_class_id"]: row for row in plan["task_classes"]}
-    assert [arm["role_count"] for arm in classes["decomposable_reviewer_evidence_review"]["arms"]] == [1, 2, 5, 7]
+    assert [arm["role_count"] for arm in classes["decomposable_reviewer_evidence_review"]["arms"]] == [1, 2, 5, 7, 2, 5, 7]
     writing = classes["sequential_writing_revision"]
-    assert [arm["role_count"] for arm in writing["arms"]] == [1, 2, 5, 8]
+    assert [arm["role_count"] for arm in writing["arms"]] == [1, 2, 5, 8, 2, 5, 8]
     assert writing["evaluator_id"] == "writing-revision-rubric-v1"
     assert classes["decomposable_reviewer_evidence_review"]["evaluator_id"] == "reviewer-evidence-rubric-v1"
+
+
+def test_multi_seat_arms_repeat_the_same_solo_role_for_a_matched_call_count():
+    """A larger panel also spends more calls. Each multi-seat arm needs the same
+    inline role repeated for that exact call count, or role diversity stays confounded
+    with extra model calls."""
+    plan, _heldout = _assets()
+    for task in plan["task_classes"]:
+        task_id = task["task_class_id"]
+        if task_id == "decomposable_reviewer_evidence_review":
+            prefix = "review_repeat_"
+            inline_ref = "evals/heldout/role_topology_utility/inline_reviewer.md"
+        else:
+            prefix = "writing_repeat_"
+            inline_ref = "evals/heldout/role_topology_utility/inline_writer.md"
+        arms = {arm["arm_id"]: arm for arm in task["arms"]}
+        shared_final = runner.SHARED_FINAL_SYNTHESIS.get(task_id, set())
+        for arm in task["arms"]:
+            if arm["role_count"] == 1 or arm["arm_id"].startswith(prefix):
+                continue
+            match = arms.get(f"{prefix}{arm['role_count']}")
+            assert match is not None, arm["arm_id"]
+            assert match["role_count"] == len(match["roles"]) == arm["role_count"]
+            intermediates = [
+                role for role in match["roles"] if role["output_kind"] == "intermediate_artifact"
+            ]
+            finals = [role for role in match["roles"] if role["output_kind"] == "final_outcome"]
+            assert {role["role_ref"] for role in intermediates} == {inline_ref}
+            assert len({role["role_id"] for role in intermediates}) == 1
+            panel_final = next(
+                role for role in arm["roles"] if role["output_kind"] == "final_outcome"
+            )
+            if match["arm_id"] in shared_final:
+                assert finals[0]["role_id"] == panel_final["role_id"]
+                assert finals[0]["role_ref"] == panel_final["role_ref"]
+                assert finals[0]["study_output_contract"] == panel_final["study_output_contract"]
+            else:
+                assert finals[0]["role_ref"] == inline_ref
+            assert [role["seat_id"] for role in finals] == [match["final_output_seat"]]
+            assert finals[0]["depends_on"] == [role["seat_id"] for role in intermediates]
+            assert all(role["depends_on"] == [] and role["stage"] == 0 for role in intermediates)
+            assert finals[0]["stage"] == 1
+    matched = plan["uncertainty"]["call_count_matched_repeat_arm_by_task"]
+    assert matched["decomposable_reviewer_evidence_review"] == {
+        "2": "review_repeat_2",
+        "5": "review_repeat_5",
+        "7": "review_repeat_7",
+    }
+    assert matched["sequential_writing_revision"] == {
+        "2": "writing_repeat_2",
+        "5": "writing_repeat_5",
+        "8": "writing_repeat_8",
+    }
 
 
 def test_writing_never_reuses_accept_reject_outcomes():
@@ -51,13 +104,93 @@ def test_writing_never_reuses_accept_reject_outcomes():
             assert all(label in constraints for label in ("accept", "reject", "minor revision", "major revision"))
 
 
+def test_plan_version_0_2_0_does_not_close_the_issue():
+    plan, _heldout = _assets()
+    assert plan["plan_version"] == "0.2.0"
+    assert plan["claims_boundary"]["issue_closed_by_assets"] is False
+    schema = runner.load_json_strict(runner.PLAN_SCHEMA_PATH)
+    assert schema["properties"]["plan_version"]["const"] == "0.2.0"
+    design = (ROOT / "docs/design/2026-08-13-582-role-topology-utility-design.md").read_text(
+        encoding="utf-8"
+    )
+    readme = (ROOT / "evals/heldout/role_topology_utility/README.md").read_text(encoding="utf-8")
+    assert "0.2.0" in design and "0.1.0" in design
+    assert "plan 0.2.0" in readme
+    assert "does not close" in design
+
+
+def test_five_call_review_arms_share_final_synthesis_role_and_instructions():
+    plan, heldout = _assets()
+    task = next(
+        row
+        for row in plan["task_classes"]
+        if row["task_class_id"] == "decomposable_reviewer_evidence_review"
+    )
+    arms = {arm["arm_id"]: arm for arm in task["arms"]}
+    panel_final = next(
+        role
+        for role in arms["review_panel_5"]["roles"]
+        if role["output_kind"] == "final_outcome"
+    )
+    repeat_final = next(
+        role
+        for role in arms["review_repeat_5"]["roles"]
+        if role["output_kind"] == "final_outcome"
+    )
+    assert panel_final["role_id"] == repeat_final["role_id"] == "editorial_synthesizer"
+    assert (
+        panel_final["role_ref"]
+        == repeat_final["role_ref"]
+        == "academic-paper-reviewer/agents/editorial_synthesizer_agent.md"
+    )
+    assert panel_final["study_output_contract"] == repeat_final["study_output_contract"]
+    intermediates = [
+        role
+        for role in arms["review_repeat_5"]["roles"]
+        if role["output_kind"] == "intermediate_artifact"
+    ]
+    assert len(intermediates) == 4
+    assert {role["role_id"] for role in intermediates} == {"inline_evidence_reviewer"}
+
+
+@pytest.mark.parametrize("field", ["study_output_contract", "role_id", "role_ref"])
+def test_five_call_review_final_checks_each_role_field_with_a_valid_contract(field):
+    """Each comparison starts from the shared contract. A role-id or role-ref
+    miss must fail on its own, even when the output contract stays valid."""
+    plan, heldout = _assets()
+    mutated = copy.deepcopy(plan)
+    repeat = next(
+        arm for arm in mutated["task_classes"][0]["arms"] if arm["arm_id"] == "review_repeat_5"
+    )
+    final = next(role for role in repeat["roles"] if role["output_kind"] == "final_outcome")
+    panel = next(
+        arm for arm in mutated["task_classes"][0]["arms"] if arm["arm_id"] == "review_panel_5"
+    )
+    panel_final = next(role for role in panel["roles"] if role["output_kind"] == "final_outcome")
+    if field == "study_output_contract":
+        final["study_output_contract"] = (
+            "Using only retained reviewer outputs, return two deduplicated syntheses of "
+            "atomic anchored findings; do not emit editorial-decision labels."
+        )
+    elif field == "role_id":
+        final["role_id"] = "inline_evidence_reviewer"
+    else:
+        final["role_ref"] = "evals/heldout/role_topology_utility/inline_reviewer.md"
+    if field != "study_output_contract":
+        assert final["study_output_contract"] == panel_final["study_output_contract"]
+    with pytest.raises(
+        runner.TopologyError, match="final synthesis role or instructions differ"
+    ):
+        runner.validate_assets(mutated, heldout)
+
+
 def test_budget_tools_replicates_stopping_and_uncertainty_are_frozen():
     plan, _heldout = _assets()
     assert plan["budgets"] == {
         "per_call_input_token_cap": 24000,
         "per_call_output_token_cap": 1500,
         "no_rollover_between_seats": True,
-        "planned_subject_calls": 186,
+        "planned_subject_calls": 360,
         "judge_calls_included": False,
         "api_spend_authorized_usd": 0,
     }
@@ -77,6 +210,178 @@ def test_unique_verified_value_requires_blinded_human_verification():
     assert uvv["blind_adjudicator_required"] is True
     assert uvv["cross_task_label_reuse"] is False
     assert uvv["unavailable_panel_status"] == "NOT_COMPUTABLE"
+
+
+def test_repeat_intermediates_describe_the_task_without_a_comparison_group():
+    plan, heldout = runner.load_assets()
+    manifest, prompts = runner.build_manifest(plan, heldout)
+    cues = ("repeated same-reviewer", "repeated same-writer", "comparison group", "repeat arm")
+    counts = {"decomposable_reviewer_evidence_review": 0, "sequential_writing_revision": 0}
+    for call in manifest["calls"]:
+        if not call["arm_id"].endswith(tuple(f"_repeat_{n}" for n in (2, 5, 7, 8))):
+            continue
+        if call["output_kind"] != "intermediate_artifact":
+            continue
+        counts[call["task_class"]] += 1
+        prompt = prompts[call["prompt_template_path"]].decode("utf-8").casefold()
+        assert all(cue not in prompt for cue in cues)
+        assert "only" in call["study_output_contract"].casefold()
+    assert counts == {
+        "decomposable_reviewer_evidence_review": 66,
+        "sequential_writing_revision": 72,
+    }
+    mutated = copy.deepcopy(plan)
+    role = next(
+        role
+        for role in mutated["task_classes"][0]["arms"]
+        if role["arm_id"] == "review_repeat_5"
+        for role in role["roles"]
+        if role["output_kind"] == "intermediate_artifact"
+    )
+    role["study_output_contract"] = (
+        "Return only role-scoped atomic anchored findings from this repeated same-reviewer call; "
+        "do not synthesize other seats or emit editorial-decision labels."
+    )
+    with pytest.raises(runner.TopologyError, match="comparison-group cue"):
+        runner.validate_assets(mutated, heldout)
+
+
+def test_matched_writing_finals_share_permission_to_use_original_evidence():
+    plan, heldout = _assets()
+    writing = next(
+        row for row in plan["task_classes"] if row["task_class_id"] == "sequential_writing_revision"
+    )
+    arms = {arm["arm_id"]: arm for arm in writing["arms"]}
+    pairs = (
+        ("writing_sequence_2", "writing_repeat_2"),
+        ("writing_sequence_5", "writing_repeat_5"),
+        ("writing_applicable_full_8", "writing_repeat_8"),
+    )
+    for panel_id, repeat_id in pairs:
+        panel_final = next(
+            role for role in arms[panel_id]["roles"] if role["output_kind"] == "final_outcome"
+        )
+        repeat_final = next(
+            role for role in arms[repeat_id]["roles"] if role["output_kind"] == "final_outcome"
+        )
+        assert panel_final["study_output_contract"] == repeat_final["study_output_contract"]
+        contract = panel_final["study_output_contract"].casefold()
+        assert "original evidence" in contract
+        assert "only retained notes" not in contract
+    mutated = copy.deepcopy(plan)
+    writing = next(
+        row for row in mutated["task_classes"] if row["task_class_id"] == "sequential_writing_revision"
+    )
+    final = next(
+        role
+        for arm in writing["arms"]
+        if arm["arm_id"] == "writing_repeat_5"
+        for role in arm["roles"]
+        if role["output_kind"] == "final_outcome"
+    )
+    final["study_output_contract"] = (
+        "Using only retained notes from earlier calls, return the revised passage and a "
+        "requirement-to-span trace; do not emit editorial-decision labels."
+    )
+    with pytest.raises(runner.TopologyError, match="final evidence permission differs"):
+        runner.validate_assets(mutated, heldout)
+
+
+def _manifest_shell(schema_version: str, call_count: int) -> dict:
+    calls = []
+    for index in range(1, call_count + 1):
+        call_id = f"call-{index:03d}"
+        calls.append(
+            {
+                "call_id": call_id,
+                "sequence_index": index,
+                "task_class": "decomposable_reviewer_evidence_review",
+                "scenario_id": "rtu-review-quant",
+                "arm_id": "review_inline_1",
+                "replicate_id": 1,
+                "seat_id": "review-solo",
+                "role_id": "inline_evidence_reviewer",
+                "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+                "role_ref_sha256": "a" * 64,
+                "role_contract_embedded": True,
+                "invocation_adapter_ref": "evals/heldout/role_topology_utility/invocation_adapter.md",
+                "invocation_adapter_sha256": "b" * 64,
+                "invocation_adapter_embedded": True,
+                "output_kind": "final_outcome",
+                "study_output_contract": "x" * 80,
+                "study_output_contract_sha256": "c" * 64,
+                "study_output_contract_embedded": True,
+                "stage": 0,
+                "depends_on": [],
+                "dependency_injection_required": False,
+                "prompt_template_path": f"prompts/{call_id}.txt",
+                "prompt_template_sha256": "d" * 64,
+                "token_estimate_method": "ceil_utf8_bytes_div_3_plus_dependency_output_caps",
+                "estimated_template_tokens": 100,
+                "reserved_dependency_tokens": 0,
+                "estimated_worst_case_input_tokens": 100,
+                "input_token_cap": 24000,
+                "output_token_cap": 1500,
+                "tools": [],
+                "web": False,
+                "dispatch_authorized": False,
+            }
+        )
+    return {
+        "schema_version": schema_version,
+        "suite": "role_topology_utility",
+        "plan_sha256": "e" * 64,
+        "heldout_sha256": "f" * 64,
+        "write_once": True,
+        "dispatch_authorized": False,
+        "measurement_generated": False,
+        "calls": calls,
+    }
+
+
+def test_schema_revisions_identify_plan_and_manifest_rules():
+    plan, heldout = runner.load_assets()
+    manifest, _prompts = runner.build_manifest(plan, heldout)
+    legacy_plan = runner.load_json_strict(runner.LEGACY_PLAN_PATH)
+    revisions = {
+        "study_plan": {
+            runner.PLAN_SCHEMA_VERSION: plan,
+            runner.LEGACY_PLAN_SCHEMA_VERSION: legacy_plan,
+        },
+        "materialized_manifest": {
+            runner.MANIFEST_VERSION: manifest,
+            runner.LEGACY_MANIFEST_VERSION: _manifest_shell(runner.LEGACY_MANIFEST_VERSION, 186),
+        },
+    }
+    ids = set()
+    for artifact, instances in revisions.items():
+        for schema_version, instance in instances.items():
+            path = runner.schema_path_for(artifact, schema_version)
+            schema = runner.load_json_strict(path)
+            assert schema["$id"] not in ids
+            ids.add(schema["$id"])
+            assert schema["properties"]["schema_version"]["const"] == schema_version
+            assert schema_version.endswith("/1.0") is (schema_version in {
+                runner.LEGACY_PLAN_SCHEMA_VERSION,
+                runner.LEGACY_MANIFEST_VERSION,
+            })
+            runner._validate_schema(instance, path, artifact)
+            for other_artifact, other_instances in revisions.items():
+                for other_version in other_instances:
+                    if other_artifact == artifact and other_version == schema_version:
+                        continue
+                    with pytest.raises(runner.TopologyError):
+                        runner._validate_schema(
+                            instance,
+                            runner.schema_path_for(other_artifact, other_version),
+                            "other revision",
+                        )
+    with pytest.raises(runner.TopologyError, match="no validation rules"):
+        runner.schema_path_for("study_plan", "role-topology-study-plan/1.0-ambiguous")
+    assert plan["schema_version"] == runner.PLAN_SCHEMA_VERSION
+    assert manifest["schema_version"] == runner.MANIFEST_VERSION
+    assert legacy_plan["plan_version"] == "0.1.0"
+    assert heldout["schema_version"] == "role-topology-heldout/1.0"
 
 
 def test_subject_prompts_hide_gold_and_exact_arm_identifiers():
@@ -134,9 +439,9 @@ def test_manifest_order_ids_paths_hashes_and_dependencies_are_deterministic():
     assert runner._canonical_json(first) == runner._canonical_json(second)
     assert first_prompts == second_prompts
     calls = first["calls"]
-    assert [row["call_id"] for row in calls] == [f"call-{i:03d}" for i in range(1, 187)]
-    assert [row["sequence_index"] for row in calls] == list(range(1, 187))
-    assert len({row["prompt_template_path"] for row in calls}) == 186
+    assert [row["call_id"] for row in calls] == [f"call-{i:03d}" for i in range(1, 361)]
+    assert [row["sequence_index"] for row in calls] == list(range(1, 361))
+    assert len({row["prompt_template_path"] for row in calls}) == 360
     runner.validate_manifest_integrity(first, first_prompts, plan, heldout)
 
 
@@ -206,10 +511,10 @@ def test_materialize_writes_closed_hash_bound_no_dispatch_manifest(tmp_path: Pat
     result = runner.materialize(tmp_path / "packet")
     manifest = json.loads((tmp_path / "packet" / "prompt-manifest.json").read_text(encoding="utf-8"))
     assert result["status"] == "MATERIALIZED_NO_DISPATCH"
-    assert result["call_count"] == 186
+    assert result["call_count"] == 360
     assert manifest["dispatch_authorized"] is False
     assert manifest["measurement_generated"] is False
-    assert len(list((tmp_path / "packet" / "prompts").glob("*.txt"))) == 186
+    assert len(list((tmp_path / "packet" / "prompts").glob("*.txt"))) == 360
 
 
 def test_dry_run_cli_writes_nothing(tmp_path: Path, monkeypatch, capsys):
@@ -230,6 +535,20 @@ def test_materializer_refuses_nonempty_destination(tmp_path: Path):
     with pytest.raises(runner.TopologyError, match="refusing non-empty"):
         runner.materialize(target)
     assert (target / "owned.txt").read_text(encoding="utf-8") == "preserve"
+
+
+def test_repeat_arm_cannot_swap_in_a_different_role():
+    plan, heldout = _assets()
+    mutated = copy.deepcopy(plan)
+    repeat = next(
+        arm
+        for arm in mutated["task_classes"][0]["arms"]
+        if arm["arm_id"] == "review_repeat_5"
+    )
+    repeat["roles"][0]["role_ref"] = "academic-paper-reviewer/agents/methodology_reviewer_agent.md"
+    repeat["roles"][0]["role_id"] = "methodology_reviewer"
+    with pytest.raises(runner.TopologyError, match="must reuse the inline solo role"):
+        runner.validate_assets(mutated, heldout)
 
 
 def test_role_count_or_arm_drift_fails_closed():

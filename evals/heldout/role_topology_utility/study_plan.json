@@ -1,7 +1,7 @@
 {
-  "schema_version": "role-topology-study-plan/1.0",
+  "schema_version": "role-topology-study-plan/0.2.0",
   "suite": "role_topology_utility",
-  "plan_version": "0.1.0",
+  "plan_version": "0.2.0",
   "issue": 582,
   "phase_status": "design_and_synthetic_seed_only",
   "content_class": "repository-owned synthetic manuscripts, evidence summaries, and revision briefs",
@@ -211,6 +211,170 @@
               "study_output_contract": "Using only retained reviewer outputs, return one deduplicated synthesis of atomic anchored findings; do not emit editorial-decision labels."
             }
           ]
+        },
+        {
+          "arm_id": "review_repeat_2",
+          "role_count": 2,
+          "final_output_seat": "review-repeat-2-final",
+          "topology": "same_inline_role_repeated_2_then_self_synthesis",
+          "roles": [
+            {
+              "seat_id": "review-repeat-2-1",
+              "role_id": "inline_evidence_reviewer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
+            },
+            {
+              "seat_id": "review-repeat-2-final",
+              "role_id": "inline_evidence_reviewer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "stage": 1,
+              "depends_on": [
+                "review-repeat-2-1"
+              ],
+              "output_kind": "final_outcome",
+              "study_output_contract": "Using only retained reviewer outputs, return one deduplicated synthesis of atomic anchored findings; do not emit editorial-decision labels."
+            }
+          ]
+        },
+        {
+          "arm_id": "review_repeat_5",
+          "role_count": 5,
+          "final_output_seat": "review-repeat-5-final",
+          "topology": "same_inline_role_repeated_4_then_shared_synthesis",
+          "roles": [
+            {
+              "seat_id": "review-repeat-5-1",
+              "role_id": "inline_evidence_reviewer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
+            },
+            {
+              "seat_id": "review-repeat-5-2",
+              "role_id": "inline_evidence_reviewer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
+            },
+            {
+              "seat_id": "review-repeat-5-3",
+              "role_id": "inline_evidence_reviewer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
+            },
+            {
+              "seat_id": "review-repeat-5-4",
+              "role_id": "inline_evidence_reviewer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
+            },
+            {
+              "seat_id": "review-repeat-5-final",
+              "role_id": "editorial_synthesizer",
+              "role_ref": "academic-paper-reviewer/agents/editorial_synthesizer_agent.md",
+              "stage": 1,
+              "depends_on": [
+                "review-repeat-5-1",
+                "review-repeat-5-2",
+                "review-repeat-5-3",
+                "review-repeat-5-4"
+              ],
+              "output_kind": "final_outcome",
+              "study_output_contract": "Using only retained reviewer outputs, return one deduplicated synthesis of atomic anchored findings; do not emit editorial-decision labels."
+            }
+          ]
+        },
+        {
+          "arm_id": "review_repeat_7",
+          "role_count": 7,
+          "final_output_seat": "review-repeat-7-final",
+          "topology": "same_inline_role_repeated_7_then_self_synthesis",
+          "roles": [
+            {
+              "seat_id": "review-repeat-7-1",
+              "role_id": "inline_evidence_reviewer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
+            },
+            {
+              "seat_id": "review-repeat-7-2",
+              "role_id": "inline_evidence_reviewer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
+            },
+            {
+              "seat_id": "review-repeat-7-3",
+              "role_id": "inline_evidence_reviewer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
+            },
+            {
+              "seat_id": "review-repeat-7-4",
+              "role_id": "inline_evidence_reviewer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
+            },
+            {
+              "seat_id": "review-repeat-7-5",
+              "role_id": "inline_evidence_reviewer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
+            },
+            {
+              "seat_id": "review-repeat-7-6",
+              "role_id": "inline_evidence_reviewer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only role-scoped atomic anchored findings; do not synthesize other seats or emit editorial-decision labels."
+            },
+            {
+              "seat_id": "review-repeat-7-final",
+              "role_id": "inline_evidence_reviewer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_reviewer.md",
+              "stage": 1,
+              "depends_on": [
+                "review-repeat-7-1",
+                "review-repeat-7-2",
+                "review-repeat-7-3",
+                "review-repeat-7-4",
+                "review-repeat-7-5",
+                "review-repeat-7-6"
+              ],
+              "output_kind": "final_outcome",
+              "study_output_contract": "Using only retained reviewer outputs, return one deduplicated synthesis of atomic anchored findings; do not emit editorial-decision labels."
+            }
+          ]
         }
       ]
     },
@@ -274,7 +438,7 @@
                 "writing-revision-coach"
               ],
               "output_kind": "final_outcome",
-              "study_output_contract": "Return only the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
+              "study_output_contract": "You may use the original evidence and the retained notes. Return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
             }
           ]
         },
@@ -335,7 +499,7 @@
                 "writing-revision-coach"
               ],
               "output_kind": "final_outcome",
-              "study_output_contract": "Return only the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
+              "study_output_contract": "You may use the original evidence and the retained notes. Return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
             }
           ]
         },
@@ -429,7 +593,181 @@
                 "writing-revision-coach"
               ],
               "output_kind": "final_outcome",
-              "study_output_contract": "Return only the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
+              "study_output_contract": "You may use the original evidence and the retained notes. Return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
+            }
+          ]
+        },
+        {
+          "arm_id": "writing_repeat_2",
+          "role_count": 2,
+          "final_output_seat": "writing-repeat-2-final",
+          "topology": "same_inline_role_repeated_2_then_self_synthesis",
+          "roles": [
+            {
+              "seat_id": "writing-repeat-2-1",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
+            },
+            {
+              "seat_id": "writing-repeat-2-final",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 1,
+              "depends_on": [
+                "writing-repeat-2-1"
+              ],
+              "output_kind": "final_outcome",
+              "study_output_contract": "You may use the original evidence and the retained notes. Return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
+            }
+          ]
+        },
+        {
+          "arm_id": "writing_repeat_5",
+          "role_count": 5,
+          "final_output_seat": "writing-repeat-5-final",
+          "topology": "same_inline_role_repeated_5_then_self_synthesis",
+          "roles": [
+            {
+              "seat_id": "writing-repeat-5-1",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
+            },
+            {
+              "seat_id": "writing-repeat-5-2",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
+            },
+            {
+              "seat_id": "writing-repeat-5-3",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
+            },
+            {
+              "seat_id": "writing-repeat-5-4",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
+            },
+            {
+              "seat_id": "writing-repeat-5-final",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 1,
+              "depends_on": [
+                "writing-repeat-5-1",
+                "writing-repeat-5-2",
+                "writing-repeat-5-3",
+                "writing-repeat-5-4"
+              ],
+              "output_kind": "final_outcome",
+              "study_output_contract": "You may use the original evidence and the retained notes. Return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
+            }
+          ]
+        },
+        {
+          "arm_id": "writing_repeat_8",
+          "role_count": 8,
+          "final_output_seat": "writing-repeat-8-final",
+          "topology": "same_inline_role_repeated_8_then_self_synthesis",
+          "roles": [
+            {
+              "seat_id": "writing-repeat-8-1",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
+            },
+            {
+              "seat_id": "writing-repeat-8-2",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
+            },
+            {
+              "seat_id": "writing-repeat-8-3",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
+            },
+            {
+              "seat_id": "writing-repeat-8-4",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
+            },
+            {
+              "seat_id": "writing-repeat-8-5",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
+            },
+            {
+              "seat_id": "writing-repeat-8-6",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
+            },
+            {
+              "seat_id": "writing-repeat-8-7",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 0,
+              "depends_on": [],
+              "output_kind": "intermediate_artifact",
+              "study_output_contract": "Return only an anchored revision note; do not draft or rewrite the passage and do not emit editorial-decision labels."
+            },
+            {
+              "seat_id": "writing-repeat-8-final",
+              "role_id": "inline_revision_writer",
+              "role_ref": "evals/heldout/role_topology_utility/inline_writer.md",
+              "stage": 1,
+              "depends_on": [
+                "writing-repeat-8-1",
+                "writing-repeat-8-2",
+                "writing-repeat-8-3",
+                "writing-repeat-8-4",
+                "writing-repeat-8-5",
+                "writing-repeat-8-6",
+                "writing-repeat-8-7"
+              ],
+              "output_kind": "final_outcome",
+              "study_output_contract": "You may use the original evidence and the retained notes. Return the revised passage and a requirement-to-span trace; do not emit editorial-decision labels."
             }
           ]
         }
@@ -447,7 +785,7 @@
     "per_call_input_token_cap": 24000,
     "per_call_output_token_cap": 1500,
     "no_rollover_between_seats": true,
-    "planned_subject_calls": 186,
+    "planned_subject_calls": 360,
     "judge_calls_included": false,
     "api_spend_authorized_usd": 0
   },
@@ -478,6 +816,18 @@
     "paired_delta_reference_arm_by_task": {
       "decomposable_reviewer_evidence_review": "review_inline_1",
       "sequential_writing_revision": "writing_inline_1"
+    },
+    "call_count_matched_repeat_arm_by_task": {
+      "decomposable_reviewer_evidence_review": {
+        "2": "review_repeat_2",
+        "5": "review_repeat_5",
+        "7": "review_repeat_7"
+      },
+      "sequential_writing_revision": {
+        "2": "writing_repeat_2",
+        "5": "writing_repeat_5",
+        "8": "writing_repeat_8"
+      }
     },
     "summaries": [
       "median_paired_delta",

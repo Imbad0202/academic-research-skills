@@ -1,13 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "ars://evals/heldout/role_topology_utility/study_plan.schema.json",
+  "$id": "ars://evals/heldout/role_topology_utility/study_plan.0.2.0.schema.json",
+  "description": "Validation rules for role-topology-study-plan/0.2.0 (plan_version 0.2.0, 360 subject calls). role-topology-study-plan/1.0 validates plan_version 0.1.0 and lives at revisions/0.1.0/study_plan.schema.json.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "suite", "plan_version", "issue", "phase_status", "content_class", "authority_design_ref", "invocation_adapter_ref", "task_classes", "model_contract", "budgets", "tools", "replicates", "stopping", "uncertainty", "unique_verified_value", "blinding", "dependencies", "claims_boundary"],
   "properties": {
-    "schema_version": {"const": "role-topology-study-plan/1.0"},
+    "schema_version": {"const": "role-topology-study-plan/0.2.0"},
     "suite": {"const": "role_topology_utility"},
-    "plan_version": {"const": "0.1.0"},
+    "plan_version": {"const": "0.2.0"},
     "issue": {"const": 582},
     "phase_status": {"const": "design_and_synthetic_seed_only"},
     "content_class": {"type": "string", "minLength": 20},
@@ -60,7 +61,7 @@
         "evaluator_id": {"enum": ["reviewer-evidence-rubric-v1", "writing-revision-rubric-v1"]},
         "outcome_vocabulary": {"type": "array", "minItems": 5, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z0-9_]+$"}},
         "forbidden_outcomes": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z0-9_]+$"}},
-        "arms": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/arm"}}
+        "arms": {"type": "array", "minItems": 7, "maxItems": 7, "items": {"$ref": "#/$defs/arm"}}
       }
     },
     "modelContract": {
@@ -81,7 +82,7 @@
         "per_call_input_token_cap": {"const": 24000},
         "per_call_output_token_cap": {"const": 1500},
         "no_rollover_between_seats": {"const": true},
-        "planned_subject_calls": {"const": 186},
+        "planned_subject_calls": {"const": 360},
         "judge_calls_included": {"const": false},
         "api_spend_authorized_usd": {"const": 0}
       }
@@ -103,10 +104,11 @@
     },
     "uncertainty": {
       "type": "object", "additionalProperties": false,
-      "required": ["report_all_replicate_values", "paired_delta_reference_arm_by_task", "summaries", "confidence_interval", "null_hypothesis_test", "minimum_complete_pairs_for_summary", "pool_task_classes", "pool_metrics_to_scalar"],
+      "required": ["report_all_replicate_values", "paired_delta_reference_arm_by_task", "call_count_matched_repeat_arm_by_task", "summaries", "confidence_interval", "null_hypothesis_test", "minimum_complete_pairs_for_summary", "pool_task_classes", "pool_metrics_to_scalar"],
       "properties": {
         "report_all_replicate_values": {"const": true},
         "paired_delta_reference_arm_by_task": {"type": "object", "additionalProperties": false, "required": ["decomposable_reviewer_evidence_review", "sequential_writing_revision"], "properties": {"decomposable_reviewer_evidence_review": {"const": "review_inline_1"}, "sequential_writing_revision": {"const": "writing_inline_1"}}},
+        "call_count_matched_repeat_arm_by_task": {"type": "object", "additionalProperties": false, "required": ["decomposable_reviewer_evidence_review", "sequential_writing_revision"], "properties": {"decomposable_reviewer_evidence_review": {"type": "object", "additionalProperties": false, "required": ["2", "5", "7"], "properties": {"2": {"const": "review_repeat_2"}, "5": {"const": "review_repeat_5"}, "7": {"const": "review_repeat_7"}}}, "sequential_writing_revision": {"type": "object", "additionalProperties": false, "required": ["2", "5", "8"], "properties": {"2": {"const": "writing_repeat_2"}, "5": {"const": "writing_repeat_5"}, "8": {"const": "writing_repeat_8"}}}}},
         "summaries": {"const": ["median_paired_delta", "minimum_paired_delta", "maximum_paired_delta", "paired_sign_count"]},
         "confidence_interval": {"const": "none_small_synthetic_seed"},
         "null_hypothesis_test": {"const": false},
