@@ -19,6 +19,11 @@ PAPER_FAILURES = REPO_ROOT / "academic-paper" / "references" / "failure_paths.md
 _TEN_ROUNDS = re.compile(r"\b10\s+rounds?\b", re.IGNORECASE)
 _ROUND_LIMIT = re.compile(r"\b\d+-round\s+limit\b", re.IGNORECASE)
 _ROUND_COUNT = re.compile(r"\b\d+[ -]+(?:total )?rounds?\b", re.IGNORECASE)
+_TRANSITION_EXPLORATORY_RULE = re.compile(
+    r"otherwise\s+`?not_fired_exploratory_mode`?\s+if\s+the\s+intent\s+at\s+the\s+transition\s+was\s+exploratory,"
+    r"\s+whether\s+or\s+not\s+a\s+paper\s+had\s+been\s+cited;\s+otherwise\s+`?not_fired_no_citation`?",
+    re.IGNORECASE,
+)
 _EARLY_EXPLORATORY_RULE = re.compile(
     r"use\s+`?not_fired_exploratory_mode`?\s+if\s+the\s+final\s+intent\s+was\s+exploratory",
     re.IGNORECASE,
@@ -123,6 +128,9 @@ def _check_reading_probe_statuses(mentor_text: str, summary_text: str) -> list[s
     if "not_fired_ended_early" not in prose_after_block:
         errors.append("mentor: missing prose explanation for not_fired_ended_early")
     transition_guard = "Only if the session ended before that transition"
+    transition_prose = prose_after_block.split(transition_guard, 1)[0]
+    if not _TRANSITION_EXPLORATORY_RULE.search(transition_prose):
+        errors.append("mentor: missing transition status rule when the probe does not fire")
     if transition_guard not in prose_after_block:
         errors.append("mentor: final intent must not override the transition status")
         early_end_prose = ""
@@ -229,3 +237,24 @@ def test_exploratory_ended_early_rule_mutation_is_detected() -> None:
         assert any("exploratory precedence" in e for e in errors), (
             f"failed to catch mutation to {wrong_status}: {errors!r}"
         )
+
+
+def test_transition_status_when_probe_does_not_fire_is_defined() -> None:
+    """At the Layer 2 -> Layer 3 transition nothing is emitted when the probe
+    does not fire. The mentor text must say how to work the status out, with
+    exploratory taking precedence over a missing citation (#1184 item 66)."""
+    mentor_text = MENTOR.read_text(encoding="utf-8")
+    summary_text = PROCESS_SUMMARY.read_text(encoding="utf-8")
+    assert _check_reading_probe_statuses(mentor_text, summary_text) == []
+
+    rule = (
+        "otherwise `not_fired_exploratory_mode` if the intent at the transition was exploratory, "
+        "whether or not a paper had been cited; otherwise `not_fired_no_citation`"
+    )
+    assert rule in mentor_text
+    swapped = rule.replace("not_fired_exploratory_mode", "TMP").replace(
+        "not_fired_no_citation", "not_fired_exploratory_mode"
+    ).replace("TMP", "not_fired_no_citation")
+    for mutated in (mentor_text.replace(rule, "", 1), mentor_text.replace(rule, swapped, 1)):
+        errors = _check_reading_probe_statuses(mutated, summary_text)
+        assert any("transition status rule" in e for e in errors), errors
