@@ -684,9 +684,10 @@ def _has_content_column(header):
 
 
 def _fits_every_row(text, delimiter, fmt):
-    """The header has several columns and every row has as many."""
+    """The header has several columns and every nonblank row has as many."""
     try:
-        widths = {len(row) for row in csv.reader(io.StringIO(text), delimiter=delimiter, **fmt) if row}
+        rows = csv.reader(io.StringIO(text), delimiter=delimiter, **fmt)
+        widths = {len(row) for row in rows if any(cell.strip() for cell in row)}
     except csv.Error:  # the wrong delimiter can turn the rest of the file into one oversized field
         return False
     return len(widths) == 1 and widths != {1}

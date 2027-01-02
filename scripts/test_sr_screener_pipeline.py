@@ -1979,7 +1979,8 @@ def test_parse_csv_reads_a_space_before_a_late_quoted_field() -> None:
 
 
 @pytest.mark.parametrize("delimiter", [";", "\t"])
-def test_parse_csv_keeps_records_when_sample_ends_inside_abstract(delimiter: str) -> None:
+@pytest.mark.parametrize("trailing_row", ["", " \r\n", "\t \r\n"], ids=["none", "space", "tab-space"])
+def test_parse_csv_keeps_records_when_sample_ends_inside_abstract(delimiter: str, trailing_row: str) -> None:
     buf = io.StringIO()
     writer = csv.writer(buf, delimiter=delimiter)
     writer.writerow(["Title", "Abstract", "Year", "DOI"])
@@ -1987,7 +1988,7 @@ def test_parse_csv_keeps_records_when_sample_ends_inside_abstract(delimiter: str
     for i in range(1, 21):
         writer.writerow([f"Trial {i}", abstract, "2024", f"10.1000/trial{i}"])
 
-    records = LIB.parse_csv(buf.getvalue())
+    records = LIB.parse_csv(buf.getvalue() + trailing_row)
     assert len(records) == 20
     assert [r["DO"][0] for r in records] == [f"10.1000/trial{i}" for i in range(1, 21)]
     assert records[-1]["TI"] == ["Trial 20"]
