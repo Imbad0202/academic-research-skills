@@ -531,14 +531,13 @@ def parse_medline(text):
 
 
 def _expand_pages(pg):
-    m = re.match(r"^([A-Za-z]*\d+)-(\d+)$", pg or "")
+    m = re.match(r"^([A-Za-z]*)(\d+)-(\d+)$", pg or "")
     if not m:
         return pg or "", ""
-    s, e = m.group(1), m.group(2)
-    digits = re.search(r"\d+$", s).group()
+    prefix, digits, e = m.group(1), m.group(2), m.group(3)
     if len(e) < len(digits):
         e = digits[: len(digits) - len(e)] + e
-    return s, e
+    return prefix + digits, prefix + e
 
 
 def medline_to_ris(r):

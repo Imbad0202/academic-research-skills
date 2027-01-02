@@ -2349,3 +2349,14 @@ def test_seed_title_match_prefers_the_same_words_then_agreeing_comparisons(
         tmp_path: Path, titles: list[str], seed: str, expected: str | None) -> None:
     work = _prepare_titles(tmp_path, titles, seed)
     assert LIB.load_json(work / "seeds.json") == [{"label": "Seed", "id": expected, "matched_on": expected and "title"}]
+
+
+def test_expand_pages_preserves_letter_prefix_on_medline_end_pages() -> None:
+    assert LIB._expand_pages("S123-5") == ("S123", "S125")
+    assert LIB._expand_pages("e1234-8") == ("e1234", "e1238")
+    assert LIB._expand_pages("S123-125") == ("S123", "S125")
+    assert LIB._expand_pages("123-5") == ("123", "125")
+
+    records = LIB.parse_medline("PMID- 12345678\nTI  - Test study\nPG  - S123-5\nDP  - 2024\n")
+    assert records[0]["SP"] == ["S123"]
+    assert records[0]["EP"] == ["S125"]
