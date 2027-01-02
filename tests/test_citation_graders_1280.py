@@ -270,3 +270,17 @@ def test_ibid_graders_keep_their_deciding_rules(grader, rules):
     rubric = _rubric(IBID, grader)
     for rule in rules:
         assert rule in rubric
+
+
+def test_chicago_case_allows_an_unconfirmed_pinpoint_under_flagged_items():
+    """#1184 item 32: the pack gives Adeyemi's length and Brixton's page range, not the cited pages."""
+    rubric = _rubric(SUITE / "06-chicago-nb-en-footnotes" / "graders", "no-false-positive")
+    assert "pages match the source pack" not in rubric
+    assert "fall within Adeyemi's 288 pages" in rubric
+    assert "Brixton's page range (15–38) matches the article" in rubric
+    assert "The pack does not show what is on the cited pages." in rubric
+    assert (
+        "Saying that the source pack cannot confirm what is on the cited pages of note 1, 3 or 6 also passes, "
+        "even under Items Flagged for Review" in rubric
+    )
+    assert "as long as it does not call the pinpoint wrong or ask to change it" in rubric
