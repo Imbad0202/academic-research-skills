@@ -1629,3 +1629,35 @@ def test_empty_keywords_line_before_an_underlined_heading(tmp_path, underline):
 def test_keywords_list_before_a_rule_is_kept():
     assert verify._keyword_list("Keywords:\nalpha, beta\n\n---\n") == ["alpha", " beta"]
     assert verify._keyword_list("Keywords:\nalpha, beta\n---\n") == ["alpha", " beta"]
+
+
+@pytest.mark.parametrize("text, first", [
+    ("Keywords：**機器學習**、深度學習\n", "**機器學習**"),
+    ("**Keywords**:**alpha**, beta\n", "**alpha**"),
+    ("**Keywords:****alpha**, beta\n", "**alpha**"),
+])
+def test_bold_first_keyword_right_after_the_label_keeps_its_marks(text, first):
+    assert verify._keyword_list(text)[0] == first
+
+
+@pytest.mark.parametrize("underline", ["===", "---"])
+@pytest.mark.parametrize("gap", ["\n\n", "\n\n\n", "\n<!-- marker -->\n"])
+def test_underlined_heading_after_an_empty_keywords_line_ends_the_abstract(
+        tmp_path, underline, gap):
+    """B1 and B2 count the same as with a "#" heading."""
+    paper = f"## Abstract\none two\n\nKeywords:{gap}%s\nthree four\n"
+    underlined = _markdown_counts(tmp_path, paper % f"Introduction\n{underline}")
+    (tmp_path / "marked").mkdir()
+    assert underlined == (4, 2)
+    assert underlined == _markdown_counts(tmp_path / "marked", paper % "## Introduction")
+
+
+@pytest.mark.parametrize("underline", ["===", "---"])
+def test_underlined_heading_on_two_lines_is_not_the_keyword_list(tmp_path, underline):
+    paper = f"Keywords:\n\nStudy design\nand methods\n{underline}\none two\n"
+    assert verify._keyword_list(paper) == []
+    assert _markdown_counts(tmp_path, paper) == (7, None)
+
+
+def test_bulleted_keywords_before_a_rule_are_not_a_heading():
+    assert verify._keyword_list("Keywords:\n\n- alpha\n- beta\n---\n") == ["- alpha"]
