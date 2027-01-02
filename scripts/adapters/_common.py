@@ -244,12 +244,33 @@ def parse_semicolon_names(raw: str) -> list[dict[str, str]]:
     return [parse_csl_name(part) for part in raw.split(";") if part.strip()]
 
 
+class _StableSafeDumper(yaml.SafeDumper):
+    """SafeDumper that preserves U+0085 (NEL) across YAML 1.1 round-trips.
+
+    PyYAML 6.0.x emits raw U+0085 inside single-quoted scalars without
+    doubling the line break, so yaml.safe_load folds U+0085 into a space.
+    Double-quoting strings containing U+0085 makes PyYAML emit ``\\N``,
+    which round-trips losslessly while leaving all other strings unchanged.
+    """
+
+
+def _represent_str_preserving_nel(
+    dumper: yaml.SafeDumper, value: str
+) -> yaml.ScalarNode:
+    style = '"' if "\u0085" in value else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", value, style=style)
+
+
+_StableSafeDumper.add_representer(str, _represent_str_preserving_nel)
+
+
 def dump_yaml_stable(data: Any) -> str:
     """Dump YAML with sorted keys and deterministic formatting."""
     buf = io.StringIO()
-    yaml.safe_dump(
+    yaml.dump(
         data,
         buf,
+        Dumper=_StableSafeDumper,
         sort_keys=True,
         default_flow_style=False,
         allow_unicode=True,
