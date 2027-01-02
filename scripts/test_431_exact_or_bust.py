@@ -237,7 +237,7 @@ class ResolverVerdictNarrowingTest(unittest.TestCase):
         client = MagicMock()
         client.title_search.return_value = None
         entry = {"citation_key": "x", "title": _CITED}  # no doi
-        unmatched, matched_by, queried_by = cs._resolve_doi_then_title(entry, client)
+        unmatched, matched_by, queried_by, _facts = cs._resolve_doi_then_title(entry, client)
         self.assertIs(unmatched, True)
         self.assertIsNone(matched_by)
         self.assertEqual(queried_by, "title")
