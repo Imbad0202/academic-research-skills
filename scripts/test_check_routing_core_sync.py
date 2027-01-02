@@ -282,6 +282,18 @@ def test_announce_runs_when_stdin_cannot_be_read(tmp_path: Path) -> None:
     assert unreadable == _announce(ANNOUNCE, "startup")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="needs a closed standard input")
+def test_announce_runs_when_stdin_is_closed() -> None:
+    # Before #1184 item 57, the script waited forever on a closed stdin (`<&-`).
+    result = subprocess.run(
+        [shutil.which("bash"), "-c", 'exec "$0" "$1" <&-', shutil.which("bash"), str(ANNOUNCE)],
+        text=True, capture_output=True, check=True, timeout=10,
+    )
+    assert result.stderr == ""
+    closed = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"].split("\n\n")
+    assert closed == _announce(ANNOUNCE, "startup")
+
+
 def test_announce_is_the_same_on_a_minimal_path(tmp_path: Path, tree: Path) -> None:
     # Only bash and cat: no sed, dirname, or tr (the reader uses builtins).
     bindir = tmp_path / "bin"
