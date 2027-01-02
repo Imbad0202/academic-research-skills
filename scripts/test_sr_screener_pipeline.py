@@ -2201,10 +2201,29 @@ def test_norm_title_keeps_the_text_between_two_comparison_signs() -> None:
     ("P <0,001 and count ≥1 000", {(1, "lt", "0.001"), (13, "ge", "1000")}),
     ("A->G, A–>G, A-->G, A<-G, A=>G", set()),
     ("Aged 65+, A<->G, A<=>G, A→G, A⟶G", set()),
+    ("Dose <−·5 or <·5 units", {(4, "lt", "-.5"), (7, "lt", ".5")}),
+    ("Error <1e-3, <2E+4 or <5e−6", {(5, "lt", "1e-3"), (8, "lt", "2e4"), (13, "lt", "5e-6")}),
+    ("Cost <1 000,5 or ≥1 000 EUR", {(4, "lt", "1000.5"), (11, "ge", "1000")}),
+    ("A—>G, A —> G, A<—>G", set()),
     (None, set()),
 ])
 def test_title_comparisons(title: str | None, expected: set[tuple[int, str, str]]) -> None:
     assert LIB.title_comparisons(title) == expected
+
+
+@pytest.mark.parametrize("a, b, agree", [
+    ("Dose <−·5 units", "Dose <·5 units", False),
+    ("Dose <−·5 units", "Dose <−.5 units", True),
+    ("Error <1e-3 in trial", "Error <1e+3 in trial", False),
+    ("Error <1e+3 in trial", "Error <1e3 in trial", True),
+    ("Switch A —> B", "Switch A < B", True),
+    ("Cost <1 000,5 EUR", "Cost <1000.5 EUR", True),
+    ("Cost <1 000,5 EUR", "Cost <10 005 EUR", False),
+])
+def test_comparisons_agree_reads_more_number_and_arrow_forms(a: str, b: str, agree: bool) -> None:
+    """#1184 item 89: the titles have the same norm_title, so only the comparisons keep them apart."""
+    assert LIB.norm_title(a) == LIB.norm_title(b)
+    assert LIB.comparisons_agree({LIB.title_comparisons(a)}, {LIB.title_comparisons(b)}) is agree
 
 
 def test_title_comparisons_time_on_long_runs_of_one_character() -> None:
