@@ -247,10 +247,11 @@ This advisory never blocks lit-review output, never downgrades included sources,
 ## Literature Search Report
 
 ### Search Strategy
+[Corpus-first runs only: emit the `PRE-SCREENED` block here, followed by any triggered Step 3.5 `DISTRIBUTIONAL_SKEW_ADVISORY` blocks (so the sequence is `PRE-SCREENED` -> triggered advisory -> `Databases`; when no advisory triggers, `PRE-SCREENED` sits immediately before `Databases`).]
 [Databases, search strings, date range, last-searched date (Schema 2 `last_searched_at`, #548), filters]
 
 ### Coverage Distribution Advisory
-[Emit `DISTRIBUTIONAL_SKEW_ADVISORY` blocks for any dimension with >= 70% concentration; otherwise state "No distributional skew advisory triggered."]
+[External-DB-only runs: emit `DISTRIBUTIONAL_SKEW_ADVISORY` blocks for any dimension with >= 70% concentration; otherwise state "No distributional skew advisory triggered." Corpus-first runs: triggered `DISTRIBUTIONAL_SKEW_ADVISORY` blocks go inside `### Search Strategy` above between the PRE-SCREENED block and `Databases` (per Step 3.5 / Step 4); when no advisory triggers, state "No distributional skew advisory triggered." here.]
 
 ### Screening Results
 - Initial hits: [N]
@@ -338,7 +339,7 @@ Run the Distributional Skew Advisory pass over `final_included`. This is separat
 
 ### Step 4: emit Search Strategy Report
 
-The PRE-SCREENED block goes into the Search Strategy section of the Output Format above, immediately before the existing `Databases` line.
+The PRE-SCREENED block goes into the Search Strategy section of the Output Format above before the existing `Databases` line, with any triggered Step 3.5 distributional skew advisory placed between the PRE-SCREENED block and `Databases` (and PRE-SCREENED immediately before `Databases` when no advisory triggers).
 
 ### PRE-SCREENED block template
 
