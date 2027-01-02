@@ -16,6 +16,10 @@ upstream by citation_key — NEVER read off the corpus entry, whose schema forbi
 them (#332). Does NOT duplicate the v3.8 audit pipeline — it composes
 the same lower-layer resolvers and writes the unified summary schema (Delta 4).
 
+An optional `metadata_advisories` array is emitted when a matched index record's
+year disagrees with the reference (#1358) — advisory only, never an input to
+`lookup_verified`.
+
 The returned dict validates against
 shared/contracts/passport/citation_verification_summary.schema.json.
 
@@ -122,60 +126,63 @@ def _ran_outcome(unmatched: bool, queried_by: str | None) -> dict[str, Any]:
 def _run_doi_then_title(
     entry, client, unavailable_exc, *, resolver_name=None, cache=None,
     bypass_stale=False,
-) -> tuple[dict[str, Any], bool, str | None]:
+) -> tuple[dict[str, Any], bool, str | None, dict[str, Any] | None]:
     """Run a doi-then-title resolver, mapping execution to a status outcome.
     Used by crossref / openalex (same flow + DOI key, different exception).
     The manual exemption is short-circuited upstream in verify_citation.
-    Returns (outcome, served_from_cache, match_source). #541 routes via the
-    detailed contamination_signals wrapper (same cache keys, interoperable
-    rows); cache=None is byte-equivalent to the historical live path."""
+    Returns (outcome, served_from_cache, match_source, match_facts). #541
+    routes via the detailed contamination_signals wrapper (same cache keys,
+    interoperable rows); cache=None is byte-equivalent to the historical live
+    path."""
     try:
         if cache is not None:
-            unmatched, matched_by, queried_by, from_cache = (
+            unmatched, matched_by, queried_by, from_cache, facts = (
                 resolve_doi_then_title_detailed(
                     entry, client, resolver_name=resolver_name, cache=cache,
                     bypass_stale=bypass_stale))
         else:
-            unmatched, matched_by, queried_by = _resolve_doi_then_title(entry, client)
+            unmatched, matched_by, queried_by, facts = _resolve_doi_then_title(entry, client)
             from_cache = False
     except unavailable_exc:
-        return _outcome(STATUS_UNREACHABLE, None), False, None
-    return _ran_outcome(unmatched, queried_by), from_cache, matched_by
+        return _outcome(STATUS_UNREACHABLE, None), False, None, None
+    return _ran_outcome(unmatched, queried_by), from_cache, matched_by, facts
 
 
 def _run_semantic_scholar(
     entry, client, *, cache=None, bypass_stale=False, require_match_source=False,
-) -> tuple[dict[str, Any], bool, str | None]:
-    """Run the entry-keyed S2 flow with the same match provenance on either path."""
+) -> tuple[dict[str, Any], bool, str | None, dict[str, Any] | None]:
+    """Run the entry-keyed S2 flow with the same match provenance on either path.
+    Returns (outcome, served_from_cache, match_source, match_facts)."""
     try:
-        unmatched, matched_by, queried_by, from_cache = resolve_s2_detailed(
+        unmatched, matched_by, queried_by, from_cache, facts = resolve_s2_detailed(
             entry, client, cache=cache, bypass_stale=bypass_stale,
             require_match_source=require_match_source)
     except SemanticScholarUnavailable:
-        return _outcome(STATUS_UNREACHABLE, None), False, None
-    return _ran_outcome(unmatched, queried_by), from_cache, matched_by
+        return _outcome(STATUS_UNREACHABLE, None), False, None, None
+    return _ran_outcome(unmatched, queried_by), from_cache, matched_by, facts
 
 
 def _run_arxiv(
     entry, client, *, cache=None, bypass_stale=False,
-) -> tuple[dict[str, Any], bool, str | None]:
+) -> tuple[dict[str, Any], bool, str | None, dict[str, Any] | None]:
     """arXiv resolver is applicable only when the citation has an arXiv ID;
     otherwise it is skipped (not unmatched) per Delta 1 / spec line 119. The
-    manual exemption is short-circuited upstream in verify_citation."""
+    manual exemption is short-circuited upstream in verify_citation.
+    Returns (outcome, served_from_cache, match_source, match_facts)."""
     if not entry.get("arxiv_id"):
         # non-arXiv citation → not applicable
-        return _outcome(STATUS_SKIPPED, None), False, None
+        return _outcome(STATUS_SKIPPED, None), False, None, None
     try:
         if cache is not None:
-            unmatched, _mb, queried_by, from_cache = resolve_arxiv_detailed(
+            unmatched, _mb, queried_by, from_cache, facts = resolve_arxiv_detailed(
                 entry, client, cache=cache, bypass_stale=bypass_stale)
         else:
-            unmatched, _mb, queried_by = _resolve_arxiv_id_then_title(
+            unmatched, _mb, queried_by, facts = _resolve_arxiv_id_then_title(
                 entry, client)
             from_cache = False
     except ArxivUnavailable:
-        return _outcome(STATUS_UNREACHABLE, None), False, None
-    return _ran_outcome(unmatched, queried_by), from_cache, None
+        return _outcome(STATUS_UNREACHABLE, None), False, None, None
+    return _ran_outcome(unmatched, queried_by), from_cache, None, facts
 
 
 def _anchor_present(anchor: Any) -> bool:
@@ -236,6 +243,50 @@ def _agency_binding(entry: Mapping[str, Any], client: Any, doi: str, agency: str
     return "title_inconclusive"
 
 
+def _reference_metadata_advisories(
+    entry: Mapping[str, Any],
+    matched_facts: list[tuple[str, Mapping[str, Any]]],
+) -> list[dict[str, Any]]:
+    """Build the #1358 metadata advisories from matched index records.
+
+    Advisory only — never changes lookup_verified. A reference year agrees when
+    it is any year the matched records report for the work (Crossref `issued`,
+    `published-print`, `published-online`; OpenAlex `publication_year`; arXiv
+    `year`), so a print/online one-year difference is accepted. Malformed
+    cached `match_facts` fields are ignored, and a resolver is credited only
+    when it contributes a valid value.
+    """
+    advisories: list[dict[str, Any]] = []
+    year_resolvers: list[str] = []
+    index_years: set[int] = set()
+    for resolver_name, facts in matched_facts:
+        if not isinstance(facts, Mapping):
+            continue
+        years = facts.get("years")
+        if isinstance(years, (list, tuple)):
+            contributed = False
+            for year in years:
+                if isinstance(year, int) and not isinstance(year, bool):
+                    index_years.add(year)
+                    contributed = True
+            if contributed:
+                year_resolvers.append(resolver_name)
+    reference_year = entry.get("year")
+    if (
+        isinstance(reference_year, int)
+        and not isinstance(reference_year, bool)
+        and index_years
+        and reference_year not in index_years
+    ):
+        advisories.append({
+            "field": "year",
+            "reference_value": str(reference_year),
+            "index_value": ", ".join(str(year) for year in sorted(index_years)),
+            "resolvers": year_resolvers,
+        })
+    return advisories
+
+
 def verify_citation(
     entry: Mapping[str, Any],
     clients: Mapping[str, Any],
@@ -281,7 +332,9 @@ def verify_citation(
     Returns a dict validating against citation_verification_summary.schema.json:
     {citation_key, ref_slug, lookup_verified, anchor_present,
      verification_timestamp, resolver_outcomes} (+ the two #541 fields when
-    cache-served).
+    cache-served, + `metadata_advisories` when a matched index record's year
+    disagrees with the reference — #1358, advisory only and never an input to
+    lookup_verified).
     """
     cache, revalidate_stale = _resolve_cache_args(cache, revalidate_stale)
     if not _is_valid_ref_slug(ref_slug):
@@ -296,6 +349,7 @@ def verify_citation(
             f"got {ref_slug!r}; corpus entries do not carry ref_slug (#332)"
         )
     authority = None
+    matched_facts: list[tuple[str, Mapping[str, Any]]] = []
     if entry.get("obtained_via") == "manual":
         # v3.7.3 manual exemption: no resolver runs — all four skipped (checked
         # once here rather than re-checked inside each resolver helper).
@@ -322,17 +376,17 @@ def verify_citation(
                 entry, clients["arxiv"], cache=cache,
                 bypass_stale=revalidate_stale),
         }
-        resolver_outcomes = {name: outcome for name, (outcome, _, _) in ran.items()}
-        any_from_cache = any(from_cache for _, from_cache, _ in ran.values())
+        resolver_outcomes = {name: outcome for name, (outcome, _, _, _) in ran.items()}
+        any_from_cache = any(from_cache for _, from_cache, _, _ in ran.values())
         doi = entry.get("doi")
         index_doi_match = any(
             source == "doi" and outcome["status"] == STATUS_MATCHED
-            for outcome, _, source in ran.values()
+            for outcome, _, source, _ in ran.values()
         )
         # Crossref has no arXiv DOIs, for example, and finds such a paper by title.
         doi_confirmed = index_doi_match or (
             authority is not None and authority["reason"] == "matched")
-        for outcome, _, source in ran.values():
+        for outcome, _, source, _ in ran.values():
             if (
                 doi
                 and not doi_confirmed
@@ -345,10 +399,16 @@ def verify_citation(
                     f"belongs to {entry.get('title', '')!r}."
                 )
         if authority is not None:
-            s2_outcome, _, s2_source = ran["semantic_scholar"]
+            s2_outcome, _, s2_source, _ = ran["semantic_scholar"]
             if s2_outcome["status"] == STATUS_MATCHED and s2_source in ("doi", "title"):
                 s2_outcome["matched_by"] = s2_source
             authority["index_doi_match"] = index_doi_match
+        matched_facts = [
+            (name, facts)
+            for name in ("crossref", "openalex", "semantic_scholar", "arxiv")
+            for outcome, _, _, facts in (ran[name],)
+            if outcome["status"] == STATUS_MATCHED and facts
+        ]
     summary = {
         "citation_key": entry.get("citation_key"),
         "ref_slug": ref_slug,
@@ -359,6 +419,9 @@ def verify_citation(
     }
     if authority is not None:
         summary["doi_authority"] = authority
+    advisories = _reference_metadata_advisories(entry, matched_facts)
+    if advisories:
+        summary["metadata_advisories"] = advisories
     if cache is not None and any_from_cache:
         age = cache.entry_age_days(entry.get("citation_key"))
         if age is not None:
@@ -398,6 +461,11 @@ def verify_passport(
     ref_slug_by_key is 1:1 (one summary row per corpus entry); per-prose-occurrence
     verification (one entry under several ref slugs) is a different API shape, out
     of scope here.
+
+    Each summary may carry the optional `metadata_advisories` array from
+    `verify_citation` (#1358) — advisory only, never an input to
+    `lookup_verified`. Records from Semantic Scholar carry no year metadata
+    today, so an S2-only match yields none.
     """
     cache, revalidate_stale = _resolve_cache_args(cache, revalidate_stale)
     corpus = passport.get("literature_corpus") or []

@@ -43,7 +43,10 @@ except ImportError:
 # returned as `matched` with `client.title_search` never called, bypassing the
 # v5 loop entirely — a dangerous false-positive surviving the pivot for up to the
 # 90-day TTL. A row whose stored version is absent or != this constant is a MISS.
-RESOLVER_DECISION_VERSION = "431-v5"
+# v6 (#1358) also stores the compact matched-record facts (years) the
+# verification gate's metadata advisory reads; a pre-v6 row has no facts, so it
+# re-resolves once instead of silently returning a summary without the advisory.
+RESOLVER_DECISION_VERSION = "431-v6"
 
 
 # 10-venue closed list per v3.7.3 spec §3.2 + schema description.
@@ -230,10 +233,11 @@ def _cached_verdict_detailed(
     bypass_stale: bool = False,
     require_queried_by: bool = True,
     require_match_source: bool = False,
-) -> tuple[bool, str | None, str | None, bool]:
+) -> tuple[bool, str | None, str | None, bool, dict[str, Any] | None]:
     """#541 detailed form of `_cached_verdict`: returns
-    (unmatched, matched_by, queried_by, served_from_cache) so the
-    verification-gate layer keeps the C-V6(a) queried_by signal on cache hits.
+    (unmatched, matched_by, queried_by, served_from_cache, match_facts) so the
+    verification-gate layer keeps the C-V6(a) queried_by signal on cache hits
+    and reads the cached matched-record facts behind the #1358 advisory.
 
     Hit criteria are `_cached_verdict`'s (payload has `matched`, decision
     version matches) PLUS — for gate callers (`require_queried_by=True`, the
@@ -246,8 +250,8 @@ def _cached_verdict_detailed(
     live re-verification that then re-populates the row. cache=None runs live.
     """
     if cache is None:
-        unmatched, matched_by, queried_by = compute()
-        return unmatched, matched_by, queried_by, False
+        unmatched, matched_by, queried_by, facts = compute()
+        return unmatched, matched_by, queried_by, False, facts
     cached = cache.get(citation_key, resolver_name, query_form)
     if (
         cached is not None
@@ -285,17 +289,16 @@ def _cached_verdict_detailed(
                 cached.get("matched_by"),
                 cached.get("queried_by"),
                 True,
+                cached.get("match_facts"),
             )
-    unmatched, matched_by, queried_by = compute()
-    cache.put(
-        citation_key,
-        resolver_name,
-        query_form,
-        {"matched": not unmatched, "matched_by": matched_by,
-         "queried_by": queried_by,
-         "decision_version": RESOLVER_DECISION_VERSION},
-    )
-    return unmatched, matched_by, queried_by, False
+    unmatched, matched_by, queried_by, facts = compute()
+    payload = {"matched": not unmatched, "matched_by": matched_by,
+               "queried_by": queried_by,
+               "decision_version": RESOLVER_DECISION_VERSION}
+    if facts is not None:
+        payload["match_facts"] = facts
+    cache.put(citation_key, resolver_name, query_form, payload)
+    return unmatched, matched_by, queried_by, False, facts
 
 
 def _stale_advisory_days() -> int:
@@ -330,7 +333,7 @@ def _cached_verdict(
     # #431 §0.12.3b hit-reuse rule + #541 queried_by requirement live in the
     # detailed form — single logic path; this wrapper keeps the historical
     # bool-only return for the signal-layer callers.
-    unmatched, _, _, _ = _cached_verdict_detailed(
+    unmatched, _, _, _, _ = _cached_verdict_detailed(
         cache=cache,
         citation_key=citation_key,
         resolver_name=resolver_name,
@@ -341,11 +344,55 @@ def _cached_verdict(
     return unmatched
 
 
+def _match_facts(hit: Any) -> dict[str, Any] | None:
+    """Compact facts from a matched index record for the #1358 advisory.
+
+    Returns {"years": [int, ...]} or None when the record carries no year. The
+    verification gate compares a reference's year against these as an advisory
+    only — never a gate input.
+
+    Shapes handled (the record each client's lookup returns):
+      - Crossref work/message: `issued` / `published-print` /
+        `published-online` date-parts.
+      - OpenAlex work: `publication_year`.
+      - arXiv entry dict: `year`.
+      - Semantic Scholar result: only `matched` / `paperId` today — no facts.
+    """
+    if not isinstance(hit, Mapping):
+        return None
+    years: list[int] = []
+
+    def _add_year(value: Any) -> None:
+        if (
+            isinstance(value, int)
+            and not isinstance(value, bool)
+            and value not in years
+        ):
+            years.append(value)
+
+    for key in ("issued", "published-print", "published-online"):
+        part = hit.get(key)
+        if isinstance(part, Mapping):
+            date_parts = part.get("date-parts")
+            if (
+                isinstance(date_parts, list)
+                and date_parts
+                and isinstance(date_parts[0], list)
+                and date_parts[0]
+            ):
+                _add_year(date_parts[0][0])
+    _add_year(hit.get("publication_year"))
+    _add_year(hit.get("year"))
+    if not years:
+        return None
+    return {"years": sorted(years)}
+
+
 def _resolve_doi_then_title(
     entry: Mapping[str, Any], client,
-) -> tuple[bool, str | None, str]:
+) -> tuple[bool, str | None, str, dict[str, Any] | None]:
     """Run the DOI-then-title resolver flow, returning
-    (unmatched, matched_by, queried_by).
+    (unmatched, matched_by, queried_by, match_facts).
 
     matched_by ∈ {'doi', 'title', None}: which channel produced a match.
     queried_by ∈ {'id', 'title'}: what the resolver ACTUALLY queried by —
@@ -364,12 +411,12 @@ def _resolve_doi_then_title(
     if doi:
         hit = client.doi_lookup_with_title_check(doi, title)
         if hit is not None:
-            return False, "doi", queried_by
+            return False, "doi", queried_by, _match_facts(hit)
         # DOI miss or MISMATCH — fall through to title search.
     hit = client.title_search(title)
     if hit is not None:
-        return False, "title", queried_by
-    return True, None, queried_by
+        return False, "title", queried_by, _match_facts(hit)
+    return True, None, queried_by, None
 
 
 def _resolve_by_doi_then_title(
@@ -444,9 +491,9 @@ def resolve_crossref_unmatched(
 
 def _resolve_arxiv_id_then_title(
     entry: Mapping[str, Any], client,
-) -> tuple[bool, str | None, str]:
+) -> tuple[bool, str | None, str, dict[str, Any] | None]:
     """arXiv-specific resolver flow (ID-keyed, not DOI-keyed), returning
-    (unmatched, matched_by, queried_by). matched_by ∈ {'arxiv', 'title', None};
+    (unmatched, matched_by, queried_by, match_facts). matched_by ∈ {'arxiv', 'title', None};
     queried_by ∈ {'id', 'title'} per the C-V6(a) signal (see
     _resolve_doi_then_title). 'id' when an arXiv ID was present. Never catches —
     exception differentiation stays at the wrapper.
@@ -459,12 +506,12 @@ def _resolve_arxiv_id_then_title(
     queried_by = queried_by_for(entry, id_field="arxiv_id")
     hit = client.arxiv_id_lookup(entry.get("arxiv_id"), title)
     if hit is not None:
-        return False, "arxiv", queried_by
+        return False, "arxiv", queried_by, _match_facts(hit)
     # ID miss or MISMATCH — fall through to title search.
     hit = client.title_search(title)
     if hit is not None:
-        return False, "title", queried_by
-    return True, None, queried_by
+        return False, "title", queried_by, _match_facts(hit)
+    return True, None, queried_by, None
 
 
 def resolve_arxiv_unmatched(
@@ -627,12 +674,13 @@ def clear_signal_omission(entry: MutableMapping[str, Any], field: str) -> bool:
 def resolve_doi_then_title_detailed(
     entry: Mapping[str, Any], client, *, resolver_name: str, cache=None,
     bypass_stale: bool = False,
-) -> tuple[bool, str | None, str | None, bool]:
+) -> tuple[bool, str | None, str | None, bool, dict[str, Any] | None]:
     """Cache-through detailed form of the crossref/openalex flow for the
     verification gate (#541): same cache key as `_resolve_by_doi_then_title`
     (interoperable rows), returns (unmatched, matched_by, queried_by,
-    served_from_cache). No manual exemption here — the gate short-circuits
-    manual entries upstream. Degradation exceptions propagate uncaught.
+    served_from_cache, match_facts). No manual exemption here — the gate
+    short-circuits manual entries upstream. Degradation exceptions propagate
+    uncaught.
     """
     return _cached_verdict_detailed(
         cache=cache,
@@ -649,9 +697,10 @@ def resolve_doi_then_title_detailed(
 
 def resolve_arxiv_detailed(
     entry: Mapping[str, Any], client, *, cache=None, bypass_stale: bool = False,
-) -> tuple[bool, str | None, str | None, bool]:
+) -> tuple[bool, str | None, str | None, bool, dict[str, Any] | None]:
     """Cache-through detailed arXiv flow for the verification gate (#541).
     Same cache key as `resolve_arxiv_unmatched` (interoperable rows).
+    Returns (unmatched, matched_by, queried_by, served_from_cache, match_facts).
     Precondition: entry carries arxiv_id (the gate skips otherwise).
     """
     return _cached_verdict_detailed(
@@ -667,7 +716,9 @@ def resolve_arxiv_detailed(
     )
 
 
-def _resolve_s2(entry: Mapping[str, Any], client) -> tuple[bool, str | None, str]:
+def _resolve_s2(
+    entry: Mapping[str, Any], client,
+) -> tuple[bool, str | None, str, dict[str, Any] | None]:
     # Honor lookup overrides, preferring provenance when the closest
     # implementation supplies it and the default adapter has not been replaced.
     implementation = getattr(client, "__dict__", {})
@@ -684,15 +735,21 @@ def _resolve_s2(entry: Mapping[str, Any], client) -> tuple[bool, str | None, str
         result, matched_by = client.lookup_with_match_source(entry)
     else:
         result, matched_by = client.lookup(entry), None
-    return not bool(result.get("matched", False)), matched_by, queried_by_for(entry, id_field="doi")
+    return (
+        not bool(result.get("matched", False)),
+        matched_by,
+        queried_by_for(entry, id_field="doi"),
+        _match_facts(result),
+    )
 
 
 def resolve_s2_detailed(
     entry: Mapping[str, Any], client, *, cache=None, bypass_stale: bool = False,
     require_match_source: bool = False,
-) -> tuple[bool, str | None, str | None, bool]:
+) -> tuple[bool, str | None, str | None, bool, dict[str, Any] | None]:
     """Cache-through detailed S2 flow for the verification gate (#541).
     Same cache key as `compute_ss_unmatched_signal` (interoperable rows).
+    Returns (unmatched, matched_by, queried_by, served_from_cache, match_facts).
     SemanticScholarUnavailable propagates (the gate maps it to unreachable);
     degradations are never cached (put runs only on compute success).
     """

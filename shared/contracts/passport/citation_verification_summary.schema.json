@@ -74,6 +74,39 @@
       "type": "boolean",
       "description": "#541 — true when the emitted (rounded) cache_age_days exceeds ARS_CACHE_STALE_ADVISORY_DAYS (default 30; 0 disables). Advisory-only: surfaces as an ADV-CACHE row at the integrity checkpoint, never gates."
     },
+    "metadata_advisories": {
+      "type": "array",
+      "description": "#1358 — advisory-only year comparison between the reference and the matched index records. Emitted only when a matched record reports a year and the reference year matches no year the matched records report for the work (Crossref published-print / published-online / issued, OpenAlex publication_year, arXiv year). Never an input to lookup_verified. Absent when there is no disagreement or no matched metadata to compare.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "reference_value", "index_value", "resolvers"],
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": ["year"],
+            "description": "The reference field that disagrees with the index."
+          },
+          "reference_value": {
+            "type": "string",
+            "description": "The value in the reference (the year)."
+          },
+          "index_value": {
+            "type": "string",
+            "description": "The value in the matched index record(s): the accepted years joined with ', '."
+          },
+          "resolvers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": ["crossref", "openalex", "semantic_scholar", "arxiv"]
+            },
+            "description": "Matched resolvers whose records supplied the compared index values."
+          }
+        }
+      }
+    },
     "doi_authority": {
       "type": "object",
       "additionalProperties": false,

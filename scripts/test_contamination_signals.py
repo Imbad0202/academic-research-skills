@@ -1006,13 +1006,14 @@ class SemanticScholarCacheTest(unittest.TestCase):
 
 
 class ResolveDoiThenTitleQueriedByTest(unittest.TestCase):
-    """_resolve_doi_then_title now returns (unmatched, matched_by, queried_by).
-    queried_by ∈ {'id', 'title'} for unmatched; mirrors matched_by for matched."""
+    """_resolve_doi_then_title returns (unmatched, matched_by, queried_by, facts).
+    queried_by ∈ {'id', 'title'} for unmatched; mirrors matched_by for matched.
+    facts carries the matched record's years (#1358)."""
 
     def test_doi_match_queried_by_id(self):
         client = MagicMock()
         client.doi_lookup_with_title_check.return_value = {"title": ["X"]}
-        unmatched, matched_by, queried_by = cs._resolve_doi_then_title(
+        unmatched, matched_by, queried_by, _facts = cs._resolve_doi_then_title(
             {"title": "X", "doi": "10.5/x"}, client
         )
         self.assertIs(unmatched, False)
@@ -1025,7 +1026,7 @@ class ResolveDoiThenTitleQueriedByTest(unittest.TestCase):
         client = MagicMock()
         client.doi_lookup_with_title_check.return_value = None
         client.title_search.return_value = None
-        unmatched, matched_by, queried_by = cs._resolve_doi_then_title(
+        unmatched, matched_by, queried_by, _facts = cs._resolve_doi_then_title(
             {"title": "Ghost", "doi": "10.5/fake"}, client
         )
         self.assertIs(unmatched, True)
@@ -1037,7 +1038,7 @@ class ResolveDoiThenTitleQueriedByTest(unittest.TestCase):
         (NOT id-keyed — coverage gap, must reduce to unresolvable not false)."""
         client = MagicMock()
         client.title_search.return_value = None
-        unmatched, matched_by, queried_by = cs._resolve_doi_then_title(
+        unmatched, matched_by, queried_by, _facts = cs._resolve_doi_then_title(
             {"title": "Unindexed regional paper"}, client  # no doi
         )
         self.assertIs(unmatched, True)
@@ -1047,7 +1048,7 @@ class ResolveDoiThenTitleQueriedByTest(unittest.TestCase):
     def test_no_doi_title_match_queried_by_title(self):
         client = MagicMock()
         client.title_search.return_value = {"title": ["X"]}
-        unmatched, matched_by, queried_by = cs._resolve_doi_then_title(
+        unmatched, matched_by, queried_by, _facts = cs._resolve_doi_then_title(
             {"title": "X"}, client  # no doi
         )
         self.assertIs(unmatched, False)
@@ -1062,7 +1063,7 @@ class ResolveArxivQueriedByTest(unittest.TestCase):
         client = MagicMock()
         client.arxiv_id_lookup.return_value = None
         client.title_search.return_value = None
-        unmatched, matched_by, queried_by = cs._resolve_arxiv_id_then_title(
+        unmatched, matched_by, queried_by, _facts = cs._resolve_arxiv_id_then_title(
             {"title": "Ghost", "arxiv_id": "9999.99999"}, client
         )
         self.assertIs(unmatched, True)
@@ -1078,9 +1079,66 @@ class ResolveArxivQueriedByTest(unittest.TestCase):
     def test_arxiv_id_match_queried_by_id(self):
         client = MagicMock()
         client.arxiv_id_lookup.return_value = {"title": "X", "year": 2017}
-        unmatched, matched_by, queried_by = cs._resolve_arxiv_id_then_title(
+        unmatched, matched_by, queried_by, _facts = cs._resolve_arxiv_id_then_title(
             {"title": "X", "arxiv_id": "1706.03762"}, client
         )
         self.assertIs(unmatched, False)
         self.assertEqual(matched_by, "arxiv")
         self.assertEqual(queried_by, "id")
+
+
+class MatchFactsTest(unittest.TestCase):
+    """#1358: matched-record facts (years) extracted for the gate advisory."""
+
+    def test_crossref_record_years(self):
+        hit = {
+            "title": ["X"],
+            "issued": {"date-parts": [[2016]]},
+            "published-print": {"date-parts": [[2017]]},
+            "published-online": {"date-parts": [[2016]]},
+        }
+        self.assertEqual(
+            cs._match_facts(hit),
+            {"years": [2016, 2017]},
+        )
+
+    def test_openalex_record_year(self):
+        hit = {"title": "X", "publication_year": 2017}
+        self.assertEqual(cs._match_facts(hit), {"years": [2017]})
+
+    def test_arxiv_record_year(self):
+        hit = {"title": "X", "year": 2017}
+        self.assertEqual(cs._match_facts(hit), {"years": [2017]})
+
+    def test_record_without_metadata_is_none(self):
+        self.assertIsNone(cs._match_facts({"title": ["X"]}))
+        self.assertIsNone(cs._match_facts({"matched": True, "paperId": "p"}))
+        self.assertIsNone(cs._match_facts(None))
+
+    def test_resolve_doi_then_title_returns_hit_facts(self):
+        client = MagicMock()
+        client.doi_lookup_with_title_check.return_value = {
+            "title": ["X"],
+            "issued": {"date-parts": [[2016]]},
+        }
+        unmatched, matched_by, queried_by, facts = cs._resolve_doi_then_title(
+            {"title": "X", "doi": "10.5/x"}, client
+        )
+        self.assertIs(unmatched, False)
+        self.assertEqual(matched_by, "doi")
+        self.assertEqual(queried_by, "id")
+        self.assertEqual(facts, {"years": [2016]})
+
+    def test_match_facts_persisted_in_cache_payload(self):
+        client = MagicMock()
+        client.doi_lookup_with_title_check.return_value = {
+            "title": ["X"],
+            "issued": {"date-parts": [[2016]]},
+        }
+        cache = _FakeCache()
+        result = cs.resolve_crossref_unmatched(
+            {"citation_key": "k", "title": "X", "doi": "10.5/x"}, client, cache=cache
+        )
+        self.assertIs(result, False)
+        _, _, _, payload = cache.put_calls[0]
+        self.assertEqual(payload["match_facts"], {"years": [2016]})

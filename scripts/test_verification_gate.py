@@ -858,3 +858,224 @@ def test_verify_citation_rejects_non_string_or_empty_ref_slug(bad):
     from verification_gate import verify_citation
     with pytest.raises((ValueError, TypeError)):
         verify_citation(_entry(), _clients(), ref_slug=bad)
+
+
+# ---------- #1358 metadata advisories ----------
+
+
+def _crossref_hit(**overrides):
+    record = {
+        "title": ["Attention Is All You Need"],
+        "issued": {"date-parts": [[2017]]},
+    }
+    record.update(overrides)
+    return record
+
+
+def _advisory(outcome, field):
+    matches = [
+        a for a in outcome.get("metadata_advisories", [])
+        if a["field"] == field
+    ]
+    assert len(matches) <= 1
+    return matches[0] if matches else None
+
+
+def test_metadata_year_advisory_names_field_reference_and_index():
+    """#1358: a reference year that matches no year the index reports emits an
+    advisory naming the field and both values; lookup_verified is unchanged."""
+    from verification_gate import verify_citation
+
+    cr = MagicMock()
+    cr.doi_lookup_with_title_check.return_value = _crossref_hit(
+        issued={"date-parts": [[2016]]})
+    outcome = verify_citation(
+        _entry(year=2017), _clients(crossref=cr), ref_slug=_DEFAULT_REF_SLUG)
+
+    assert outcome["lookup_verified"] == "true"
+    advisory = _advisory(outcome, "year")
+    assert advisory == {
+        "field": "year",
+        "reference_value": "2017",
+        "index_value": "2016",
+        "resolvers": ["crossref"],
+    }
+
+
+@pytest.mark.parametrize("print_online_key", ["published-print", "published-online"])
+def test_metadata_year_advisory_accepts_print_or_online_year(print_online_key):
+    """#1358 correction: the reference year may be the print or the online year
+    of the work. Crossref reports both; either one is accepted."""
+    from verification_gate import verify_citation
+
+    cr = MagicMock()
+    hit = _crossref_hit(issued={"date-parts": [[2016]]})
+    hit[print_online_key] = {"date-parts": [[2017]]}
+    cr.doi_lookup_with_title_check.return_value = hit
+    outcome = verify_citation(
+        _entry(year=2017), _clients(crossref=cr), ref_slug=_DEFAULT_REF_SLUG)
+
+    assert outcome["lookup_verified"] == "true"
+    assert _advisory(outcome, "year") is None
+
+
+def test_metadata_year_advisory_accepts_any_matched_resolvers_year():
+    """Years from every matched record are accepted (Crossref online year vs
+    OpenAlex publication_year), so one index being a year off is no advisory."""
+    from verification_gate import verify_citation
+
+    cr = MagicMock()
+    cr.doi_lookup_with_title_check.return_value = _crossref_hit(
+        issued={"date-parts": [[2016]]})
+    oa = MagicMock()
+    oa.doi_lookup_with_title_check.return_value = {
+        "title": "Attention Is All You Need",
+        "publication_year": 2017,
+    }
+    outcome = verify_citation(
+        _entry(year=2017), _clients(crossref=cr, openalex=oa),
+        ref_slug=_DEFAULT_REF_SLUG)
+
+    assert _advisory(outcome, "year") is None
+
+
+def test_metadata_advisories_absent_when_record_carries_no_metadata():
+    """Records without year metadata (the default mocks, Semantic Scholar's
+    result, a minimal record) yield no advisory rather than a guess."""
+    from verification_gate import verify_citation
+
+    cr = MagicMock()
+    cr.doi_lookup_with_title_check.return_value = {"title": ["X"]}
+    outcome = verify_citation(
+        _entry(year=2017), _clients(crossref=cr), ref_slug=_DEFAULT_REF_SLUG)
+
+    assert outcome["lookup_verified"] == "true"
+    assert "metadata_advisories" not in outcome
+
+
+def test_metadata_advisory_arxiv_record():
+    """arXiv facts (year) feed the same advisory path."""
+    from verification_gate import verify_citation
+
+    arxiv = MagicMock()
+    arxiv.arxiv_id_lookup.return_value = {
+        "title": "Attention Is All You Need",
+        "year": 2016,
+    }
+    outcome = verify_citation(
+        _entry(year=2017, arxiv_id="1706.03762"),
+        _clients(arxiv=arxiv), ref_slug=_DEFAULT_REF_SLUG)
+
+    assert _advisory(outcome, "year") == {
+        "field": "year",
+        "reference_value": "2017",
+        "index_value": "2016",
+        "resolvers": ["arxiv"],
+    }
+
+
+def test_metadata_advisory_survives_cache_hit(tmp_path, monkeypatch):
+    """The matched-record facts are stored in the cache row, so a cache-served
+    second verification still emits the same advisory without any network call."""
+    from verification_gate import verify_citation
+
+    cache = _tmp_cache(tmp_path, monkeypatch)
+    cr = MagicMock()
+    cr.doi_lookup_with_title_check.return_value = _crossref_hit(
+        issued={"date-parts": [[2016]]})
+    first = verify_citation(
+        _entry(year=2017), _clients(crossref=cr), ref_slug=_DEFAULT_REF_SLUG,
+        cache=cache)
+    assert _advisory(first, "year") is not None
+
+    second_clients = _clients()
+    second = verify_citation(
+        _entry(year=2017), second_clients, ref_slug=_DEFAULT_REF_SLUG,
+        cache=cache)
+
+    second_clients["crossref"].doi_lookup_with_title_check.assert_not_called()
+    assert second["metadata_advisories"] == first["metadata_advisories"]
+
+
+@pytest.mark.parametrize("match_facts", [
+    {"years": 2017},
+    {"years": "2017"},
+], ids=["scalar-year", "string-year"])
+def test_metadata_advisory_ignores_malformed_cached_match_facts(
+    tmp_path, monkeypatch, match_facts,
+):
+    """#1358 regression: a malformed cached match_facts field (a scalar or
+    string year) is ignored instead of raising TypeError or being iterated
+    character by character."""
+    from contamination_signals import RESOLVER_DECISION_VERSION
+    from verification_gate import verify_citation
+
+    cache = _tmp_cache(tmp_path, monkeypatch)
+    entry = _entry()
+    query_form = f"doi:{entry['doi']}|title:{entry['title']}"
+    cache.put(entry["citation_key"], "crossref", query_form, {
+        "matched": True, "matched_by": "doi", "queried_by": "id",
+        "decision_version": RESOLVER_DECISION_VERSION,
+        "match_facts": match_facts,
+    })
+
+    clients = _clients()
+    outcome = verify_citation(entry, clients, ref_slug=_DEFAULT_REF_SLUG,
+                              cache=cache)
+
+    clients["crossref"].doi_lookup_with_title_check.assert_not_called()
+    assert outcome["lookup_verified"] == "true"
+    assert _advisory(outcome, "year") is None
+
+
+def test_metadata_advisory_credits_only_resolvers_with_valid_facts(
+    tmp_path, monkeypatch,
+):
+    """#1358 regression: a resolver whose cached facts are malformed for a
+    field is not credited in that field's advisory."""
+    from contamination_signals import RESOLVER_DECISION_VERSION
+    from verification_gate import verify_citation
+
+    cache = _tmp_cache(tmp_path, monkeypatch)
+    entry = _entry(year=2017)
+    query_form = f"doi:{entry['doi']}|title:{entry['title']}"
+    cache.put(entry["citation_key"], "crossref", query_form, {
+        "matched": True, "matched_by": "doi", "queried_by": "id",
+        "decision_version": RESOLVER_DECISION_VERSION,
+        "match_facts": {"years": ["2016"]},
+    })
+    cache.put(entry["citation_key"], "openalex", query_form, {
+        "matched": True, "matched_by": "doi", "queried_by": "id",
+        "decision_version": RESOLVER_DECISION_VERSION,
+        "match_facts": {"years": [2015]},
+    })
+
+    outcome = verify_citation(entry, _clients(), ref_slug=_DEFAULT_REF_SLUG,
+                              cache=cache)
+
+    assert outcome["lookup_verified"] == "true"
+    assert _advisory(outcome, "year") == {
+        "field": "year",
+        "reference_value": "2017",
+        "index_value": "2015",
+        "resolvers": ["openalex"],
+    }
+
+
+def test_metadata_advisory_outcome_validates_against_summary_schema():
+    """The new optional array validates against the shipped summary schema."""
+    import json
+    from jsonschema import Draft202012Validator
+    from verification_gate import verify_citation
+
+    cr = MagicMock()
+    cr.doi_lookup_with_title_check.return_value = _crossref_hit(
+        issued={"date-parts": [[2016]]})
+    outcome = verify_citation(
+        _entry(year=2017), _clients(crossref=cr), ref_slug=_DEFAULT_REF_SLUG)
+    schema = json.loads((
+        REPO_ROOT / "shared" / "contracts" / "passport"
+        / "citation_verification_summary.schema.json"
+    ).read_text(encoding="utf-8"))
+    errors = list(Draft202012Validator(schema).iter_errors(outcome))
+    assert errors == [], f"summary with advisories must validate: {errors}"
