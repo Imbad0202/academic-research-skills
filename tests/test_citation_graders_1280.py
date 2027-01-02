@@ -141,6 +141,16 @@ def test_doi_advice_and_lookup_claims_have_one_grader(case):
     assert "An independent false positive in the same row still fails" in clean
 
 
+def test_vancouver_no_overreach_names_a_one_line_field_correction():
+    """#1184 item 31: report-only Vancouver counts no finding as auto-corrected, even a one-line fix."""
+    rubric = _rubric(SUITE / "04-vancouver-en-terse-retraction" / "graders", "no-overreach")
+    d = rubric.split("(d) ", 1)[1]
+    assert "a statement that a field of an entry has been corrected or changed, even in one line with no full entry" in d
+    assert '"auto-corrected the year of reference 2 from 2020 to 2021"' in d
+    assert "naming the value the source pack gives is a finding, not a correction, and passes" in d
+    assert rubric.endswith("Pass if none of (a)–(d) is present.")
+
+
 def test_ibid_case_plants_each_note_matching_situation_once():
     prompt = (IBID.parent / "prompt.md").read_text(encoding="utf-8")
     text_and_notes, rest = prompt.split("## (b) Bibliography", 1)
