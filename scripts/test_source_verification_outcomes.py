@@ -52,6 +52,14 @@ def test_publisher_confirmed_work_with_doi_resolving_elsewhere() -> None:
         "the publisher record confirms the cited work and its printed DOI, and no replacement DOI "
         "is confirmed, assign `PLAUSIBLE` when the printed DOI resolves to a different record."
     ) in paragraph
+    assert (
+        "The same rule applies when the publisher confirms a replacement DOI for the cited work "
+        "and that replacement DOI resolves to a different record: assign `PLAUSIBLE`, and read "
+        "\"the DOI\" below as the replacement DOI."
+    ) in paragraph  # #1184 item 29
+    assert (
+        "For a replacement DOI, also identify the replacement DOI and the record it resolves to."
+    ) in paragraph
     assert "This rule takes precedence over `VERIFIED` even if the title and authors match." in paragraph
     assert (
         "Use bibliographic evidence such as venue, volume, or year to establish "
