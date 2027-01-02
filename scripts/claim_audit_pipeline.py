@@ -42,6 +42,7 @@ from _claim_audit_constants import (  # noqa: E402
     extract_effective_centrality,
     is_emittable_partial_breakdown,
     is_well_formed_centrality_advisory,
+    call_judge,
     judge_accepts_kwarg,
 )
 
@@ -444,7 +445,7 @@ def _invoke_judge(
     if "retrieval_scope" in call_kwargs and not judge_accepts_kwarg(judge_fn, "retrieval_scope"):
         call_kwargs.pop("retrieval_scope")
     try:
-        result = judge_fn(**call_kwargs)
+        result = call_judge(judge_fn, call_kwargs)
     except TimeoutError as exc:
         raise JudgeInvocationError("judge_timeout", str(exc) or "judge timed out") from exc
     except (json.JSONDecodeError, ValueError) as exc:

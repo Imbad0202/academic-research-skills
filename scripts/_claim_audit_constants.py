@@ -133,11 +133,42 @@ def judge_accepts_kwarg(judge_fn: Any, kwarg_name: str) -> bool:
     for param in sig.parameters.values():
         if param.kind == inspect.Parameter.VAR_KEYWORD:
             return True
+    return _judge_names_kwarg(judge_fn, kwarg_name)
+
+
+def _judge_names_kwarg(judge_fn: Any, kwarg_name: str) -> bool:
+    """True if `judge_fn` names `kwarg_name` in its signature, not only via `**kwargs`."""
+    try:
+        sig = inspect.signature(judge_fn)
+    except Exception:  # noqa: BLE001 — a broken signature must not abort the audit
+        return False
     target = sig.parameters.get(kwarg_name)
     return target is not None and target.kind in (
         inspect.Parameter.POSITIONAL_OR_KEYWORD,
         inspect.Parameter.KEYWORD_ONLY,
     )
+
+
+def call_judge(judge_fn: Any, judge_kwargs: dict[str, Any], kwarg_name: str = "retrieval_scope") -> Any:
+    """Call `judge_fn(**judge_kwargs)`; drop `kwarg_name` once if a wrapper rejects it (#1184 item 63).
+
+    `judge_accepts_kwarg` cannot tell a judge that reads `**kwargs` from a
+    wrapper that forwards `**kwargs` to an older six-argument judge. When the
+    call raises `TypeError` for an unexpected `kwarg_name`, and `judge_fn`
+    does not name that argument itself, the call is made once more without it.
+    Any other `TypeError`, and any error from the second call, propagates.
+    """
+    try:
+        return judge_fn(**judge_kwargs)
+    except TypeError as exc:
+        if (
+            kwarg_name not in judge_kwargs
+            or f"unexpected keyword argument '{kwarg_name}'" not in str(exc)
+            or _judge_names_kwarg(judge_fn, kwarg_name)
+        ):
+            raise
+    retry_kwargs = {k: v for k, v in judge_kwargs.items() if k != kwarg_name}
+    return judge_fn(**retry_kwargs)
 
 
 def is_true_partial_breakdown(breakdown: object) -> bool:

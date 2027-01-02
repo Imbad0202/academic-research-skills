@@ -33,6 +33,7 @@ from _claim_audit_constants import (  # noqa: E402
     CLAIM_CENTRALITY_ADVISORY_LABELS,
     CLAIM_CENTRALITY_LABELS,
     RETRIEVAL_SCOPES,
+    call_judge,
     extract_effective_centrality,
     is_emittable_partial_breakdown,
     is_true_partial_breakdown,
@@ -504,7 +505,7 @@ def run_calibration(
             }
             if tup.get("retrieval_scope") is not None and judge_accepts_kwarg(judge_fn, "retrieval_scope"):
                 judge_kwargs["retrieval_scope"] = tup["retrieval_scope"]
-            response = judge_fn(**judge_kwargs)
+            response = call_judge(judge_fn, judge_kwargs)
             response = _normalize_judge_response(response)
             actual = response["judgment"]
             if actual is None:
@@ -863,7 +864,7 @@ def run_centrality_calibration(
             if tup.get("retrieval_scope") is not None and accepts_scope:
                 judge_kwargs["retrieval_scope"] = tup["retrieval_scope"]
             try:
-                response = judge_fn(**judge_kwargs)
+                response = call_judge(judge_fn, judge_kwargs)
             except Exception:  # noqa: BLE001 - one failed judge call must not stop the run
                 response = None
                 n_judge_errors += 1

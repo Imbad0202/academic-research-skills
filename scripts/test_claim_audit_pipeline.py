@@ -3029,6 +3029,69 @@ class TP25ClaimCentrality(_PipelineTestBase):
                 )
                 self.assertEqual(self._validate_passport(out), [])
 
+    def test_kwargs_wrapper_around_six_arg_judge_is_retried_without_scope(self) -> None:
+        # #1184 item 63: the wrapper's signature is only **kwargs, so the
+        # pipeline passes retrieval_scope and the six-argument judge rejects it.
+        calls: list[bool] = []
+
+        def legacy_judge(
+            claim_text: str,
+            retrieved_excerpt: str,
+            anchor_kind: str,
+            anchor_value: str,
+            active_constraints: list[dict[str, Any]],
+            judge_model: str,
+        ) -> dict[str, Any]:
+            return {
+                "judgment": "UNSUPPORTED",
+                "rationale": f"Not supported for {claim_text}.",
+            }
+
+        def wrapper(**kwargs: Any) -> dict[str, Any]:
+            calls.append("retrieval_scope" in kwargs)
+            return legacy_judge(**kwargs)
+
+        for scope in ("full_text", "abstract_only"):
+            with self.subTest(scope=scope):
+                calls.clear()
+                out = self.run_pipeline(
+                    citations=[_citation()],
+                    retrieve_fn=lambda c, _s=scope: {
+                        "ref_retrieval_method": "api",
+                        "retrieved_excerpt": "Main results confirm 67%.",
+                        "retrieval_scope": _s,
+                    },
+                    judge_fn=wrapper,
+                )
+                e = out["claim_audit_results"][0]
+                self.assertEqual(calls, [True, False])
+                self.assertEqual(e["judgment"], "UNSUPPORTED")
+                self.assertEqual(e["ref_retrieval_method"], "api")
+                self.assertEqual(self._validate_passport(out), [])
+
+    def test_kwargs_wrapper_type_error_not_about_scope_is_not_retried(self) -> None:
+        calls: list[str] = []
+
+        def wrapper(**kwargs: Any) -> dict[str, Any]:
+            calls.append("wrapper")
+            raise TypeError("got an unexpected keyword argument 'judge_model'")
+
+        out = self.run_pipeline(
+            citations=[_citation()],
+            retrieve_fn=lambda c: {
+                "ref_retrieval_method": "api",
+                "retrieved_excerpt": "Some text.",
+                "retrieval_scope": "full_text",
+            },
+            judge_fn=wrapper,
+        )
+        e = out["claim_audit_results"][0]
+        self.assertEqual(calls, ["wrapper"])
+        self.assertEqual(e["judgment"], "RETRIEVAL_FAILED")
+        self.assertEqual(e["ref_retrieval_method"], "audit_tool_failure")
+        self.assertTrue(e["rationale"].startswith("judge_api_error: TypeError:"))
+        self.assertEqual(self._validate_passport(out), [])
+
     def test_internal_type_error_in_judge_fn_is_not_swallowed_or_retried(self) -> None:
         calls: list[str] = []
 

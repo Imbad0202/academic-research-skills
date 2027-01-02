@@ -1864,6 +1864,61 @@ class ClaimCentralityCalibrationTests(unittest.TestCase):
         report = run_centrality_calibration(self.centrality_gold, judge_fn=legacy_judge)
         self.assertEqual(report["exact_agreement"], 1.0)
 
+    def _kwargs_wrapper_around_legacy(self, seen: list[bool]) -> Any:
+        def legacy_judge(
+            claim_text: str,
+            retrieved_excerpt: str,
+            anchor_kind: str,
+            anchor_value: str,
+            active_constraints: list[dict[str, Any]],
+            judge_model: str,
+        ) -> dict[str, Any]:
+            tup = self.by_claim[claim_text]
+            return self._stub_response(
+                tup["expected_centrality"], judgment=tup.get("expected_judgment", "SUPPORTED")
+            )
+
+        def wrapper(**kwargs: Any) -> dict[str, Any]:
+            seen.append("retrieval_scope" in kwargs)
+            return legacy_judge(**kwargs)
+
+        return wrapper
+
+    def test_kwargs_wrapper_around_legacy_judge_in_centrality_calibration(self) -> None:
+        # #1184 item 63: the call is retried once without retrieval_scope.
+        self.assertTrue(any(t.get("retrieval_scope") for t in self.centrality_gold))
+        seen: list[bool] = []
+        report = run_centrality_calibration(
+            self.centrality_gold, judge_fn=self._kwargs_wrapper_around_legacy(seen)
+        )
+        self.assertEqual(report["n_judge_errors"], 0)
+        self.assertEqual(report["exact_agreement"], 1.0)
+        n_scoped = sum(1 for t in self.centrality_gold if t.get("retrieval_scope") is not None)
+        self.assertEqual(seen.count(True), n_scoped)
+        self.assertEqual(seen.count(False), len(self.centrality_gold))
+
+    def test_kwargs_wrapper_around_legacy_judge_in_run_calibration(self) -> None:
+        items = [
+            {"tuple_kind": "alignment", **item}
+            for item in self.centrality_gold
+            if item.get("retrieval_scope") is not None
+        ][:3]
+        self.assertTrue(items)
+        added = {t["claim_text"] for t in items}
+        seen: list[bool] = []
+        legacy_wrapper = self._kwargs_wrapper_around_legacy(seen)
+        base_judge = _perfect_judge()
+
+        def judge(**kwargs: Any) -> dict[str, Any]:
+            if kwargs["claim_text"] in added:
+                return legacy_wrapper(**kwargs)
+            return base_judge(**kwargs)
+
+        report = run_calibration(_load_gold_set() + items, judge_fn=judge)
+        self.assertEqual(report["claim_centrality"]["n_labeled"], len(items))
+        self.assertEqual(report["claim_centrality"]["exact_agreement"], 1.0)
+        self.assertEqual(seen, [True, False] * len(items))
+
     def test_validate_gold_set_rule_f_checks_expected_centrality(self) -> None:
         bad_label = [
             {
