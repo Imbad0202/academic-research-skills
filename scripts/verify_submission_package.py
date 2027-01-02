@@ -568,13 +568,27 @@ _WORD_COUNT_TOLERANCE = 1.02  # §3.2: ±2% before fail (format-conversion noise
 
 _MD_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$", re.MULTILINE)
 # Never two "\s*" side by side: that is cubic on a run of blank lines.
-_KEYWORDS_LABEL = r"^\s*(?:(?:\*\*|__)\s*)?keywords?\s*(?:(?:\*\*|__)\s*)?[:：]"
+# Marks after the colon close the label only if the label opened them and did
+# not close them before the colon; otherwise they open the first keyword.
+_KEYWORDS_MARK = (r"(?:(?:\*\*|__)\s*keywords?\s*[:：](?:\*\*|__|(?!\*\*|__))"
+                  r"|(?:(?:\*\*|__)\s*)?keywords?\s*(?:\*\*|__)\s*[:：]"
+                  r"|keywords?\s*[:：])")
+_KEYWORDS_LABEL = r"^\s*" + _KEYWORDS_MARK
 # The list may start on a later line than the label, but never on a heading.
 _KEYWORDS_LINE_RE = re.compile(
     _KEYWORDS_LABEL + r"(?!\s*^[^\S\n]*#{1,6}(?:\s|\Z))\s*(.+?)\s*$",
     re.IGNORECASE | re.MULTILINE)
 _EMPTY_KEYWORDS_RE = re.compile(
     _KEYWORDS_LABEL + r"[^\S\n]*$", re.IGNORECASE | re.MULTILINE)
+# An underlined heading below a label that has no list. A "---" line under a
+# comma-separated list is read as a rule, not an underline.
+_PARAGRAPH_LINE = r" {0,3}(?!#|>|```|~~~|(?:[-*+]|\d+[.)])\s|(?:=+|-+)[ \t]*$)[^\s%s][^\n%s]*"
+_UNDERLINED_AFTER_KEYWORDS_RE = re.compile(
+    r"(^[^\S\n]*" + _KEYWORDS_MARK
+    + r"(?:[^\S\n]*(?:<!--(?:(?!-->)[\s\S])*-->[^\S\n]*)?\n){2,})"
+    + r"(?:({0}(?:\n{0})*)\n {{0,3}}=+|({1}(?:\n{1})*)\n {{0,3}}-+)[ \t]*$".format(
+        _PARAGRAPH_LINE % ("", ""), _PARAGRAPH_LINE % (",;、；", ",;、；")),
+    re.IGNORECASE | re.MULTILINE)
 _TEX_KEYWORDS_RE = re.compile(r"\\keywords\s*\{([^}]*)\}", re.IGNORECASE)
 _TEX_SECTION_RE = re.compile(r"\\(?:sub)*section\*?\s*\{([^}]*)\}")
 _TEX_ABSTRACT_RE = re.compile(
@@ -678,6 +692,17 @@ def _structured_abstract(text: str) -> Optional[tuple[int, int, int]]:
     return None  # nothing closes it: this could be the whole paper
 
 
+def _mark_heading_after_keywords(text: str) -> str:
+    """Write an underlined heading below an empty keywords label with "#" marks.
+
+    The other patterns only read "#" headings, and would take this one for the
+    keyword list. The marks replace the underline, so the word count is the same."""
+    def marked(m: re.Match) -> str:
+        level, title = ("#", m.group(2)) if m.group(2) else ("##", m.group(3))
+        return f"{m.group(1)}{level} {' '.join(title.split())}"
+    return _UNDERLINED_AFTER_KEYWORDS_RE.sub(marked, text)
+
+
 def _drop_keywords(text: str) -> str:
     """Without the keywords lines, including a label that has no list."""
     return _EMPTY_KEYWORDS_RE.sub(" ", _KEYWORDS_LINE_RE.sub(" ", text))
@@ -686,6 +711,7 @@ def _drop_keywords(text: str) -> str:
 def _md_body(text: str, title_predicates) -> str:
     """Comment-stripped markdown without keywords lines, a structured abstract
     and the sections whose title matches a predicate."""
+    text = _mark_heading_after_keywords(text)
     found = _structured_abstract(text)
     parts = [text[:found[0]], text[found[2]:]] if found else [text]
     # Per part and joined with a newline: the keywords pattern can span lines,
@@ -731,6 +757,7 @@ def _abstract_text(rel: str, text: str) -> Optional[str]:
     if rel.lower().endswith(".tex"):
         m = _TEX_ABSTRACT_RE.search(text)
         return _detex(m.group(1)) if m else None
+    text = _mark_heading_after_keywords(text)
     stripped = _HTML_COMMENT_RE.sub(" ", text)
     found = _structured_abstract(stripped)
     if found:
@@ -743,6 +770,7 @@ def _abstract_text(rel: str, text: str) -> Optional[str]:
 
 
 def _keyword_list(text: str) -> Optional[list[str]]:
+    text = _mark_heading_after_keywords(text)
     m = _KEYWORDS_LINE_RE.search(text) or _TEX_KEYWORDS_RE.search(text)
     if not m:
         # A label with no list is an empty list, not a missing line.
