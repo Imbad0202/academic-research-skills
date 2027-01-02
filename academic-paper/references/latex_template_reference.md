@@ -179,6 +179,9 @@ When APA 7.0 format is requested, use the `apa7` document class instead of `arti
 
 % Body sections here...
 
+% === References ===
+\bibliography{references}
+
 \end{document}
 ```
 

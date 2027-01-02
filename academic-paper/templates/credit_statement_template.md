@@ -102,8 +102,7 @@ share first authorship.
 
 **Chinese**:
 ```
-[Author 1 Name] and [Author 2 Name] contributed equally to this work and
-share first authorship.
+[作者 1 姓名]與[作者 2 姓名]對本研究貢獻相同，並列第一作者。
 ```
 
 ---
