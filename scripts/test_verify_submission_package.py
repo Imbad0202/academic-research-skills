@@ -247,6 +247,114 @@ def test_venue_keywords_and_sections_ignore_html_comments(
     assert by_id["B4"]["status"] == expected_b4
 
 
+@pytest.mark.parametrize("heading", ["##", "##  ", "## <!-- TODO -->"])
+def test_empty_heading_cannot_borrow_a_section_name(tmp_path, heading):
+    package = tmp_path / "pkg"
+    package.mkdir()
+    (package / "paper.md").write_text(
+        f"{heading}\n\nData are available on request.\n## Methods\n",
+        encoding="utf-8")
+    profile = tmp_path / "profile.yaml"
+    profile.write_text("declared_by: scholar\nrequired_sections: [Data, Methods]\n",
+                       encoding="utf-8")
+    _, report = run_dir(package, extra_args=["--venue-profile", str(profile)])
+    check = checks_by_id(report)["B4"]
+    assert check["status"] == "fail"
+    assert check["detail"].endswith(": Data")
+
+
+@pytest.mark.parametrize("code", [
+    "Write `<!--` here.",
+    "Write ``a ` <!--`` here.",
+    "```html\n<!--\n```",
+    "~~~~\n~~~\n<!--\n~~~~~",
+    "    <!--",
+    "1. Example\n\n       <!--",
+    "> 12. Example\n>\n>         <!--",
+    "- ~~~html\n  <!--\n  ~~~",
+    "> ~~~html\n> <!--\n> ~~~",
+    "Use `a\nliteral <!--` here.",
+    "Use `a\n\t<!--` here.",
+])
+def test_literal_comment_opener_keeps_venue_fields(tmp_path, code):
+    package = tmp_path / "pkg"
+    package.mkdir()
+    visible = f"## Abstract\n{code}\nStill visible.\nKeywords: one, two\n## Data\nbody\n"
+    (package / "paper.md").write_text(
+        visible + "<!-- draft notes -->\n", encoding="utf-8")
+    profile = tmp_path / "profile.yaml"
+    profile.write_text(
+        "declared_by: scholar\nword_count_scope: all\nword_limit: 100\n"
+        "abstract_word_limit: 100\nkeyword_range: {min: 2, max: 2}\n"
+        "required_sections: [Data]\n", encoding="utf-8")
+    _, report = run_dir(package, extra_args=["--venue-profile", str(profile)])
+    checks = checks_by_id(report)
+    assert f": {len(visible.split())} vs" in checks["B1"]["detail"]
+    assert f": {len(code.split()) + 2} vs" in checks["B2"]["detail"]
+    assert checks["B3"]["status"] == checks["B4"]["status"] == "pass"
+
+
+@pytest.mark.parametrize("indent", ["    ", "\t", "       "])
+def test_indented_comment_in_list_does_not_count_as_prose(tmp_path, indent):
+    paper = f"1. Baseline\n{indent}<!-- remove this note -->\n"
+    assert _markdown_counts(tmp_path, paper, "all") == (2, None)
+
+
+def test_list_indent_counts_tabs_from_the_start_of_the_quoted_line(tmp_path):
+    paper = ">  123. Baseline\n>\n> \t<!-- remove -->\n"
+    assert _markdown_counts(tmp_path, paper, "all") == (5, None)
+
+
+@pytest.mark.parametrize("prefix", [
+    "- ~~~python\n  print(1)\n  ~~~\n\n",
+    "1. ```html\n   <!-- example -->\n   ```\n\n",
+    "The ASCII character 96 is `.\n## Methods\n",
+    "## An unpaired ` in a heading\n",
+    "The ASCII character 96 is `.\n",
+    "An unmatched `.\n~~~text\n`\n~~~\n",
+    "An unmatched `.\n```text\n`\n```\n",
+], ids=["list-fence", "ordered-list-fence", "backtick-before-heading",
+        "backtick-in-heading", "backtick-before-comment", "tilde-fence",
+        "backtick-fence"])
+def test_real_comment_after_code_cannot_supply_a_section(prefix):
+    paper = prefix + "<!-- draft `n`\n## Data\n-->\n## Methods\n"
+    checks = verify.run_family_b(
+        {"paper.md": paper}, set(), "", {"required_sections": ["Data"]})
+    assert next(c for c in checks if c["id"] == "B4")["status"] == "fail"
+
+
+@pytest.mark.parametrize("prefix, continuation", [
+    ("Use `a", ""),
+    ("1. Use `a", "    "),
+    ("1. Use `a", "\t"),
+    ("> Use `a", "> "),
+    ("> 1. Use `a", ">     "),
+])
+def test_block_comment_interrupts_an_unclosed_code_span(tmp_path, prefix, continuation):
+    paper = f"{prefix}\n{continuation}<!--` here. -->\n"
+    expected = len((prefix + "\n" + continuation).split())
+    assert _markdown_counts(tmp_path, paper, "all") == (expected, None)
+
+
+def test_unclosed_inline_comment_does_not_take_the_next_block(tmp_path):
+    visible = "Literal `word\n`<!--` end\nStill visible.\n"
+    paper = visible + "<!-- draft\n## Data\n-->\n"
+    assert _markdown_counts(tmp_path, paper, "all") == (len(visible.split()), None)
+
+
+@pytest.mark.parametrize("heading", ["##", "##  ", "## <!-- TODO -->"])
+def test_empty_heading_ends_the_abstract(tmp_path, heading):
+    paper = f"## Abstract\nShort.\n{heading}\n\nData are available on request.\n"
+    # The heading mark and the five words after it remain in B1.
+    assert _markdown_counts(tmp_path, paper) == (6, 1)
+
+
+def test_real_comments_can_contain_headings_and_backticks(tmp_path):
+    paper = ("## Abstract\nOne `<!-- example -->` shown\n"
+             "<!-- draft `\n## Hidden\n-->\nmore\n## Intro\nbody\n")
+    assert _markdown_counts(tmp_path, paper) == (3, 6)
+
+
 def test_latex_manuscript_word_count_declares_detex(tmp_path):
     # §10 item 4 (adjudicated at slice 2): LaTeX counting = naive detex +
     # whitespace-split, the method is declared in the report, never promised
