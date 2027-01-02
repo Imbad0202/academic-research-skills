@@ -72,7 +72,7 @@ def _check_branch_placement(label: str, text: str, db_label: str) -> list[str]:
 
     norm = " ".join(text.split())
     db_esc = re.escape(db_label)
-    db_any = rf"(?:{db_esc}|\bDATABASES\b)"
+    db_any = rf"(?:{db_esc}|`?\*\*Databases\*\*:?`?|`?Databases`?\b)"
 
     lead_in = norm.split(", with any triggered", 1)[0]
     if re.search(
@@ -81,6 +81,12 @@ def _check_branch_placement(label: str, text: str, db_label: str) -> list[str]:
         re.IGNORECASE,
     ):
         errors.append(f"{label}: places PRE-SCREENED after/following {db_label}")
+
+    if re.search(r"\bimmediately\s+(?:before|preceding)\b", lead_in, re.IGNORECASE):
+        errors.append(
+            f"{label}: lead-in must not use 'immediately before/preceding' "
+            f"(leaves no room for a triggered advisory before {db_label})"
+        )
 
     if not re.search(
         rf"PRE-SCREENED(?:\s+block)?[^.]*?\b(?:before|preceding)\b[^.]*?{db_any}",
@@ -91,16 +97,26 @@ def _check_branch_placement(label: str, text: str, db_label: str) -> list[str]:
             f"{label}: lead-in must place PRE-SCREENED before/preceding {db_label}"
         )
 
-    if re.search(
-        rf"(?:advisory|DISTRIBUTIONAL_SKEW_ADVISORY)[^.()]*?\bafter\b[^.()]*?{db_esc}",
-        norm,
-        re.IGNORECASE,
-    ) or re.search(
-        rf"{db_esc}(?:\s+line)?[^.()]*?\bfollowed\s+by\b[^.()]*?(?:advisory|DISTRIBUTIONAL_SKEW_ADVISORY)",
-        norm,
-        re.IGNORECASE,
-    ):
-        errors.append(f"{label}: places triggered advisory after {db_label}")
+    after_db = (
+        rf"\b(?:after|following|below|behind)\s+"
+        rf"(?:(?!PRE-SCREENED\b|before\b|preceding\b)\S+\s+){{0,4}}{db_any}"
+    )
+    for sentence in re.split(r"(?<!\d)\.(?!\d)", norm):
+        if re.search(
+            rf"(?:advisory|DISTRIBUTIONAL_SKEW_ADVISORY).*?{after_db}",
+            sentence,
+            re.IGNORECASE,
+        ) or re.search(
+            rf"{after_db}.*?(?:advisory|DISTRIBUTIONAL_SKEW_ADVISORY)",
+            sentence,
+            re.IGNORECASE,
+        ) or re.search(
+            rf"{db_any}(?:\s+line)?[^;]*?\bfollowed\s+by\b[^;]*?(?:advisory|DISTRIBUTIONAL_SKEW_ADVISORY)",
+            sentence,
+            re.IGNORECASE,
+        ):
+            errors.append(f"{label}: places triggered advisory after {db_label}")
+            break
 
     triggered_re = re.compile(
         rf"(?<!no\s)(?<!not\s)triggered\s+Step\s+3\.5\s+distributional\s+skew\s+advisory\s+"
@@ -125,9 +141,14 @@ def _check_branch_placement(label: str, text: str, db_label: str) -> list[str]:
             f"before {db_label} when no advisory triggers"
         )
 
-    for match in re.finditer(r"immediately\s+before", norm, re.IGNORECASE):
+    for match in re.finditer(r"immediately\s+(?:before|preceding)", norm, re.IGNORECASE):
         left_ctx = norm[max(0, match.start() - 25) : match.start()]
-        right_ctx = norm[match.end() : match.end() + 140].split(".", 1)[0].split(")", 1)[0]
+        right_ctx = (
+            norm[match.end() : match.end() + 140]
+            .split(".", 1)[0]
+            .split(")", 1)[0]
+            .split("(", 1)[0]
+        )
         if re.search(r"\b(?:not|never)\s*$", left_ctx, re.IGNORECASE):
             errors.append(f"{label}: negates immediately-before adjacency rule")
         elif not re.search(
@@ -136,7 +157,7 @@ def _check_branch_placement(label: str, text: str, db_label: str) -> list[str]:
             re.IGNORECASE,
         ):
             errors.append(
-                f"{label}: 'immediately before' must be scoped to the no-advisory branch"
+                f"{label}: 'immediately before/preceding' must be scoped to the no-advisory branch"
             )
 
     return errors
@@ -259,9 +280,22 @@ def _check_skew_advisory_placement(
             text, "### Step 3.5: distributional skew advisory"
         )
         step_35_norm = " ".join(step_35.split())
-        if f"after the PRE-SCREENED block and before {db_label} when it triggers" not in step_35_norm:
+        if re.search(
+            r"\b(?:do\s+not|don't|never|not|avoid|skip|omit)\s+surface\s+the\s+advisory\b",
+            step_35_norm,
+            re.IGNORECASE,
+        ):
+            errors.append(f"{rel_path} Step 3.5: negates surfacing the advisory")
+        if not re.search(
+            rf"(?<!do not )(?<!don't )(?<!never )(?<!not )\bsurface\s+the\s+advisory\s+"
+            rf"in\s+the\s+Search\s+Strategy\s+Report\s+after\s+the\s+PRE-SCREENED\s+block\s+"
+            rf"and\s+before\s+{re.escape(db_label)}\s+when\s+it\s+triggers\b",
+            step_35_norm,
+            re.IGNORECASE,
+        ):
             errors.append(
-                f"{rel_path} Step 3.5: missing 'after the PRE-SCREENED block and before {db_label} when it triggers'"
+                f"{rel_path} Step 3.5: missing affirmative 'Surface the advisory in the "
+                f"Search Strategy Report after the PRE-SCREENED block and before {db_label} when it triggers'"
             )
 
         step_4 = _extract_markdown_section(text, "### Step 4: emit Search Strategy Report")
@@ -523,6 +557,17 @@ def test_skew_advisory_placement_catches_ambiguous_output_format() -> None:
         assert any(
             rel_path in e and "Output Format" in e for e in errors_before
         ), errors_before
+
+
+def _mutate_markdown_section(doc: str, heading: str, mutator) -> str:
+    """Apply `mutator` strictly to the extracted section for `heading`."""
+    section = _extract_markdown_section(doc, heading)
+    assert section, f"missing section {heading!r}"
+    updated = mutator(section)
+    assert updated != section, f"mutation had no effect in {heading!r}"
+    return doc.replace(section, updated, 1)
+
+
 def test_skew_advisory_placement_catches_lead_in_template_and_post_db_mutations() -> None:
     """Mutation check: reversing lead-in PRE-SCREENED placement, inserting a field
     between the corpus-first note and Databases in Output Format, or restoring an
@@ -620,3 +665,105 @@ def test_skew_advisory_placement_catches_lead_in_template_and_post_db_mutations(
             rel_path in e and "Output Format" in e and "DISTRIBUTIONAL_SKEW_ADVISORY" in e
             for e in errors
         ), f"failed to catch post-DB unconditional advisory before {adv_heading!r}: {errors!r}"
+
+
+def test_skew_advisory_placement_catches_immediacy_step35_negation_and_step4_contradiction() -> None:
+    """Mutation check covering:
+    1. Lead-in 'immediately preceding' / 'immediately before' across consumer summaries and Step 4;
+    2. Step 3.5 'Do not surface the advisory' (fails) vs line-wrapped 'Surface\nthe advisory' (passes);
+    3. Contradictory Step 4 placement after Databases added alongside the intact valid instruction.
+    """
+    agent_texts, consumers_text = _load_placement_docs()
+
+    # 1a. Consumer summaries: changing "preceding" -> "immediately preceding" in lead-in.
+    for consumer_name, old_phrase, new_phrase in (
+        (
+            "literature_strategist_agent",
+            "preceding the `Databases` line",
+            "immediately preceding the `Databases` line",
+        ),
+        (
+            "bibliography_agent",
+            "preceding the existing DATABASES / Inclusion-Exclusion / RESULTS structure",
+            "immediately preceding the existing DATABASES / Inclusion-Exclusion / RESULTS structure",
+        ),
+    ):
+        mutated_consumers = consumers_text.replace(old_phrase, new_phrase, 1)
+        assert mutated_consumers != consumers_text
+        errors = _check_skew_advisory_placement(agent_texts, mutated_consumers)
+        assert any(
+            consumer_name in e and "immediately" in e for e in errors
+        ), f"failed to catch {new_phrase!r}: {errors!r}"
+
+    # 1b. Step 4 in both templates: "immediately before" in the lead-in.
+    for rel_path, old_phrase, new_phrase in (
+        (
+            "academic-paper/agents/literature_strategist_agent.md",
+            "before the existing `Databases` line",
+            "immediately before the existing `Databases` line",
+        ),
+        (
+            "deep-research/agents/bibliography_agent.md",
+            "before the existing `**Databases**:` line",
+            "immediately before the existing `**Databases**:` line",
+        ),
+    ):
+        mutated = dict(agent_texts)
+        mutated[rel_path] = _mutate_markdown_section(
+            mutated[rel_path],
+            "### Step 4: emit Search Strategy Report",
+            lambda s, o=old_phrase, n=new_phrase: s.replace(o, n, 1),
+        )
+        errors = _check_skew_advisory_placement(mutated, consumers_text)
+        assert any(
+            rel_path in e and "Step 4" in e and "immediately" in e for e in errors
+        ), f"failed to catch {new_phrase!r}: {errors!r}"
+
+    # 2. Step 3.5 scoped mutations for both templates:
+    #    - Line break within "Surface the advisory" must still PASS.
+    #    - Negating to "Do not surface the advisory" (single-line or wrapped) must FAIL.
+    step35_heading = "### Step 3.5: distributional skew advisory"
+    for _, rel_path, _, _, _ in _SKEW_PLACEMENT_SPECS:
+        wrapped = dict(agent_texts)
+        wrapped[rel_path] = _mutate_markdown_section(
+            wrapped[rel_path],
+            step35_heading,
+            lambda s: s.replace("Surface the advisory", "Surface\nthe advisory", 1),
+        )
+        assert _check_skew_advisory_placement(wrapped, consumers_text) == [], (
+            f"wrapped 'Surface\\nthe advisory' in {rel_path} Step 3.5 should pass"
+        )
+
+        for negated_phrase in (
+            "Do not surface the advisory",
+            "Do not\nsurface\nthe advisory",
+        ):
+            negated = dict(agent_texts)
+            negated[rel_path] = _mutate_markdown_section(
+                negated[rel_path],
+                step35_heading,
+                lambda s, rep=negated_phrase: s.replace("Surface the advisory", rep, 1),
+            )
+            errors = _check_skew_advisory_placement(negated, consumers_text)
+            assert any(
+                rel_path in e and "Step 3.5" in e for e in errors
+            ), f"failed to catch {negated_phrase!r} in {rel_path}: {errors!r}"
+
+    # 3. Step 4 contradictory placement after Databases alongside the intact correct rule.
+    step4_heading = "### Step 4: emit Search Strategy Report"
+    for _, rel_path, db_label, _, _ in _SKEW_PLACEMENT_SPECS:
+        for contradictory_sentence in (
+            f"Also place any triggered Step 3.5 distributional skew advisory after {db_label}.",
+            "Also place a triggered Step 3.5 advisory after Databases.",
+            f"After {db_label}, place any triggered Step 3.5 advisory.",
+        ):
+            mutated = dict(agent_texts)
+            mutated[rel_path] = _mutate_markdown_section(
+                mutated[rel_path],
+                step4_heading,
+                lambda s, extra=contradictory_sentence: s.rstrip("\n") + "\n\n" + extra + "\n",
+            )
+            errors = _check_skew_advisory_placement(mutated, consumers_text)
+            assert any(
+                rel_path in e and "Step 4" in e and "after" in e for e in errors
+            ), f"failed to catch Step 4 contradiction {contradictory_sentence!r} in {rel_path}: {errors!r}"
