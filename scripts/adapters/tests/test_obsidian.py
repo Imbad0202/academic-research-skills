@@ -1363,3 +1363,59 @@ def test_utf8_bom_frontmatter_and_convention_b_notes_parse(tmp_path):
     assert entry_double["year"] == 2024
     assert entry_double["user_notes"] == "\ufeffNote\n"
 
+
+# --- #1184 item 79: year taken from the `source:` field of a Convention B note ---
+
+
+@pytest.mark.parametrize(
+    ("source", "year"),
+    [
+        ("book-1899.pdf", 1899),
+        ("archive/1687_principia.pdf", 1687),
+        ("archive-2019", 2019),
+        ("scan-20240115.pdf", 2024),
+        # A DOI registrant code or an arXiv identifier is not a year.
+        ("https://doi.org/10.1901/jeab.1968.11-267", 1968),
+        ("https://doi.org/10.1787/eag-2023-en", 2023),
+        ("https://doi.org/10.1038/s41586-2021", 2021),
+        ("https://arxiv.org/abs/1412.1800 (2014)", 2014),
+        # Two numbers with a dot between them are not always an identifier.
+        ("minutes-10.2023.pdf", 2023),
+        ("report-2019.2020.pdf", 2019),
+    ],
+)
+def test_convention_b_year_from_source(tmp_path, source, year):
+    note = f"---\nsource: {source}\n---\n# Study Title\n**Authors**: Smith, A.\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["year"] == year
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "https://doi.org/10.1542/peds.abc",
+        "https://arxiv.org/abs/1706.03762",
+        "https://arxiv.org/abs/2001.08361v1",
+        "https://arxiv.org/abs/1412.1800",
+        "https://arxiv.org/abs/1412.1800v1",
+        "2001.01999",
+        "https://doi.org/10.48550/arXiv.1412.1800",
+        "10.11999/article",
+        "https://doi.org/10.1002/sim.1697",
+        "https://doi.org/10.1038/s41586-abc",
+    ],
+)
+def test_convention_b_source_identifier_is_not_a_year(tmp_path, source):
+    note = f"---\nsource: {source}\n---\n# Study Title\n**Authors**: Smith, A.\n"
+    entry, rejection = _process_note(tmp_path, note)
+    assert entry is None
+    assert "year" in str(rejection)
+
+
+def test_convention_b_explicit_year_wins_over_the_source_identifier(tmp_path):
+    note = ("---\nsource: https://arxiv.org/abs/1412.1800\n---\n"
+            "# Study Title\n**Authors**: Smith, A.\n**Year**: 2014\n")
+    entry, rejection = _process_note(tmp_path, note)
+    assert rejection is None
+    assert entry["year"] == 2014
