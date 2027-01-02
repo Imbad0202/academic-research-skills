@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -10,9 +11,253 @@ from scripts import check_rq_framing_patterns as checker
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WP_IDS = {f"WP{i:02d}" for i in range(1, 21)}
 
+_SKEW_PLACEMENT_SPECS = (
+    (
+        "bibliography_agent",
+        "deep-research/agents/bibliography_agent.md",
+        "`**Databases**:`",
+        "**Databases**:",
+        "**Coverage Distribution Advisory**:",
+    ),
+    (
+        "literature_strategist_agent",
+        "academic-paper/agents/literature_strategist_agent.md",
+        "`Databases`",
+        "[Databases,",
+        "### Coverage Distribution Advisory",
+    ),
+)
+
 
 def _read(rel_path: str) -> str:
     return (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+
+
+def _extract_markdown_section(text: str, heading: str) -> str:
+    """Extract a markdown section from `heading` to the next heading of the same
+    or higher level outside fenced code blocks."""
+    lines = text.splitlines(keepends=True)
+    level = len(heading) - len(heading.lstrip("#"))
+    in_fence = False
+    start_idx: int | None = None
+    out: list[str] = []
+    for idx, line in enumerate(lines):
+        stripped = line.lstrip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            if start_idx is not None:
+                out.append(line)
+            continue
+        if start_idx is None:
+            if not in_fence and line.strip() == heading:
+                start_idx = idx
+                out.append(line)
+            continue
+        if not in_fence and stripped.startswith("#"):
+            hashes = len(stripped) - len(stripped.lstrip("#"))
+            if hashes <= level and len(stripped) > hashes and stripped[hashes] == " ":
+                break
+        out.append(line)
+    return "".join(out)
+
+
+def _check_branch_placement(label: str, text: str, db_label: str) -> list[str]:
+    """Validate two-branch corpus-first placement rules:
+    - Triggered branch: PRE-SCREENED -> triggered Step 3.5 skew advisory -> db_label.
+    - No-advisory branch: PRE-SCREENED immediately before db_label when no advisory triggers.
+    """
+    errors: list[str] = []
+    if not text.strip():
+        return [f"{label}: section is missing"]
+
+    norm = " ".join(text.split())
+    db_esc = re.escape(db_label)
+
+    if re.search(
+        rf"(?:advisory|DISTRIBUTIONAL_SKEW_ADVISORY)[^.()]*?\bafter\b[^.()]*?{db_esc}",
+        norm,
+        re.IGNORECASE,
+    ) or re.search(
+        rf"{db_esc}(?:\s+line)?[^.()]*?\bfollowed\s+by\b[^.()]*?(?:advisory|DISTRIBUTIONAL_SKEW_ADVISORY)",
+        norm,
+        re.IGNORECASE,
+    ):
+        errors.append(f"{label}: places triggered advisory after {db_label}")
+
+    triggered_re = re.compile(
+        rf"(?<!no\s)(?<!not\s)triggered\s+Step\s+3\.5\s+distributional\s+skew\s+advisory\s+"
+        rf"(?:placed\s+|sits\s+|goes\s+)?between\s+(?:the\s+)?PRE-SCREENED(?:\s+block)?\s+and\s+{db_esc}",
+        re.IGNORECASE,
+    )
+    if not triggered_re.search(norm):
+        errors.append(
+            f"{label}: missing triggered-branch rule placing Step 3.5 distributional skew "
+            f"advisory between PRE-SCREENED and {db_label}"
+        )
+
+    no_advisory_re = re.compile(
+        rf"(?<!not\s)(?<!never\s)"
+        rf"PRE-SCREENED(?:\s+block)?\s+(?:sits\s+|goes\s+)?immediately\s+before\s+{db_esc}\s+"
+        rf"when\s+no\s+(?:(?:distributional\s+)?skew\s+)?advisory\s+triggers\b",
+        re.IGNORECASE,
+    )
+    if not no_advisory_re.search(norm):
+        errors.append(
+            f"{label}: missing no-advisory-branch rule placing PRE-SCREENED immediately "
+            f"before {db_label} when no advisory triggers"
+        )
+
+    for match in re.finditer(r"immediately\s+before", norm, re.IGNORECASE):
+        left_ctx = norm[max(0, match.start() - 25) : match.start()]
+        right_ctx = norm[match.end() : match.end() + 140].split(".", 1)[0].split(")", 1)[0]
+        if re.search(r"\b(?:not|never)\s*$", left_ctx, re.IGNORECASE):
+            errors.append(f"{label}: negates immediately-before adjacency rule")
+        elif not re.search(
+            r"when\s+no\s+(?:(?:distributional\s+)?skew\s+)?advisory\s+triggers\b",
+            right_ctx,
+            re.IGNORECASE,
+        ):
+            errors.append(
+                f"{label}: 'immediately before' must be scoped to the no-advisory branch"
+            )
+
+    return errors
+
+
+def _check_output_format_placement(
+    label: str,
+    output_format: str,
+    db_label: str,
+    db_line_marker: str,
+    advisory_heading: str,
+) -> list[str]:
+    """Validate that Output Format agrees with Step 3.5 / Step 4 for corpus-first
+    reports while letting the no-trigger status message coexist."""
+    errors: list[str] = []
+    if not output_format.strip():
+        return [f"{label} Output Format: section is missing"]
+
+    db_match = re.search(rf"^{re.escape(db_line_marker)}", output_format, re.MULTILINE)
+    adv_match = re.search(rf"^{re.escape(advisory_heading)}", output_format, re.MULTILINE)
+    if db_match is None:
+        return [f"{label} Output Format: missing {db_line_marker!r}"]
+    if adv_match is None:
+        return [f"{label} Output Format: missing {advisory_heading!r}"]
+    db_idx = db_match.start()
+    adv_idx = adv_match.start()
+    if adv_idx < db_idx:
+        errors.append(f"{label} Output Format: {advisory_heading!r} precedes {db_line_marker!r}")
+
+    before_db = " ".join(output_format[:db_idx].split())
+    advisory_section = " ".join(output_format[adv_idx:].split())
+    db_esc = re.escape(db_label)
+
+    if not re.search(
+        rf"Corpus-first[^\]]*PRE-SCREENED[^\]]*triggered\s+Step\s+3\.5\s+`?DISTRIBUTIONAL_SKEW_ADVISORY`?[^\]]*{db_esc}",
+        before_db,
+        re.IGNORECASE,
+    ):
+        errors.append(
+            f"{label} Output Format: Search Strategy must show corpus-first PRE-SCREENED -> "
+            f"triggered Step 3.5 DISTRIBUTIONAL_SKEW_ADVISORY -> {db_label} before {db_line_marker}"
+        )
+
+    if not re.search(
+        rf"(?<!not\s)(?<!never\s)when\s+no\s+advisory\s+triggers,\s+`?PRE-SCREENED`?\s+sits\s+immediately\s+before\s+{db_esc}",
+        before_db,
+        re.IGNORECASE,
+    ):
+        errors.append(
+            f"{label} Output Format: Search Strategy must state PRE-SCREENED sits immediately "
+            f"before {db_label} when no advisory triggers"
+        )
+
+    if re.search(
+        r"\[\s*Emit\s+`DISTRIBUTIONAL_SKEW_ADVISORY`\s+blocks\s+for\s+any\s+dimension",
+        advisory_section,
+    ):
+        errors.append(
+            f"{label} Output Format: {advisory_heading} still unconditionally places "
+            f"triggered advisory blocks after {db_line_marker}"
+        )
+
+    if not re.search(
+        r"External-DB-only\s+runs:\s+emit\s+`DISTRIBUTIONAL_SKEW_ADVISORY`\s+blocks",
+        advisory_section,
+        re.IGNORECASE,
+    ):
+        errors.append(
+            f"{label} Output Format: {advisory_heading} must scope post-database advisory "
+            f"blocks to External-DB-only runs"
+        )
+
+    if not re.search(
+        rf"Corpus-first\s+runs:\s+triggered\s+`DISTRIBUTIONAL_SKEW_ADVISORY`\s+blocks\s+go\s+"
+        rf"(?:inside\s+`### Search Strategy`\s+)?above\s+between\s+the\s+PRE-SCREENED\s+block\s+and\s+{db_esc}",
+        advisory_section,
+        re.IGNORECASE,
+    ):
+        errors.append(
+            f"{label} Output Format: {advisory_heading} must state that corpus-first triggered "
+            f"advisories go above between PRE-SCREENED and {db_label}"
+        )
+
+    if not re.search(
+        r'when\s+no\s+advisory\s+triggers,\s+state\s+"No distributional skew advisory triggered\."',
+        advisory_section,
+        re.IGNORECASE,
+    ):
+        errors.append(
+            f"{label} Output Format: {advisory_heading} must preserve the no-trigger status "
+            f"message for corpus-first runs"
+        )
+
+    return errors
+
+
+def _check_skew_advisory_placement(
+    agent_texts: dict[str, str], consumers_text: str
+) -> list[str]:
+    errors: list[str] = []
+    for consumer_name, rel_path, db_label, db_line_marker, advisory_heading in _SKEW_PLACEMENT_SPECS:
+        text = agent_texts[rel_path]
+        step_35 = _extract_markdown_section(
+            text, "### Step 3.5: distributional skew advisory"
+        )
+        step_35_norm = " ".join(step_35.split())
+        if f"after the PRE-SCREENED block and before {db_label} when it triggers" not in step_35_norm:
+            errors.append(
+                f"{rel_path} Step 3.5: missing 'after the PRE-SCREENED block and before {db_label} when it triggers'"
+            )
+
+        step_4 = _extract_markdown_section(text, "### Step 4: emit Search Strategy Report")
+        errors.extend(_check_branch_placement(f"{rel_path} Step 4", step_4, db_label))
+
+        output_format = _extract_markdown_section(text, "## Output Format")
+        errors.extend(
+            _check_output_format_placement(
+                rel_path, output_format, db_label, db_line_marker, advisory_heading
+            )
+        )
+
+        consumer_block = _extract_markdown_section(
+            consumers_text, f"## Consumer: {consumer_name}"
+        )
+        errors.extend(
+            _check_branch_placement(
+                f"literature_corpus_consumers.md ({consumer_name})",
+                consumer_block,
+                db_label,
+            )
+        )
+
+    return errors
+
+
+def _load_placement_docs() -> tuple[dict[str, str], str]:
+    agent_texts = {rel_path: _read(rel_path) for _, rel_path, _, _, _ in _SKEW_PLACEMENT_SPECS}
+    consumers_text = _read("academic-pipeline/references/literature_corpus_consumers.md")
+    return agent_texts, consumers_text
 
 
 def test_reference_pattern_set_has_twenty_ids() -> None:
@@ -111,24 +356,136 @@ def test_example_and_design_doc_cover_boundaries() -> None:
 
 
 def test_distributional_skew_advisory_placement_is_consistent_with_step_4() -> None:
-    """Step 4 must not contradict Step 3.5 by forcing PRE-SCREENED immediately
-    before Databases even when the skew advisory triggers (#1184 item 69)."""
+    """Step 3.5, Step 4, Output Format, and literature_corpus_consumers.md must
+    agree on corpus-first placement: PRE-SCREENED -> triggered advisory ->
+    Databases, and PRE-SCREENED adjacent to Databases when no advisory triggers
+    (#1184 item 69)."""
+    agent_texts, consumers_text = _load_placement_docs()
+    assert _check_skew_advisory_placement(agent_texts, consumers_text) == []
+
+
+def test_skew_advisory_placement_catches_triggered_advisory_after_databases() -> None:
+    """Mutation check: placing the triggered advisory after Databases in Step 4
+    while keeping all field names intact must fail."""
+    agent_texts, consumers_text = _load_placement_docs()
     for rel_path, db_label in (
         ("deep-research/agents/bibliography_agent.md", "`**Databases**:`"),
         ("academic-paper/agents/literature_strategist_agent.md", "`Databases`"),
     ):
-        text = _read(rel_path)
-        step_35 = text.split("### Step 3.5: distributional skew advisory", 1)[1].split(
-            "### Step 4:", 1
-        )[0]
-        step_4 = text.split("### Step 4: emit Search Strategy Report", 1)[1].split(
-            "### ", 1
-        )[0]
+        for bad_clause in (
+            f"with any triggered Step 3.5 distributional skew advisory placed after {db_label}",
+            f"followed by {db_label} and then any triggered Step 3.5 distributional skew advisory",
+        ):
+            mutated = dict(agent_texts)
+            mutated[rel_path] = mutated[rel_path].replace(
+                f"with any triggered Step 3.5 distributional skew advisory placed between the PRE-SCREENED block and {db_label}",
+                bad_clause,
+                1,
+            )
+            assert mutated[rel_path] != agent_texts[rel_path]
+            errors = _check_skew_advisory_placement(mutated, consumers_text)
+            assert any(
+                rel_path in e and "triggered-branch" in e for e in errors
+            ), f"failed to catch {bad_clause!r}: {errors!r}"
+            if "after" in bad_clause:
+                assert any(rel_path in e and "after" in e for e in errors), errors
 
-        assert f"after the PRE-SCREENED block and before {db_label}" in step_35
-        assert f"immediately before the existing {db_label} line" not in step_4
-        assert "Step 3.5 distributional skew advisory" in step_4
-        assert db_label in step_4
 
-    consumers = _read("academic-pipeline/references/literature_corpus_consumers.md")
-    assert "immediately before the `Databases` line" not in consumers
+def test_skew_advisory_placement_catches_reversed_no_advisory_branch() -> None:
+    """Mutation check: reversing or negating the no-advisory branch in Step 4
+    must fail."""
+    agent_texts, consumers_text = _load_placement_docs()
+    strategist_path = "academic-paper/agents/literature_strategist_agent.md"
+    for bad_clause in (
+        "and PRE-SCREENED immediately before `Databases` when an advisory triggers",
+        "and PRE-SCREENED not immediately before `Databases` when no advisory triggers",
+        "and PRE-SCREENED after `Databases` when no advisory triggers",
+    ):
+        mutated = dict(agent_texts)
+        mutated[strategist_path] = mutated[strategist_path].replace(
+            "and PRE-SCREENED immediately before `Databases` when no advisory triggers",
+            bad_clause,
+            1,
+        )
+        assert mutated[strategist_path] != agent_texts[strategist_path]
+        errors = _check_skew_advisory_placement(mutated, consumers_text)
+        assert any(
+            strategist_path in e and "no-advisory-branch" in e for e in errors
+        ), f"failed to catch {bad_clause!r}: {errors!r}"
+
+
+def test_skew_advisory_placement_catches_missing_or_contradictory_consumer_rule() -> None:
+    """Mutation check: deleting or contradicting the placement summary in
+    literature_corpus_consumers.md must fail for both consumers."""
+    agent_texts, consumers_text = _load_placement_docs()
+
+    # Case 1: remove strategist placement summary entirely.
+    removed_strategist = consumers_text.replace(
+        ", with any triggered Step 3.5 distributional skew advisory placed between "
+        "the PRE-SCREENED block and `Databases` (and PRE-SCREENED immediately before "
+        "`Databases` when no advisory triggers)",
+        "",
+        1,
+    )
+    assert removed_strategist != consumers_text
+    errors = _check_skew_advisory_placement(agent_texts, removed_strategist)
+    assert any("literature_strategist_agent" in e for e in errors), errors
+
+    # Case 2: contradict order in strategist consumer summary.
+    contradicted_strategist = consumers_text.replace(
+        "placed between the PRE-SCREENED block and `Databases`",
+        "placed after `Databases`",
+        1,
+    )
+    assert contradicted_strategist != consumers_text
+    errors = _check_skew_advisory_placement(agent_texts, contradicted_strategist)
+    assert any(
+        "literature_strategist_agent" in e and "after" in e for e in errors
+    ), errors
+
+    # Case 3: remove bibliography_agent placement summary.
+    removed_bib = consumers_text.replace(
+        ", with any triggered Step 3.5 distributional skew advisory placed between "
+        "the PRE-SCREENED block and `**Databases**:` (and PRE-SCREENED immediately "
+        "before `**Databases**:` when no advisory triggers)",
+        "",
+        1,
+    )
+    assert removed_bib != consumers_text
+    errors = _check_skew_advisory_placement(agent_texts, removed_bib)
+    assert any("bibliography_agent" in e for e in errors), errors
+
+
+def test_skew_advisory_placement_catches_ambiguous_output_format() -> None:
+    """Mutation check: restoring the old post-database Output Format instruction
+    or removing the pre-database corpus-first note must fail for both agents."""
+    agent_texts, consumers_text = _load_placement_docs()
+    for rel_path, old_marker, before_marker in (
+        (
+            "deep-research/agents/bibliography_agent.md",
+            '[External-DB-only runs: emit `DISTRIBUTIONAL_SKEW_ADVISORY` blocks for any dimension with >= 70% concentration; otherwise state "No distributional skew advisory triggered." Corpus-first runs: triggered `DISTRIBUTIONAL_SKEW_ADVISORY` blocks go above between the PRE-SCREENED block and `**Databases**:` (per Step 3.5 / Step 4); when no advisory triggers, state "No distributional skew advisory triggered." here.]',
+            "[Corpus-first runs only: emit the `PRE-SCREENED` block here, followed by any triggered Step 3.5 `DISTRIBUTIONAL_SKEW_ADVISORY` blocks (so the sequence is `PRE-SCREENED` -> triggered advisory -> `**Databases**:`; when no advisory triggers, `PRE-SCREENED` sits immediately before `**Databases**:`).]\n",
+        ),
+        (
+            "academic-paper/agents/literature_strategist_agent.md",
+            '[External-DB-only runs: emit `DISTRIBUTIONAL_SKEW_ADVISORY` blocks for any dimension with >= 70% concentration; otherwise state "No distributional skew advisory triggered." Corpus-first runs: triggered `DISTRIBUTIONAL_SKEW_ADVISORY` blocks go inside `### Search Strategy` above between the PRE-SCREENED block and `Databases` (per Step 3.5 / Step 4); when no advisory triggers, state "No distributional skew advisory triggered." here.]',
+            "[Corpus-first runs only: emit the `PRE-SCREENED` block here, followed by any triggered Step 3.5 `DISTRIBUTIONAL_SKEW_ADVISORY` blocks (so the sequence is `PRE-SCREENED` -> triggered advisory -> `Databases`; when no advisory triggers, `PRE-SCREENED` sits immediately before `Databases`).]\n",
+        ),
+    ):
+        mutated = dict(agent_texts)
+        mutated[rel_path] = mutated[rel_path].replace(
+            old_marker,
+            '[Emit `DISTRIBUTIONAL_SKEW_ADVISORY` blocks for any dimension with >= 70% concentration; otherwise state "No distributional skew advisory triggered."]',
+            1,
+        )
+        assert mutated[rel_path] != agent_texts[rel_path]
+        errors = _check_skew_advisory_placement(mutated, consumers_text)
+        assert any(rel_path in e and "Output Format" in e for e in errors), errors
+
+        mutated_before = dict(agent_texts)
+        mutated_before[rel_path] = mutated_before[rel_path].replace(before_marker, "", 1)
+        assert mutated_before[rel_path] != agent_texts[rel_path]
+        errors_before = _check_skew_advisory_placement(mutated_before, consumers_text)
+        assert any(
+            rel_path in e and "Output Format" in e for e in errors_before
+        ), errors_before

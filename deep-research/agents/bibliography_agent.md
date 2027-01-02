@@ -235,7 +235,7 @@ Run the Step 4.6 Distributional Skew Advisory pass over `final_included`. This i
 
 ### Step 4: emit Search Strategy Report
 
-The PRE-SCREENED block goes into the Search Strategy section before the existing `**Databases**:` line of the Output Format below (followed by any Step 3.5 distributional skew advisory that triggers, or immediately before `**Databases**:` when no advisory triggers).
+The PRE-SCREENED block goes into the Search Strategy section before the existing `**Databases**:` line of the Output Format below, with any triggered Step 3.5 distributional skew advisory placed between the PRE-SCREENED block and `**Databases**:` (and PRE-SCREENED immediately before `**Databases**:` when no advisory triggers).
 
 ### PRE-SCREENED block template
 
@@ -461,6 +461,7 @@ Reference: `references/apa7_style_guide.md`
 ## Annotated Bibliography
 
 ### Search Strategy
+[Corpus-first runs only: emit the `PRE-SCREENED` block here, followed by any triggered Step 3.5 `DISTRIBUTIONAL_SKEW_ADVISORY` blocks (so the sequence is `PRE-SCREENED` -> triggered advisory -> `**Databases**:`; when no advisory triggers, `PRE-SCREENED` sits immediately before `**Databases**:`).]
 **Databases**: ...
 **Keywords**: ...
 **Boolean**: ...
@@ -469,7 +470,7 @@ Reference: `references/apa7_style_guide.md`
 **Inclusion Criteria**: ...
 **Exclusion Criteria**: ...
 **Coverage Distribution Advisory**:
-[Emit `DISTRIBUTIONAL_SKEW_ADVISORY` blocks for any dimension with >= 70% concentration; otherwise state "No distributional skew advisory triggered."]
+[External-DB-only runs: emit `DISTRIBUTIONAL_SKEW_ADVISORY` blocks for any dimension with >= 70% concentration; otherwise state "No distributional skew advisory triggered." Corpus-first runs: triggered `DISTRIBUTIONAL_SKEW_ADVISORY` blocks go above between the PRE-SCREENED block and `**Databases**:` (per Step 3.5 / Step 4); when no advisory triggers, state "No distributional skew advisory triggered." here.]
 
 ### PRISMA Flow
 [flow diagram data]

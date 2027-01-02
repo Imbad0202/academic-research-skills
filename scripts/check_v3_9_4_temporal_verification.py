@@ -39,7 +39,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS = REPO_ROOT / "shared/contracts/passport"
 
 BIBLIOGRAPHY_AGENT_PATH = REPO_ROOT / "deep-research/agents/bibliography_agent.md"
-BIBLIOGRAPHY_AGENT_SHA256 = "9391a4a1ad2a8a3f8e88b5468d835922166f085676b97a20b0a9bee5f9fb4874"  # #1184 item 69 baseline: Step 4 aligns PRE-SCREENED placement with Step 3.5 distributional skew advisory (before Databases, with any triggered advisory between them); NO temporal/M6/M5 logic touched, ownership invariant intact. Previous accepted #1364/#973/#916/#738/#660/#651/#548/#511 additions remain covered by the same rule.
+BIBLIOGRAPHY_AGENT_SHA256 = "90123d86c25d6068d94a33e9aff78000daa3ce573c1fe78f358d40e87c5ed2cf"  # #1184 item 69 baseline: Step 4 and Output Format align corpus-first PRE-SCREENED placement with Step 3.5 distributional skew advisory (PRE-SCREENED -> triggered advisory -> Databases, adjacent when none triggers); NO temporal/M6/M5 logic touched, ownership invariant intact. Previous accepted #1364/#973/#916/#738/#660/#651/#548/#511 additions remain covered by the same rule.
 
 
 def _validate(yaml_path: Path, schema_path: Path) -> list[str]:
