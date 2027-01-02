@@ -33,7 +33,10 @@ set -euo pipefail
 # work out of the box.
 # ---------------------------------------------------------------------------
 INPUT=""
-if [[ ! -t 0 ]]; then
+# With standard input closed (`<&-`), the pipe that `$(cat)` reads into
+# opens on the free fd 0, so cat would wait on its own pipe and the hook
+# would hang (#1184 item 57). Read only when fd 0 can be duplicated.
+if { : 9<&0; } 2>/dev/null && [[ ! -t 0 ]]; then
   INPUT=$(cat 2>/dev/null) || INPUT=""
 fi
 
