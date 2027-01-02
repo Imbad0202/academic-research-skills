@@ -559,12 +559,15 @@ def test_skew_advisory_placement_catches_ambiguous_output_format() -> None:
         ), errors_before
 
 
-def _mutate_markdown_section(doc: str, heading: str, mutator) -> str:
+def _mutate_markdown_section(
+    doc: str, heading: str, mutator, *, allow_noop: bool = False
+) -> str:
     """Apply `mutator` strictly to the extracted section for `heading`."""
     section = _extract_markdown_section(doc, heading)
     assert section, f"missing section {heading!r}"
     updated = mutator(section)
-    assert updated != section, f"mutation had no effect in {heading!r}"
+    if not allow_noop:
+        assert updated != section, f"mutation had no effect in {heading!r}"
     return doc.replace(section, updated, 1)
 
 
@@ -720,19 +723,34 @@ def test_skew_advisory_placement_catches_immediacy_step35_negation_and_step4_con
         ), f"failed to catch {new_phrase!r}: {errors!r}"
 
     # 2. Step 3.5 scoped mutations for both templates:
-    #    - Line break within "Surface the advisory" must still PASS.
+    #    - Match "Surface the advisory" with flexible whitespace and assert exactly one
+    #      directive is targeted, so the test still passes if the source document wraps
+    #      the line at any word boundary (e.g. "Surface\nthe advisory" or "Surface the\nadvisory").
+    #    - Wrapped positive fixtures must PASS (including when already wrapped identically).
     #    - Negating to "Do not surface the advisory" (single-line or wrapped) must FAIL.
     step35_heading = "### Step 3.5: distributional skew advisory"
+    surface_directive_re = re.compile(r"\bSurface\s+the\s+advisory\b")
+
+    def _replace_single_surface_directive(section: str, replacement: str) -> str:
+        matches = surface_directive_re.findall(section)
+        assert len(matches) == 1, (
+            f"expected exactly 1 'Surface the advisory' directive in {step35_heading!r}, "
+            f"found {len(matches)}"
+        )
+        return surface_directive_re.sub(replacement, section, count=1)
+
     for _, rel_path, _, _, _ in _SKEW_PLACEMENT_SPECS:
-        wrapped = dict(agent_texts)
-        wrapped[rel_path] = _mutate_markdown_section(
-            wrapped[rel_path],
-            step35_heading,
-            lambda s: s.replace("Surface the advisory", "Surface\nthe advisory", 1),
-        )
-        assert _check_skew_advisory_placement(wrapped, consumers_text) == [], (
-            f"wrapped 'Surface\\nthe advisory' in {rel_path} Step 3.5 should pass"
-        )
+        for wrapped_phrase in ("Surface\nthe advisory", "Surface the\nadvisory"):
+            wrapped = dict(agent_texts)
+            wrapped[rel_path] = _mutate_markdown_section(
+                wrapped[rel_path],
+                step35_heading,
+                lambda s, rep=wrapped_phrase: _replace_single_surface_directive(s, rep),
+                allow_noop=True,
+            )
+            assert _check_skew_advisory_placement(wrapped, consumers_text) == [], (
+                f"wrapped {wrapped_phrase!r} in {rel_path} Step 3.5 should pass"
+            )
 
         for negated_phrase in (
             "Do not surface the advisory",
@@ -742,7 +760,7 @@ def test_skew_advisory_placement_catches_immediacy_step35_negation_and_step4_con
             negated[rel_path] = _mutate_markdown_section(
                 negated[rel_path],
                 step35_heading,
-                lambda s, rep=negated_phrase: s.replace("Surface the advisory", rep, 1),
+                lambda s, rep=negated_phrase: _replace_single_surface_directive(s, rep),
             )
             errors = _check_skew_advisory_placement(negated, consumers_text)
             assert any(
