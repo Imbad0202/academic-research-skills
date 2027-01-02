@@ -40,7 +40,7 @@ from pathlib import Path
 MARKER_RE = re.compile(r"^<!--block:(B\d{4,})-->$")
 MARKER_PREFIX = "<!--block:"
 
-_FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})(.*)$")
 _ATX_HEADING_RE = re.compile(r"^ {0,3}#{1,6}(\s|$)")
 _TABLE_LINE_RE = re.compile(r"^ {0,3}\|")
 _LIST_START_RE = re.compile(r"^ {0,3}(?:[-*+]\s|\d{1,9}[.)]\s)")
