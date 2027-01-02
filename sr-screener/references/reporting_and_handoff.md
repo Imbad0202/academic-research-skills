@@ -78,7 +78,10 @@ and `academic-paper` covers writing; this skill covers the screening in between.
   source pointer, venue, DOI, tags, provenance `obtained_via: other`,
   `adapter_name: sr-screener`). Paste it under `literature_corpus:` in a Material Passport, or
   give it to `academic-paper` or `deep-research` as the curated corpus: their literature agents
-  then read it first and search only for gaps.
+  then read it first and search the subtopics it does not cover. When it covers every subtopic,
+  they still run a standard external search, to find newer work and check for duplicates; ask them
+  to use your corpus only to skip that search (Step 2, cases A to C, in
+  `deep-research/agents/bibliography_agent.md` and `academic-paper/agents/literature_strategist_agent.md`).
 - **Methods and results**: give `academic-paper` (`full` or `lit-review` mode) the methods
   draft, the PRISMA counts and the excluded-with-reasons list for the Methods, Results and flow
   diagram.
